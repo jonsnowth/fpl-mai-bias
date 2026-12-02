@@ -501,6 +501,18 @@ input:focus, select:focus {
   text-overflow: ellipsis;
 }
 
+.kit-wrap {
+  display: flex;
+  justify-content: center;
+  margin: 2px 0 3px;
+}
+
+.kit-svg {
+  width: 38px;
+  height: 34px;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+}
+
 .node-fx {
   margin-top: 3px;
   font-size: 11px;

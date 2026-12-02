@@ -37,6 +37,53 @@ function fdrClass(fdr, isBlank) {
   return `fdr-${Math.max(1, Math.min(5, r))}`;
 }
 
+/* Original club-tone jersey palette (no logos/trademarks) */
+const CLUB_KIT_COLORS = {
+  ARS: { body: "#dc2626", sleeve: "#f8fafc", collar: "#f8fafc" },
+  AVL: { body: "#6c1d45", sleeve: "#7dd3fc", collar: "#7dd3fc" },
+  BOU: { body: "#dc2626", sleeve: "#111827", collar: "#111827", stripe: "#111827" },
+  BRE: { body: "#dc2626", sleeve: "#dc2626", collar: "#111827", stripe: "#f8fafc" },
+  BHA: { body: "#1d4ed8", sleeve: "#1d4ed8", collar: "#f8fafc", stripe: "#f8fafc" },
+  BUR: { body: "#6c1d45", sleeve: "#7dd3fc", collar: "#7dd3fc" },
+  CHE: { body: "#1d4ed8", sleeve: "#1d4ed8", collar: "#f8fafc" },
+  CRY: { body: "#1d4ed8", sleeve: "#dc2626", collar: "#facc15", stripe: "#dc2626" },
+  EVE: { body: "#1e40af", sleeve: "#1e40af", collar: "#f8fafc" },
+  FUL: { body: "#f8fafc", sleeve: "#f8fafc", collar: "#111827" },
+  IPS: { body: "#1d4ed8", sleeve: "#1d4ed8", collar: "#f8fafc" },
+  LEE: { body: "#f8fafc", sleeve: "#f8fafc", collar: "#facc15" },
+  LEI: { body: "#1d4ed8", sleeve: "#1d4ed8", collar: "#facc15" },
+  LIV: { body: "#c8102e", sleeve: "#c8102e", collar: "#f8fafc" },
+  MCI: { body: "#6cabdd", sleeve: "#6cabdd", collar: "#f8fafc" },
+  MUN: { body: "#da291c", sleeve: "#da291c", collar: "#111827" },
+  NEW: { body: "#111827", sleeve: "#111827", collar: "#f8fafc", stripe: "#f8fafc" },
+  NFO: { body: "#dc2626", sleeve: "#dc2626", collar: "#f8fafc" },
+  SOU: { body: "#dc2626", sleeve: "#dc2626", collar: "#111827", stripe: "#f8fafc" },
+  SUN: { body: "#dc2626", sleeve: "#dc2626", collar: "#111827", stripe: "#f8fafc" },
+  TOT: { body: "#f8fafc", sleeve: "#f8fafc", collar: "#1e293b" },
+  WHU: { body: "#7a263a", sleeve: "#7dd3fc", collar: "#7dd3fc" },
+  WOL: { body: "#f59e0b", sleeve: "#f59e0b", collar: "#111827" },
+};
+
+function renderKitSvg(teamShort, pos) {
+  const isGk = Number(pos) === 1;
+  const kit = isGk
+    ? { body: "#22c55e", sleeve: "#15803d", collar: "#052e16" }
+    : CLUB_KIT_COLORS[teamShort] || { body: "#475569", sleeve: "#334155", collar: "#e2e8f0" };
+  const stripes = kit.stripe
+    ? `<rect x="24" y="13" width="5" height="39" fill="${kit.stripe}" opacity="0.9"/>
+       <rect x="35" y="13" width="5" height="39" fill="${kit.stripe}" opacity="0.9"/>`
+    : "";
+  return `
+    <svg class="kit-svg" viewBox="0 0 64 58" aria-hidden="true">
+      <path d="M18 10 L6 20 L13 31 L19 26 L19 53 L45 53 L45 26 L51 31 L58 20 L46 10 L38 8 C36 13 28 13 26 8 Z"
+            fill="${kit.body}" stroke="rgba(15,23,42,0.45)" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M18 10 L6 20 L13 31 L19 26 L19 15 Z" fill="${kit.sleeve}"/>
+      <path d="M46 10 L58 20 L51 31 L45 26 L45 15 Z" fill="${kit.sleeve}"/>
+      ${stripes}
+      <path d="M26 8 C28 14 36 14 38 8" fill="none" stroke="${kit.collar}" stroke-width="3" stroke-linecap="round"/>
+    </svg>`;
+}
+
 function showLoading(text = "กำลังดึงข้อมูลล่าสุดจาก FPL API และคำนวณโมเดล xPts...") {
   $("#loadingText").textContent = text;
   $("#loadingOverlay").classList.remove("hidden");
@@ -336,6 +383,7 @@ function renderPitchNodes(lu, prefix) {
           <span class="club-tag">${p.team_short}</span>
           ${capBadge}
         </div>
+        <div class="kit-wrap">${renderKitSvg(p.team_short, p.pos)}</div>
         <div class="node-name" title="${p.full_name || p.web_name}">${p.web_name}</div>
         <div class="node-fx ${fdrCls}">${fx.label || "-"}</div>
         <div class="node-xpts">${Number(p.xpts).toFixed(1)} xPts</div>
