@@ -1,0 +1,631 @@
+"""Analytical engine: Team Attack/Defence FDR ratings, Rolling 5-GW stats, and Multi-GW xPts model."""
+
+from __future__ import annotations
+
+import math
+from collections import defaultdict
+from typing import Any
+
+GOAL_PTS = {1: 6.0, 2: 6.0, 3: 5.0, 4: 4.0}
+CS_PTS = {1: 4.0, 2: 4.0, 3: 1.0, 4: 0.0}
+POS_NAMES = {1: "GK", 2: "DEF", 3: "MID", 4: "FWD"}
+
+
+def _poisson_pmf(lam: float, k: int) -> float:
+    if lam <= 0:
+        return 1.0 if k == 0 else 0.0
+    return math.exp(-lam) * (lam ** k) / math.factorial(k)
+
+
+def _clamp(val: float, lo: float, hi: float) -> float:
+    return max(lo, min(hi, val))
+
+
+def compute_team_ratings(
+    bootstrap: dict[str, Any], fixtures: list[dict[str, Any]]
+) -> dict[int, dict[str, Any]]:
+    """Compute Attacking & Defensive ratings (home/away) for all 20 PL teams."""
+    teams = bootstrap.get("teams", [])
+    elements = bootstrap.get("elements", [])
+
+    # Accumulate actual goals scored/conceded from completed fixtures
+    stats: dict[int, dict[str, float]] = {
+        int(t["id"]): {
+            "h_played": 0.0,
+            "a_played": 0.0,
+            "h_gf": 0.0,
+            "h_ga": 0.0,
+            "a_gf": 0.0,
+            "a_ga": 0.0,
+        }
+        for t in teams
+    }
+
+    total_h_goals = 0.0
+    total_a_goals = 0.0
+    total_matches = 0
+
+    for fx in fixtures:
+        if fx.get("team_h_score") is None or fx.get("team_a_score") is None:
+            continue
+        if not (fx.get("finished") or fx.get("finished_provisional")):
+            continue
+        th = int(fx["team_h"])
+        ta = int(fx["team_a"])
+        gh = float(fx["team_h_score"])
+        ga = float(fx["team_a_score"])
+        if th in stats:
+            stats[th]["h_played"] += 1
+            stats[th]["h_gf"] += gh
+            stats[th]["h_ga"] += ga
+        if ta in stats:
+            stats[ta]["a_played"] += 1
+            stats[ta]["a_gf"] += ga
+            stats[ta]["a_ga"] += gh
+        total_h_goals += gh
+        total_a_goals += ga
+        total_matches += 1
+
+    league_h_avg = (total_h_goals / total_matches) if total_matches > 0 else 1.48
+    league_a_avg = (total_a_goals / total_matches) if total_matches > 0 else 1.22
+    league_avg = (league_h_avg + league_a_avg) / 2.0
+
+    # Aggregate team xG and xGC from players
+    team_xg: dict[int, float] = defaultdict(float)
+    team_xgc_max: dict[int, float] = defaultdict(float)
+    for el in elements:
+        tid = int(el["team"])
+        team_xg[tid] += float(el.get("expected_goals", 0) or 0)
+        if int(el.get("minutes", 0) or 0) >= 180:
+            xgc = float(el.get("expected_goals_conceded", 0) or 0)
+            if xgc > team_xgc_max[tid]:
+                team_xgc_max[tid] = xgc
+
+    ratings: dict[int, dict[str, Any]] = {}
+    prior_weight = 4.0
+
+    for t in teams:
+        tid = int(t["id"])
+        st = stats[tid]
+        played = st["h_played"] + st["a_played"]
+
+        # Prior from strength_overall_home / away (1-5 scale, center 3.0)
+        s_home = float(t.get("strength_overall_home") or 3.0)
+        s_away = float(t.get("strength_overall_away") or 3.0)
+        prior_atk_h = league_h_avg * (1.0 + 0.14 * (s_home - 3.0))
+        prior_atk_a = league_a_avg * (1.0 + 0.14 * (s_away - 3.0))
+        prior_def_h = league_a_avg * (1.0 - 0.13 * (s_home - 3.0))
+        prior_def_a = league_h_avg * (1.0 - 0.13 * (s_away - 3.0))
+
+        # Blend empirical goals + team xG/xGC per match
+        xg_pg = (team_xg[tid] / played) if played > 0 else league_avg
+        xgc_pg = (team_xgc_max[tid] / played) if played > 0 else league_avg
+
+        h_gf_rate = (
+            (0.6 * st["h_gf"] + 0.4 * st["h_played"] * (xg_pg * (league_h_avg / league_avg)))
+            + prior_weight * prior_atk_h
+        ) / (st["h_played"] + prior_weight)
+        a_gf_rate = (
+            (0.6 * st["a_gf"] + 0.4 * st["a_played"] * (xg_pg * (league_a_avg / league_avg)))
+            + prior_weight * prior_atk_a
+        ) / (st["a_played"] + prior_weight)
+        h_ga_rate = (
+            (0.6 * st["h_ga"] + 0.4 * st["h_played"] * (xgc_pg * (league_a_avg / league_avg)))
+            + prior_weight * prior_def_h
+        ) / (st["h_played"] + prior_weight)
+        a_ga_rate = (
+            (0.6 * st["a_ga"] + 0.4 * st["a_played"] * (xgc_pg * (league_h_avg / league_avg)))
+            + prior_weight * prior_def_a
+        ) / (st["a_played"] + prior_weight)
+
+        ratings[tid] = {
+            "id": tid,
+            "name": t["name"],
+            "short_name": t["short_name"],
+            "played": int(played),
+            "atk_home": _clamp(h_gf_rate, 0.55, 2.85),
+            "atk_away": _clamp(a_gf_rate, 0.45, 2.55),
+            "def_home": _clamp(h_ga_rate, 0.45, 2.55),
+            "def_away": _clamp(a_ga_rate, 0.55, 2.85),
+            "league_h_avg": league_h_avg,
+            "league_a_avg": league_a_avg,
+            "league_avg": league_avg,
+        }
+    return ratings
+
+
+def index_fixtures_by_team_gw(
+    fixtures: list[dict[str, Any]], ratings: dict[int, dict[str, Any]]
+) -> dict[int, dict[int, list[dict[str, Any]]]]:
+    """Map team_id -> gw -> list of enriched fixture dicts (supports BGW and DGW)."""
+    by_team_gw: dict[int, dict[int, list[dict[str, Any]]]] = defaultdict(lambda: defaultdict(list))
+
+    for fx in fixtures:
+        ev = fx.get("event")
+        if ev is None:
+            continue
+        gw = int(ev)
+        th = int(fx["team_h"])
+        ta = int(fx["team_a"])
+        rh = ratings.get(th)
+        ra = ratings.get(ta)
+        if not rh or not ra:
+            continue
+
+        l_avg = rh["league_avg"]
+        # Expected goals for home and away teams in this specific matchup
+        exp_gh = _clamp((rh["atk_home"] * ra["def_away"]) / max(0.8, rh["league_h_avg"]), 0.40, 3.20)
+        exp_ga = _clamp((ra["atk_away"] * rh["def_home"]) / max(0.8, rh["league_a_avg"]), 0.35, 2.90)
+
+        # Attacking FDR (1-5, lower = easier for our attackers to score)
+        atk_fdr_h = round(_clamp(3.0 - (exp_gh - l_avg) * 2.1, 1.0, 5.0), 2)
+        atk_fdr_a = round(_clamp(3.0 - (exp_ga - l_avg) * 2.1, 1.0, 5.0), 2)
+
+        # Defensive FDR (1-5, lower = easier for our defenders to keep clean sheet)
+        def_fdr_h = round(_clamp(3.0 + (exp_ga - l_avg) * 2.2, 1.0, 5.0), 2)
+        def_fdr_a = round(_clamp(3.0 + (exp_gh - l_avg) * 2.2, 1.0, 5.0), 2)
+
+        ovr_fdr_h = int(fx.get("team_h_difficulty") or round((atk_fdr_h + def_fdr_h) / 2))
+        ovr_fdr_a = int(fx.get("team_a_difficulty") or round((atk_fdr_a + def_fdr_a) / 2))
+
+        by_team_gw[th][gw].append(
+            {
+                "fixture_id": fx["id"],
+                "gw": gw,
+                "opponent_id": ta,
+                "opponent_short": ra["short_name"],
+                "opponent_name": ra["name"],
+                "is_home": True,
+                "label": f"{ra['short_name']} (H)",
+                "exp_goals_for": round(exp_gh, 2),
+                "exp_goals_against": round(exp_ga, 2),
+                "cs_prob": round(math.exp(-exp_ga), 3),
+                "attacking_fdr": atk_fdr_h,
+                "defensive_fdr": def_fdr_h,
+                "official_fdr": ovr_fdr_h,
+                "overall_fdr": round((atk_fdr_h + def_fdr_h) / 2, 2),
+            }
+        )
+        by_team_gw[ta][gw].append(
+            {
+                "fixture_id": fx["id"],
+                "gw": gw,
+                "opponent_id": th,
+                "opponent_short": rh["short_name"],
+                "opponent_name": rh["name"],
+                "is_home": False,
+                "label": f"{rh['short_name']} (A)",
+                "exp_goals_for": round(exp_ga, 2),
+                "exp_goals_against": round(exp_gh, 2),
+                "cs_prob": round(math.exp(-exp_gh), 3),
+                "attacking_fdr": atk_fdr_a,
+                "defensive_fdr": def_fdr_a,
+                "official_fdr": ovr_fdr_a,
+                "overall_fdr": round((atk_fdr_a + def_fdr_a) / 2, 2),
+            }
+        )
+
+    return by_team_gw
+
+
+def get_fixture_matrix(
+    bootstrap: dict[str, Any],
+    fixtures: list[dict[str, Any]],
+    next_gw: int,
+    horizon: int = 6,
+) -> dict[str, Any]:
+    """Build 20-team fixture matrix across [next_gw .. next_gw + horizon - 1]."""
+    ratings = compute_team_ratings(bootstrap, fixtures)
+    by_team_gw = index_fixtures_by_team_gw(fixtures, ratings)
+    gw_list = [gw for gw in range(next_gw, min(39, next_gw + horizon))]
+
+    rows = []
+    for t in bootstrap.get("teams", []):
+        tid = int(t["id"])
+        cells = []
+        atk_scores = []
+        def_scores = []
+        ovr_scores = []
+        dgw_count = 0
+        bgw_count = 0
+
+        for gw in gw_list:
+            fxs = by_team_gw[tid].get(gw, [])
+            if not fxs:
+                bgw_count += 1
+                cells.append(
+                    {
+                        "gw": gw,
+                        "is_blank": True,
+                        "is_double": False,
+                        "fixtures": [],
+                        "label": "BLANK",
+                        "attacking_fdr": 5.0,
+                        "defensive_fdr": 5.0,
+                        "overall_fdr": 5.0,
+                    }
+                )
+                atk_scores.append(5.0)
+                def_scores.append(5.0)
+                ovr_scores.append(5.0)
+            else:
+                if len(fxs) > 1:
+                    dgw_count += 1
+                # In DGW, effective difficulty per GW is easier for attacking/overall ceiling
+                atk_avg = sum(f["attacking_fdr"] for f in fxs) / len(fxs)
+                def_avg = sum(f["defensive_fdr"] for f in fxs) / len(fxs)
+                ovr_avg = sum(f["overall_fdr"] for f in fxs) / len(fxs)
+                if len(fxs) > 1:
+                    atk_avg = max(1.0, atk_avg - 0.8)
+                    def_avg = max(1.0, def_avg - 0.6)
+                    ovr_avg = max(1.0, ovr_avg - 0.7)
+
+                cells.append(
+                    {
+                        "gw": gw,
+                        "is_blank": False,
+                        "is_double": len(fxs) > 1,
+                        "fixtures": fxs,
+                        "label": " + ".join(f["label"] for f in fxs),
+                        "attacking_fdr": round(atk_avg, 2),
+                        "defensive_fdr": round(def_avg, 2),
+                        "overall_fdr": round(ovr_avg, 2),
+                    }
+                )
+                atk_scores.append(atk_avg)
+                def_scores.append(def_avg)
+                ovr_scores.append(ovr_avg)
+
+        rows.append(
+            {
+                "team_id": tid,
+                "name": t["name"],
+                "short_name": t["short_name"],
+                "cells": cells,
+                "avg_attacking_fdr": round(sum(atk_scores) / max(1, len(atk_scores)), 2),
+                "avg_defensive_fdr": round(sum(def_scores) / max(1, len(def_scores)), 2),
+                "avg_overall_fdr": round(sum(ovr_scores) / max(1, len(ovr_scores)), 2),
+                "dgw_count": dgw_count,
+                "bgw_count": bgw_count,
+                "atk_rating": round((ratings[tid]["atk_home"] + ratings[tid]["atk_away"]) / 2, 2),
+                "def_rating": round((ratings[tid]["def_home"] + ratings[tid]["def_away"]) / 2, 2),
+            }
+        )
+
+    rows.sort(key=lambda r: r["avg_overall_fdr"])
+    return {
+        "gws": gw_list,
+        "teams": rows,
+    }
+
+
+def compute_rolling_stats(
+    el: dict[str, Any], summary: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """Compute last-5-match rolling per-90 stats blended with season baseline."""
+    season_mins = float(el.get("minutes", 0) or 0)
+    season_xg90 = float(el.get("expected_goals_per_90", 0) or 0)
+    season_xa90 = float(el.get("expected_assists_per_90", 0) or 0)
+    season_xgi90 = float(el.get("expected_goal_involvements_per_90", 0) or (season_xg90 + season_xa90))
+    season_defcon90 = float(el.get("defensive_contribution_per_90", 0) or 0)
+    season_saves90 = float(el.get("saves_per_90", 0) or 0)
+    season_starts = float(el.get("starts", 0) or 0)
+    season_bps90 = (float(el.get("bps", 0) or 0) * 90.0 / season_mins) if season_mins >= 90 else 10.0
+
+    # Estimate season appearances played by player's team
+    history = (summary or {}).get("history", [])
+    recent = [h for h in history if h.get("kickoff_time")][-5:]
+
+    if recent:
+        r_mins = sum(float(h.get("minutes", 0) or 0) for h in recent)
+        r_starts = sum(int(h.get("starts", 0) or 0) for h in recent)
+        r_xg = sum(float(h.get("expected_goals", 0) or 0) for h in recent)
+        r_xa = sum(float(h.get("expected_assists", 0) or 0) for h in recent)
+        r_defcon = sum(float(h.get("defensive_contribution", 0) or 0) for h in recent)
+        r_saves = sum(float(h.get("saves", 0) or 0) for h in recent)
+        r_bps = sum(float(h.get("bps", 0) or 0) for h in recent)
+        r_pts = sum(float(h.get("total_points", 0) or 0) for h in recent)
+
+        n_matches = len(recent)
+        avg_mins_recent = r_mins / n_matches
+
+        if r_mins >= 90:
+            r_xg90 = (r_xg * 90.0) / r_mins
+            r_xa90 = (r_xa * 90.0) / r_mins
+            r_defcon90 = (r_defcon * 90.0) / r_mins
+            r_saves90 = (r_saves * 90.0) / r_mins
+            r_bps90 = (r_bps * 90.0) / r_mins
+        else:
+            r_xg90 = season_xg90
+            r_xa90 = season_xa90
+            r_defcon90 = season_defcon90
+            r_saves90 = season_saves90
+            r_bps90 = season_bps90
+
+        # Blend 65% recent (when >= 180 mins) with 35% season rate to avoid noisy spikes
+        w_recent = _clamp(r_mins / 270.0, 0.25, 0.65)
+        eff_xg90 = w_recent * r_xg90 + (1.0 - w_recent) * season_xg90
+        eff_xa90 = w_recent * r_xa90 + (1.0 - w_recent) * season_xa90
+        eff_defcon90 = w_recent * r_defcon90 + (1.0 - w_recent) * season_defcon90
+        eff_saves90 = w_recent * r_saves90 + (1.0 - w_recent) * season_saves90
+        eff_bps90 = w_recent * r_bps90 + (1.0 - w_recent) * season_bps90
+
+        return {
+            "has_rolling": True,
+            "matches_sampled": n_matches,
+            "rolling_mins_avg": round(avg_mins_recent, 1),
+            "rolling_starts": r_starts,
+            "rolling_xg90": round(r_xg90, 3),
+            "rolling_xa90": round(r_xa90, 3),
+            "rolling_xgi90": round(r_xg90 + r_xa90, 3),
+            "rolling_defcon90": round(r_defcon90, 2),
+            "rolling_pts_pg": round(r_pts / n_matches, 2),
+            "eff_xg90": eff_xg90,
+            "eff_xa90": eff_xa90,
+            "eff_xgi90": eff_xg90 + eff_xa90,
+            "eff_defcon90": eff_defcon90,
+            "eff_saves90": eff_saves90,
+            "eff_bps90": eff_bps90,
+        }
+
+    # Fallback using season data + FPL form
+    form_val = float(el.get("form", 0) or 0)
+    est_avg_mins = _clamp(season_mins / max(1.0, season_starts + 1.5), 0.0, 90.0)
+    if season_mins >= 450 and season_starts >= 5:
+        est_avg_mins = max(est_avg_mins, _clamp(season_mins / max(1.0, season_starts), 55.0, 90.0))
+
+    return {
+        "has_rolling": False,
+        "matches_sampled": 0,
+        "rolling_mins_avg": round(est_avg_mins, 1),
+        "rolling_starts": int(season_starts),
+        "rolling_xg90": round(season_xg90, 3),
+        "rolling_xa90": round(season_xa90, 3),
+        "rolling_xgi90": round(season_xgi90, 3),
+        "rolling_defcon90": round(season_defcon90, 2),
+        "rolling_pts_pg": round(form_val, 2),
+        "eff_xg90": season_xg90,
+        "eff_xa90": season_xa90,
+        "eff_xgi90": season_xgi90,
+        "eff_defcon90": season_defcon90,
+        "eff_saves90": season_saves90,
+        "eff_bps90": season_bps90,
+    }
+
+
+def compute_expected_minutes(
+    el: dict[str, Any],
+    rolling: dict[str, Any],
+    team_played: int,
+    gw_offset: int = 0,
+) -> tuple[float, list[str]]:
+    """Estimate expected minutes for a fixture at gw_offset (0 = next GW) and return risk warnings."""
+    warnings: list[str] = []
+    status = str(el.get("status", "a"))
+    chance = el.get("chance_of_playing_next_round")
+    season_mins = float(el.get("minutes", 0) or 0)
+    starts = float(el.get("starts", 0) or 0)
+
+    if rolling["has_rolling"]:
+        base_mins = rolling["rolling_mins_avg"]
+        # Regular starter whose club had 1 rested cup/rotation game still averages ~78
+        if season_mins > 0 and team_played > 0:
+            season_share = _clamp(season_mins / max(1.0, team_played * 90.0), 0.0, 1.0)
+            base_mins = 0.65 * base_mins + 0.35 * (90.0 * season_share)
+    else:
+        if team_played > 0:
+            share = _clamp(season_mins / (team_played * 90.0), 0.0, 1.0)
+            base_mins = 90.0 * share
+            if starts > 0 and share < 0.75:
+                base_mins = max(base_mins, min(82.0, season_mins / max(1.0, starts)) * min(1.0, starts / max(1, team_played) * 1.1))
+        else:
+            base_mins = 75.0 if float(el.get("now_cost", 45)) >= 55 else 40.0
+
+    base_mins = _clamp(base_mins, 0.0, 90.0)
+
+    if status in ("i", "s", "u", "n"):
+        if chance is None or int(chance) == 0:
+            if gw_offset == 0:
+                warnings.append(el.get("news") or "เจ็บ/แบน/ไม่พร้อมลงสนาม")
+                return 0.0, warnings
+            # Assume gradual recovery risk for distant weeks unless permanently unavailable ('u')
+            if status == "u":
+                return 0.0, ["ย้ายทีม/ไม่อยู่ในทีมชุดใหญ่"]
+            return round(base_mins * (0.25 if gw_offset == 1 else 0.55), 1), warnings
+        prob = int(chance) / 100.0
+        if gw_offset == 0 and el.get("news"):
+            warnings.append(str(el["news"]))
+        return round(base_mins * (prob if gw_offset == 0 else min(1.0, prob + 0.25 * gw_offset)), 1), warnings
+
+    if status == "d":
+        prob = (int(chance) / 100.0) if chance is not None else 0.5
+        if gw_offset == 0:
+            warnings.append(el.get("news") or f"เช็กความฟิต ({int(prob * 100)}%)")
+            return round(base_mins * prob, 1), warnings
+        return round(base_mins * min(1.0, prob + 0.2 * gw_offset), 1), warnings
+
+    if 0 < base_mins < 58 and season_mins >= 90:
+        warnings.append(f"ความเสี่ยงโรเตชั่น/ลงสำรอง (เฉลี่ย ~{int(round(base_mins))} นาที)")
+
+    return round(base_mins, 1), warnings
+
+
+def player_single_fixture_xpts(
+    el: dict[str, Any],
+    fx: dict[str, Any],
+    rolling: dict[str, Any],
+    xmins: float,
+    ratings: dict[int, dict[str, Any]],
+) -> float:
+    """Calculate expected FPL points for a single fixture given expected minutes."""
+    if xmins <= 1.0:
+        return 0.0
+
+    pos = int(el["element_type"])
+    team_id = int(el["team"])
+    l_avg = ratings.get(team_id, {}).get("league_avg", 1.35)
+    min_ratio = xmins / 90.0
+
+    # Probabilities of appearing & reaching 60 minutes
+    p_play = _clamp(xmins / 35.0, 0.0, 1.0)
+    p_60 = _clamp((xmins - 35.0) / 40.0, 0.0, 1.0)
+    app_pts = p_play * 1.0 + p_60 * 1.0
+
+    # Opponent-adjusted attacking & defensive multipliers
+    exp_gf = fx["exp_goals_for"]
+    exp_ga = fx["exp_goals_against"]
+    atk_mult = _clamp(exp_gf / max(0.7, l_avg), 0.55, 1.75)
+
+    # Cap per-90 xG/xA slightly to avoid extreme low-minute outliers
+    xg90 = _clamp(rolling["eff_xg90"], 0.0, 1.25)
+    xa90 = _clamp(rolling["eff_xa90"], 0.0, 0.85)
+
+    # Penalize attacking projections slightly for very low minutes
+    goal_pts = xg90 * min_ratio * atk_mult * GOAL_PTS[pos]
+    assist_pts = xa90 * min_ratio * atk_mult * 3.0
+
+    # Clean Sheet & Goals Conceded
+    cs_prob = math.exp(-exp_ga)
+    cs_pts = cs_prob * p_60 * CS_PTS[pos]
+
+    gc_pen = 0.0
+    if pos in (1, 2):
+        # Exact Poisson expected -1 pt per 2 goals conceded while on pitch
+        eff_ga = exp_ga * min_ratio
+        expected_gc_deduction = sum((k // 2) * _poisson_pmf(eff_ga, k) for k in range(2, 7))
+        gc_pen = expected_gc_deduction
+
+    # GK Save points
+    save_pts = 0.0
+    if pos == 1:
+        saves90 = max(1.8, rolling["eff_saves90"])
+        save_pts = (saves90 / 3.0) * min_ratio * _clamp(exp_ga / max(0.7, l_avg), 0.7, 1.45)
+
+    # Defensive contribution points (+2 for >=10 DEF or >=12 MID/FWD)
+    defcon_pts = 0.0
+    defcon90 = rolling["eff_defcon90"]
+    if pos == 2 and defcon90 > 0:
+        prob_defcon = _clamp((defcon90 * min_ratio - 4.0) / 8.5, 0.0, 0.65)
+        defcon_pts = prob_defcon * 2.0
+    elif pos in (3, 4) and defcon90 > 0:
+        prob_defcon = _clamp((defcon90 * min_ratio - 5.5) / 9.5, 0.0, 0.55)
+        defcon_pts = prob_defcon * 2.0
+
+    # Expected Bonus Points
+    bps_norm = _clamp((rolling["eff_bps90"] - 10.0) / 26.0, 0.0, 1.0)
+    raw_attack_share = (xg90 * atk_mult * 0.45) + (xa90 * atk_mult * 0.35)
+    bonus_pts = (0.35 * bps_norm + 0.45 * min(1.0, raw_attack_share) + (0.25 * cs_prob if pos in (1, 2) else 0.0)) * p_60
+
+    # Yellow card risk slight deduction
+    yc_pen = 0.08 * min_ratio
+
+    total = app_pts + goal_pts + assist_pts + cs_pts - gc_pen + save_pts + defcon_pts + bonus_pts - yc_pen
+    return max(0.0, total)
+
+
+def build_player_projections(
+    bootstrap: dict[str, Any],
+    fixtures: list[dict[str, Any]],
+    summaries: dict[int, dict[str, Any]],
+    next_gw: int,
+    horizon: int = 6,
+) -> dict[str, Any]:
+    """Compute rolling stats, expected minutes, and GW-by-GW xPts for all players."""
+    ratings = compute_team_ratings(bootstrap, fixtures)
+    by_team_gw = index_fixtures_by_team_gw(fixtures, ratings)
+    teams_by_id = {int(t["id"]): t for t in bootstrap.get("teams", [])}
+    gw_list = [gw for gw in range(next_gw, min(39, next_gw + horizon))]
+
+    players: dict[int, dict[str, Any]] = {}
+    for el in bootstrap.get("elements", []):
+        eid = int(el["id"])
+        tid = int(el["team"])
+        pos = int(el["element_type"])
+        team_info = teams_by_id.get(tid, {})
+        team_played = ratings.get(tid, {}).get("played", 0)
+        summary = summaries.get(eid)
+        rolling = compute_rolling_stats(el, summary)
+
+        gw_xpts: dict[int, float] = {}
+        gw_xmins: dict[int, float] = {}
+        warnings: list[str] = []
+        upcoming_fixtures: list[dict[str, Any]] = []
+
+        # Yellow card suspension check
+        yc = int(el.get("yellow_cards", 0) or 0)
+        if yc == 4 and next_gw <= 19:
+            warnings.append("สะสมใบเหลือง 4 ใบ (อีก 1 ใบโดนแบน 1 นัด)")
+        elif yc == 9 and next_gw <= 32:
+            warnings.append("สะสมใบเหลือง 9 ใบ (อีก 1 ใบโดนแบน 2 นัด)")
+
+        for idx, gw in enumerate(gw_list):
+            xmins, w_list = compute_expected_minutes(el, rolling, team_played, gw_offset=idx)
+            if idx == 0:
+                for w in w_list:
+                    if w not in warnings:
+                        warnings.append(w)
+
+            fxs = by_team_gw[tid].get(gw, [])
+            if not fxs:
+                pts = 0.0
+                upcoming_fixtures.append({"gw": gw, "label": "BLANK", "fdr": 5.0, "is_blank": True, "is_double": False})
+            else:
+                pts = sum(player_single_fixture_xpts(el, fx, rolling, xmins, ratings) for fx in fxs)
+                if pos in (1, 2):
+                    fdr_show = round(sum(f["defensive_fdr"] for f in fxs) / len(fxs), 1)
+                else:
+                    fdr_show = round(sum(f["attacking_fdr"] for f in fxs) / len(fxs), 1)
+                upcoming_fixtures.append(
+                    {
+                        "gw": gw,
+                        "label": " + ".join(f["label"] for f in fxs),
+                        "fdr": fdr_show,
+                        "is_blank": False,
+                        "is_double": len(fxs) > 1,
+                    }
+                )
+            gw_xpts[gw] = round(pts, 2)
+            gw_xmins[gw] = xmins
+
+        # Weighted horizon sum (slight 4% decay per future GW to respect uncertainty)
+        weighted_horizon = sum(gw_xpts[gw] * (0.96 ** idx) for idx, gw in enumerate(gw_list))
+        raw_horizon = sum(gw_xpts[gw] for gw in gw_list)
+        next_xpts = gw_xpts[gw_list[0]] if gw_list else 0.0
+
+        players[eid] = {
+            "id": eid,
+            "web_name": el["web_name"],
+            "full_name": f"{el.get('first_name', '')} {el.get('second_name', '')}".strip(),
+            "team_id": tid,
+            "team_short": team_info.get("short_name", ""),
+            "team_name": team_info.get("name", ""),
+            "pos": pos,
+            "pos_name": POS_NAMES[pos],
+            "now_cost": int(el["now_cost"]),
+            "status": el.get("status", "a"),
+            "chance_of_playing": el.get("chance_of_playing_next_round"),
+            "news": el.get("news", ""),
+            "selected_by_percent": float(el.get("selected_by_percent", 0) or 0),
+            "form": float(el.get("form", 0) or 0),
+            "total_points": int(el.get("total_points", 0) or 0),
+            "minutes": int(el.get("minutes", 0) or 0),
+            "yellow_cards": yc,
+            "rolling": rolling,
+            "gw_xpts": gw_xpts,
+            "gw_xmins": gw_xmins,
+            "next_gw_xpts": round(next_xpts, 2),
+            "next_gw_xmins": gw_xmins.get(gw_list[0], 0.0) if gw_list else 0.0,
+            "horizon_xpts": round(raw_horizon, 2),
+            "weighted_horizon_xpts": round(weighted_horizon, 2),
+            "upcoming_fixtures": upcoming_fixtures,
+            "warnings": warnings,
+            "net_transfers_event": int(el.get("transfers_in_event", 0) or 0)
+            - int(el.get("transfers_out_event", 0) or 0),
+        }
+
+    return {
+        "gws": gw_list,
+        "ratings": ratings,
+        "by_team_gw": by_team_gw,
+        "players": players,
+    }

@@ -1,0 +1,17 @@
+{
+  "name": "FPL MAI BIAS",
+  "short_name": "FPL MAI BIAS",
+  "description": "วิเคราะห์และจัดตัว Fantasy Premier League ด้วยโมเดล xPts, ราคาขายจริง และตัวจัดทีมอัตโนมัติ",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0f17",
+  "theme_color": "#00e68a",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

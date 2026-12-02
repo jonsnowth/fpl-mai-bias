@@ -1,0 +1,9 @@
+.cache/
+.firebase/
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+firebase-debug.log
+firebase-debug.*.log
+functions/venv/

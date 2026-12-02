@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b0f17" id="themeColorMeta" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="FPL MAI BIAS" />
+  <title>FPL MAI BIAS — วิเคราะห์และจัดตัวแฟนตาซีพรีเมียร์ลีก</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+  <script>
+    (function () {
+      var saved = localStorage.getItem("fpl_theme");
+      var theme = saved || (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+      document.documentElement.setAttribute("data-theme", theme);
+    })();
+  </script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header Control Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">FPL</div>
+        <div>
+          <h1>FPL MAI BIAS</h1>
+          <p class="brand-sub" id="gwSubtitle">กำลังเชื่อมต่อข้อมูล FPL Official API...</p>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <div class="input-chip">
+          <label for="teamIdInput">Team ID</label>
+          <input id="teamIdInput" type="number" min="1" placeholder="เช่น 100" />
+          <button id="loadTeamBtn" class="btn btn-primary">โหลดทีม</button>
+          <button id="demoTeamBtn" class="btn btn-ghost">ทดลองทีมตัวอย่าง (#100)</button>
+        </div>
+
+        <div class="input-chip overrides-chip" id="overridesBox">
+          <label for="ftOverrideInput">FT</label>
+          <input id="ftOverrideInput" type="number" min="0" max="5" step="1" title="แก้ไขจำนวน Free Transfers" />
+          <label for="bankOverrideInput">ITB (£m)</label>
+          <input id="bankOverrideInput" type="number" min="0" max="150" step="0.1" title="แก้ไขงบคงเหลือในธนาคาร" />
+          <button id="applyOverridesBtn" class="btn btn-secondary">อัปเดต</button>
+        </div>
+
+        <button id="themeToggleBtn" class="btn btn-theme" type="button" title="สลับธีมสว่าง/มืด">☀️ โหมดสว่าง</button>
+      </div>
+    </header>
+
+    <!-- Status Strip: Timing Discipline + Manager Summary + Chips -->
+    <section class="status-strip">
+      <div class="timing-banner" id="timingBanner">
+        <span class="timing-pill" id="deadlinePill">Deadline: -</span>
+        <span id="timingAdvice">กำลังโหลดข้อมูลตารางแข่งขันและกำหนดการ...</span>
+      </div>
+      <div class="manager-meta" id="managerMeta">
+        <span class="meta-pill">ยังไม่ได้โหลดทีม — เลือก Team ID หรือทดลองทีม #100</span>
+      </div>
+    </section>
+
+    <!-- Toast / Error Banner -->
+    <div id="alertToast" class="toast hidden"></div>
+
+    <!-- Navigation Tabs -->
+    <nav class="tab-nav" role="tablist">
+      <button class="tab-btn active" data-tab="pitch">⚽ จัดทัพ 11 ตัวจริง &amp; วิเคราะห์ทีม</button>
+      <button class="tab-btn" data-tab="transfers">🔄 แผนเปลี่ยนตัว &amp; คำนวณแต้มลบ -4</button>
+      <button class="tab-btn" data-tab="wildcard">🃏 จัดทีม Wildcard / Free Hit</button>
+      <button class="tab-btn" data-tab="fixtures">📅 ตารางแข่ง FDR &amp; เปรียบเทียบนักเตะ</button>
+    </nav>
+
+    <!-- TAB 1: My Team & Pitch -->
+    <main id="tab-pitch" class="tab-panel active">
+      <div id="pitchEmptyState" class="empty-card">
+        <h2>เริ่มต้นวิเคราะห์ทีม FPL ของคุณ</h2>
+        <p>กรอกเลข <strong>Team ID</strong> ด้านบนแล้วกด "โหลดทีม" หรือกด <strong>"ทดลองทีมตัวอย่าง (#100)"</strong> เพื่อดูการจัด 11 ตัวจริง, กัปตัน 3 สไตล์, ราคาขายจริง และแผนเปลี่ยนตัวแบบอัตโนมัติ</p>
+        <div class="spotlight-wrap">
+          <h3>นักเตะแต้มคาดหวัง (xPts) สูงสุดสัปดาห์ถัดไป</h3>
+          <div id="spotlightGrid" class="spotlight-grid"></div>
+        </div>
+      </div>
+
+      <div id="pitchContent" class="pitch-layout hidden">
+        <section class="pitch-column">
+          <div class="panel-header">
+            <div>
+              <h2 id="pitchTitle">แผนการเล่นแนะนำ</h2>
+              <p id="pitchSub" class="muted"></p>
+            </div>
+            <div class="xpts-total-box">
+              <span>xPts ตัวจริง (+กัปตัน)</span>
+              <strong id="totalXiXpts">0.0</strong>
+            </div>
+          </div>
+
+          <div class="football-pitch" id="pitchGraphic">
+            <div class="pitch-row" id="pitchRowGK"></div>
+            <div class="pitch-row" id="pitchRowDEF"></div>
+            <div class="pitch-row" id="pitchRowMID"></div>
+            <div class="pitch-row" id="pitchRowFWD"></div>
+          </div>
+
+          <div class="bench-dock">
+            <div class="bench-label">ตัวสำรองเรียงตามแต้มคาดหวัง (xPts)</div>
+            <div class="bench-row" id="pitchBench"></div>
+          </div>
+        </section>
+
+        <aside class="sidebar-column">
+          <div class="card">
+            <div class="readiness-head">
+              <h3>คะแนนความพร้อมทีม</h3>
+              <div class="readiness-badge" id="readinessScore">- / 10</div>
+            </div>
+            <p class="muted" id="readinessDesc">-</p>
+          </div>
+
+          <div class="card">
+            <h3>กัปตันแนะนำ 3 สไตล์</h3>
+            <div id="captainCards" class="captain-list"></div>
+          </div>
+
+          <div class="card">
+            <h3>แจ้งเตือนทีม ราคา &amp; ความฟิต</h3>
+            <div id="teamAlertsList" class="alerts-list"></div>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <!-- TAB 2: Transfer Planner & Hit Lab -->
+    <main id="tab-transfers" class="tab-panel">
+      <div id="transfersEmptyState" class="empty-card">
+        <h2>กรุณาโหลดทีมก่อนใช้งาน Transfer Planner</h2>
+        <p>ใส่ Team ID ด้านบนหรือคลิก <strong>"ทดลองทีมตัวอย่าง (#100)"</strong> เพื่อให้ระบบคำนวณ Free Transfers, ราคาขายจริง และค้นหาแผนเปลี่ยนตัวที่คุ้มค่าที่สุด</p>
+      </div>
+
+      <div id="transfersContent" class="hidden">
+        <div class="section-toolbar">
+          <div>
+            <h2>แผนเปลี่ยนตัวแนะนำ &amp; วิเคราะห์ความคุ้มค่าแต้มลบ (-4)</h2>
+            <p class="muted" id="transferBaselineSummary">คำนวณจากแต้มคาดหวัง (xPts) รวมกัปตัน</p>
+          </div>
+          <div class="horizon-picker">
+            <label for="horizonSelect">ระยะวางแผน:</label>
+            <select id="horizonSelect">
+              <option value="3">3 Gameweeks</option>
+              <option value="4">4 Gameweeks</option>
+              <option value="5" selected>5 Gameweeks</option>
+              <option value="6">6 Gameweeks</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 3 Strategic Recommendation Cards -->
+        <div class="strategy-grid" id="strategyGrid"></div>
+
+        <!-- Alternative Plans Table -->
+        <div class="card mt-16">
+          <h3>ทางเลือกอื่นที่น่าสนใจ (Top Alternatives)</h3>
+          <div class="table-wrap">
+            <table class="data-table" id="altPlansTable">
+              <thead>
+                <tr>
+                  <th>ดีลเปลี่ยนตัว (ออก ➔ เข้า)</th>
+                  <th>FT / ติดลบ</th>
+                  <th>งบคงเหลือ</th>
+                  <th>กำไรที่เสีย</th>
+                  <th>GW หน้า (+/-)</th>
+                  <th>รวม 5 GW (สุทธิ)</th>
+                  <th>ทดลอง</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Interactive Transfer Sandbox -->
+        <div class="card mt-16">
+          <div class="sandbox-header">
+            <div>
+              <h3>กระดานจำลองซื้อ-ขาย &amp; คำนวณราคาขายจริง (Transfer Sandbox)</h3>
+              <p class="muted">คลิก <strong>[ขายออก]</strong> ที่นักเตะในทีมด้านซ้าย แล้วเลือกตัวแทนจากด้านขวาที่อยู่ในงบจริง</p>
+            </div>
+            <button id="sandboxResetBtn" class="btn btn-ghost">ล้างการจำลอง</button>
+          </div>
+
+          <div class="sandbox-banner" id="sandboxBanner"></div>
+
+          <div class="sandbox-grid">
+            <div class="sandbox-pane">
+              <h4>ทีมปัจจุบัน 15 คน (แสดงราคาขายจริง)</h4>
+              <div class="table-wrap">
+                <table class="data-table compact" id="sandboxSquadTable">
+                  <thead>
+                    <tr>
+                      <th>ตำแหน่ง</th>
+                      <th>นักเตะ</th>
+                      <th>ซื้อ</th>
+                      <th>ตลาด</th>
+                      <th>ขายจริง</th>
+                      <th>xPts</th>
+                      <th>จัดการ</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="sandbox-pane">
+              <div class="picker-filters">
+                <h4>เลือกตัวแทนเข้าทีม</h4>
+                <div class="filter-row">
+                  <input id="candSearchInput" type="text" placeholder="ค้นหาชื่อ / สโมสร..." />
+                  <select id="candPosSelect">
+                    <option value="">ทุกตำแหน่ง</option>
+                    <option value="1">GK</option>
+                    <option value="2">DEF</option>
+                    <option value="3">MID</option>
+                    <option value="4">FWD</option>
+                  </select>
+                  <label class="checkbox-inline">
+                    <input type="checkbox" id="candAffordableOnly" checked />
+                    เฉพาะที่งบพอซื้อ
+                  </label>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table compact" id="sandboxCandTable">
+                  <thead>
+                    <tr>
+                      <th>นักเตะ</th>
+                      <th>ราคา</th>
+                      <th>xPts</th>
+                      <th>xGI/90</th>
+                      <th>โปรแกรม 3 นัด</th>
+                      <th>เลือก</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div id="sandboxSimResult" class="sim-result hidden"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- TAB 3: Wildcard / Free Hit Optimizer -->
+    <main id="tab-wildcard" class="tab-panel">
+      <div class="card">
+        <div class="wc-controls">
+          <div>
+            <h2>จัดทีม Wildcard / Free Hit อัตโนมัติ (Optimizer)</h2>
+            <p class="muted">จัดทีม 15 คนทำแต้มคาดหวังสูงสุด คุมงบประมาณเป๊ะ ไม่เกินสโมสรละ 3 คน และครบทุกตำแหน่ง 2-5-5-3</p>
+          </div>
+          <div class="wc-form">
+            <div class="field">
+              <label for="wcModeSelect">โหมดการจัดทีม</label>
+              <select id="wcModeSelect">
+                <option value="wildcard">Wildcard (เน้นสมดุล 5 GW ข้างหน้า)</option>
+                <option value="freehit">Free Hit (อัดงบ 11 ตัวจริงเฉพาะสัปดาห์หน้า)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="wcBudgetInput">งบประมาณรวม (£m)</label>
+              <input id="wcBudgetInput" type="number" min="70" max="130" step="0.1" value="100.0" />
+            </div>
+            <div class="field field-grow">
+              <label for="wcPlayerSearch">ล็อก (Lock) หรือ ตัดออก (Exclude) นักเตะ</label>
+              <div class="lock-input-row">
+                <input id="wcPlayerSearch" type="text" list="playersDatalist" placeholder="พิมพ์ชื่อนักเตะ..." />
+                <button id="wcLockBtn" class="btn btn-secondary" type="button">+ ล็อกไว้ในทีม</button>
+                <button id="wcExcludeBtn" class="btn btn-ghost" type="button">- ไม่เอาคนนี้</button>
+              </div>
+              <datalist id="playersDatalist"></datalist>
+            </div>
+            <button id="runWcBtn" class="btn btn-primary btn-lg">คำนวณทีมที่ดีที่สุด</button>
+          </div>
+          <div class="tag-bars">
+            <div id="wcLockedTags" class="tag-group"></div>
+            <div id="wcExcludedTags" class="tag-group"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="wcResultArea" class="pitch-layout mt-16 hidden">
+        <section class="pitch-column">
+          <div class="panel-header">
+            <div>
+              <h2 id="wcResultTitle">ทีมแนะนำ</h2>
+              <p id="wcResultSub" class="muted"></p>
+            </div>
+            <div class="xpts-total-box">
+              <span>xPts สัปดาห์หน้า (+C)</span>
+              <strong id="wcNextXpts">0.0</strong>
+            </div>
+          </div>
+          <div class="football-pitch">
+            <div class="pitch-row" id="wcRowGK"></div>
+            <div class="pitch-row" id="wcRowDEF"></div>
+            <div class="pitch-row" id="wcRowMID"></div>
+            <div class="pitch-row" id="wcRowFWD"></div>
+          </div>
+          <div class="bench-dock">
+            <div class="bench-label">ตัวสำรอง</div>
+            <div class="bench-row" id="wcBench"></div>
+          </div>
+        </section>
+
+        <aside class="sidebar-column">
+          <div class="card">
+            <h3>สรุปงบประมาณ &amp; แนวโน้ม 5 GW</h3>
+            <div id="wcBreakdown" class="wc-breakdown"></div>
+          </div>
+          <div class="card">
+            <h3>รายชื่อทั้ง 15 คน</h3>
+            <div id="wcFullList" class="wc-full-list"></div>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <!-- TAB 4: Fixtures & Compare -->
+    <main id="tab-fixtures" class="tab-panel">
+      <div class="card">
+        <div class="section-toolbar">
+          <div>
+            <h2>ตารางความยากง่ายโปรแกรมแข่ง 6 สัปดาห์หน้า (FDR Matrix)</h2>
+            <p class="muted">แยกวิเคราะห์เกมรุก (Attacking FDR) และเกมรับ (Defensive FDR) จากสถิติยิง/เสียจริงของฤดูกาล</p>
+          </div>
+          <div class="mode-pills" id="fdrModePills">
+            <button class="pill-btn active" data-fdr="overall">ภาพรวม (Overall)</button>
+            <button class="pill-btn" data-fdr="attacking">เกมรุก (Attacking)</button>
+            <button class="pill-btn" data-fdr="defensive">เกมรับ (Defensive)</button>
+          </div>
+        </div>
+        <div class="table-wrap mt-12">
+          <table class="data-table fdr-table" id="fdrTable">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card mt-16">
+        <h2>เปรียบเทียบนักเตะตัวต่อตัว (Head-to-Head Compare)</h2>
+        <div class="compare-controls">
+          <input id="cmpSearch1" type="text" list="playersDatalist" placeholder="พิมพ์ชื่อนักเตะคนที่ 1..." />
+          <span class="vs-badge">VS</span>
+          <input id="cmpSearch2" type="text" list="playersDatalist" placeholder="พิมพ์ชื่อนักเตะคนที่ 2..." />
+          <button id="runCompareBtn" class="btn btn-primary">เปรียบเทียบ</button>
+        </div>
+        <div id="compareResult" class="compare-result hidden"></div>
+      </div>
+
+      <div class="card mt-16">
+        <div class="section-toolbar">
+          <h3>ตารางค้นหานักเตะฟอร์มแรง (Scout Table)</h3>
+          <div class="filter-row">
+            <input id="scoutQuery" type="text" placeholder="ค้นหาชื่อ/สโมสร..." />
+            <select id="scoutPos">
+              <option value="">ทุกตำแหน่ง</option>
+              <option value="1">GK</option>
+              <option value="2">DEF</option>
+              <option value="3">MID</option>
+              <option value="4">FWD</option>
+            </select>
+            <select id="scoutSort">
+              <option value="horizon">เรียงตาม 6-GW xPts</option>
+              <option value="next">เรียงตาม xPts สัปดาห์หน้า</option>
+              <option value="xgi">เรียงตาม xGI/90</option>
+              <option value="defcon">เรียงตาม DefCon/90</option>
+              <option value="value">เรียงตามความคุ้มค่า (xPts/£m)</option>
+            </select>
+            <button id="scoutRefreshBtn" class="btn btn-secondary">ค้นหา</button>
+          </div>
+        </div>
+        <div class="table-wrap mt-12">
+          <table class="data-table compact" id="scoutTable">
+            <thead>
+              <tr>
+                <th>นักเตะ</th>
+                <th>ทีม</th>
+                <th>ตำแหน่ง</th>
+                <th>ราคา</th>
+                <th>GW หน้า xPts</th>
+                <th>6-GW xPts</th>
+                <th>xGI/90</th>
+                <th>DefCon/90</th>
+                <th>% ถือครอง</th>
+                <th>โปรแกรมถัดไป</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Loading Overlay -->
+  <div id="loadingOverlay" class="loading-overlay hidden">
+    <div class="spinner"></div>
+    <p id="loadingText">กำลังดึงข้อมูลล่าสุดจาก FPL API และคำนวณโมเดล xPts...</p>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

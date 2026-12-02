@@ -1,0 +1,964 @@
+"""FPL Optimizer: Lineup/Captaincy, Transfer Planner (-4 Hit Lab), Sandbox, and WC/FH Squad Optimizer."""
+
+from __future__ import annotations
+
+from collections import Counter
+from itertools import combinations
+from typing import Any
+
+REQUIRED_POS_COUNTS = {1: 2, 2: 5, 3: 5, 4: 3}
+VALID_FORMATIONS = [
+    (3, 4, 3),
+    (3, 5, 2),
+    (4, 3, 3),
+    (4, 4, 2),
+    (4, 5, 1),
+    (5, 3, 2),
+    (5, 4, 1),
+]
+
+
+def validate_squad(
+    squad_ids: list[int],
+    players_map: dict[int, dict[str, Any]],
+    budget_limit: int | None = None,
+    cost_override_map: dict[int, int] | None = None,
+) -> tuple[bool, list[str], dict[str, Any]]:
+    """Strictly validate 15-man squad against official FPL constraints."""
+    errors: list[str] = []
+    if len(squad_ids) != 15:
+        errors.append(f"จำนวนนักเตะต้องครบ 15 คน (ปัจจุบันมี {len(squad_ids)} คน)")
+    if len(set(squad_ids)) != len(squad_ids):
+        errors.append("มีนักเตะซ้ำกันในทีม")
+
+    pos_counts: Counter[int] = Counter()
+    club_counts: Counter[int] = Counter()
+    total_cost = 0
+
+    for eid in squad_ids:
+        p = players_map.get(eid)
+        if not p:
+            errors.append(f"ไม่พบนักเตะรหัส {eid}")
+            continue
+        pos_counts[p["pos"]] += 1
+        club_counts[p["team_id"]] += 1
+        cost = cost_override_map[eid] if (cost_override_map and eid in cost_override_map) else p["now_cost"]
+        total_cost += int(cost)
+
+    for pos, req in REQUIRED_POS_COUNTS.items():
+        if pos_counts[pos] != req:
+            pos_label = {1: "GK", 2: "DEF", 3: "MID", 4: "FWD"}[pos]
+            errors.append(f"ตำแหน่ง {pos_label} ต้องมี {req} คน (ปัจจุบันมี {pos_counts[pos]} คน)")
+
+    for tid, cnt in club_counts.items():
+        if cnt > 3:
+            errors.append(f"มีนักเตะจากสโมสรเดียวเกิน 3 คน (Team ID {tid}: {cnt} คน)")
+
+    if budget_limit is not None and total_cost > budget_limit:
+        errors.append(
+            f"งบประมาณเกินกำหนด ({total_cost / 10:.1f}m > {budget_limit / 10:.1f}m)"
+        )
+
+    return len(errors) == 0, errors, {
+        "total_cost": total_cost,
+        "pos_counts": dict(pos_counts),
+        "club_counts": dict(club_counts),
+    }
+
+
+def optimize_lineup(
+    squad_ids: list[int],
+    players_map: dict[int, dict[str, Any]],
+    target_gw: int,
+) -> dict[str, Any]:
+    """Choose the highest-xPts valid formation, bench order, and captaincy for target_gw."""
+    by_pos: dict[int, list[dict[str, Any]]] = {1: [], 2: [], 3: [], 4: []}
+    for eid in squad_ids:
+        p = players_map.get(eid)
+        if p:
+            by_pos[p["pos"]].append(p)
+
+    for pos in by_pos:
+        by_pos[pos].sort(
+            key=lambda p: (p["gw_xpts"].get(target_gw, 0.0), p["gw_xmins"].get(target_gw, 0.0)),
+            reverse=True,
+        )
+
+    best_score = -1.0
+    best_formation = (3, 4, 3)
+    best_starters: list[dict[str, Any]] = []
+
+    if len(by_pos[1]) >= 1:
+        gk_start = by_pos[1][0]
+        for d, m, f in VALID_FORMATIONS:
+            if len(by_pos[2]) < d or len(by_pos[3]) < m or len(by_pos[4]) < f:
+                continue
+            starters = [gk_start] + by_pos[2][:d] + by_pos[3][:m] + by_pos[4][:f]
+            score = sum(p["gw_xpts"].get(target_gw, 0.0) for p in starters)
+            if score > best_score:
+                best_score = score
+                best_formation = (d, m, f)
+                best_starters = starters
+
+    starter_ids = {p["id"] for p in best_starters}
+    gk_bench = [p for p in by_pos[1] if p["id"] not in starter_ids]
+    outfield_bench = [
+        p
+        for pos in (2, 3, 4)
+        for p in by_pos[pos]
+        if p["id"] not in starter_ids
+    ]
+    outfield_bench.sort(
+        key=lambda p: (p["gw_xpts"].get(target_gw, 0.0), p["gw_xmins"].get(target_gw, 0.0)),
+        reverse=True,
+    )
+    bench = gk_bench + outfield_bench
+
+    # Captaincy ranking
+    ranked_starters = sorted(
+        best_starters,
+        key=lambda p: (p["gw_xpts"].get(target_gw, 0.0), p["rolling"]["eff_xgi90"]),
+        reverse=True,
+    )
+    captain = ranked_starters[0] if ranked_starters else None
+    vice = ranked_starters[1] if len(ranked_starters) > 1 else captain
+
+    safe_pick = next(
+        (p for p in ranked_starters if p["selected_by_percent"] >= 15.0),
+        captain,
+    )
+    upside_pool = sorted(
+        best_starters,
+        key=lambda p: (
+            p["gw_xpts"].get(target_gw, 0.0) + 1.2 * p["rolling"]["eff_xgi90"],
+            p["gw_xpts"].get(target_gw, 0.0),
+        ),
+        reverse=True,
+    )
+    upside_pick = next(
+        (p for p in upside_pool if not safe_pick or p["id"] != safe_pick["id"]),
+        upside_pool[0] if upside_pool else captain,
+    )
+    diff_pool = [p for p in ranked_starters if p["selected_by_percent"] < 10.0]
+    diff_pick = diff_pool[0] if diff_pool else (
+        sorted(ranked_starters[:5], key=lambda p: p["selected_by_percent"])[0] if ranked_starters else None
+    )
+
+    cap_xpts = captain["gw_xpts"].get(target_gw, 0.0) if captain else 0.0
+    total_xi = sum(p["gw_xpts"].get(target_gw, 0.0) for p in best_starters)
+
+    return {
+        "gw": target_gw,
+        "formation": f"{best_formation[0]}-{best_formation[1]}-{best_formation[2]}",
+        "starters": best_starters,
+        "bench": bench,
+        "captain_id": captain["id"] if captain else None,
+        "vice_captain_id": vice["id"] if vice else None,
+        "starting_xpts": round(total_xi, 2),
+        "starting_xpts_with_captain": round(total_xi + cap_xpts, 2),
+        "bench_xpts": round(sum(p["gw_xpts"].get(target_gw, 0.0) for p in bench), 2),
+        "captain_picks": {
+            "safe": _cap_summary(safe_pick, target_gw, "ปลอดภัย (EO สูง กันอันดับร่วง)"),
+            "upside": _cap_summary(upside_pick, target_gw, "ลุ้นเพดานแต้มสูงสุด (xGI + โปรแกรมดี)"),
+            "differential": _cap_summary(
+                diff_pick,
+                target_gw,
+                "สายฉีก (Differential ยอดถือครอง <10%)"
+                if (diff_pick and diff_pick["selected_by_percent"] < 10.0)
+                else "ตัวเลือกถือครองน้อยสุดในกลุ่มท็อป",
+            ),
+        },
+    }
+
+
+def _cap_summary(p: dict[str, Any] | None, gw: int, tag: str) -> dict[str, Any] | None:
+    if not p:
+        return None
+    fx = next((f for f in p["upcoming_fixtures"] if f["gw"] == gw), None)
+    return {
+        "id": p["id"],
+        "web_name": p["web_name"],
+        "team_short": p["team_short"],
+        "pos_name": p["pos_name"],
+        "xpts": round(p["gw_xpts"].get(gw, 0.0), 2),
+        "selected_by_percent": p["selected_by_percent"],
+        "fixture": fx["label"] if fx else "-",
+        "reason": tag,
+    }
+
+
+def _evaluate_horizon_score(
+    squad_ids: list[int],
+    players_map: dict[int, dict[str, Any]],
+    gws: list[int],
+) -> tuple[float, float, list[dict[str, Any]]]:
+    """Return (horizon_xpts_with_cap, next_gw_xpts_with_cap, per_gw_breakdown)."""
+    total = 0.0
+    breakdown: list[dict[str, Any]] = []
+    for gw in gws:
+        res = optimize_lineup(squad_ids, players_map, gw)
+        pts = res["starting_xpts_with_captain"]
+        total += pts
+        breakdown.append({"gw": gw, "xpts": round(pts, 2), "formation": res["formation"]})
+    next_pts = breakdown[0]["xpts"] if breakdown else 0.0
+    return round(total, 2), round(next_pts, 2), breakdown
+
+
+def _select_candidate_pool(
+    squad_ids: list[int],
+    players_map: dict[int, dict[str, Any]],
+    gws: list[int],
+    per_pos: int = 24,
+) -> dict[int, list[dict[str, Any]]]:
+    """Select top healthy transfer candidates per position."""
+    squad_set = set(squad_ids)
+    next_gw = gws[0]
+    pool: dict[int, list[dict[str, Any]]] = {1: [], 2: [], 3: [], 4: []}
+
+    for pos in (1, 2, 3, 4):
+        cands = [
+            p
+            for p in players_map.values()
+            if p["pos"] == pos
+            and p["id"] not in squad_set
+            and p["status"] == "a"
+            and p["gw_xmins"].get(next_gw, 0.0) >= 56.0
+        ]
+        by_horizon = sorted(
+            cands,
+            key=lambda p: sum(p["gw_xpts"].get(gw, 0.0) for gw in gws),
+            reverse=True,
+        )[:per_pos]
+        by_next = sorted(
+            cands,
+            key=lambda p: p["gw_xpts"].get(next_gw, 0.0),
+            reverse=True,
+        )[:8]
+        by_value = sorted(
+            cands,
+            key=lambda p: sum(p["gw_xpts"].get(gw, 0.0) for gw in gws) / max(3.5, p["now_cost"] / 10.0),
+            reverse=True,
+        )[:8]
+
+        merged: dict[int, dict[str, Any]] = {}
+        for p in by_horizon + by_next + by_value:
+            merged[p["id"]] = p
+
+        ordered = sorted(
+            merged.values(),
+            key=lambda p: sum(p["gw_xpts"].get(gw, 0.0) for gw in gws),
+            reverse=True,
+        )[:per_pos]
+        pool[pos] = ordered
+
+    return pool
+
+
+def _club_check(
+    base_clubs: Counter[int],
+    out_players: list[dict[str, Any]],
+    in_players: list[dict[str, Any]],
+) -> bool:
+    counts = base_clubs.copy()
+    for p in out_players:
+        counts[p["team_id"]] -= 1
+    for p in in_players:
+        counts[p["team_id"]] += 1
+        if counts[p["team_id"]] > 3:
+            return False
+    return True
+
+
+def _build_plan_record(
+    swaps: list[tuple[dict[str, Any], dict[str, Any]]],
+    new_squad_ids: list[int],
+    valuations_by_id: dict[int, dict[str, Any]],
+    bank: int,
+    available_ft: int,
+    max_ft: int,
+    players_map: dict[int, dict[str, Any]],
+    gws: list[int],
+    baseline_horizon: float,
+    baseline_next: float,
+    baseline_playable: int,
+) -> dict[str, Any]:
+    num_transfers = len(swaps)
+    ft_used = min(available_ft, num_transfers)
+    hit_transfers = max(0, num_transfers - available_ft)
+    hit_cost = hit_transfers * 4
+
+    total_sell = sum(valuations_by_id[o["id"]]["selling_cost"] for o, _ in swaps)
+    total_buy = sum(i["now_cost"] for _, i in swaps)
+    bank_after = bank + total_sell - total_buy
+    locked_lost = sum(valuations_by_id[o["id"]]["locked_profit"] for o, _ in swaps)
+
+    new_horizon, new_next, breakdown = _evaluate_horizon_score(new_squad_ids, players_map, gws)
+    gross_gain = round(new_horizon - baseline_horizon, 2)
+    next_gain = round(new_next - baseline_next, 2)
+    net_gain = round(gross_gain - hit_cost, 2)
+
+    if hit_cost == 0:
+        verdict = "FREE_TRANSFER"
+        verdict_label = "ใช้ Free Transfer (ไม่เสียแต้ม)"
+    elif (net_gain >= 1.5 and next_gain >= 1.0) or (baseline_playable < 11 and net_gain >= -0.5):
+        verdict = "WORTH_HIT"
+        verdict_label = f"คุ้มค่าติดลบ -{hit_cost} แต้ม"
+    else:
+        verdict = "AVOID_HIT"
+        verdict_label = f"ไม่คุ้มติดลบ -{hit_cost} แต้ม (แนะนำรอใช้ FT ฟรี)"
+
+    if num_transfers == 0:
+        rem_ft_next = min(max_ft, available_ft + 1)
+    elif hit_cost > 0:
+        rem_ft_next = 1
+    else:
+        rem_ft_next = min(max_ft, max(0, available_ft - num_transfers) + 1)
+
+    swap_items = []
+    for out_p, in_p in swaps:
+        val = valuations_by_id[out_p["id"]]
+        swap_items.append(
+            {
+                "out": {
+                    "id": out_p["id"],
+                    "web_name": out_p["web_name"],
+                    "team_short": out_p["team_short"],
+                    "pos_name": out_p["pos_name"],
+                    "now_cost": out_p["now_cost"],
+                    "selling_cost": val["selling_cost"],
+                    "locked_profit": val["locked_profit"],
+                    "horizon_xpts": round(sum(out_p["gw_xpts"].get(gw, 0.0) for gw in gws), 2),
+                },
+                "in": {
+                    "id": in_p["id"],
+                    "web_name": in_p["web_name"],
+                    "team_short": in_p["team_short"],
+                    "pos_name": in_p["pos_name"],
+                    "now_cost": in_p["now_cost"],
+                    "horizon_xpts": round(sum(in_p["gw_xpts"].get(gw, 0.0) for gw in gws), 2),
+                    "next_gw_xpts": in_p["next_gw_xpts"],
+                    "upcoming_fixtures": in_p["upcoming_fixtures"][:3],
+                },
+            }
+        )
+
+    return {
+        "num_transfers": num_transfers,
+        "ft_used": ft_used,
+        "hit_cost": hit_cost,
+        "bank_after": bank_after,
+        "locked_value_lost": locked_lost,
+        "remaining_ft_next_gw": rem_ft_next,
+        "new_horizon_xpts": new_horizon,
+        "new_next_gw_xpts": new_next,
+        "gross_horizon_gain": gross_gain,
+        "next_gw_gain": next_gain,
+        "net_horizon_gain": net_gain,
+        "hit_verdict": verdict,
+        "hit_verdict_label": verdict_label,
+        "swaps": swap_items,
+        "gw_breakdown": breakdown,
+        "new_squad_ids": new_squad_ids,
+    }
+
+
+def recommend_transfers(
+    squad_ids: list[int],
+    valuations_by_id: dict[int, dict[str, Any]],
+    bank: int,
+    available_ft: int,
+    players_map: dict[int, dict[str, Any]],
+    gws: list[int],
+    horizon: int = 5,
+    max_ft: int = 5,
+) -> dict[str, Any]:
+    """Search 1, 2, and 3-transfer plans and evaluate Free vs Roll FT vs -4 Hit economics."""
+    use_gws = gws[:horizon]
+    next_gw = use_gws[0]
+    base_lineup = optimize_lineup(squad_ids, players_map, next_gw)
+    baseline_playable = sum(
+        1 for p in base_lineup["starters"] if p["gw_xmins"].get(next_gw, 0.0) >= 45.0
+    )
+    baseline_horizon, baseline_next, baseline_breakdown = _evaluate_horizon_score(
+        squad_ids, players_map, use_gws
+    )
+
+    squad_players = [players_map[eid] for eid in squad_ids if eid in players_map]
+    base_clubs = Counter(p["team_id"] for p in squad_players)
+    cand_pool = _select_candidate_pool(squad_ids, players_map, use_gws, per_pos=22)
+
+    all_plans: list[dict[str, Any]] = []
+
+    # 1-Transfer Search
+    for out_p in squad_players:
+        sell_val = valuations_by_id[out_p["id"]]["selling_cost"]
+        max_afford = sell_val + bank
+        for in_p in cand_pool[out_p["pos"]]:
+            if in_p["now_cost"] > max_afford:
+                continue
+            if not _club_check(base_clubs, [out_p], [in_p]):
+                continue
+            new_ids = [in_p["id"] if eid == out_p["id"] else eid for eid in squad_ids]
+            rec = _build_plan_record(
+                [(out_p, in_p)],
+                new_ids,
+                valuations_by_id,
+                bank,
+                available_ft,
+                max_ft,
+                players_map,
+                use_gws,
+                baseline_horizon,
+                baseline_next,
+                baseline_playable,
+            )
+            all_plans.append(rec)
+
+    # 2-Transfer Search (pruned fast search over all 105 outgoing pairs)
+    player_h_xpts = {
+        eid: sum(players_map[eid]["gw_xpts"].get(gw, 0.0) for gw in use_gws)
+        for eid in squad_ids
+    }
+    cand_h_xpts = {
+        p["id"]: sum(p["gw_xpts"].get(gw, 0.0) for gw in use_gws)
+        for pos_list in cand_pool.values()
+        for p in pos_list
+    }
+
+    two_swap_candidates: list[tuple[float, dict[str, Any], dict[str, Any], dict[str, Any], dict[str, Any]]] = []
+    for o1, o2 in combinations(squad_players, 2):
+        total_budget = valuations_by_id[o1["id"]]["selling_cost"] + valuations_by_id[o2["id"]]["selling_cost"] + bank
+        out_raw = player_h_xpts[o1["id"]] + player_h_xpts[o2["id"]]
+        for i1 in cand_pool[o1["pos"]][:14]:
+            if i1["now_cost"] > total_budget - 38:
+                continue
+            for i2 in cand_pool[o2["pos"]][:14]:
+                if i2["id"] == i1["id"]:
+                    continue
+                if i1["now_cost"] + i2["now_cost"] > total_budget:
+                    continue
+                if cand_h_xpts[i1["id"]] + cand_h_xpts[i2["id"]] - out_raw < -0.5:
+                    continue
+                if not _club_check(base_clubs, [o1, o2], [i1, i2]):
+                    continue
+                raw_gain = cand_h_xpts[i1["id"]] + cand_h_xpts[i2["id"]] - out_raw
+                two_swap_candidates.append((raw_gain, o1, o2, i1, i2))
+
+    two_swap_candidates.sort(key=lambda x: x[0], reverse=True)
+    seen_2_sets: set[frozenset[int]] = set()
+    evaluated_2 = 0
+    top_2_plans: list[dict[str, Any]] = []
+
+    for _, o1, o2, i1, i2 in two_swap_candidates:
+        if evaluated_2 >= 90:
+            break
+        new_ids = [
+            i1["id"] if eid == o1["id"] else (i2["id"] if eid == o2["id"] else eid)
+            for eid in squad_ids
+        ]
+        fs = frozenset(new_ids)
+        if fs in seen_2_sets:
+            continue
+        seen_2_sets.add(fs)
+        evaluated_2 += 1
+        rec = _build_plan_record(
+            [(o1, i1), (o2, i2)],
+            new_ids,
+            valuations_by_id,
+            bank,
+            available_ft,
+            max_ft,
+            players_map,
+            use_gws,
+            baseline_horizon,
+            baseline_next,
+            baseline_playable,
+        )
+        all_plans.append(rec)
+        top_2_plans.append(rec)
+
+    # 3-Transfer Search when available_ft >= 2 (captures 3-FT mini-wildcard or 2-FT + -4 hit)
+    if available_ft >= 2 and top_2_plans:
+        top_2_plans.sort(key=lambda r: r["net_horizon_gain"], reverse=True)
+        seen_3_sets: set[frozenset[int]] = set()
+        for base2 in top_2_plans[:8]:
+            swapped_out_ids = {s["out"]["id"] for s in base2["swaps"]}
+            swapped_in_ids = {s["in"]["id"] for s in base2["swaps"]}
+            rem_bank = base2["bank_after"]
+            curr_ids = base2["new_squad_ids"]
+            curr_clubs = Counter(players_map[eid]["team_id"] for eid in curr_ids)
+            rem_out = [p for p in squad_players if p["id"] not in swapped_out_ids]
+
+            best_3rd = []
+            for o3 in rem_out:
+                max_afford = valuations_by_id[o3["id"]]["selling_cost"] + rem_bank
+                for i3 in cand_pool[o3["pos"]][:10]:
+                    if i3["id"] in swapped_in_ids or i3["now_cost"] > max_afford:
+                        continue
+                    if not _club_check(curr_clubs, [o3], [i3]):
+                        continue
+                    diff3 = cand_h_xpts[i3["id"]] - player_h_xpts[o3["id"]]
+                    best_3rd.append((diff3, o3, i3))
+
+            best_3rd.sort(key=lambda x: x[0], reverse=True)
+            for _, o3, i3 in best_3rd[:4]:
+                new_ids = [i3["id"] if eid == o3["id"] else eid for eid in curr_ids]
+                fs = frozenset(new_ids)
+                if fs in seen_3_sets:
+                    continue
+                seen_3_sets.add(fs)
+                swaps_3 = [
+                    (players_map[s["out"]["id"]], players_map[s["in"]["id"]]) for s in base2["swaps"]
+                ] + [(o3, i3)]
+                rec3 = _build_plan_record(
+                    swaps_3,
+                    new_ids,
+                    valuations_by_id,
+                    bank,
+                    available_ft,
+                    max_ft,
+                    players_map,
+                    use_gws,
+                    baseline_horizon,
+                    baseline_next,
+                    baseline_playable,
+                )
+                all_plans.append(rec3)
+
+    # Deduplicate by final squad set, keeping highest net_horizon_gain (and fewer transfers on ties)
+    dedup: dict[frozenset[int], dict[str, Any]] = {}
+    for p in all_plans:
+        fs = frozenset(p["new_squad_ids"])
+        if fs not in dedup or (p["net_horizon_gain"], -p["num_transfers"]) > (
+            dedup[fs]["net_horizon_gain"],
+            -dedup[fs]["num_transfers"],
+        ):
+            dedup[fs] = p
+
+    unique_plans = sorted(
+        dedup.values(),
+        key=lambda p: (p["net_horizon_gain"], -p["hit_cost"], -p["num_transfers"]),
+        reverse=True,
+    )
+
+    free_plans = [p for p in unique_plans if p["hit_cost"] == 0]
+    hit_4_plans = [p for p in unique_plans if p["hit_cost"] == 4]
+
+    best_free = free_plans[0] if free_plans else None
+    best_hit = hit_4_plans[0] if hit_4_plans else None
+
+    roll_plan = {
+        "num_transfers": 0,
+        "ft_used": 0,
+        "hit_cost": 0,
+        "bank_after": bank,
+        "locked_value_lost": 0,
+        "remaining_ft_next_gw": min(max_ft, available_ft + 1),
+        "new_horizon_xpts": baseline_horizon,
+        "new_next_gw_xpts": baseline_next,
+        "gross_horizon_gain": 0.0,
+        "next_gw_gain": 0.0,
+        "net_horizon_gain": 0.0,
+        "hit_verdict": "ROLL_FT",
+        "hit_verdict_label": f"ดอง FT ไว้ใช้สัปดาห์หน้า (จะได้เพิ่มเป็น {min(max_ft, available_ft + 1)} FT)",
+        "swaps": [],
+        "gw_breakdown": baseline_breakdown,
+    }
+
+    # Build top alternatives (clean serialized without raw huge lists)
+    top_alternatives = unique_plans[:6]
+
+    return {
+        "horizon": len(use_gws),
+        "gws": use_gws,
+        "available_ft": available_ft,
+        "bank": bank,
+        "baseline": {
+            "horizon_xpts": baseline_horizon,
+            "next_gw_xpts": baseline_next,
+            "playable_starters": baseline_playable,
+            "gw_breakdown": baseline_breakdown,
+        },
+        "best_free_plan": best_free,
+        "roll_ft_plan": roll_plan,
+        "best_hit_plan": best_hit,
+        "top_alternatives": top_alternatives,
+        "candidate_pool": {
+            str(pos): [
+                {
+                    "id": c["id"],
+                    "web_name": c["web_name"],
+                    "team_id": c["team_id"],
+                    "team_short": c["team_short"],
+                    "pos": c["pos"],
+                    "pos_name": c["pos_name"],
+                    "now_cost": c["now_cost"],
+                    "next_gw_xpts": c["next_gw_xpts"],
+                    "horizon_xpts": round(sum(c["gw_xpts"].get(gw, 0.0) for gw in use_gws), 2),
+                    "rolling_xgi90": c["rolling"]["rolling_xgi90"],
+                    "rolling_defcon90": c["rolling"]["rolling_defcon90"],
+                    "selected_by_percent": c["selected_by_percent"],
+                    "upcoming_fixtures": c["upcoming_fixtures"][:3],
+                }
+                for c in plist
+            ]
+            for pos, plist in cand_pool.items()
+        },
+    }
+
+
+def simulate_custom_transfers(
+    squad_ids: list[int],
+    valuations_by_id: dict[int, dict[str, Any]],
+    swaps_req: list[dict[str, int]],
+    bank: int,
+    available_ft: int,
+    players_map: dict[int, dict[str, Any]],
+    gws: list[int],
+    max_ft: int = 5,
+) -> dict[str, Any]:
+    """Validate and simulate user-selected swaps in the Transfer Sandbox."""
+    errors: list[str] = []
+    squad_set = set(squad_ids)
+    swaps: list[tuple[dict[str, Any], dict[str, Any]]] = []
+    out_seen: set[int] = set()
+    in_seen: set[int] = set()
+
+    new_squad_ids = list(squad_ids)
+
+    for item in swaps_req:
+        out_id = int(item.get("out_id", 0))
+        in_id = int(item.get("in_id", 0))
+        if out_id not in squad_set:
+            errors.append(f"นักเตะขาออกรหัส {out_id} ไม่ได้อยู่ในทีมปัจจุบัน")
+            continue
+        if out_id in out_seen:
+            errors.append(f"เลือกขายนักเตะรหัส {out_id} ซ้ำ")
+            continue
+        if in_id in squad_set or in_id in in_seen:
+            errors.append(f"นักเตะขาเข้ารหัส {in_id} อยู่ในทีมหรือถูกเลือกซ้ำแล้ว")
+            continue
+        out_p = players_map.get(out_id)
+        in_p = players_map.get(in_id)
+        if not out_p or not in_p:
+            errors.append("ไม่พบข้อมูลนักเตะที่เลือก")
+            continue
+        if out_p["pos"] != in_p["pos"]:
+            errors.append(
+                f"ตำแหน่งไม่ตรงกัน: {out_p['web_name']} ({out_p['pos_name']}) -> {in_p['web_name']} ({in_p['pos_name']})"
+            )
+            continue
+        out_seen.add(out_id)
+        in_seen.add(in_id)
+        swaps.append((out_p, in_p))
+        idx = new_squad_ids.index(out_id)
+        new_squad_ids[idx] = in_id
+
+    total_sell = sum(valuations_by_id[o["id"]]["selling_cost"] for o, _ in swaps)
+    total_buy = sum(i["now_cost"] for _, i in swaps)
+    bank_after = bank + total_sell - total_buy
+    if bank_after < 0:
+        errors.append(f"งบประมาณไม่พอ (ขาดอีก {abs(bank_after) / 10:.1f}m)")
+
+    is_valid, squad_errors, _ = validate_squad(new_squad_ids, players_map)
+    if not is_valid:
+        errors.extend(squad_errors)
+
+    use_gws = gws[:5]
+    next_gw = use_gws[0]
+    base_lineup = optimize_lineup(squad_ids, players_map, next_gw)
+    baseline_playable = sum(
+        1 for p in base_lineup["starters"] if p["gw_xmins"].get(next_gw, 0.0) >= 45.0
+    )
+    baseline_horizon, baseline_next, baseline_breakdown = _evaluate_horizon_score(
+        squad_ids, players_map, use_gws
+    )
+
+    if errors:
+        return {
+            "valid": False,
+            "errors": errors,
+            "bank_after": bank_after,
+            "baseline_breakdown": baseline_breakdown,
+        }
+
+    plan = _build_plan_record(
+        swaps,
+        new_squad_ids,
+        valuations_by_id,
+        bank,
+        available_ft,
+        max_ft,
+        players_map,
+        use_gws,
+        baseline_horizon,
+        baseline_next,
+        baseline_playable,
+    )
+    new_lineup = optimize_lineup(new_squad_ids, players_map, next_gw)
+
+    return {
+        "valid": True,
+        "errors": [],
+        "plan": plan,
+        "baseline": {
+            "horizon_xpts": baseline_horizon,
+            "next_gw_xpts": baseline_next,
+            "gw_breakdown": baseline_breakdown,
+        },
+        "new_lineup": _serialize_lineup(new_lineup),
+    }
+
+
+def _serialize_lineup(lineup: dict[str, Any]) -> dict[str, Any]:
+    """Serialize lineup players compactly for JSON responses."""
+    gw = lineup["gw"]
+
+    def _p_card(p: dict[str, Any]) -> dict[str, Any]:
+        fx = next((f for f in p["upcoming_fixtures"] if f["gw"] == gw), None)
+        return {
+            "id": p["id"],
+            "web_name": p["web_name"],
+            "team_id": p["team_id"],
+            "team_short": p["team_short"],
+            "pos": p["pos"],
+            "pos_name": p["pos_name"],
+            "now_cost": p["now_cost"],
+            "xpts": round(p["gw_xpts"].get(gw, 0.0), 2),
+            "horizon_xpts": p["horizon_xpts"],
+            "xmins": p["gw_xmins"].get(gw, 0.0),
+            "status": p["status"],
+            "warnings": p["warnings"],
+            "fixture": fx,
+            "is_captain": p["id"] == lineup["captain_id"],
+            "is_vice_captain": p["id"] == lineup["vice_captain_id"],
+        }
+
+    return {
+        "gw": gw,
+        "formation": lineup["formation"],
+        "starting_xpts": lineup["starting_xpts"],
+        "starting_xpts_with_captain": lineup["starting_xpts_with_captain"],
+        "bench_xpts": lineup["bench_xpts"],
+        "captain_id": lineup["captain_id"],
+        "vice_captain_id": lineup["vice_captain_id"],
+        "captain_picks": lineup["captain_picks"],
+        "starters": [_p_card(p) for p in lineup["starters"]],
+        "bench": [_p_card(p) for p in lineup["bench"]],
+    }
+
+
+def optimize_squad_from_scratch(
+    players_map: dict[int, dict[str, Any]],
+    gws: list[int],
+    mode: str = "wildcard",
+    budget: int = 1000,
+    locked_ids: list[int] | None = None,
+    excluded_ids: list[int] | None = None,
+) -> dict[str, Any]:
+    """Optimize a full 15-man Wildcard or Free Hit squad under exact FPL rules."""
+    locked = list(dict.fromkeys(int(x) for x in (locked_ids or [])))
+    excluded = set(int(x) for x in (excluded_ids or []))
+    use_gws = gws[:5] if mode == "wildcard" else gws[:1]
+    next_gw = gws[0]
+
+    # Validate locked players
+    if len(locked) > 15:
+        return {"valid": False, "errors": ["ล็อกนักเตะได้สูงสุด 15 คนเท่านั้น"]}
+    locked_pos = Counter(players_map[e]["pos"] for e in locked if e in players_map)
+    for pos, req in REQUIRED_POS_COUNTS.items():
+        if locked_pos[pos] > req:
+            return {"valid": False, "errors": ["จำนวนนักเตะที่ล็อกในตำแหน่งเดียวกันเกินโควตา"]}
+    locked_clubs = Counter(players_map[e]["team_id"] for e in locked if e in players_map)
+    if any(c > 3 for c in locked_clubs.values()):
+        return {"valid": False, "errors": ["นักเตะที่ล็อกมีทีมเดียวกันเกิน 3 คน"]}
+
+    def player_score(p: dict[str, Any]) -> float:
+        if mode == "freehit":
+            return p["gw_xpts"].get(next_gw, 0.0)
+        return sum(p["gw_xpts"].get(gw, 0.0) * (0.96 ** i) for i, gw in enumerate(use_gws))
+
+    def squad_objective(ids: list[int]) -> float:
+        if mode == "freehit":
+            res = optimize_lineup(ids, players_map, next_gw)
+            return res["starting_xpts_with_captain"] + 0.03 * res["bench_xpts"]
+        total_xi = 0.0
+        total_bench = 0.0
+        for idx, gw in enumerate(use_gws):
+            res = optimize_lineup(ids, players_map, gw)
+            w = 0.96 ** idx
+            total_xi += res["starting_xpts_with_captain"] * w
+            total_bench += res["bench_xpts"] * w
+        return 0.90 * total_xi + 0.10 * total_bench
+
+    # Build candidate pool per position: top scorers + cheapest reliable enablers
+    pool_by_pos: dict[int, list[dict[str, Any]]] = {1: [], 2: [], 3: [], 4: []}
+    for pos in (1, 2, 3, 4):
+        elig = [
+            p
+            for p in players_map.values()
+            if p["pos"] == pos
+            and p["id"] not in excluded
+            and p["status"] == "a"
+            and p["gw_xmins"].get(next_gw, 0.0) >= 35.0
+        ]
+        top_score = sorted(elig, key=player_score, reverse=True)[:18]
+        top_val = sorted(elig, key=lambda p: player_score(p) / max(3.5, p["now_cost"] / 10.0), reverse=True)[:10]
+        cheapest_active = sorted(
+            [p for p in elig if p["gw_xmins"].get(next_gw, 0.0) >= 50.0],
+            key=lambda p: (p["now_cost"], -player_score(p)),
+        )[:6]
+        cheapest_any = sorted(
+            [
+                p
+                for p in players_map.values()
+                if p["pos"] == pos and p["id"] not in excluded and p["status"] != "u"
+            ],
+            key=lambda p: (p["now_cost"], -player_score(p)),
+        )[:4]
+
+        merged = {p["id"]: p for p in top_score + top_val + cheapest_active + cheapest_any}
+        for eid in locked:
+            if eid in players_map and players_map[eid]["pos"] == pos:
+                merged[eid] = players_map[eid]
+        pool_by_pos[pos] = sorted(merged.values(), key=player_score, reverse=True)
+
+    # Start with locked players + cheapest feasible fillers
+    squad: list[int] = list(locked)
+    clubs = Counter(players_map[e]["team_id"] for e in squad)
+    pos_counts = Counter(players_map[e]["pos"] for e in squad)
+
+    for pos in (1, 2, 3, 4):
+        need = REQUIRED_POS_COUNTS[pos] - pos_counts[pos]
+        if need <= 0:
+            continue
+        cheap_cands = sorted(
+            [p for p in pool_by_pos[pos] if p["id"] not in squad],
+            key=lambda p: (p["now_cost"], -player_score(p)),
+        )
+        for c in cheap_cands:
+            if need == 0:
+                break
+            if clubs[c["team_id"]] < 3:
+                squad.append(c["id"])
+                clubs[c["team_id"]] += 1
+                need -= 1
+
+    if len(squad) != 15:
+        return {"valid": False, "errors": ["ไม่สามารถสร้างทีมที่ครบ 15 คนตามเงื่อนไขที่กำหนดได้"]}
+
+    curr_cost = sum(players_map[e]["now_cost"] for e in squad)
+    if curr_cost > budget:
+        return {
+            "valid": False,
+            "errors": [
+                f"งบประมาณไม่พอสำหรับนักเตะที่ล็อกไว้ (ต้องการอย่างน้อย {curr_cost / 10:.1f}m แต่งบคือ {budget / 10:.1f}m)"
+            ],
+        }
+
+    locked_set = set(locked)
+    curr_obj = squad_objective(squad)
+
+    # Phase 1: Iterative greedy best-improvement 1-for-1 upgrades
+    for _ in range(45):
+        best_gain = 1e-4
+        best_move: tuple[int, int] | None = None
+        squad_set = set(squad)
+        rem_budget = budget - curr_cost
+        clubs = Counter(players_map[e]["team_id"] for e in squad)
+
+        for idx, out_id in enumerate(squad):
+            if out_id in locked_set:
+                continue
+            out_p = players_map[out_id]
+            max_cost = out_p["now_cost"] + rem_budget
+            for in_p in pool_by_pos[out_p["pos"]]:
+                in_id = in_p["id"]
+                if in_id in squad_set or in_p["now_cost"] > max_cost:
+                    continue
+                if in_p["team_id"] != out_p["team_id"] and clubs[in_p["team_id"]] >= 3:
+                    continue
+                # Quick lower-bound filter: don't swap into strictly worse & costlier player
+                if player_score(in_p) <= player_score(out_p) * 0.85 and in_p["now_cost"] >= out_p["now_cost"]:
+                    continue
+                cand_squad = list(squad)
+                cand_squad[idx] = in_id
+                obj = squad_objective(cand_squad)
+                if obj - curr_obj > best_gain:
+                    best_gain = obj - curr_obj
+                    best_move = (idx, in_id)
+
+        if best_move is None:
+            break
+        idx, in_id = best_move
+        curr_cost += players_map[in_id]["now_cost"] - players_map[squad[idx]]["now_cost"]
+        squad[idx] = in_id
+        curr_obj += best_gain
+
+    # Phase 2: Cross-position 2-for-2 swaps (e.g. downgrade one slot to upgrade another)
+    for _ in range(8):
+        best_gain = 0.05
+        best_pair: tuple[int, int, int, int] | None = None
+        squad_set = set(squad)
+        rem_budget = budget - curr_cost
+        clubs = Counter(players_map[e]["team_id"] for e in squad)
+
+        mutable_indices = [i for i, eid in enumerate(squad) if eid not in locked_set]
+        for i, j in combinations(mutable_indices, 2):
+            o1 = players_map[squad[i]]
+            o2 = players_map[squad[j]]
+            pair_budget = o1["now_cost"] + o2["now_cost"] + rem_budget
+            # Try upgrading one and adjusting the other
+            for c1 in pool_by_pos[o1["pos"]][:10]:
+                if c1["id"] in squad_set:
+                    continue
+                for c2 in pool_by_pos[o2["pos"]][:10]:
+                    if c2["id"] in squad_set or c2["id"] == c1["id"]:
+                        continue
+                    if c1["now_cost"] + c2["now_cost"] > pair_budget:
+                        continue
+                    if not _club_check(clubs, [o1, o2], [c1, c2]):
+                        continue
+                    # Quick heuristic filter before full lineup eval
+                    if (player_score(c1) + player_score(c2)) <= (player_score(o1) + player_score(o2)) - 0.5:
+                        continue
+                    cand_squad = list(squad)
+                    cand_squad[i] = c1["id"]
+                    cand_squad[j] = c2["id"]
+                    obj = squad_objective(cand_squad)
+                    if obj - curr_obj > best_gain:
+                        best_gain = obj - curr_obj
+                        best_pair = (i, j, c1["id"], c2["id"])
+
+        if best_pair is None:
+            break
+        i, j, id1, id2 = best_pair
+        curr_cost += (
+            players_map[id1]["now_cost"]
+            + players_map[id2]["now_cost"]
+            - players_map[squad[i]]["now_cost"]
+            - players_map[squad[j]]["now_cost"]
+        )
+        squad[i] = id1
+        squad[j] = id2
+        curr_obj += best_gain
+
+    ok, errs, summary = validate_squad(squad, players_map, budget_limit=budget)
+    if not ok:
+        return {"valid": False, "errors": errs}
+
+    lineup = optimize_lineup(squad, players_map, next_gw)
+    horizon_total, next_total, breakdown = _evaluate_horizon_score(squad, players_map, gws[:5])
+
+    return {
+        "valid": True,
+        "mode": mode,
+        "budget": budget,
+        "total_cost": summary["total_cost"],
+        "bank_left": budget - summary["total_cost"],
+        "horizon_xpts": horizon_total,
+        "next_gw_xpts": next_total,
+        "gw_breakdown": breakdown,
+        "lineup": _serialize_lineup(lineup),
+        "squad_ids": squad,
+    }
