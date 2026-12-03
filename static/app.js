@@ -1220,17 +1220,28 @@ function getCustomCreators() {
 }
 
 function renderCustomCreatorPills() {
-  const container = $("#creatorPresets");
-  if (!container) return;
+  const thaiContainer = $("#creatorPresetsThai");
+  const globalContainer = $("#creatorPresets");
   getCustomCreators().forEach((c) => {
-    if (document.querySelector(`[data-creator-id="${c.id}"]`)) return;
+    const existing = document.querySelector(`[data-creator-id="${c.id}"]`);
+    const targetContainer = c.group === "thai" ? thaiContainer : globalContainer;
+    if (!targetContainer) return;
+    if (existing) {
+      const nodeToMove = existing.parentElement?.classList.contains("creator-pill-wrap")
+        ? existing.parentElement
+        : existing;
+      if (nodeToMove.parentElement !== targetContainer) {
+        targetContainer.appendChild(nodeToMove);
+      }
+      return;
+    }
     const btn = document.createElement("button");
     btn.className = "pill-btn";
     btn.dataset.creatorId = String(c.id);
     btn.type = "button";
-    btn.textContent = `⭐ ${c.label}`;
+    btn.textContent = `${c.group === "thai" ? "🇹🇭" : "⭐"} ${c.label}`;
     btn.addEventListener("click", () => loadCreatorTeam(Number(c.id)));
-    container.appendChild(btn);
+    targetContainer.appendChild(btn);
   });
 }
 
@@ -1520,11 +1531,12 @@ function bindEvents() {
   $("#creatorAddBtn")?.addEventListener("click", async () => {
     const id = Number($("#creatorIdInput")?.value);
     if (!id) return showError("กรุณาใส่เลข Team ID ก่อนกดแอดเข้าลิสต์ครับ");
+    const group = $("#creatorGroupSelect")?.value === "thai" ? "thai" : "global";
     const res = await loadCreatorTeam(id);
     if (!res?.manager) return;
     const label = `${res.manager.team_name} (#${id})`;
     const custom = getCustomCreators().filter((x) => Number(x.id) !== id);
-    custom.push({ id, label });
+    custom.push({ id, label, group });
     localStorage.setItem("fpl_custom_creators", JSON.stringify(custom));
     const hidden = getHiddenCreators().filter((x) => x !== id);
     localStorage.setItem("fpl_hidden_creators", JSON.stringify(hidden));
