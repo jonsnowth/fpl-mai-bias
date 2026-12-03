@@ -338,6 +338,7 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true) {
     state.transferData = transferData;
     state.sandboxOutIds = [];
     state.sandboxSwaps = [];
+    $("#demoTeamBtn")?.classList.add("hidden");
 
     if (!useOverrides) {
       $("#ftOverrideInput").value = teamData.manager.available_ft;
