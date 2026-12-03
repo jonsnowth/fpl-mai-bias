@@ -481,8 +481,13 @@ function renderTransfersTab(tr) {
   $("#transfersEmptyState").classList.add("hidden");
   $("#transfersContent").classList.remove("hidden");
 
+  const nextGw = tr.gws?.[0] || state.overview?.gw_ctx?.next_gw || "";
+  const nextGwLabel = nextGw ? `GW${nextGw}` : "GW ถัดไป";
+  const altTh = $("#altNextGwTh");
+  if (altTh) altTh.textContent = `${nextGwLabel} (+/-)`;
+
   $("#transferBaselineSummary").textContent =
-    `ทีมปัจจุบัน (${tr.available_ft} FT • ITB ${fmtCost(tr.bank)}): คาดหวัง GW หน้า ${tr.baseline.next_gw_xpts.toFixed(1)} xPts | รวม ${tr.horizon} GW: ${tr.baseline.horizon_xpts.toFixed(1)} xPts`;
+    `ทีมปัจจุบัน (${tr.available_ft} FT • ITB ${fmtCost(tr.bank)}): คาดหวัง ${nextGwLabel} ${tr.baseline.next_gw_xpts.toFixed(1)} xPts | รวม ${tr.horizon} GW: ${tr.baseline.horizon_xpts.toFixed(1)} xPts`;
 
   const hitPlans = tr.hit_plans || {};
   const cards = [
@@ -556,7 +561,7 @@ function renderTransfersTab(tr) {
             <div class="metric-block points-block">
               <div class="metric-block-title">📊 สรุปแต้มคาดหวัง (xPts)</div>
               <div class="math-grid">
-                <div><span>GW หน้า</span><strong>${fmtGain(p.next_gw_gain)} <small>xPts</small></strong></div>
+                <div><span>${nextGwLabel}</span><strong>${fmtGain(p.next_gw_gain)} <small>xPts</small></strong></div>
                 <div><span>รวม ${tr.horizon} GW (ก่อนหัก)</span><strong>${fmtGain(p.gross_horizon_gain)} <small>xPts</small></strong></div>
                 <div><span>สุทธิ (หลังหัก${p.hit_cost > 0 ? ` -${p.hit_cost}` : ""})</span><strong>${fmtGain(p.net_horizon_gain)} <small>xPts</small></strong></div>
               </div>
@@ -823,7 +828,7 @@ async function runSandboxSimulation() {
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
         <div>
           <strong>ผลการจำลอง (${p.hit_verdict_label})</strong>
-          <div class="muted">GW หน้า: ${fmtGain(p.next_gw_gain)} xPts | รวม 5 GW (หักแต้มลบแล้ว): ${fmtGain(p.net_horizon_gain)} xPts | งบคงเหลือ: ${fmtCost(p.bank_after)}</div>
+          <div class="muted">GW${lu.gw}: ${fmtGain(p.next_gw_gain)} xPts | รวม ${state.horizon} GW (หักแต้มลบแล้ว): ${fmtGain(p.net_horizon_gain)} xPts | งบคงเหลือ: ${fmtCost(p.bank_after)}</div>
         </div>
         <div>
           <strong>11 ตัวจริงใหม่ (${lu.formation}): ${lu.starting_xpts_with_captain.toFixed(1)} xPts</strong>

@@ -90,7 +90,7 @@
     <!-- Navigation Tabs -->
     <nav class="tab-nav" role="tablist">
       <button class="tab-btn active" data-tab="pitch">⚽ จัดทัพ 11 ตัวจริง &amp; วิเคราะห์ทีม</button>
-      <button class="tab-btn" data-tab="transfers">🔄 แผนเปลี่ยนตัว &amp; คำนวณแต้มลบ -4</button>
+      <button class="tab-btn" data-tab="transfers">🔄 แผนเปลี่ยนตัว</button>
       <button class="tab-btn" data-tab="wildcard">🃏 จัดทีม Wildcard / Free Hit</button>
       <button class="tab-btn" data-tab="fixtures">📅 ตารางแข่ง FDR &amp; เปรียบเทียบนักเตะ</button>
       <button class="tab-btn" data-tab="injuries">🏥 อาการบาดเจ็บ (EO% สูง)</button>
@@ -165,7 +165,7 @@
       <div id="transfersContent" class="hidden">
         <div class="section-toolbar">
           <div>
-            <h2>แผนเปลี่ยนตัวแนะนำ &amp; วิเคราะห์ความคุ้มค่าแต้มลบ (-4)</h2>
+            <h2>แผนเปลี่ยนตัว</h2>
             <p class="muted" id="transferBaselineSummary">คำนวณจากแต้มคาดหวัง (xPts) รวมกัปตัน</p>
           </div>
           <div class="horizon-picker">
@@ -193,7 +193,7 @@
                   <th>FT / ติดลบ</th>
                   <th>งบคงเหลือ</th>
                   <th>กำไรที่เสีย</th>
-                  <th>GW หน้า (+/-)</th>
+                  <th id="altNextGwTh">GW ถัดไป (+/-)</th>
                   <th>รวม 5 GW (สุทธิ)</th>
                   <th>ทดลอง</th>
                 </tr>
