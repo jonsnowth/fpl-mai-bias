@@ -1301,6 +1301,84 @@ function renderCreatorAdminControls(user = window.FPLCloud?.getCurrentUser?.()) 
     });
     wrap.appendChild(delBtn);
   });
+
+  populateCopyCreatorSelect();
+}
+
+function populateCopyCreatorSelect() {
+  const sel = $("#copyCreatorSelect");
+  if (!sel) return;
+  const prevVal = sel.value;
+  const hiddenSet = new Set(getHiddenCreators());
+  const opts = [];
+  $$("[data-creator-id]").forEach((btn) => {
+    const cid = Number(btn.dataset.creatorId);
+    if (!cid || hiddenSet.has(cid)) return;
+    opts.push(`<option value="${cid}">${btn.textContent.trim()}</option>`);
+  });
+  sel.innerHTML = opts.join("");
+  if (prevVal && sel.querySelector(`option[value="${prevVal}"]`)) {
+    sel.value = prevVal;
+  }
+}
+
+async function runCopyCreatorCompare() {
+  if (!state.teamData?.lineup) {
+    return showError("กรุณาโหลดทีมของคุณก่อนกดลอกทีมครับ");
+  }
+  const creatorId = Number($("#copyCreatorSelect")?.value);
+  if (!creatorId) return;
+
+  let creatorData = creatorCache.get(creatorId);
+  if (!creatorData) {
+    try {
+      showLoading(`กำลังดึงทีม #${creatorId} มาเปรียบเทียบ...`);
+      creatorData = await apiGet(`/api/creator/${creatorId}`);
+      creatorCache.set(creatorId, creatorData);
+    } catch (err) {
+      showError(err.message);
+      return;
+    } finally {
+      hideLoading();
+    }
+  }
+
+  const my15 = [...(state.teamData.lineup.starters || []), ...(state.teamData.lineup.bench || [])];
+  const cr15 = [...(creatorData.lineup.starters || []), ...(creatorData.lineup.bench || [])];
+  const myIds = new Set(my15.map((p) => p.id));
+  const crIds = new Set(cr15.map((p) => p.id));
+
+  const sameCount = my15.filter((p) => crIds.has(p.id)).length;
+  const onlyMine = my15.filter((p) => !crIds.has(p.id)).sort((a, b) => a.pos - b.pos || b.xpts - a.xpts);
+  const onlyCreator = cr15.filter((p) => !myIds.has(p.id)).sort((a, b) => a.pos - b.pos || b.xpts - a.xpts);
+
+  const renderItem = (p, showCap = false) => {
+    const cap = showCap && p.is_captain ? " <span class='cap-tag'>C</span>" : "";
+    return `
+      <div class="copy-diff-item">
+        <span><span class="pos-pill pos-${p.pos}">${p.pos_name}</span> <strong>${p.web_name}</strong> <span class="muted">${p.team_short}</span>${cap}</span>
+        <span>${fmtCost(p.now_cost)} • <strong>${Number(p.xpts).toFixed(1)}</strong></span>
+      </div>`;
+  };
+
+  const box = $("#copyCreatorResult");
+  box.classList.remove("hidden");
+  box.innerHTML = `
+    <div class="copy-summary-bar">
+      <span>เทียบกับ <strong>${creatorData.manager.team_name}</strong> (GW${creatorData.gw})</span>
+      <span>เหมือนกัน <strong class="gain-pos">${sameCount}/15 ตัว</strong> • ต่างกัน <strong>${onlyCreator.length} ตำแหน่ง</strong></span>
+    </div>
+    <div class="copy-diff-grid">
+      <div class="copy-diff-col">
+        <h4 style="color:var(--red)">❌ ตัวที่เรามี (แต่คนดังไม่มี)</h4>
+        ${onlyMine.length ? onlyMine.map((p) => renderItem(p, false)).join("") : "<div class='muted'>ไม่มี (ทีมเหมือนกันหมด!)</div>"}
+      </div>
+      <div class="copy-diff-col">
+        <h4 style="color:var(--emerald)">✅ ตัวที่คนดังมี (ถ้าจะลอกต้องซื้อเข้า)</h4>
+        ${onlyCreator.length ? onlyCreator.map((p) => renderItem(p, true)).join("") : "<div class='muted'>ไม่มี (ทีมเหมือนกันหมด!)</div>"}
+      </div>
+    </div>
+  `;
 }
 
 function renderCreatorResult(res) {
@@ -1596,6 +1674,9 @@ function bindEvents() {
     renderBiasGrid();
     refreshTeamWithBias();
   });
+
+  // Copy / Compare with Creator
+  $("#copyCreatorBtn")?.addEventListener("click", runCopyCreatorCompare);
 }
 
 document.addEventListener("DOMContentLoaded", initApp);

@@ -1167,6 +1167,93 @@ input:focus, select:focus {
   background: rgba(244, 63, 94, 0.3);
 }
 
+/* Copy / Compare with Creator */
+.copy-creator-card {
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.copy-creator-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.copy-creator-head h3 {
+  margin: 0;
+  font-size: 14.5px;
+}
+
+.copy-creator-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.copy-creator-controls select {
+  max-width: 220px;
+  padding: 5px 8px;
+  font-size: 12.5px;
+}
+
+.copy-result {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.copy-summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+
+.copy-diff-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .copy-diff-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.copy-diff-col {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px;
+}
+
+.copy-diff-col h4 {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+}
+
+.copy-diff-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12.5px;
+}
+
+.copy-diff-item:last-child {
+  border-bottom: none;
+}
+
 .gain-pos { color: var(--emerald); font-weight: 700; }
 .gain-neg { color: var(--red); font-weight: 700; }
 
