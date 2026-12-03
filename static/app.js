@@ -142,6 +142,7 @@ function syncProfileToCloud(partial) {
 }
 
 window.onFplCloudAuthChange = function (user, saved) {
+  renderCreatorAdminControls(user);
   if (!user || !saved) return;
   isApplyingCloudData = true;
   try {
@@ -1174,7 +1175,50 @@ function renderInjuriesRows() {
 
 /* ==================== TAB 6: FPL CREATORS ==================== */
 
+const ADMIN_EMAIL = "jakkrit.sskj@gmail.com";
 let creatorLoadedOnce = false;
+
+function getHiddenCreators() {
+  try {
+    return JSON.parse(localStorage.getItem("fpl_hidden_creators") || "[]").map(Number);
+  } catch {
+    return [];
+  }
+}
+
+function renderCreatorAdminControls(user = window.FPLCloud?.getCurrentUser?.()) {
+  const isAdmin = Boolean(user?.email && user.email.toLowerCase() === ADMIN_EMAIL);
+  const hiddenSet = new Set(getHiddenCreators());
+
+  $$("[data-creator-id]").forEach((btn) => {
+    const cid = Number(btn.dataset.creatorId);
+    const parent = btn.parentElement;
+    if (parent && parent.classList.contains("creator-pill-wrap")) {
+      parent.classList.toggle("hidden", hiddenSet.has(cid));
+      const existingDel = parent.querySelector(".creator-del-btn");
+      if (existingDel) existingDel.classList.toggle("hidden", !isAdmin);
+      return;
+    }
+
+    const wrap = document.createElement("span");
+    wrap.className = `creator-pill-wrap${hiddenSet.has(cid) ? " hidden" : ""}`;
+    btn.parentNode.insertBefore(wrap, btn);
+    wrap.appendChild(btn);
+
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = `creator-del-btn${isAdmin ? "" : " hidden"}`;
+    delBtn.title = "ลบรายชื่อนี้ (เฉพาะแอดมิน)";
+    delBtn.textContent = "×";
+    delBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const next = Array.from(new Set([...getHiddenCreators(), cid]));
+      localStorage.setItem("fpl_hidden_creators", JSON.stringify(next));
+      renderCreatorAdminControls();
+    });
+    wrap.appendChild(delBtn);
+  });
+}
 
 async function loadCreatorTeam(teamId) {
   if (!teamId) return;
@@ -1403,6 +1447,7 @@ function bindEvents() {
   $("#injSearchInput")?.addEventListener("input", renderInjuriesRows);
 
   // Creators tab
+  renderCreatorAdminControls();
   $$("[data-creator-id]").forEach((btn) => {
     btn.addEventListener("click", () => loadCreatorTeam(Number(btn.dataset.creatorId)));
   });

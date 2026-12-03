@@ -1141,6 +1141,32 @@ input:focus, select:focus {
   gap: 6px;
 }
 
+.creator-pill-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.creator-del-btn {
+  border: none;
+  background: rgba(244, 63, 94, 0.16);
+  color: var(--red);
+  border-radius: 999px;
+  width: 20px;
+  height: 20px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  line-height: 1;
+}
+
+.creator-del-btn:hover {
+  background: rgba(244, 63, 94, 0.3);
+}
+
 .gain-pos { color: var(--emerald); font-weight: 700; }
 .gain-neg { color: var(--red); font-weight: 700; }
 
