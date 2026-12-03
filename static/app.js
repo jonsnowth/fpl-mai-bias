@@ -87,13 +87,35 @@ function renderKitSvg(teamShort, pos) {
     </svg>`;
 }
 
+let loadingTimer = null;
+let loadingPct = 0;
+
+function setLoadingProgress(pct) {
+  loadingPct = Math.max(0, Math.min(100, Math.round(pct)));
+  const bar = $("#loadingProgressBar");
+  const lbl = $("#loadingPercent");
+  if (bar) bar.style.width = `${loadingPct}%`;
+  if (lbl) lbl.textContent = `${loadingPct}%`;
+}
+
 function showLoading(text = "กำลังดึงข้อมูลและคำนวณ...") {
   $("#loadingText").textContent = text;
   $("#loadingOverlay").classList.remove("hidden");
+  clearInterval(loadingTimer);
+  setLoadingProgress(8);
+  loadingTimer = setInterval(() => {
+    const step = loadingPct < 45 ? 7 : loadingPct < 75 ? 4 : loadingPct < 92 ? 1.5 : 0;
+    if (step > 0) setLoadingProgress(loadingPct + step);
+  }, 180);
 }
 
 function hideLoading() {
-  $("#loadingOverlay").classList.add("hidden");
+  clearInterval(loadingTimer);
+  setLoadingProgress(100);
+  setTimeout(() => {
+    $("#loadingOverlay").classList.add("hidden");
+    setLoadingProgress(0);
+  }, 120);
 }
 
 function showError(msg) {
