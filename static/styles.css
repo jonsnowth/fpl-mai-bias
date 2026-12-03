@@ -621,8 +621,8 @@ input:focus, select:focus {
 .player-node.bias-highlight {
   transform: scale(1.1);
   z-index: 20;
-  border-color: #00e68a;
-  box-shadow: 0 0 0 2px #00e68a, 0 10px 24px rgba(0, 230, 138, 0.35);
+  border-color: #fb923c;
+  box-shadow: 0 0 0 3px #fb923c, 0 10px 26px rgba(251, 146, 60, 0.55);
 }
 
 [data-theme="light"] .player-node {
