@@ -751,6 +751,8 @@ def _serialize_lineup(lineup: dict[str, Any]) -> dict[str, Any]:
             "xpts": round(p["gw_xpts"].get(gw, 0.0), 2),
             "horizon_xpts": p["horizon_xpts"],
             "xmins": p["gw_xmins"].get(gw, 0.0),
+            "last3_xg": p["rolling"].get("last3_xg", 0.0),
+            "last3_xgi": p["rolling"].get("last3_xgi", 0.0),
             "status": p["status"],
             "warnings": p["warnings"],
             "fixture": fx,

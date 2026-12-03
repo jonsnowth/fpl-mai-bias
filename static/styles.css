@@ -704,6 +704,16 @@ input:focus, select:focus {
 .xmin-mid { color: var(--amber); }
 .xmin-low { color: var(--red); }
 
+.node-xg-row {
+  margin-top: 2px;
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--cyan);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Sidebar */
 .sidebar-column { display: flex; flex-direction: column; gap: 12px; }
 
@@ -1243,6 +1253,7 @@ input:focus, select:focus {
   .node-fx { font-size: 8px; padding: 1px 3px; overflow: hidden; text-overflow: ellipsis; }
   .node-xpts { font-size: 10px; }
   .node-xmin { font-size: 8.5px; margin-top: 2px; }
+  .node-xg-row { font-size: 7.5px; }
 
   .bias-grid-compact { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }

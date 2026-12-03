@@ -221,6 +221,8 @@ class FPLService:
                     sum(p["gw_xpts"].get(gw, 0.0) for gw in ctx["proj"]["gws"][:horizon]), 2
                 ),
                 "xmins": p["gw_xmins"].get(next_gw, 0.0),
+                "last3_xg": p["rolling"].get("last3_xg", 0.0),
+                "last3_xgi": p["rolling"].get("last3_xgi", 0.0),
                 "status": p["status"],
                 "news": p["news"],
                 "warnings": p["warnings"],
@@ -695,6 +697,8 @@ class FPLService:
                 "now_cost": p["now_cost"],
                 "xpts": round(p["gw_xpts"].get(current_gw, 0.0), 2),
                 "xmins": p["gw_xmins"].get(current_gw, 0.0),
+                "last3_xg": p["rolling"].get("last3_xg", 0.0),
+                "last3_xgi": p["rolling"].get("last3_xgi", 0.0),
                 "status": p["status"],
                 "fixture": fx,
                 "is_captain": bool(pick.get("is_captain")),

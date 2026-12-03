@@ -320,6 +320,9 @@ def compute_rolling_stats(
     # Estimate season appearances played by player's team
     history = (summary or {}).get("history", [])
     recent = [h for h in history if h.get("kickoff_time")][-5:]
+    last3 = recent[-3:] if recent else []
+    last3_xg = round(sum(float(h.get("expected_goals", 0) or 0) for h in last3), 2)
+    last3_xgi = round(sum(float(h.get("expected_goal_involvements", 0) or 0) for h in last3), 2)
 
     if recent:
         r_mins = sum(float(h.get("minutes", 0) or 0) for h in recent)
@@ -358,6 +361,8 @@ def compute_rolling_stats(
         return {
             "has_rolling": True,
             "matches_sampled": n_matches,
+            "last3_xg": last3_xg,
+            "last3_xgi": last3_xgi,
             "rolling_mins_avg": round(avg_mins_recent, 1),
             "rolling_starts": r_starts,
             "rolling_xg90": round(r_xg90, 3),
@@ -382,6 +387,8 @@ def compute_rolling_stats(
     return {
         "has_rolling": False,
         "matches_sampled": 0,
+        "last3_xg": 0.0,
+        "last3_xgi": 0.0,
         "rolling_mins_avg": round(est_avg_mins, 1),
         "rolling_starts": int(season_starts),
         "rolling_xg90": round(season_xg90, 3),

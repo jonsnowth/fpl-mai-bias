@@ -510,10 +510,12 @@ function renderPitchNodes(lu, prefix) {
         ? "xmin-mid"
         : "xmin-low";
     const statusSuffix = p.status && p.status !== "a" ? (xm === 0 ? " • เจ็บ/แบน" : " • เช็กฟิต") : "";
+    const last3Xg = Number(p.last3_xg ?? p.rolling?.last3_xg ?? 0).toFixed(2);
+    const last3Xgi = Number(p.last3_xgi ?? p.rolling?.last3_xgi ?? 0).toFixed(2);
     const tooltip =
       p.selling_cost !== undefined
-        ? `${p.full_name || p.web_name} | xMin ${xm} นาที | ตลาด ${fmtCost(p.now_cost)} • ขายจริง ${fmtCost(p.selling_cost)}`
-        : `${p.full_name || p.web_name} | xMin ${xm} นาที | ${fmtCost(p.now_cost)}`;
+        ? `${p.full_name || p.web_name} | xMin ${xm} นาที | 3 นัดหลัง xG ${last3Xg} / xGI ${last3Xgi} | ขายจริง ${fmtCost(p.selling_cost)}`
+        : `${p.full_name || p.web_name} | xMin ${xm} นาที | 3 นัดหลัง xG ${last3Xg} / xGI ${last3Xgi} | ${fmtCost(p.now_cost)}`;
 
     return `
       <div class="player-node" data-team-id="${p.team_id}" title="${tooltip}">
@@ -528,6 +530,7 @@ function renderPitchNodes(lu, prefix) {
           <span class="node-xpts">${Number(p.xpts).toFixed(1)}</span>
         </div>
         <div class="node-xmin ${xmCls}">xMin ${xm}'${statusSuffix}</div>
+        <div class="node-xg-row" title="สถิติรวม 3 นัดล่าสุด">xG ${last3Xg} • xGI ${last3Xgi}</div>
       </div>`;
   };
 
