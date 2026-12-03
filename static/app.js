@@ -476,16 +476,20 @@ function renderPitchNodes(lu, prefix) {
       : p.is_vice_captain
       ? `<span class="cap-tag vc">VC</span>`
       : "";
-    const flag =
+    const xm = Math.round(Number(p.xmins || 0));
+    const xmCls =
       p.status && p.status !== "a"
-        ? `<div class="node-flag">⚠ เช็กฟิต</div>`
-        : p.xmins < 45
-        ? `<div class="node-flag">⏱ ~${Math.round(p.xmins)}น.</div>`
-        : "";
+        ? "xmin-low"
+        : xm >= 70
+        ? "xmin-high"
+        : xm >= 45
+        ? "xmin-mid"
+        : "xmin-low";
+    const statusSuffix = p.status && p.status !== "a" ? (xm === 0 ? " • เจ็บ/แบน" : " • เช็กฟิต") : "";
     const tooltip =
       p.selling_cost !== undefined
-        ? `${p.full_name || p.web_name} | ตลาด ${fmtCost(p.now_cost)} • ขายจริง ${fmtCost(p.selling_cost)}`
-        : `${p.full_name || p.web_name} | ${fmtCost(p.now_cost)}`;
+        ? `${p.full_name || p.web_name} | xMin ${xm} นาที | ตลาด ${fmtCost(p.now_cost)} • ขายจริง ${fmtCost(p.selling_cost)}`
+        : `${p.full_name || p.web_name} | xMin ${xm} นาที | ${fmtCost(p.now_cost)}`;
 
     return `
       <div class="player-node" title="${tooltip}">
@@ -499,7 +503,7 @@ function renderPitchNodes(lu, prefix) {
           <span class="node-fx ${fdrCls}">${fx.label || "-"}</span>
           <span class="node-xpts">${Number(p.xpts).toFixed(1)}</span>
         </div>
-        ${flag}
+        <div class="node-xmin ${xmCls}">xMin ${xm}'${statusSuffix}</div>
       </div>`;
   };
 

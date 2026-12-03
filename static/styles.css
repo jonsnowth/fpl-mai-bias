@@ -682,15 +682,18 @@ input:focus, select:focus {
   color: var(--emerald-bright);
 }
 
-.node-flag {
-  margin-top: 2px;
-  font-size: 9.5px;
-  color: var(--red);
+.node-xmin {
+  margin-top: 3px;
+  font-size: 10px;
   font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.xmin-high { color: var(--muted); }
+.xmin-mid { color: var(--amber); }
+.xmin-low { color: var(--red); }
 
 /* Sidebar */
 .sidebar-column { display: flex; flex-direction: column; gap: 12px; }
