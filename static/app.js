@@ -494,7 +494,7 @@ function renderPitchNodes(lu, prefix) {
         : `${p.full_name || p.web_name} | xMin ${xm} นาที | ${fmtCost(p.now_cost)}`;
 
     return `
-      <div class="player-node" title="${tooltip}">
+      <div class="player-node" data-team-id="${p.team_id}" title="${tooltip}">
         <div class="node-top">
           <span class="club-tag">${p.team_short}</span>
           ${capBadge}
@@ -1204,7 +1204,7 @@ function renderBiasGrid() {
       const fg = isLight ? "#0f172a" : "#ffffff";
       const valStr = val > 0 ? `+${val}` : `${val}`;
       return `
-        <div class="bias-team-card ${cls} ${isLight ? "light-bg" : ""} ${hasStripe ? "striped-bg" : ""}" style="background:${bgStyle};color:${fg};">
+        <div class="bias-team-card ${cls} ${isLight ? "light-bg" : ""} ${hasStripe ? "striped-bg" : ""}" data-hover-tid="${t.id}" style="background:${bgStyle};color:${fg};">
           <div class="bias-team-top">${t.short_name}</div>
           <div class="bias-stepper">
             <button class="bias-step-btn" type="button" data-bias-tid="${t.id}" data-delta="-0.25">−</button>
@@ -1225,6 +1225,16 @@ function renderBiasGrid() {
       else state.teamBias[tid] = next;
       renderBiasGrid();
       scheduleBiasRecalc();
+    });
+  });
+
+  $$(".bias-team-card[data-hover-tid]").forEach((card) => {
+    const tid = card.dataset.hoverTid;
+    card.addEventListener("mouseenter", () => {
+      $$(`.player-node[data-team-id="${tid}"]`).forEach((n) => n.classList.add("bias-highlight"));
+    });
+    card.addEventListener("mouseleave", () => {
+      $$(`.player-node.bias-highlight`).forEach((n) => n.classList.remove("bias-highlight"));
     });
   });
 }

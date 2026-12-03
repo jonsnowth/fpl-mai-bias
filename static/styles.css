@@ -614,6 +614,15 @@ input:focus, select:focus {
   padding: 6px 5px 7px;
   text-align: center;
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+  position: relative;
+}
+
+.player-node.bias-highlight {
+  transform: scale(1.1);
+  z-index: 20;
+  border-color: #00e68a;
+  box-shadow: 0 0 0 2px #00e68a, 0 10px 24px rgba(0, 230, 138, 0.35);
 }
 
 [data-theme="light"] .player-node {
