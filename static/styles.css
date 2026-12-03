@@ -1143,6 +1143,44 @@ input:focus, select:focus {
   max-width: 380px;
 }
 
+.inj-sources-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: 12.5px;
+}
+
+.source-links-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.source-link,
+.source-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.14);
+  color: var(--cyan);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  text-decoration: none;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.source-link:hover,
+.source-badge:hover {
+  opacity: 0.85;
+}
+
 /* ==================== LIGHT THEME (โหมดสว่าง / ขาว-ดำ) ==================== */
 [data-theme="light"] {
   --bg: #f4f6f9;

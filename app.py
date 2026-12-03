@@ -6,6 +6,7 @@ import json
 import mimetypes
 import os
 import re
+from datetime import datetime, timedelta, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -576,6 +577,24 @@ class FPLService:
             if chance is None:
                 chance = 0 if eff_status in ("i", "s", "u", "n") else (100 if eff_status == "yc" else 50)
 
+            news_added_raw = el.get("news_added")
+            news_updated_thai = "-"
+            news_age_th = ""
+            if news_added_raw:
+                try:
+                    dt_utc = datetime.fromisoformat(str(news_added_raw).replace("Z", "+00:00"))
+                    dt_bkk = dt_utc.astimezone(timezone(timedelta(hours=7)))
+                    news_updated_thai = dt_bkk.strftime("%d/%m/%Y %H:%M น.")
+                    diff_hours = (datetime.now(timezone.utc) - dt_utc).total_seconds() / 3600.0
+                    if diff_hours < 1:
+                        news_age_th = "เมื่อสักครู่"
+                    elif diff_hours < 24:
+                        news_age_th = f"{int(diff_hours)} ชม. ที่แล้ว"
+                    else:
+                        news_age_th = f"{int(diff_hours // 24)} วันที่แล้ว"
+                except ValueError:
+                    news_updated_thai = "-"
+
             items.append(
                 {
                     "id": int(el["id"]),
@@ -591,7 +610,11 @@ class FPLService:
                     "status_label": status_labels.get(eff_status, eff_status),
                     "chance_of_playing": int(chance),
                     "news": news or (f"สะสมใบเหลือง {yc} ใบ (อีก 1 ใบโดนแบน)" if is_yc_risk else "-"),
-                    "news_added": el.get("news_added"),
+                    "news_added": news_added_raw,
+                    "news_updated_thai": news_updated_thai,
+                    "news_age_th": news_age_th,
+                    "source_name": "FPL Official",
+                    "source_url": "https://www.premierinjuries.com/injury-table.php",
                     "yellow_cards": yc,
                     "is_yc_risk": is_yc_risk,
                     "is_high_eo": eo >= 5.0,
@@ -604,9 +627,16 @@ class FPLService:
         high_eo_count = sum(1 for x in items if x["selected_by_percent"] >= 5.0)
         out_count = sum(1 for x in items if x["chance_of_playing"] == 0)
         doubt_count = sum(1 for x in items if 0 < x["chance_of_playing"] < 100)
+        fetched_at_thai = datetime.now(timezone(timedelta(hours=7))).strftime("%d/%m/%Y %H:%M น.")
 
         return {
             "gw_ctx": gw_ctx,
+            "fetched_at_thai": fetched_at_thai,
+            "trusted_sources": [
+                {"name": "FPL Official API (ข้อมูลหลัก)", "url": "https://fantasy.premierleague.com/"},
+                {"name": "Premier Injuries", "url": "https://www.premierinjuries.com/injury-table.php"},
+                {"name": "Fantasy Football Scout (Team News)", "url": "https://www.fantasyfootballscout.co.uk/team-news/"},
+            ],
             "summary": {
                 "total": len(items),
                 "high_eo_count": high_eo_count,

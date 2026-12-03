@@ -1049,6 +1049,20 @@ async function loadInjuriesReport() {
     const res = await apiGet(`/api/injuries?min_eo=${encodeURIComponent(minEo)}&status=${encodeURIComponent(status)}`);
     injuriesCache = res.players || [];
 
+    const srcBar = $("#injSourcesBar");
+    if (srcBar) {
+      const links = (res.trusted_sources || [])
+        .map(
+          (src) =>
+            `<a class="source-link" href="${src.url}" target="_blank" rel="noopener noreferrer">🔗 ${src.name}</a>`
+        )
+        .join("");
+      srcBar.innerHTML = `
+        <span class="muted">🕒 ซิงก์ข้อมูลล่าสุด: <strong>${res.fetched_at_thai || "-"}</strong> (เวลาไทย)</span>
+        <div class="source-links-wrap"><span class="muted">แหล่งข่าวอ้างอิง:</span> ${links}</div>
+      `;
+    }
+
     const s = res.summary || {};
     const kpi = $("#injKpiGrid");
     if (kpi) {
@@ -1079,7 +1093,7 @@ function renderInjuriesRows() {
   );
 
   if (!rows.length) {
-    tbody.innerHTML = `<tr><td colspan="8" class="muted" style="text-align:center;padding:18px;">ไม่พบนักเตะบาดเจ็บหรือติดโทษแบนตามเงื่อนไขที่เลือก</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="9" class="muted" style="text-align:center;padding:18px;">ไม่พบนักเตะบาดเจ็บหรือติดโทษแบนตามเงื่อนไขที่เลือก</td></tr>`;
     return;
   }
 
@@ -1091,6 +1105,9 @@ function renderInjuriesRows() {
       const chCls =
         p.status === "yc" ? "chance-yc" : p.chance_of_playing === 0 ? "chance-0" : "chance-mid";
       const chText = p.status === "yc" ? `${p.yellow_cards} ใบเหลือง` : `${p.chance_of_playing}%`;
+      const updatedLine = p.news_updated_thai && p.news_updated_thai !== "-"
+        ? `<div class="muted">${p.news_updated_thai}${p.news_age_th ? ` (${p.news_age_th})` : ""}</div>`
+        : `<div class="muted">ตามข้อมูลล่าสุด</div>`;
       return `
         <tr>
           <td>${eoHtml}</td>
@@ -1100,6 +1117,10 @@ function renderInjuriesRows() {
           <td><span class="${chCls}">${chText}</span></td>
           <td>${p.status_label}</td>
           <td class="inj-news-cell">${p.news}</td>
+          <td>
+            <a class="source-badge" href="${p.source_url}" target="_blank" rel="noopener noreferrer">${p.source_name || "FPL Official"} ↗</a>
+            ${updatedLine}
+          </td>
           <td class="muted">${p.next_fixture}</td>
         </tr>`;
     })
