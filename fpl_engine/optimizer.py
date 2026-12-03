@@ -139,9 +139,17 @@ def optimize_lineup(
         (p for p in upside_pool if not safe_pick or p["id"] != safe_pick["id"]),
         upside_pool[0] if upside_pool else captain,
     )
-    diff_pool = [p for p in ranked_starters if p["selected_by_percent"] < 10.0]
-    diff_pick = diff_pool[0] if diff_pool else (
-        sorted(ranked_starters[:5], key=lambda p: p["selected_by_percent"])[0] if ranked_starters else None
+    used_cap_ids = {p["id"] for p in (safe_pick, upside_pick) if p}
+    diff_candidates = [p for p in ranked_starters if p["id"] not in used_cap_ids]
+    diff_pool = [p for p in diff_candidates if p["selected_by_percent"] < 10.0]
+    diff_pick = (
+        diff_pool[0]
+        if diff_pool
+        else (
+            sorted(diff_candidates[:5], key=lambda p: p["selected_by_percent"])[0]
+            if diff_candidates
+            else captain
+        )
     )
 
     cap_xpts = captain["gw_xpts"].get(target_gw, 0.0) if captain else 0.0
