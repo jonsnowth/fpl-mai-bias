@@ -1162,18 +1162,56 @@ input:focus, select:focus {
 
 /* ==================== MOBILE RESPONSIVE ==================== */
 @media (max-width: 680px) {
-  .app-shell { padding: 10px 10px 36px; }
+  .app-shell {
+    padding: 8px 8px 36px;
+    zoom: 1;
+  }
   .hide-sm { display: none; }
-  .topbar-search { flex: 1 1 180px; }
+  .topbar { padding: 10px 12px; gap: 8px; }
+  .topbar-search { flex: 1 1 160px; }
   .topbar-search input { width: 100%; }
 
   .tab-nav {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .tab-btn { font-size: 11.5px; padding: 8px 6px; }
-  .bench-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .player-node { width: 92px; padding: 5px 4px; }
-  .kit-svg { width: 52px; height: 46px; }
+  .tab-btn { font-size: 11.5px; padding: 8px 5px; }
+
+  /* Keep full 5-player pitch rows & 4-player bench on 1 clean row without overflow */
+  .pitch-column { padding: 10px 8px; }
+  .football-pitch { padding: 10px 4px; gap: 8px; }
+  .pitch-row {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  .player-node {
+    width: auto;
+    flex: 0 1 calc(20% - 3px);
+    min-width: 0;
+    max-width: 78px;
+    padding: 4px 2px 5px;
+    border-radius: 8px;
+  }
+  .bench-dock { padding: 8px 6px; }
+  .bench-row {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .bench-row .player-node {
+    flex: none;
+    max-width: none;
+    width: 100%;
+  }
+  .node-top { font-size: 8.5px; }
+  .club-tag { padding: 1px 3px; font-size: 8.5px; }
+  .cap-tag { padding: 1px 3px; font-size: 8.5px; }
+  .kit-wrap { margin: 2px 0 1px; }
+  .kit-svg { width: 38px; height: 34px; }
+  .node-name { font-size: 10px; }
+  .node-footer { gap: 2px; flex-wrap: nowrap; }
+  .node-fx { font-size: 8px; padding: 1px 3px; overflow: hidden; text-overflow: ellipsis; }
+  .node-xpts { font-size: 10px; }
+  .node-xmin { font-size: 8.5px; margin-top: 2px; }
+
   .bias-grid-compact { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
