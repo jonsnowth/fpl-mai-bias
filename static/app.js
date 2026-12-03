@@ -1280,7 +1280,7 @@ function bindEvents() {
       btn.classList.add("active");
       $(`#tab-${btn.dataset.tab}`)?.classList.add("active");
       if (btn.dataset.tab === "creators" && !creatorLoadedOnce) {
-        loadCreatorTeam(111);
+        loadCreatorTeam(41);
       }
     });
   });
