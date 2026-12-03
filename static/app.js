@@ -1175,7 +1175,7 @@ function renderInjuriesRows() {
 
 /* ==================== TAB 6: FPL CREATORS ==================== */
 
-const ADMIN_EMAIL = "jakkrit.sskj@gmail.com";
+const ADMIN_EMAILS = new Set(["jakkrit.sskj@gmail.com", "maikokgark@gmail.com"]);
 let creatorLoadedOnce = false;
 
 function getHiddenCreators() {
@@ -1210,7 +1210,7 @@ function renderCustomCreatorPills() {
 }
 
 function renderCreatorAdminControls(user = window.FPLCloud?.getCurrentUser?.()) {
-  const isAdmin = Boolean(user?.email && user.email.toLowerCase() === ADMIN_EMAIL);
+  const isAdmin = Boolean(user?.email && ADMIN_EMAILS.has(user.email.toLowerCase()));
   const hiddenSet = new Set(getHiddenCreators());
 
   $$("[data-creator-id]").forEach((btn) => {
