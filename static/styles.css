@@ -698,13 +698,53 @@ input:focus, select:focus {
   gap: 8px;
 }
 
+.metric-block {
+  border-radius: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  margin-top: 8px;
+}
+
+.metric-block-title {
+  font-size: 11px;
+  font-weight: 700;
+  margin-bottom: 6px;
+  color: var(--muted);
+}
+
+.points-block {
+  background: rgba(0, 230, 138, 0.06);
+  border-color: rgba(0, 230, 138, 0.25);
+}
+
+.points-block .metric-block-title {
+  color: var(--emerald);
+}
+
+.money-block {
+  background: rgba(56, 189, 248, 0.06);
+  border-color: rgba(56, 189, 248, 0.25);
+}
+
+.money-block .metric-block-title {
+  color: var(--cyan);
+}
+
+.money-val {
+  color: var(--cyan);
+}
+
+.money-sub {
+  color: var(--amber);
+}
+
 .math-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
-  background: #0e1422;
-  border-radius: 10px;
-  padding: 8px;
+  background: transparent;
+  border-radius: 8px;
+  padding: 2px 0;
   text-align: center;
 }
 
@@ -716,6 +756,12 @@ input:focus, select:focus {
 
 .math-grid strong {
   font-size: 14px;
+}
+
+.math-grid small {
+  font-size: 10.5px;
+  font-weight: 600;
+  opacity: 0.8;
 }
 
 /* Tables */
@@ -1278,7 +1324,6 @@ input:focus, select:focus {
   color: #ffffff;
 }
 
-[data-theme="light"] .math-grid,
 [data-theme="light"] .sandbox-pane {
   background: #f8fafc;
 }

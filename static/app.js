@@ -553,15 +553,23 @@ function renderTransfersTab(tr) {
             <div style="display:flex;flex-direction:column;gap:6px;margin-top:10px;">${swapsHtml}</div>
           </div>
           <div>
-            <div class="math-grid">
-              <div><span>xPts เพิ่ม (ก่อนหัก)</span><strong>${fmtGain(p.gross_horizon_gain)}</strong></div>
-              <div><span>สุทธิ ${tr.horizon} GW (หลังหัก)</span><strong>${fmtGain(p.net_horizon_gain)}</strong></div>
-              <div><span>GW หน้า / ITB</span><strong>${fmtGain(p.next_gw_gain)} • ${fmtCost(p.bank_after)}</strong></div>
+            <div class="metric-block points-block">
+              <div class="metric-block-title">📊 สรุปแต้มคาดหวัง (xPts)</div>
+              <div class="math-grid">
+                <div><span>GW หน้า</span><strong>${fmtGain(p.next_gw_gain)} <small>xPts</small></strong></div>
+                <div><span>รวม ${tr.horizon} GW (ก่อนหัก)</span><strong>${fmtGain(p.gross_horizon_gain)} <small>xPts</small></strong></div>
+                <div><span>สุทธิ (หลังหัก${p.hit_cost > 0 ? ` -${p.hit_cost}` : ""})</span><strong>${fmtGain(p.net_horizon_gain)} <small>xPts</small></strong></div>
+              </div>
             </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;">
-              <span class="muted">กำไรที่ล็อกเสีย: ${fmtCost(p.locked_value_lost)} • เหลือ ${p.remaining_ft_next_gw} FT</span>
-              ${simBtn}
+            <div class="metric-block money-block">
+              <div class="metric-block-title">💰 สรุปการเงิน &amp; โควตา (เงิน / FT)</div>
+              <div class="math-grid">
+                <div><span>เงินเหลือ (ITB)</span><strong class="money-val">${fmtCost(p.bank_after)}</strong></div>
+                <div><span>กำไรที่ล็อกเสีย</span><strong class="money-sub">${fmtCost(p.locked_value_lost)}</strong></div>
+                <div><span>FT สัปดาห์หน้า</span><strong>${p.remaining_ft_next_gw} FT</strong></div>
+              </div>
             </div>
+            ${simBtn ? `<div style="margin-top:10px;display:flex;justify-content:flex-end;">${simBtn}</div>` : ""}
           </div>
         </div>`;
     })
