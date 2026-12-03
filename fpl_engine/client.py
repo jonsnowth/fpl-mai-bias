@@ -214,21 +214,16 @@ def get_gw_context(bootstrap: dict[str, Any]) -> dict[str, Any]:
         hours_until_deadline = round((dt_utc - now_utc).total_seconds() / 3600.0, 1)
 
         if hours_until_deadline <= 0:
-            timing_advice = "เลยกำหนด Deadline ของ GW นี้แล้ว ข้อมูลจะอัปเดตสำหรับ GW ถัดไป"
+            timing_advice = "เลย Deadline แล้ว • รออัปเดต GW ถัดไป"
             timing_level = "urgent"
         elif hours_until_deadline <= 6:
-            timing_advice = f"ใกล้ Deadline มาก ({hours_until_deadline:.1f} ชม.) — ข่าวความฟิตนิ่งแล้ว สามารถกดยืนยันทีมได้เลย"
+            timing_advice = f"เหลือ {hours_until_deadline:.1f} ชม. • ยืนยันทีมได้เลย"
             timing_level = "go"
         elif hours_until_deadline <= 24:
-            timing_advice = (
-                f"เหลือ {hours_until_deadline:.1f} ชม. ก่อน Deadline — รอเช็ก Press Conference ช่วงค่ำให้ครบก่อนกดเปลี่ยนตัว"
-            )
+            timing_advice = f"เหลือ {hours_until_deadline:.1f} ชม. • รอเช็กข่าวก่อนแข่ง"
             timing_level = "wait"
         else:
-            timing_advice = (
-                f"เหลืออีก {hours_until_deadline:.1f} ชม. — แนะนำรอใกล้ Deadline เพื่อเลี่ยงอาการบาดเจ็บกลางสัปดาห์ "
-                "ยกเว้นกรณีนักเตะจะราคาขยับคืนนี้จนงบไม่พอ (Priced out)"
-            )
+            timing_advice = f"เหลือ {hours_until_deadline:.1f} ชม. • แนะนำรอใกล้ Deadline"
             timing_level = "wait"
 
     return {
