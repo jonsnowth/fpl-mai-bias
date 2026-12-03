@@ -1419,21 +1419,38 @@ function renderBiasGrid() {
   });
 }
 
+const VALID_TABS = new Set(["pitch", "transfers", "wildcard", "fixtures", "injuries", "creators"]);
+
+function switchToTab(tabName, updateUrl = true) {
+  const target = VALID_TABS.has(tabName) ? tabName : "pitch";
+  $$(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === target));
+  $$(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${target}`));
+
+  if (updateUrl && window.location.hash !== `#${target}`) {
+    history.pushState(null, "", `#${target}`);
+  }
+  if (target === "creators" && !creatorLoadedOnce) {
+    loadCreatorTeam(41);
+  }
+}
+
 /* ==================== EVENTS ==================== */
 
 function bindEvents() {
-  // Primary 6 tabs
+  // Primary 6 tabs with per-tab URL hash (#pitch, #transfers, #wildcard, #fixtures, #injuries, #creators)
   $$(".tab-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      $$(".tab-btn").forEach((b) => b.classList.remove("active"));
-      $$(".tab-panel").forEach((p) => p.classList.remove("active"));
-      btn.classList.add("active");
-      $(`#tab-${btn.dataset.tab}`)?.classList.add("active");
-      if (btn.dataset.tab === "creators" && !creatorLoadedOnce) {
-        loadCreatorTeam(41);
-      }
-    });
+    btn.addEventListener("click", () => switchToTab(btn.dataset.tab, true));
   });
+
+  window.addEventListener("hashchange", () => {
+    const hashTab = (window.location.hash || "").replace(/^#/, "");
+    if (VALID_TABS.has(hashTab)) switchToTab(hashTab, false);
+  });
+
+  const initialHash = (window.location.hash || "").replace(/^#/, "");
+  if (VALID_TABS.has(initialHash)) {
+    switchToTab(initialHash, false);
+  }
 
   // Sub-tabs inside Transfers & Fixtures
   $$("[data-tr-sub]").forEach((btn) => {
