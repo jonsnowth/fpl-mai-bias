@@ -520,13 +520,14 @@ function renderPitchNodes(lu, prefix) {
         ? `${p.full_name || p.web_name} | xMin ${xm} นาที | 3 นัดหลัง xG ${last3Xg} / xGI ${last3Xgi} | ขายจริง ${fmtCost(p.selling_cost)}`
         : `${p.full_name || p.web_name} | xMin ${xm} นาที | 3 นัดหลัง xG ${last3Xg} / xGI ${last3Xgi} | ${fmtCost(p.now_cost)}`;
 
+    const formTier = p.team_form_tier || "mid";
     return `
       <div class="player-node" data-team-id="${p.team_id}" title="${tooltip}">
-        <div class="node-top">
-          <span class="club-tag">${p.team_short}</span>
-          ${capBadge}
+        <div class="kit-row">
+          <span class="club-tag form-${formTier}" title="ฟอร์มทีม 5 นัดหลัง">${p.team_short}</span>
+          <div class="kit-wrap">${renderKitSvg(p.team_short, p.pos)}</div>
+          ${capBadge || '<span class="cap-spacer"></span>'}
         </div>
-        <div class="kit-wrap">${renderKitSvg(p.team_short, p.pos)}</div>
         <div class="node-name">${p.web_name}</div>
         <div class="node-footer">
           <span class="node-fx ${fdrCls}">${fx.label || "-"}</span>

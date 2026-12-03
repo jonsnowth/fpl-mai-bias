@@ -634,20 +634,30 @@ input:focus, select:focus {
 
 .bench-row .player-node { width: 100%; }
 
-.node-top {
+.kit-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 10px;
+  gap: 2px;
+  margin-bottom: 1px;
+}
+
+.cap-spacer {
+  width: 14px;
 }
 
 .club-tag {
-  background: rgba(30, 41, 59, 0.85);
-  color: #f1f5f9;
-  padding: 1px 5px;
+  background: #475569;
+  color: #ffffff;
+  padding: 1px 4px;
   border-radius: 4px;
-  font-weight: 700;
+  font-size: 9.5px;
+  font-weight: 800;
 }
+
+.club-tag.form-hot { background: #14532d; color: #dcfce7; }
+.club-tag.form-mid { background: #475569; color: #f1f5f9; }
+.club-tag.form-cold { background: #7f1d1d; color: #fee2e2; }
 
 .cap-tag {
   background: #fbbf24;

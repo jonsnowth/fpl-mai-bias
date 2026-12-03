@@ -134,6 +134,42 @@ def compute_team_ratings(
     return ratings
 
 
+def compute_team_recent_form(fixtures: list[dict[str, Any]]) -> dict[int, tuple[str, int]]:
+    """Compute each team's last-5-match points and form tier ('hot', 'mid', 'cold')."""
+    team_results: dict[int, list[tuple[int, int]]] = defaultdict(list)
+    for fx in fixtures:
+        if fx.get("team_h_score") is None or fx.get("team_a_score") is None:
+            continue
+        if not (fx.get("finished") or fx.get("finished_provisional")):
+            continue
+        ev = int(fx.get("event") or 0)
+        th, ta = int(fx["team_h"]), int(fx["team_a"])
+        gh, ga = int(fx["team_h_score"]), int(fx["team_a_score"])
+        if gh > ga:
+            team_results[th].append((ev, 3))
+            team_results[ta].append((ev, 0))
+        elif gh < ga:
+            team_results[th].append((ev, 0))
+            team_results[ta].append((ev, 3))
+        else:
+            team_results[th].append((ev, 1))
+            team_results[ta].append((ev, 1))
+
+    form_map: dict[int, tuple[str, int]] = {}
+    for tid, res_list in team_results.items():
+        res_list.sort(key=lambda x: x[0])
+        last5 = [pts for _, pts in res_list[-5:]]
+        total_pts = sum(last5)
+        if total_pts >= 10:
+            tier = "hot"
+        elif total_pts >= 6:
+            tier = "mid"
+        else:
+            tier = "cold"
+        form_map[tid] = (tier, total_pts)
+    return form_map
+
+
 def index_fixtures_by_team_gw(
     fixtures: list[dict[str, Any]],
     ratings: dict[int, dict[str, Any]],
@@ -545,6 +581,7 @@ def build_player_projections(
 ) -> dict[str, Any]:
     """Compute rolling stats, expected minutes, and GW-by-GW xPts for all players."""
     ratings = compute_team_ratings(bootstrap, fixtures)
+    team_form_map = compute_team_recent_form(fixtures)
     by_team_gw = index_fixtures_by_team_gw(fixtures, ratings, team_goal_bias=team_goal_bias)
     teams_by_id = {int(t["id"]): t for t in bootstrap.get("teams", [])}
     gw_list = [gw for gw in range(next_gw, min(39, next_gw + horizon))]
@@ -612,6 +649,8 @@ def build_player_projections(
             "team_id": tid,
             "team_short": team_info.get("short_name", ""),
             "team_name": team_info.get("name", ""),
+            "team_form_tier": team_form_map.get(tid, ("mid", 7))[0],
+            "team_form_pts": team_form_map.get(tid, ("mid", 7))[1],
             "pos": pos,
             "pos_name": POS_NAMES[pos],
             "now_cost": int(el["now_cost"]),

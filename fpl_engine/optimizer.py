@@ -745,6 +745,7 @@ def _serialize_lineup(lineup: dict[str, Any]) -> dict[str, Any]:
             "web_name": p["web_name"],
             "team_id": p["team_id"],
             "team_short": p["team_short"],
+            "team_form_tier": p.get("team_form_tier", "mid"),
             "pos": p["pos"],
             "pos_name": p["pos_name"],
             "now_cost": p["now_cost"],
