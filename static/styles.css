@@ -744,6 +744,13 @@ input:focus, select:focus {
 }
 
 .bias-team-card.light-bg .bias-step-btn { background: rgba(15, 23, 42, 0.14); }
+.bias-team-card.striped-bg .bias-team-top,
+.bias-team-card.striped-bg .bias-val {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 6px rgba(0, 0, 0, 0.75);
+}
+.bias-team-card.striped-bg .bias-step-btn {
+  background: rgba(0, 0, 0, 0.52);
+}
 .bias-val { font-size: 10px; font-weight: 800; }
 
 /* Captain & Alerts */

@@ -36,19 +36,21 @@ function fdrClass(fdr, isBlank) {
   return `fdr-${Math.max(1, Math.min(5, r))}`;
 }
 
-/* Original club-tone jersey palette (copyright-free silhouettes) */
+/* Original club-tone jersey palette (all 20 PL clubs covered, copyright-free silhouettes) */
 const CLUB_KIT_COLORS = {
   ARS: { body: "#dc2626", sleeve: "#f8fafc", collar: "#f8fafc" },
-  AVL: { body: "#6c1d45", sleeve: "#7dd3fc", collar: "#7dd3fc" },
+  AVL: { body: "#6c1d45", sleeve: "#67e8f9", collar: "#67e8f9" },
   BOU: { body: "#dc2626", sleeve: "#111827", collar: "#111827", stripe: "#111827" },
-  BRE: { body: "#dc2626", sleeve: "#dc2626", collar: "#111827", stripe: "#f8fafc" },
+  BRE: { body: "#dc2626", sleeve: "#f8fafc", collar: "#111827", stripe: "#f8fafc" },
   BHA: { body: "#1d4ed8", sleeve: "#1d4ed8", collar: "#f8fafc", stripe: "#f8fafc" },
   BUR: { body: "#6c1d45", sleeve: "#7dd3fc", collar: "#7dd3fc" },
   CHE: { body: "#1d4ed8", sleeve: "#1d4ed8", collar: "#f8fafc" },
+  COV: { body: "#7dd3fc", sleeve: "#7dd3fc", collar: "#0f172a" },
   CRY: { body: "#1d4ed8", sleeve: "#dc2626", collar: "#facc15", stripe: "#dc2626" },
   EVE: { body: "#1e40af", sleeve: "#1e40af", collar: "#f8fafc" },
-  FUL: { body: "#f8fafc", sleeve: "#f8fafc", collar: "#111827" },
-  IPS: { body: "#1d4ed8", sleeve: "#1d4ed8", collar: "#f8fafc" },
+  FUL: { body: "#f8fafc", sleeve: "#111827", collar: "#111827" },
+  HUL: { body: "#f59e0b", sleeve: "#111827", collar: "#111827", stripe: "#111827" },
+  IPS: { body: "#1d4ed8", sleeve: "#f8fafc", collar: "#f8fafc" },
   LEE: { body: "#f8fafc", sleeve: "#f8fafc", collar: "#facc15" },
   LEI: { body: "#1d4ed8", sleeve: "#1d4ed8", collar: "#facc15" },
   LIV: { body: "#c8102e", sleeve: "#c8102e", collar: "#f8fafc" },
@@ -57,13 +59,13 @@ const CLUB_KIT_COLORS = {
   NEW: { body: "#111827", sleeve: "#111827", collar: "#f8fafc", stripe: "#f8fafc" },
   NFO: { body: "#dc2626", sleeve: "#dc2626", collar: "#f8fafc" },
   SOU: { body: "#dc2626", sleeve: "#dc2626", collar: "#111827", stripe: "#f8fafc" },
-  SUN: { body: "#dc2626", sleeve: "#dc2626", collar: "#111827", stripe: "#f8fafc" },
-  TOT: { body: "#f8fafc", sleeve: "#f8fafc", collar: "#1e293b" },
+  SUN: { body: "#dc2626", sleeve: "#f8fafc", collar: "#111827", stripe: "#f8fafc" },
+  TOT: { body: "#f8fafc", sleeve: "#1e293b", collar: "#1e293b" },
   WHU: { body: "#7a263a", sleeve: "#7dd3fc", collar: "#7dd3fc" },
   WOL: { body: "#f59e0b", sleeve: "#f59e0b", collar: "#111827" },
 };
 
-const LIGHT_KIT_TEAMS = new Set(["TOT", "FUL", "LEE", "MCI", "WOL"]);
+const LIGHT_KIT_TEAMS = new Set(["TOT", "FUL", "LEE", "MCI", "COV", "WOL"]);
 
 function renderKitSvg(teamShort, pos) {
   const isGk = Number(pos) === 1;
@@ -1193,12 +1195,16 @@ function renderBiasGrid() {
     .map((t) => {
       const val = Number(state.teamBias[t.id] || 0);
       const cls = val > 0 ? "pos" : val < 0 ? "neg" : "";
-      const isLight = LIGHT_KIT_TEAMS.has(t.short_name);
-      const bg = CLUB_KIT_COLORS[t.short_name]?.body || "#334155";
+      const kit = CLUB_KIT_COLORS[t.short_name] || { body: "#334155" };
+      const hasStripe = Boolean(kit.stripe);
+      const isLight = !hasStripe && LIGHT_KIT_TEAMS.has(t.short_name);
+      const bgStyle = hasStripe
+        ? `linear-gradient(rgba(10,15,28,0.28), rgba(10,15,28,0.34)), repeating-linear-gradient(90deg, ${kit.body} 0px, ${kit.body} 9px, ${kit.stripe} 9px, ${kit.stripe} 18px)`
+        : kit.body;
       const fg = isLight ? "#0f172a" : "#ffffff";
       const valStr = val > 0 ? `+${val}` : `${val}`;
       return `
-        <div class="bias-team-card ${cls} ${isLight ? "light-bg" : ""}" style="background:${bg};color:${fg};">
+        <div class="bias-team-card ${cls} ${isLight ? "light-bg" : ""} ${hasStripe ? "striped-bg" : ""}" style="background:${bgStyle};color:${fg};">
           <div class="bias-team-top">${t.short_name}</div>
           <div class="bias-stepper">
             <button class="bias-step-btn" type="button" data-bias-tid="${t.id}" data-delta="-0.25">−</button>
