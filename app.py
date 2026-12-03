@@ -504,6 +504,106 @@ class FPLService:
             "winner_id": winner["id"],
         }
 
+    def get_injuries_report(
+        self,
+        min_eo: float = 0.0,
+        status_filter: str = "all",
+    ) -> dict[str, Any]:
+        """Return injured, doubtful, suspended, and yellow-card-risk players sorted by EO% (ownership)."""
+        bootstrap = self.client.get_bootstrap()
+        fixtures = self.client.get_fixtures()
+        gw_ctx = get_gw_context(bootstrap)
+        next_gw = gw_ctx["next_gw"]
+        teams_by_id = {int(t["id"]): t for t in bootstrap.get("teams", [])}
+        pos_names = {1: "GK", 2: "DEF", 3: "MID", 4: "FWD"}
+
+        # Quick next-GW fixture label per team
+        next_fx_by_team: dict[int, list[str]] = {}
+        for fx in fixtures:
+            if fx.get("event") == next_gw:
+                th, ta = int(fx["team_h"]), int(fx["team_a"])
+                sh = teams_by_id.get(th, {}).get("short_name", "")
+                sa = teams_by_id.get(ta, {}).get("short_name", "")
+                next_fx_by_team.setdefault(th, []).append(f"{sa} (H)")
+                next_fx_by_team.setdefault(ta, []).append(f"{sh} (A)")
+
+        status_labels = {
+            "i": "เจ็บ (Injured)",
+            "d": "เช็กฟิต (Doubtful)",
+            "s": "ติดโทษแบน (Suspended)",
+            "u": "ย้าย/ไม่พร้อม (Unavailable)",
+            "n": "ไม่พร้อมลงเล่น",
+            "yc": "เสี่ยงโดนแบน (ใบเหลืองสะสม)",
+        }
+
+        items: list[dict[str, Any]] = []
+        for el in bootstrap.get("elements", []):
+            status = str(el.get("status", "a"))
+            news = str(el.get("news", "") or "").strip()
+            yc = int(el.get("yellow_cards", 0) or 0)
+            eo = float(el.get("selected_by_percent", 0) or 0)
+            is_yc_risk = (yc == 4 and next_gw <= 19) or (yc == 9 and next_gw <= 32)
+
+            if status == "a" and not news and not is_yc_risk:
+                continue
+            if eo < min_eo:
+                continue
+
+            eff_status = status if status != "a" else ("yc" if is_yc_risk else "d")
+            if status_filter != "all":
+                if status_filter == "out" and eff_status not in ("i", "s", "u", "n"):
+                    continue
+                elif status_filter == "doubt" and eff_status != "d":
+                    continue
+                elif status_filter == "yc" and not is_yc_risk:
+                    continue
+
+            tid = int(el["team"])
+            pos = int(el["element_type"])
+            chance = el.get("chance_of_playing_next_round")
+            if chance is None:
+                chance = 0 if eff_status in ("i", "s", "u", "n") else (100 if eff_status == "yc" else 50)
+
+            items.append(
+                {
+                    "id": int(el["id"]),
+                    "web_name": el["web_name"],
+                    "full_name": f"{el.get('first_name', '')} {el.get('second_name', '')}".strip(),
+                    "team_id": tid,
+                    "team_short": teams_by_id.get(tid, {}).get("short_name", ""),
+                    "pos": pos,
+                    "pos_name": pos_names.get(pos, ""),
+                    "now_cost": int(el["now_cost"]),
+                    "selected_by_percent": eo,
+                    "status": eff_status,
+                    "status_label": status_labels.get(eff_status, eff_status),
+                    "chance_of_playing": int(chance),
+                    "news": news or (f"สะสมใบเหลือง {yc} ใบ (อีก 1 ใบโดนแบน)" if is_yc_risk else "-"),
+                    "news_added": el.get("news_added"),
+                    "yellow_cards": yc,
+                    "is_yc_risk": is_yc_risk,
+                    "is_high_eo": eo >= 5.0,
+                    "next_fixture": " + ".join(next_fx_by_team.get(tid, ["BLANK"])),
+                }
+            )
+
+        items.sort(key=lambda x: (-x["selected_by_percent"], x["chance_of_playing"]))
+
+        high_eo_count = sum(1 for x in items if x["selected_by_percent"] >= 5.0)
+        out_count = sum(1 for x in items if x["chance_of_playing"] == 0)
+        doubt_count = sum(1 for x in items if 0 < x["chance_of_playing"] < 100)
+
+        return {
+            "gw_ctx": gw_ctx,
+            "summary": {
+                "total": len(items),
+                "high_eo_count": high_eo_count,
+                "out_count": out_count,
+                "doubt_count": doubt_count,
+            },
+            "players": items[:120],
+        }
+
 
 SERVICE = FPLService()
 
@@ -606,6 +706,14 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
                 if not id1 or not id2:
                     return self._send_error_json("กรุณาระบุ id1 และ id2", status=400)
                 return self._send_json(SERVICE.compare_players(id1, id2))
+
+            if path == "/api/injuries":
+                min_eo_str = qs.get("min_eo", ["0"])[0]
+                min_eo = float(min_eo_str) if min_eo_str != "" else 0.0
+                status_filter = qs.get("status", ["all"])[0]
+                return self._send_json(
+                    SERVICE.get_injuries_report(min_eo=min_eo, status_filter=status_filter)
+                )
 
             if path.startswith("/api/"):
                 return self._send_error_json("ไม่พบ API endpoint ที่ร้องขอ", status=404)

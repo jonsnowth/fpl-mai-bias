@@ -104,6 +104,58 @@ function showError(msg) {
   toast.classList.remove("hidden");
 }
 
+window.showFplToast = showError;
+
+let isApplyingCloudData = false;
+
+function syncProfileToCloud(partial) {
+  if (isApplyingCloudData) return;
+  window.FPLCloud?.saveUserProfile(partial);
+}
+
+window.onFplCloudAuthChange = function (user, saved) {
+  if (!user || !saved) return;
+  isApplyingCloudData = true;
+  try {
+    if (saved.theme === "light" || saved.theme === "dark") {
+      applyTheme(saved.theme, false);
+    }
+    if (saved.horizon && saved.horizon >= 3 && saved.horizon <= 6) {
+      state.horizon = Number(saved.horizon);
+      $("#horizonSelect").value = String(state.horizon);
+    }
+    if (saved.wcMode === "wildcard" || saved.wcMode === "freehit") {
+      $("#wcModeSelect").value = saved.wcMode;
+    }
+    if (saved.wcBudget) {
+      $("#wcBudgetInput").value = Number(saved.wcBudget).toFixed(1);
+    }
+    if (Array.isArray(saved.wcLocked)) {
+      state.wcLocked = saved.wcLocked;
+    }
+    if (Array.isArray(saved.wcExcluded)) {
+      state.wcExcluded = saved.wcExcluded;
+    }
+    renderWcTags();
+
+    if (saved.teamId) {
+      $("#teamIdInput").value = saved.teamId;
+      const hasOverride =
+        saved.ftOverride !== undefined && saved.ftOverride !== null ||
+        saved.bankOverride !== undefined && saved.bankOverride !== null;
+      if (saved.ftOverride !== undefined && saved.ftOverride !== null) {
+        $("#ftOverrideInput").value = saved.ftOverride;
+      }
+      if (saved.bankOverride !== undefined && saved.bankOverride !== null) {
+        $("#bankOverrideInput").value = Number(saved.bankOverride).toFixed(1);
+      }
+      loadTeam(saved.teamId, hasOverride, false);
+    }
+  } finally {
+    isApplyingCloudData = false;
+  }
+};
+
 async function apiGet(url) {
   const res = await fetch(url);
   const data = await res.json();
@@ -128,7 +180,7 @@ async function apiPost(url, payload) {
 
 /* ==================== THEME & PWA ==================== */
 
-function applyTheme(theme) {
+function applyTheme(theme, persistCloud = true) {
   const normalized = theme === "light" ? "light" : "dark";
   document.documentElement.setAttribute("data-theme", normalized);
   localStorage.setItem("fpl_theme", normalized);
@@ -139,6 +191,9 @@ function applyTheme(theme) {
   const meta = $("#themeColorMeta");
   if (meta) {
     meta.setAttribute("content", normalized === "light" ? "#f4f6f9" : "#0b0f17");
+  }
+  if (persistCloud) {
+    syncProfileToCloud({ theme: normalized });
   }
 }
 
@@ -178,6 +233,7 @@ async function initApp() {
     populateDatalist(state.playersIndex);
     renderFdrTable();
     loadScoutTable();
+    loadInjuriesReport();
   } catch (err) {
     showError(err.message);
   } finally {
@@ -235,7 +291,7 @@ function parseDatalistPlayerId(inputVal) {
 
 /* ==================== LOAD TEAM & TRANSFERS ==================== */
 
-async function loadTeam(teamId, useOverrides = false) {
+async function loadTeam(teamId, useOverrides = false, saveCloud = true) {
   if (!teamId) {
     showError("กรุณากรอกเลข FPL Team ID ก่อนครับ");
     return;
@@ -269,6 +325,15 @@ async function loadTeam(teamId, useOverrides = false) {
     }
     // Auto-fill Wildcard budget with user's total sellable value
     $("#wcBudgetInput").value = (teamData.manager.total_sellable_value / 10).toFixed(1);
+
+    if (saveCloud) {
+      syncProfileToCloud({
+        teamId: state.teamId,
+        ftOverride: useOverrides && $("#ftOverrideInput").value !== "" ? parseInt($("#ftOverrideInput").value, 10) : null,
+        bankOverride: useOverrides && $("#bankOverrideInput").value !== "" ? parseFloat($("#bankOverrideInput").value) : null,
+        horizon: state.horizon,
+      });
+    }
 
     renderHeaderContext(teamData.gw_ctx);
     renderManagerMeta(teamData.manager);
@@ -761,12 +826,14 @@ function renderWcTags() {
     b.addEventListener("click", () => {
       state.wcLocked = state.wcLocked.filter((x) => x.id !== Number(b.dataset.rmLock));
       renderWcTags();
+      syncProfileToCloud({ wcLocked: state.wcLocked });
     })
   );
   $$("[data-rm-excl]").forEach((b) =>
     b.addEventListener("click", () => {
       state.wcExcluded = state.wcExcluded.filter((x) => x.id !== Number(b.dataset.rmExcl));
       renderWcTags();
+      syncProfileToCloud({ wcExcluded: state.wcExcluded });
     })
   );
 }
@@ -943,6 +1010,74 @@ async function loadScoutTable() {
   }
 }
 
+/* ==================== TAB 5: INJURIES (HIGH EO%) ==================== */
+
+let injuriesCache = [];
+
+async function loadInjuriesReport() {
+  try {
+    const minEo = $("#injMinEoSelect")?.value ?? "5";
+    const status = $("#injStatusSelect")?.value ?? "all";
+    const res = await apiGet(`/api/injuries?min_eo=${encodeURIComponent(minEo)}&status=${encodeURIComponent(status)}`);
+    injuriesCache = res.players || [];
+
+    const s = res.summary || {};
+    const kpi = $("#injKpiGrid");
+    if (kpi) {
+      kpi.innerHTML = `
+        <div class="inj-kpi"><span>ตัวหลัก EO% >= 5% ที่มีปัญหา</span><strong style="color:var(--amber)">${s.high_eo_count ?? 0} คน</strong></div>
+        <div class="inj-kpi"><span>เจ็บ / แบน (โอกาสลง 0%)</span><strong style="color:var(--red)">${s.out_count ?? 0} คน</strong></div>
+        <div class="inj-kpi"><span>เช็กความฟิต (25–75%)</span><strong style="color:var(--cyan)">${s.doubt_count ?? 0} คน</strong></div>
+        <div class="inj-kpi"><span>รวมที่ตรงเงื่อนไข</span><strong>${s.total ?? 0} คน</strong></div>
+      `;
+    }
+    renderInjuriesRows();
+  } catch (err) {
+    showError(err.message);
+  }
+}
+
+function renderInjuriesRows() {
+  const tbody = $("#injuriesTable tbody");
+  if (!tbody) return;
+  const q = ($("#injSearchInput")?.value || "").trim().toLowerCase();
+  const rows = injuriesCache.filter(
+    (p) =>
+      !q ||
+      p.web_name.toLowerCase().includes(q) ||
+      p.full_name.toLowerCase().includes(q) ||
+      p.team_short.toLowerCase().includes(q) ||
+      (p.news || "").toLowerCase().includes(q)
+  );
+
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="8" class="muted" style="text-align:center;padding:18px;">ไม่พบนักเตะบาดเจ็บหรือติดโทษแบนตามเงื่อนไขที่เลือก</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = rows
+    .map((p) => {
+      const eoHtml = p.is_high_eo
+        ? `<span class="eo-hot">${p.selected_by_percent.toFixed(1)}%</span>`
+        : `${p.selected_by_percent.toFixed(1)}%`;
+      const chCls =
+        p.status === "yc" ? "chance-yc" : p.chance_of_playing === 0 ? "chance-0" : "chance-mid";
+      const chText = p.status === "yc" ? `${p.yellow_cards} ใบเหลือง` : `${p.chance_of_playing}%`;
+      return `
+        <tr>
+          <td>${eoHtml}</td>
+          <td><span class="pos-pill pos-${p.pos}">${p.pos_name}</span> <strong>${p.web_name}</strong></td>
+          <td>${p.team_short}</td>
+          <td>${fmtCost(p.now_cost)}</td>
+          <td><span class="${chCls}">${chText}</span></td>
+          <td>${p.status_label}</td>
+          <td class="inj-news-cell">${p.news}</td>
+          <td class="muted">${p.next_fixture}</td>
+        </tr>`;
+    })
+    .join("");
+}
+
 /* ==================== EVENTS ==================== */
 
 function bindEvents() {
@@ -991,6 +1126,7 @@ function bindEvents() {
       state.wcLocked.push({ id, label: `${p.web_name} (${p.team_short})` });
       $("#wcPlayerSearch").value = "";
       renderWcTags();
+      syncProfileToCloud({ wcLocked: state.wcLocked, wcExcluded: state.wcExcluded });
     }
   });
 
@@ -1003,10 +1139,22 @@ function bindEvents() {
       state.wcExcluded.push({ id, label: `${p.web_name} (${p.team_short})` });
       $("#wcPlayerSearch").value = "";
       renderWcTags();
+      syncProfileToCloud({ wcLocked: state.wcLocked, wcExcluded: state.wcExcluded });
     }
   });
 
+  $("#wcModeSelect").addEventListener("change", (e) => syncProfileToCloud({ wcMode: e.target.value }));
+  $("#wcBudgetInput").addEventListener("change", (e) =>
+    syncProfileToCloud({ wcBudget: parseFloat(e.target.value || "100") })
+  );
+
   $("#runWcBtn").addEventListener("click", runWildcardOptimizer);
+
+  // Injuries tab events
+  $("#injMinEoSelect")?.addEventListener("change", loadInjuriesReport);
+  $("#injStatusSelect")?.addEventListener("change", loadInjuriesReport);
+  $("#injRefreshBtn")?.addEventListener("click", loadInjuriesReport);
+  $("#injSearchInput")?.addEventListener("input", renderInjuriesRows);
 
   // FDR mode pills
   $$("#fdrModePills .pill-btn").forEach((btn) => {

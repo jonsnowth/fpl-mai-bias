@@ -1,0 +1,124 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: users
+// Document ID: {uid} (Firebase Auth UID — one document per signed-in user)
+// Access: Strictly owner-only (read, create, update, delete)
+// Fields (all optional; strict schema enforced via hasOnly):
+//   - teamId:       int | null     (optional, 1..99999999)
+//   - ftOverride:   int | null     (optional, 0..5)
+//   - bankOverride: number | null  (optional, 0..200)
+//   - horizon:      int            (optional, 3..6)
+//   - theme:        string         (optional, 'light' | 'dark')
+//   - wcMode:       string         (optional, 'wildcard' | 'freehit')
+//   - wcBudget:     number         (optional, 70..130)
+//   - wcLocked:     list           (optional, max size 15)
+//   - wcExcluded:   list           (optional, max size 30)
+//   - updatedAt:    timestamp      (optional)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    function hasOnlyAllowedFields(data, allowedFields) {
+      return data.keys().hasOnly(allowedFields);
+    }
+
+    function isValidOptionalNullableInt(data, field, minVal, maxVal) {
+      return !(field in data) ||
+             data[field] == null ||
+             (data[field] is int && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isValidOptionalNullableNumber(data, field, minVal, maxVal) {
+      return !(field in data) ||
+             data[field] == null ||
+             (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isValidOptionalInt(data, field, minVal, maxVal) {
+      return !(field in data) ||
+             (data[field] is int && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isValidOptionalNumber(data, field, minVal, maxVal) {
+      return !(field in data) ||
+             (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isValidOptionalEnum(data, field, allowedValues) {
+      return !(field in data) ||
+             (data[field] is string && data[field] in allowedValues);
+    }
+
+    function isValidOptionalList(data, field, maxSize) {
+      return !(field in data) ||
+             (data[field] is list && data[field].size() <= maxSize);
+    }
+
+    function isValidOptionalTimestamp(data, field) {
+      return !(field in data) || data[field] is timestamp;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUserSettings(data) {
+      return hasOnlyAllowedFields(data, [
+               'teamId',
+               'ftOverride',
+               'bankOverride',
+               'horizon',
+               'theme',
+               'wcMode',
+               'wcBudget',
+               'wcLocked',
+               'wcExcluded',
+               'updatedAt'
+             ]) &&
+             isValidOptionalNullableInt(data, 'teamId', 1, 99999999) &&
+             isValidOptionalNullableInt(data, 'ftOverride', 0, 5) &&
+             isValidOptionalNullableNumber(data, 'bankOverride', 0, 200) &&
+             isValidOptionalInt(data, 'horizon', 3, 6) &&
+             isValidOptionalEnum(data, 'theme', ['light', 'dark']) &&
+             isValidOptionalEnum(data, 'wcMode', ['wildcard', 'freehit']) &&
+             isValidOptionalNumber(data, 'wcBudget', 70, 130) &&
+             isValidOptionalList(data, 'wcLocked', 15) &&
+             isValidOptionalList(data, 'wcExcluded', 30) &&
+             isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && isValidUserSettings(request.resource.data);
+      allow update: if isOwner(uid) && isValidUserSettings(request.resource.data);
+      allow delete: if isOwner(uid);
+    }
+
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
