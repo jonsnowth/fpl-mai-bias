@@ -1192,6 +1192,8 @@ function scheduleBiasRecalc() {
   biasDebounceTimer = setTimeout(refreshTeamWithBias, 220);
 }
 
+const LIGHT_KIT_TEAMS = new Set(["TOT", "FUL", "LEE", "MCI", "WOL"]);
+
 function renderBiasGrid() {
   const grid = $("#biasTeamsGrid");
   const teams = state.overview?.teams || [];
@@ -1201,14 +1203,16 @@ function renderBiasGrid() {
     .map((t) => {
       const val = Number(state.teamBias[t.id] || 0);
       const cls = val > 0 ? "pos" : val < 0 ? "neg" : "";
+      const isLight = LIGHT_KIT_TEAMS.has(t.short_name);
+      const bg = CLUB_KIT_COLORS[t.short_name]?.body || "#334155";
+      const fg = isLight ? "#0f172a" : "#ffffff";
       const valStr = val > 0 ? `+${val}` : `${val}`;
-      const valCls = val > 0 ? "gain-pos" : val < 0 ? "gain-neg" : "muted";
       return `
-        <div class="bias-team-card ${cls}">
+        <div class="bias-team-card ${cls} ${isLight ? "light-bg" : ""}" style="background:${bg};color:${fg};">
           <div class="bias-team-top">${t.short_name}</div>
           <div class="bias-stepper">
             <button class="bias-step-btn" type="button" data-bias-tid="${t.id}" data-delta="-0.25">−</button>
-            <span class="bias-val ${valCls}">${valStr}</span>
+            <span class="bias-val">${valStr}</span>
             <button class="bias-step-btn" type="button" data-bias-tid="${t.id}" data-delta="0.25">+</button>
           </div>
         </div>`;
