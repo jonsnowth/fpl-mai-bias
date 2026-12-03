@@ -135,10 +135,13 @@ def compute_team_ratings(
 
 
 def index_fixtures_by_team_gw(
-    fixtures: list[dict[str, Any]], ratings: dict[int, dict[str, Any]]
+    fixtures: list[dict[str, Any]],
+    ratings: dict[int, dict[str, Any]],
+    team_goal_bias: dict[int, float] | None = None,
 ) -> dict[int, dict[int, list[dict[str, Any]]]]:
-    """Map team_id -> gw -> list of enriched fixture dicts (supports BGW and DGW)."""
+    """Map team_id -> gw -> list of enriched fixture dicts (supports BGW, DGW, and Goal BIAS)."""
     by_team_gw: dict[int, dict[int, list[dict[str, Any]]]] = defaultdict(lambda: defaultdict(list))
+    bias_map = team_goal_bias or {}
 
     for fx in fixtures:
         ev = fx.get("event")
@@ -153,9 +156,11 @@ def index_fixtures_by_team_gw(
             continue
 
         l_avg = rh["league_avg"]
-        # Expected goals for home and away teams in this specific matchup
-        exp_gh = _clamp((rh["atk_home"] * ra["def_away"]) / max(0.8, rh["league_h_avg"]), 0.40, 3.20)
-        exp_ga = _clamp((ra["atk_away"] * rh["def_home"]) / max(0.8, rh["league_a_avg"]), 0.35, 2.90)
+        # Expected goals for home and away teams in this specific matchup (+ optional user BIAS)
+        base_gh = _clamp((rh["atk_home"] * ra["def_away"]) / max(0.8, rh["league_h_avg"]), 0.40, 3.20)
+        base_ga = _clamp((ra["atk_away"] * rh["def_home"]) / max(0.8, rh["league_a_avg"]), 0.35, 2.90)
+        exp_gh = _clamp(base_gh + float(bias_map.get(th, 0.0)), 0.20, 4.80)
+        exp_ga = _clamp(base_ga + float(bias_map.get(ta, 0.0)), 0.20, 4.80)
 
         # Attacking FDR (1-5, lower = easier for our attackers to score)
         atk_fdr_h = round(_clamp(3.0 - (exp_gh - l_avg) * 2.1, 1.0, 5.0), 2)
@@ -529,10 +534,11 @@ def build_player_projections(
     summaries: dict[int, dict[str, Any]],
     next_gw: int,
     horizon: int = 6,
+    team_goal_bias: dict[int, float] | None = None,
 ) -> dict[str, Any]:
     """Compute rolling stats, expected minutes, and GW-by-GW xPts for all players."""
     ratings = compute_team_ratings(bootstrap, fixtures)
-    by_team_gw = index_fixtures_by_team_gw(fixtures, ratings)
+    by_team_gw = index_fixtures_by_team_gw(fixtures, ratings, team_goal_bias=team_goal_bias)
     teams_by_id = {int(t["id"]): t for t in bootstrap.get("teams", [])}
     gw_list = [gw for gw in range(next_gw, min(39, next_gw + horizon))]
 

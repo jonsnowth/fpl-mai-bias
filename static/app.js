@@ -15,6 +15,8 @@ const state = {
   // Wildcard lock/exclude
   wcLocked: [], // [{ id, label }]
   wcExcluded: [], // [{ id, label }]
+  // Team Goal BIAS: { [team_id]: delta_goals }
+  teamBias: {},
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -232,6 +234,7 @@ async function initApp() {
     renderSpotlight(overview.top_spotlight || []);
     populateDatalist(state.playersIndex);
     renderFdrTable();
+    renderBiasGrid();
     loadScoutTable();
     loadInjuriesReport();
   } catch (err) {
@@ -317,6 +320,12 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true) {
     const bankVal = $("#bankOverrideInput").value;
     if (ftVal !== "") params.set("ft", String(parseInt(ftVal, 10)));
     if (bankVal !== "") params.set("bank", String(Math.round(parseFloat(bankVal) * 10)));
+  }
+  const biasPairs = Object.entries(state.teamBias || {})
+    .filter(([, v]) => Math.abs(Number(v)) > 0)
+    .map(([k, v]) => `${k}:${Number(v).toFixed(2)}`);
+  if (biasPairs.length > 0) {
+    params.set("bias", biasPairs.join(","));
   }
 
   try {
@@ -1140,6 +1149,50 @@ function renderInjuriesRows() {
     .join("");
 }
 
+/* ==================== BIAS MODE (20 TEAMS) ==================== */
+
+function renderBiasGrid() {
+  const grid = $("#biasTeamsGrid");
+  const teams = state.overview?.teams || [];
+  if (!grid || !teams.length) return;
+
+  grid.innerHTML = teams
+    .map((t) => {
+      const val = Number(state.teamBias[t.id] || 0);
+      const cls = val > 0 ? "pos" : val < 0 ? "neg" : "";
+      const valStr = val > 0 ? `+${val.toFixed(2)}` : val.toFixed(2);
+      const valCls = val > 0 ? "gain-pos" : val < 0 ? "gain-neg" : "muted";
+      return `
+        <div class="bias-team-card ${cls}">
+          <div class="bias-team-top">
+            <span>${t.short_name}</span>
+            <span class="muted" style="font-weight:500;font-size:10.5px;">ประตู</span>
+          </div>
+          <div class="bias-stepper">
+            <button class="bias-step-btn" type="button" data-bias-tid="${t.id}" data-delta="-0.25">−</button>
+            <span class="bias-val ${valCls}">${valStr}</span>
+            <button class="bias-step-btn" type="button" data-bias-tid="${t.id}" data-delta="0.25">+</button>
+          </div>
+        </div>`;
+    })
+    .join("");
+
+  $$(".bias-step-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const tid = Number(btn.dataset.biasTid);
+      const delta = Number(btn.dataset.delta);
+      const curr = Number(state.teamBias[tid] || 0);
+      const next = Math.max(-1.5, Math.min(2.0, Math.round((curr + delta) * 100) / 100));
+      if (Math.abs(next) < 0.01) {
+        delete state.teamBias[tid];
+      } else {
+        state.teamBias[tid] = next;
+      }
+      renderBiasGrid();
+    });
+  });
+}
+
 /* ==================== EVENTS ==================== */
 
 function bindEvents() {
@@ -1217,6 +1270,16 @@ function bindEvents() {
   $("#injStatusSelect")?.addEventListener("change", loadInjuriesReport);
   $("#injRefreshBtn")?.addEventListener("click", loadInjuriesReport);
   $("#injSearchInput")?.addEventListener("input", renderInjuriesRows);
+
+  // BIAS mode events
+  $("#biasResetBtn")?.addEventListener("click", () => {
+    state.teamBias = {};
+    renderBiasGrid();
+    if (state.teamId) loadTeam(state.teamId, true, false);
+  });
+  $("#biasApplyBtn")?.addEventListener("click", () => {
+    if (state.teamId) loadTeam(state.teamId, true, false);
+  });
 
   // FDR mode pills
   $$("#fdrModePills .pill-btn").forEach((btn) => {

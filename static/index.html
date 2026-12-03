@@ -131,6 +131,21 @@
             <div class="bench-label">ตัวสำรองเรียงตามแต้มคาดหวัง (xPts)</div>
             <div class="bench-row" id="pitchBench"></div>
           </div>
+
+          <!-- BIAS Mode Panel (20 Teams Goal Adjustment) -->
+          <div class="bias-panel mt-16">
+            <div class="bias-header">
+              <div>
+                <h3>🔥 โหมด BIAS (ปรับจำนวนประตูคาดหวังเพิ่ม — 20 ทีม)</h3>
+                <p class="muted">เพิ่ม/ลดโอกาสยิงประตูของแต่ละทีม (หน่วย: ประตู) เพื่อคำนวณค่า xPts และจัด 11 ตัวจริงใหม่ตามมุมมองของคุณ</p>
+              </div>
+              <div class="bias-actions">
+                <button id="biasResetBtn" class="btn btn-ghost btn-sm" type="button">รีเซ็ต BIAS</button>
+                <button id="biasApplyBtn" class="btn btn-primary btn-sm" type="button">คำนวณ xPts ตาม BIAS</button>
+              </div>
+            </div>
+            <div id="biasTeamsGrid" class="bias-grid"></div>
+          </div>
         </section>
 
         <aside class="sidebar-column">

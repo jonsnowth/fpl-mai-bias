@@ -54,6 +54,7 @@ class FPLService:
         self,
         extra_ids: list[int] | None = None,
         horizon: int = 6,
+        team_goal_bias: dict[int, float] | None = None,
     ) -> tuple[dict[str, Any], list[dict[str, Any]], dict[str, Any], dict[str, Any]]:
         bootstrap = self.client.get_bootstrap()
         fixtures = self.client.get_fixtures()
@@ -63,7 +64,12 @@ class FPLService:
             target_ids = list(dict.fromkeys(list(extra_ids) + target_ids))
         summaries = self.client.get_element_summaries_bulk(target_ids)
         proj = build_player_projections(
-            bootstrap, fixtures, summaries, gw_ctx["next_gw"], horizon=horizon
+            bootstrap,
+            fixtures,
+            summaries,
+            gw_ctx["next_gw"],
+            horizon=horizon,
+            team_goal_bias=team_goal_bias,
         )
         return bootstrap, fixtures, gw_ctx, proj
 
@@ -73,6 +79,7 @@ class FPLService:
         ft_override: int | None = None,
         bank_override: int | None = None,
         horizon: int = 5,
+        team_goal_bias: dict[int, float] | None = None,
     ) -> dict[str, Any]:
         bootstrap = self.client.get_bootstrap()
         gw_ctx = get_gw_context(bootstrap)
@@ -93,7 +100,11 @@ class FPLService:
         squad_ids = [int(p["element"]) for p in picks]
         elements_by_id = {int(e["id"]): e for e in bootstrap.get("elements", [])}
 
-        _, fixtures, _, proj = self._load_projections(extra_ids=squad_ids, horizon=max(6, horizon))
+        _, fixtures, _, proj = self._load_projections(
+            extra_ids=squad_ids,
+            horizon=max(6, horizon),
+            team_goal_bias=team_goal_bias,
+        )
         players_map = proj["players"]
 
         chips_history = history.get("chips", [])
@@ -177,8 +188,11 @@ class FPLService:
         ft_override: int | None = None,
         bank_override: int | None = None,
         horizon: int = 5,
+        team_goal_bias: dict[int, float] | None = None,
     ) -> dict[str, Any]:
-        ctx = self._load_team_context(team_id, ft_override, bank_override, horizon=horizon)
+        ctx = self._load_team_context(
+            team_id, ft_override, bank_override, horizon=horizon, team_goal_bias=team_goal_bias
+        )
         gw_ctx = ctx["gw_ctx"]
         next_gw = gw_ctx["next_gw"]
         players_map = ctx["players_map"]
@@ -700,6 +714,20 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
                 return default
             return int(vals[0])
 
+        def q_bias() -> dict[int, float] | None:
+            raw = qs.get("bias", [""])[0].strip()
+            if not raw:
+                return None
+            out: dict[int, float] = {}
+            for pair in raw.split(","):
+                if ":" not in pair:
+                    continue
+                k, v = pair.split(":", 1)
+                val = float(v)
+                if abs(val) > 0:
+                    out[int(k)] = max(-2.0, min(3.0, val))
+            return out or None
+
         try:
             if path == "/api/overview":
                 return self._send_json(SERVICE.get_overview())
@@ -712,6 +740,7 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
                     ft_override=q_int("ft"),
                     bank_override=q_int("bank"),
                     horizon=q_int("horizon", 5) or 5,
+                    team_goal_bias=q_bias(),
                 )
                 return self._send_json(data)
 
