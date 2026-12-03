@@ -1310,7 +1310,7 @@ function populateCopyCreatorSelect() {
   if (!sel) return;
   const prevVal = sel.value;
   const hiddenSet = new Set(getHiddenCreators());
-  const opts = [];
+  const opts = [`<option value="">-- เลือกทีมคนดังเพื่อเทียบ --</option>`];
   $$("[data-creator-id]").forEach((btn) => {
     const cid = Number(btn.dataset.creatorId);
     if (!cid || hiddenSet.has(cid)) return;
@@ -1323,11 +1323,14 @@ function populateCopyCreatorSelect() {
 }
 
 async function runCopyCreatorCompare() {
-  if (!state.teamData?.lineup) {
-    return showError("กรุณาโหลดทีมของคุณก่อนกดลอกทีมครับ");
-  }
   const creatorId = Number($("#copyCreatorSelect")?.value);
-  if (!creatorId) return;
+  if (!creatorId) {
+    $("#copyCreatorResult")?.classList.add("hidden");
+    return;
+  }
+  if (!state.teamData?.lineup) {
+    return showError("กรุณาโหลดทีมของคุณก่อนครับ");
+  }
 
   let creatorData = creatorCache.get(creatorId);
   if (!creatorData) {
@@ -1675,8 +1678,8 @@ function bindEvents() {
     refreshTeamWithBias();
   });
 
-  // Copy / Compare with Creator
-  $("#copyCreatorBtn")?.addEventListener("click", runCopyCreatorCompare);
+  // Copy / Compare with Creator (instant on select)
+  $("#copyCreatorSelect")?.addEventListener("change", runCopyCreatorCompare);
 }
 
 document.addEventListener("DOMContentLoaded", initApp);
