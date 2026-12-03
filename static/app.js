@@ -210,6 +210,19 @@ function initThemeAndPwa() {
       applyTheme(next);
     });
   }
+  const fontSel = $("#fontSelect");
+  if (fontSel) {
+    const savedFont = localStorage.getItem("fpl_font");
+    if (savedFont) {
+      fontSel.value = savedFont;
+      document.documentElement.style.setProperty("--font-family", savedFont);
+    }
+    fontSel.addEventListener("change", (e) => {
+      const val = e.target.value;
+      document.documentElement.style.setProperty("--font-family", val);
+      localStorage.setItem("fpl_font", val);
+    });
+  }
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js").catch(() => {});
   }

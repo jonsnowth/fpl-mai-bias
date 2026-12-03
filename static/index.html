@@ -11,13 +11,15 @@
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Kanit:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
       var theme = saved || (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
       document.documentElement.setAttribute("data-theme", theme);
+      var savedFont = localStorage.getItem("fpl_font");
+      if (savedFont) document.documentElement.style.setProperty("--font-family", savedFont);
     })();
   </script>
 </head>
@@ -48,6 +50,14 @@
           <input id="bankOverrideInput" type="number" min="0" max="150" step="0.1" title="แก้ไขงบคงเหลือในธนาคาร" />
           <button id="applyOverridesBtn" class="btn btn-secondary">อัปเดต</button>
         </div>
+
+        <select id="fontSelect" class="font-select" title="เลือกฟอนต์ของเว็บ">
+          <option value='"Noto Sans Thai", "Inter", sans-serif'>Aa Noto Sans Thai</option>
+          <option value='"Prompt", "Inter", sans-serif'>Aa Prompt (สปอร์ต)</option>
+          <option value='"Kanit", "Inter", sans-serif'>Aa Kanit (สื่อกีฬา)</option>
+          <option value='"IBM Plex Sans Thai", "Inter", sans-serif'>Aa IBM Plex (แดชบอร์ด)</option>
+          <option value='"Sarabun", "Inter", sans-serif'>Aa Sarabun (อ่านสบาย)</option>
+        </select>
 
         <button id="themeToggleBtn" class="btn btn-theme" type="button" title="สลับธีมสว่าง/มืด">☀️ โหมดสว่าง</button>
 
