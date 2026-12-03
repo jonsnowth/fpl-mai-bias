@@ -1154,7 +1154,7 @@ let creatorLoadedOnce = false;
 async function loadCreatorTeam(teamId) {
   if (!teamId) return;
   showError("");
-  $$("#creatorPresets .pill-btn").forEach((b) =>
+  $$("[data-creator-id]").forEach((b) =>
     b.classList.toggle("active", Number(b.dataset.creatorId) === Number(teamId))
   );
   try {
@@ -1378,7 +1378,7 @@ function bindEvents() {
   $("#injSearchInput")?.addEventListener("input", renderInjuriesRows);
 
   // Creators tab
-  $$("#creatorPresets .pill-btn").forEach((btn) => {
+  $$("[data-creator-id]").forEach((btn) => {
     btn.addEventListener("click", () => loadCreatorTeam(Number(btn.dataset.creatorId)));
   });
   $("#creatorLoadBtn")?.addEventListener("click", () => {
