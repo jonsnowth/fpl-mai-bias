@@ -1150,7 +1150,47 @@ function renderInjuriesRows() {
     .join("");
 }
 
-/* ==================== BIAS MODE (20 TEAMS) ==================== */
+/* ==================== BIAS MODE (20 TEAMS LIVE) ==================== */
+
+let biasDebounceTimer = null;
+
+async function refreshTeamWithBias() {
+  if (!state.teamId) return;
+  const statusEl = $("#biasLiveStatus");
+  if (statusEl) statusEl.textContent = "กำลังคำนวณ xPts ใหม่...";
+
+  const params = new URLSearchParams({ horizon: String(state.horizon) });
+  const ftVal = $("#ftOverrideInput").value;
+  const bankVal = $("#bankOverrideInput").value;
+  if (ftVal !== "") params.set("ft", String(parseInt(ftVal, 10)));
+  if (bankVal !== "") params.set("bank", String(Math.round(parseFloat(bankVal) * 10)));
+  const biasPairs = Object.entries(state.teamBias || {})
+    .filter(([, v]) => Math.abs(Number(v)) > 0)
+    .map(([k, v]) => `${k}:${Number(v).toFixed(2)}`);
+  if (biasPairs.length > 0) {
+    params.set("bias", biasPairs.join(","));
+  }
+
+  try {
+    const teamData = await apiGet(`/api/team/${state.teamId}?${params.toString()}`);
+    state.teamData = teamData;
+    renderPitchTab(teamData);
+    if (statusEl) {
+      statusEl.textContent =
+        biasPairs.length > 0
+          ? `คำนวณตาม BIAS แล้ว (${biasPairs.length} ทีม)`
+          : "กด +/− เพื่อคำนวณ xPts ใหม่ทันที";
+    }
+  } catch (err) {
+    showError(err.message);
+    if (statusEl) statusEl.textContent = "คำนวณไม่สำเร็จ";
+  }
+}
+
+function scheduleBiasRecalc() {
+  clearTimeout(biasDebounceTimer);
+  biasDebounceTimer = setTimeout(refreshTeamWithBias, 220);
+}
 
 function renderBiasGrid() {
   const grid = $("#biasTeamsGrid");
@@ -1161,14 +1201,11 @@ function renderBiasGrid() {
     .map((t) => {
       const val = Number(state.teamBias[t.id] || 0);
       const cls = val > 0 ? "pos" : val < 0 ? "neg" : "";
-      const valStr = val > 0 ? `+${val.toFixed(2)}` : val.toFixed(2);
+      const valStr = val > 0 ? `+${val}` : `${val}`;
       const valCls = val > 0 ? "gain-pos" : val < 0 ? "gain-neg" : "muted";
       return `
         <div class="bias-team-card ${cls}">
-          <div class="bias-team-top">
-            <span>${t.short_name}</span>
-            <span class="muted" style="font-weight:500;font-size:10.5px;">ประตู</span>
-          </div>
+          <div class="bias-team-top">${t.short_name}</div>
           <div class="bias-stepper">
             <button class="bias-step-btn" type="button" data-bias-tid="${t.id}" data-delta="-0.25">−</button>
             <span class="bias-val ${valCls}">${valStr}</span>
@@ -1190,6 +1227,7 @@ function renderBiasGrid() {
         state.teamBias[tid] = next;
       }
       renderBiasGrid();
+      scheduleBiasRecalc();
     });
   });
 }
@@ -1276,10 +1314,7 @@ function bindEvents() {
   $("#biasResetBtn")?.addEventListener("click", () => {
     state.teamBias = {};
     renderBiasGrid();
-    if (state.teamId) loadTeam(state.teamId, true, false);
-  });
-  $("#biasApplyBtn")?.addEventListener("click", () => {
-    if (state.teamId) loadTeam(state.teamId, true, false);
+    refreshTeamWithBias();
   });
 
   // FDR mode pills
