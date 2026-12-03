@@ -484,6 +484,7 @@ function renderTransfersTab(tr) {
   $("#transferBaselineSummary").textContent =
     `ทีมปัจจุบัน (${tr.available_ft} FT • ITB ${fmtCost(tr.bank)}): คาดหวัง GW หน้า ${tr.baseline.next_gw_xpts.toFixed(1)} xPts | รวม ${tr.horizon} GW: ${tr.baseline.horizon_xpts.toFixed(1)} xPts`;
 
+  const hitPlans = tr.hit_plans || {};
   const cards = [
     {
       title: "แผน A: แนะนำสูงสุด (ใช้ FT ฟรี)",
@@ -498,10 +499,22 @@ function renderTransfersTab(tr) {
       pillCls: "roll",
     },
     {
-      title: "วิเคราะห์ความคุ้มค่าติดลบ (-4 Hit Check)",
-      plan: tr.best_hit_plan,
+      title: "วิเคราะห์ติดลบ -4 แต้ม",
+      plan: hitPlans.hit_4 || tr.best_hit_plan,
       cls: "",
-      pillCls: tr.best_hit_plan?.hit_verdict === "WORTH_HIT" ? "worth" : "avoid",
+      pillCls: (hitPlans.hit_4 || tr.best_hit_plan)?.hit_verdict === "WORTH_HIT" ? "worth" : "avoid",
+    },
+    {
+      title: "วิเคราะห์ติดลบ -8 แต้ม",
+      plan: hitPlans.hit_8,
+      cls: "",
+      pillCls: hitPlans.hit_8?.hit_verdict === "WORTH_HIT" ? "worth" : "avoid",
+    },
+    {
+      title: "วิเคราะห์ติดลบ -12 แต้ม",
+      plan: hitPlans.hit_12,
+      cls: "",
+      pillCls: hitPlans.hit_12?.hit_verdict === "WORTH_HIT" ? "worth" : "avoid",
     },
   ];
 
@@ -541,9 +554,9 @@ function renderTransfersTab(tr) {
           </div>
           <div>
             <div class="math-grid">
-              <div><span>GW หน้า (+/-)</span><strong>${fmtGain(p.next_gw_gain)}</strong></div>
-              <div><span>รวม ${tr.horizon} GW (สุทธิ)</span><strong>${fmtGain(p.net_horizon_gain)}</strong></div>
-              <div><span>ITB หลังดีล</span><strong>${fmtCost(p.bank_after)}</strong></div>
+              <div><span>xPts เพิ่ม (ก่อนหัก)</span><strong>${fmtGain(p.gross_horizon_gain)}</strong></div>
+              <div><span>สุทธิ ${tr.horizon} GW (หลังหัก)</span><strong>${fmtGain(p.net_horizon_gain)}</strong></div>
+              <div><span>GW หน้า / ITB</span><strong>${fmtGain(p.next_gw_gain)} • ${fmtCost(p.bank_after)}</strong></div>
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;">
               <span class="muted">กำไรที่ล็อกเสีย: ${fmtCost(p.locked_value_lost)} • เหลือ ${p.remaining_ft_next_gw} FT</span>

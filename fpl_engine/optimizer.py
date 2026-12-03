@@ -477,41 +477,45 @@ def recommend_transfers(
         all_plans.append(rec)
         top_2_plans.append(rec)
 
-    # 3-Transfer Search when available_ft >= 2 (captures 3-FT mini-wildcard or 2-FT + -4 hit)
-    if available_ft >= 2 and top_2_plans:
-        top_2_plans.sort(key=lambda r: r["net_horizon_gain"], reverse=True)
-        seen_3_sets: set[frozenset[int]] = set()
-        for base2 in top_2_plans[:8]:
-            swapped_out_ids = {s["out"]["id"] for s in base2["swaps"]}
-            swapped_in_ids = {s["in"]["id"] for s in base2["swaps"]}
-            rem_bank = base2["bank_after"]
-            curr_ids = base2["new_squad_ids"]
+    # Beam-search 3..N transfers so we always evaluate -4, -8, and -12 hit tiers
+    max_search_transfers = min(6, available_ft + 3)
+    prev_level_plans = sorted(top_2_plans, key=lambda r: r["net_horizon_gain"], reverse=True)
+    for depth in range(3, max_search_transfers + 1):
+        if not prev_level_plans:
+            break
+        seen_depth_sets: set[frozenset[int]] = set()
+        next_level_plans: list[dict[str, Any]] = []
+        for base_plan in prev_level_plans[:8]:
+            swapped_out_ids = {s["out"]["id"] for s in base_plan["swaps"]}
+            swapped_in_ids = {s["in"]["id"] for s in base_plan["swaps"]}
+            rem_bank = base_plan["bank_after"]
+            curr_ids = base_plan["new_squad_ids"]
             curr_clubs = Counter(players_map[eid]["team_id"] for eid in curr_ids)
             rem_out = [p for p in squad_players if p["id"] not in swapped_out_ids]
 
-            best_3rd = []
-            for o3 in rem_out:
-                max_afford = valuations_by_id[o3["id"]]["selling_cost"] + rem_bank
-                for i3 in cand_pool[o3["pos"]][:10]:
-                    if i3["id"] in swapped_in_ids or i3["now_cost"] > max_afford:
+            best_next = []
+            for o_next in rem_out:
+                max_afford = valuations_by_id[o_next["id"]]["selling_cost"] + rem_bank
+                for i_next in cand_pool[o_next["pos"]][:10]:
+                    if i_next["id"] in swapped_in_ids or i_next["now_cost"] > max_afford:
                         continue
-                    if not _club_check(curr_clubs, [o3], [i3]):
+                    if not _club_check(curr_clubs, [o_next], [i_next]):
                         continue
-                    diff3 = cand_h_xpts[i3["id"]] - player_h_xpts[o3["id"]]
-                    best_3rd.append((diff3, o3, i3))
+                    diff_next = cand_h_xpts[i_next["id"]] - player_h_xpts[o_next["id"]]
+                    best_next.append((diff_next, o_next, i_next))
 
-            best_3rd.sort(key=lambda x: x[0], reverse=True)
-            for _, o3, i3 in best_3rd[:4]:
-                new_ids = [i3["id"] if eid == o3["id"] else eid for eid in curr_ids]
+            best_next.sort(key=lambda x: x[0], reverse=True)
+            for _, o_next, i_next in best_next[:4]:
+                new_ids = [i_next["id"] if eid == o_next["id"] else eid for eid in curr_ids]
                 fs = frozenset(new_ids)
-                if fs in seen_3_sets:
+                if fs in seen_depth_sets:
                     continue
-                seen_3_sets.add(fs)
-                swaps_3 = [
-                    (players_map[s["out"]["id"]], players_map[s["in"]["id"]]) for s in base2["swaps"]
-                ] + [(o3, i3)]
-                rec3 = _build_plan_record(
-                    swaps_3,
+                seen_depth_sets.add(fs)
+                swaps_d = [
+                    (players_map[s["out"]["id"]], players_map[s["in"]["id"]]) for s in base_plan["swaps"]
+                ] + [(o_next, i_next)]
+                rec_d = _build_plan_record(
+                    swaps_d,
                     new_ids,
                     valuations_by_id,
                     bank,
@@ -523,7 +527,10 @@ def recommend_transfers(
                     baseline_next,
                     baseline_playable,
                 )
-                all_plans.append(rec3)
+                all_plans.append(rec_d)
+                next_level_plans.append(rec_d)
+
+        prev_level_plans = sorted(next_level_plans, key=lambda r: r["net_horizon_gain"], reverse=True)
 
     # Deduplicate by final squad set, keeping highest net_horizon_gain (and fewer transfers on ties)
     dedup: dict[frozenset[int], dict[str, Any]] = {}
@@ -543,9 +550,13 @@ def recommend_transfers(
 
     free_plans = [p for p in unique_plans if p["hit_cost"] == 0]
     hit_4_plans = [p for p in unique_plans if p["hit_cost"] == 4]
+    hit_8_plans = [p for p in unique_plans if p["hit_cost"] == 8]
+    hit_12_plans = [p for p in unique_plans if p["hit_cost"] == 12]
 
     best_free = free_plans[0] if free_plans else None
     best_hit = hit_4_plans[0] if hit_4_plans else None
+    best_hit_8 = hit_8_plans[0] if hit_8_plans else None
+    best_hit_12 = hit_12_plans[0] if hit_12_plans else None
 
     roll_plan = {
         "num_transfers": 0,
@@ -582,6 +593,11 @@ def recommend_transfers(
         "best_free_plan": best_free,
         "roll_ft_plan": roll_plan,
         "best_hit_plan": best_hit,
+        "hit_plans": {
+            "hit_4": best_hit,
+            "hit_8": best_hit_8,
+            "hit_12": best_hit_12,
+        },
         "top_alternatives": top_alternatives,
         "candidate_pool": {
             str(pos): [
