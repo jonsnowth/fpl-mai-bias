@@ -1186,6 +1186,29 @@ function getHiddenCreators() {
   }
 }
 
+function getCustomCreators() {
+  try {
+    return JSON.parse(localStorage.getItem("fpl_custom_creators") || "[]");
+  } catch {
+    return [];
+  }
+}
+
+function renderCustomCreatorPills() {
+  const container = $("#creatorPresets");
+  if (!container) return;
+  getCustomCreators().forEach((c) => {
+    if (document.querySelector(`[data-creator-id="${c.id}"]`)) return;
+    const btn = document.createElement("button");
+    btn.className = "pill-btn";
+    btn.dataset.creatorId = String(c.id);
+    btn.type = "button";
+    btn.textContent = `⭐ ${c.label}`;
+    btn.addEventListener("click", () => loadCreatorTeam(Number(c.id)));
+    container.appendChild(btn);
+  });
+}
+
 function renderCreatorAdminControls(user = window.FPLCloud?.getCurrentUser?.()) {
   const isAdmin = Boolean(user?.email && user.email.toLowerCase() === ADMIN_EMAIL);
   const hiddenSet = new Set(getHiddenCreators());
@@ -1239,8 +1262,10 @@ async function loadCreatorTeam(teamId) {
     $("#creatorPtsBadge").textContent = `${Number(m.overall_points).toLocaleString()} pts`;
     $("#creatorFetchMeta").innerHTML = `🕒 <strong>ดึงข้อมูลล่าสุดเมื่อ: ${res.fetched_at_thai} (เวลาไทย)</strong> • แสดงทีม GW${res.gw}`;
     renderPitchNodes(res.lineup, "creator");
+    return res;
   } catch (err) {
     showError(err.message);
+    return null;
   } finally {
     hideLoading();
   }
@@ -1447,6 +1472,7 @@ function bindEvents() {
   $("#injSearchInput")?.addEventListener("input", renderInjuriesRows);
 
   // Creators tab
+  renderCustomCreatorPills();
   renderCreatorAdminControls();
   $$("[data-creator-id]").forEach((btn) => {
     btn.addEventListener("click", () => loadCreatorTeam(Number(btn.dataset.creatorId)));
@@ -1454,6 +1480,20 @@ function bindEvents() {
   $("#creatorLoadBtn")?.addEventListener("click", () => {
     const id = Number($("#creatorIdInput")?.value);
     if (id) loadCreatorTeam(id);
+  });
+  $("#creatorAddBtn")?.addEventListener("click", async () => {
+    const id = Number($("#creatorIdInput")?.value);
+    if (!id) return showError("กรุณาใส่เลข Team ID ก่อนกดแอดเข้าลิสต์ครับ");
+    const res = await loadCreatorTeam(id);
+    if (!res?.manager) return;
+    const label = `${res.manager.team_name} (#${id})`;
+    const custom = getCustomCreators().filter((x) => Number(x.id) !== id);
+    custom.push({ id, label });
+    localStorage.setItem("fpl_custom_creators", JSON.stringify(custom));
+    const hidden = getHiddenCreators().filter((x) => x !== id);
+    localStorage.setItem("fpl_hidden_creators", JSON.stringify(hidden));
+    renderCustomCreatorPills();
+    renderCreatorAdminControls();
   });
 
   // BIAS
