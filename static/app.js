@@ -415,6 +415,7 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true) {
     renderManagerMeta(teamData.manager);
     renderPitchTab(teamData);
     renderTransfersTab(transferData);
+    preloadCreatorsSequentially();
   } catch (err) {
     showError(err.message);
   } finally {
@@ -1177,6 +1178,30 @@ function renderInjuriesRows() {
 
 const ADMIN_EMAILS = new Set(["jakkrit.sskj@gmail.com", "maikokgark@gmail.com"]);
 let creatorLoadedOnce = false;
+let creatorsPreloadStarted = false;
+const creatorCache = new Map();
+
+async function preloadCreatorsSequentially() {
+  if (creatorsPreloadStarted) return;
+  creatorsPreloadStarted = true;
+
+  const hiddenSet = new Set(getHiddenCreators());
+  const ids = $$("[data-creator-id]")
+    .map((el) => Number(el.dataset.creatorId))
+    .filter((id) => id && !hiddenSet.has(id) && !creatorCache.has(id));
+
+  for (const id of ids) {
+    if (!creatorCache.has(id)) {
+      try {
+        const res = await apiGet(`/api/creator/${id}`);
+        creatorCache.set(id, res);
+      } catch {
+        // Silent background preload
+      }
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+}
 
 function getHiddenCreators() {
   try {
@@ -1243,25 +1268,36 @@ function renderCreatorAdminControls(user = window.FPLCloud?.getCurrentUser?.()) 
   });
 }
 
+function renderCreatorResult(res) {
+  creatorLoadedOnce = true;
+  $("#creatorResultArea")?.classList.remove("hidden");
+  const m = res.manager;
+  const chipStr = res.active_chip ? ` • ใช้ Chip: ${res.active_chip.toUpperCase()}` : "";
+  $("#creatorTeamTitle").textContent = `${m.team_name} (${m.player_name})`;
+  $("#creatorTeamSub").textContent = `อันดับโลก #${Number(m.overall_rank || 0).toLocaleString()}${chipStr}`;
+  $("#creatorGwBadge").textContent = `ข้อมูล GW${res.gw}`;
+  $("#creatorPtsBadge").textContent = `${Number(m.overall_points).toLocaleString()} pts`;
+  $("#creatorFetchMeta").innerHTML = `🕒 <strong>ดึงข้อมูลล่าสุดเมื่อ: ${res.fetched_at_thai} (เวลาไทย)</strong> • แสดงทีม GW${res.gw}`;
+  renderPitchNodes(res.lineup, "creator");
+}
+
 async function loadCreatorTeam(teamId) {
-  if (!teamId) return;
+  if (!teamId) return null;
+  const id = Number(teamId);
   showError("");
   $$("[data-creator-id]").forEach((b) =>
-    b.classList.toggle("active", Number(b.dataset.creatorId) === Number(teamId))
+    b.classList.toggle("active", Number(b.dataset.creatorId) === id)
   );
+  if (creatorCache.has(id)) {
+    const cached = creatorCache.get(id);
+    renderCreatorResult(cached);
+    return cached;
+  }
   try {
-    showLoading(`กำลังดึงทีมล่าสุดของ #${teamId}...`);
-    const res = await apiGet(`/api/creator/${teamId}`);
-    creatorLoadedOnce = true;
-    $("#creatorResultArea")?.classList.remove("hidden");
-    const m = res.manager;
-    const chipStr = res.active_chip ? ` • ใช้ Chip: ${res.active_chip.toUpperCase()}` : "";
-    $("#creatorTeamTitle").textContent = `${m.team_name} (${m.player_name})`;
-    $("#creatorTeamSub").textContent = `อันดับโลก #${Number(m.overall_rank || 0).toLocaleString()}${chipStr}`;
-    $("#creatorGwBadge").textContent = `ข้อมูล GW${res.gw}`;
-    $("#creatorPtsBadge").textContent = `${Number(m.overall_points).toLocaleString()} pts`;
-    $("#creatorFetchMeta").innerHTML = `🕒 <strong>ดึงข้อมูลล่าสุดเมื่อ: ${res.fetched_at_thai} (เวลาไทย)</strong> • แสดงทีม GW${res.gw}`;
-    renderPitchNodes(res.lineup, "creator");
+    showLoading(`กำลังดึงทีมล่าสุดของ #${id}...`);
+    const res = await apiGet(`/api/creator/${id}`);
+    creatorCache.set(id, res);
+    renderCreatorResult(res);
     return res;
   } catch (err) {
     showError(err.message);
