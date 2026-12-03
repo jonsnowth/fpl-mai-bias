@@ -246,6 +246,17 @@ function renderHeaderContext(gwCtx) {
   $("#gwSubtitle").textContent = `GW ปัจจุบัน: GW${gwCtx.current_gw} | วางแผนล่วงหน้า: ${gwCtx.next_gw_name}`;
   $("#deadlinePill").textContent = `Deadline: ${gwCtx.deadline_thai}`;
   $("#timingAdvice").textContent = gwCtx.timing_advice;
+
+  const wcGwSel = $("#wcTargetGwSelect");
+  if (wcGwSel && wcGwSel.options.length === 0) {
+    const start = Number(gwCtx.next_gw || 1);
+    const opts = [];
+    for (let gw = start; gw <= 38; gw++) {
+      const suffix = gw === start ? " (สัปดาห์หน้า)" : "";
+      opts.push(`<option value="${gw}">GW${gw}${suffix}</option>`);
+    }
+    wcGwSel.innerHTML = opts.join("");
+  }
 }
 
 function renderSpotlight(list) {
@@ -842,11 +853,15 @@ async function runWildcardOptimizer() {
   showError("");
   const mode = $("#wcModeSelect").value;
   const budget = Math.round(parseFloat($("#wcBudgetInput").value || "100.0") * 10);
+  const targetGw = $("#wcTargetGwSelect")?.value ? Number($("#wcTargetGwSelect").value) : null;
   try {
-    showLoading("กำลังคำนวณทีม 15 คนที่ดีที่สุดตามกฎ FPL (ไม่เกิน 3 คน/สโมสร & คุมงบเป๊ะ)...");
+    showLoading(
+      `กำลังคำนวณทีม 15 คนที่ดีที่สุดสำหรับ ${targetGw ? "GW" + targetGw : "สัปดาห์หน้า"} (ไม่เกิน 3 คน/สโมสร & คุมงบเป๊ะ)...`
+    );
     const res = await apiPost("/api/optimize-squad", {
       mode,
       budget,
+      target_gw: targetGw,
       locked_ids: state.wcLocked.map((x) => x.id),
       excluded_ids: state.wcExcluded.map((x) => x.id),
     });

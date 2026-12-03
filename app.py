@@ -398,8 +398,19 @@ class FPLService:
         budget = int(payload.get("budget", 1000))
         locked_ids = [int(x) for x in payload.get("locked_ids", [])]
         excluded_ids = [int(x) for x in payload.get("excluded_ids", [])]
+        target_gw_raw = payload.get("target_gw")
 
-        _, _, gw_ctx, proj = self._load_projections(extra_ids=locked_ids, horizon=6)
+        bootstrap = self.client.get_bootstrap()
+        fixtures = self.client.get_fixtures()
+        gw_ctx = get_gw_context(bootstrap)
+        start_gw = gw_ctx["next_gw"]
+        if target_gw_raw is not None and str(target_gw_raw) != "":
+            start_gw = max(gw_ctx["next_gw"], min(38, int(target_gw_raw)))
+
+        target_ids = list(dict.fromkeys(list(locked_ids) + self._get_top_candidate_ids(bootstrap, limit=48)))
+        summaries = self.client.get_element_summaries_bulk(target_ids)
+        proj = build_player_projections(bootstrap, fixtures, summaries, start_gw, horizon=6)
+
         res = optimize_squad_from_scratch(
             players_map=proj["players"],
             gws=proj["gws"],
@@ -409,6 +420,7 @@ class FPLService:
             excluded_ids=excluded_ids,
         )
         res["gw_ctx"] = gw_ctx
+        res["target_gw"] = start_gw
         return res
 
     def get_fixtures_data(self, horizon: int = 6) -> dict[str, Any]:
