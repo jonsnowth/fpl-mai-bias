@@ -292,6 +292,7 @@ async function initApp() {
     renderBiasGrid();
     loadScoutTable();
     loadInjuriesReport();
+    syncSharedCreatorsFromCloud();
   } catch (err) {
     showError(err.message);
   } finally {
@@ -1204,6 +1205,19 @@ async function preloadCreatorsSequentially() {
   }
 }
 
+async function syncSharedCreatorsFromCloud() {
+  const data = await window.FPLCloud?.loadSharedCreators?.();
+  if (!data) return;
+  if (Array.isArray(data.custom)) {
+    localStorage.setItem("fpl_custom_creators", JSON.stringify(data.custom));
+  }
+  if (Array.isArray(data.hidden)) {
+    localStorage.setItem("fpl_hidden_creators", JSON.stringify(data.hidden));
+  }
+  renderCustomCreatorPills();
+  renderCreatorAdminControls();
+}
+
 function getHiddenCreators() {
   try {
     return JSON.parse(localStorage.getItem("fpl_hidden_creators") || "[]").map(Number);
@@ -1283,6 +1297,7 @@ function renderCreatorAdminControls(user = window.FPLCloud?.getCurrentUser?.()) 
       const next = Array.from(new Set([...getHiddenCreators(), cid]));
       localStorage.setItem("fpl_hidden_creators", JSON.stringify(next));
       renderCreatorAdminControls();
+      window.FPLCloud?.saveSharedCreators?.(getCustomCreators(), next);
     });
     wrap.appendChild(delBtn);
   });
@@ -1568,6 +1583,7 @@ function bindEvents() {
     localStorage.setItem("fpl_hidden_creators", JSON.stringify(hidden));
     renderCustomCreatorPills();
     renderCreatorAdminControls();
+    window.FPLCloud?.saveSharedCreators?.(custom, hidden);
   });
   $("#creatorEditBtn")?.addEventListener("click", () => {
     creatorEditMode = !creatorEditMode;

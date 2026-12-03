@@ -171,10 +171,44 @@ onAuthStateChanged(auth, async (user) => {
   }
 });
 
+async function loadSharedCreators() {
+  try {
+    const snap = await getDoc(doc(db, "app_config", "creators"));
+    if (snap.exists()) {
+      return snap.data();
+    }
+  } catch (err) {
+    console.error("Failed to load shared creators:", err);
+  }
+  return null;
+}
+
+async function saveSharedCreators(custom, hidden) {
+  if (!currentUser) return false;
+  try {
+    await setDoc(
+      doc(db, "app_config", "creators"),
+      {
+        custom: Array.isArray(custom) ? custom : [],
+        hidden: Array.isArray(hidden) ? hidden : [],
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+    return true;
+  } catch (err) {
+    window.showFplToast?.("บันทึกข้อมูลคนดังขึ้นคลาวด์ไม่สำเร็จ (ต้องล็อกอินสิทธิ์แอดมิน)");
+    console.error("Failed to save shared creators:", err);
+    return false;
+  }
+}
+
 window.FPLCloud = {
   signInWithGoogle,
   signOutUser,
   saveUserProfile,
+  loadSharedCreators,
+  saveSharedCreators,
   getCurrentUser: () => currentUser,
 };
 
