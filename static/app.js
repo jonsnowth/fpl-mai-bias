@@ -1179,6 +1179,7 @@ function renderInjuriesRows() {
 const ADMIN_EMAILS = new Set(["jakkrit.sskj@gmail.com", "maikokgark@gmail.com"]);
 let creatorLoadedOnce = false;
 let creatorsPreloadStarted = false;
+let creatorEditMode = false;
 const creatorCache = new Map();
 
 async function preloadCreatorsSequentially() {
@@ -1247,6 +1248,14 @@ function renderCustomCreatorPills() {
 
 function renderCreatorAdminControls(user = window.FPLCloud?.getCurrentUser?.()) {
   const isAdmin = Boolean(user?.email && ADMIN_EMAILS.has(user.email.toLowerCase()));
+  if (!isAdmin) creatorEditMode = false;
+  const editBtn = $("#creatorEditBtn");
+  if (editBtn) {
+    editBtn.classList.toggle("hidden", !isAdmin);
+    editBtn.textContent = creatorEditMode ? "✅ เสร็จสิ้น" : "✏️ แก้ไข";
+  }
+
+  const showDel = isAdmin && creatorEditMode;
   const hiddenSet = new Set(getHiddenCreators());
 
   $$("[data-creator-id]").forEach((btn) => {
@@ -1255,7 +1264,7 @@ function renderCreatorAdminControls(user = window.FPLCloud?.getCurrentUser?.()) 
     if (parent && parent.classList.contains("creator-pill-wrap")) {
       parent.classList.toggle("hidden", hiddenSet.has(cid));
       const existingDel = parent.querySelector(".creator-del-btn");
-      if (existingDel) existingDel.classList.toggle("hidden", !isAdmin);
+      if (existingDel) existingDel.classList.toggle("hidden", !showDel);
       return;
     }
 
@@ -1266,7 +1275,7 @@ function renderCreatorAdminControls(user = window.FPLCloud?.getCurrentUser?.()) 
 
     const delBtn = document.createElement("button");
     delBtn.type = "button";
-    delBtn.className = `creator-del-btn${isAdmin ? "" : " hidden"}`;
+    delBtn.className = `creator-del-btn${showDel ? "" : " hidden"}`;
     delBtn.title = "ลบรายชื่อนี้ (เฉพาะแอดมิน)";
     delBtn.textContent = "×";
     delBtn.addEventListener("click", (e) => {
@@ -1541,6 +1550,10 @@ function bindEvents() {
     const hidden = getHiddenCreators().filter((x) => x !== id);
     localStorage.setItem("fpl_hidden_creators", JSON.stringify(hidden));
     renderCustomCreatorPills();
+    renderCreatorAdminControls();
+  });
+  $("#creatorEditBtn")?.addEventListener("click", () => {
+    creatorEditMode = !creatorEditMode;
     renderCreatorAdminControls();
   });
 
