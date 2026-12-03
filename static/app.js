@@ -1147,6 +1147,36 @@ function renderInjuriesRows() {
     .join("");
 }
 
+/* ==================== TAB 6: FPL CREATORS ==================== */
+
+let creatorLoadedOnce = false;
+
+async function loadCreatorTeam(teamId) {
+  if (!teamId) return;
+  showError("");
+  $$("#creatorPresets .pill-btn").forEach((b) =>
+    b.classList.toggle("active", Number(b.dataset.creatorId) === Number(teamId))
+  );
+  try {
+    showLoading(`กำลังดึงทีมล่าสุดของ #${teamId}...`);
+    const res = await apiGet(`/api/creator/${teamId}`);
+    creatorLoadedOnce = true;
+    $("#creatorResultArea")?.classList.remove("hidden");
+    const m = res.manager;
+    const chipStr = res.active_chip ? ` • ใช้ Chip: ${res.active_chip.toUpperCase()}` : "";
+    $("#creatorTeamTitle").textContent = `${m.team_name} (${m.player_name})`;
+    $("#creatorTeamSub").textContent = `อันดับโลก #${Number(m.overall_rank || 0).toLocaleString()}${chipStr}`;
+    $("#creatorGwBadge").textContent = `ข้อมูล GW${res.gw}`;
+    $("#creatorPtsBadge").textContent = `${Number(m.overall_points).toLocaleString()} pts`;
+    $("#creatorFetchMeta").innerHTML = `🕒 <strong>ดึงข้อมูลล่าสุดเมื่อ: ${res.fetched_at_thai} (เวลาไทย)</strong> • แสดงทีม GW${res.gw}`;
+    renderPitchNodes(res.lineup, "creator");
+  } catch (err) {
+    showError(err.message);
+  } finally {
+    hideLoading();
+  }
+}
+
 /* ==================== BIAS MODE (20 TEAMS LIVE) ==================== */
 
 let biasDebounceTimer = null;
@@ -1242,13 +1272,16 @@ function renderBiasGrid() {
 /* ==================== EVENTS ==================== */
 
 function bindEvents() {
-  // Primary 5 tabs
+  // Primary 6 tabs
   $$(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       $$(".tab-btn").forEach((b) => b.classList.remove("active"));
       $$(".tab-panel").forEach((p) => p.classList.remove("active"));
       btn.classList.add("active");
       $(`#tab-${btn.dataset.tab}`)?.classList.add("active");
+      if (btn.dataset.tab === "creators" && !creatorLoadedOnce) {
+        loadCreatorTeam(111);
+      }
     });
   });
 
@@ -1343,6 +1376,15 @@ function bindEvents() {
   $("#injStatusSelect")?.addEventListener("change", loadInjuriesReport);
   $("#injRefreshBtn")?.addEventListener("click", loadInjuriesReport);
   $("#injSearchInput")?.addEventListener("input", renderInjuriesRows);
+
+  // Creators tab
+  $$("#creatorPresets .pill-btn").forEach((btn) => {
+    btn.addEventListener("click", () => loadCreatorTeam(Number(btn.dataset.creatorId)));
+  });
+  $("#creatorLoadBtn")?.addEventListener("click", () => {
+    const id = Number($("#creatorIdInput")?.value);
+    if (id) loadCreatorTeam(id);
+  });
 
   // BIAS
   $("#biasResetBtn")?.addEventListener("click", () => {

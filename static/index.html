@@ -121,6 +121,7 @@
       <button class="tab-btn" data-tab="wildcard">🃏 Wildcard / FH</button>
       <button class="tab-btn" data-tab="fixtures">📅 ตารางแข่ง &amp; สถิติ</button>
       <button class="tab-btn" data-tab="injuries">🏥 เช็กตัวเจ็บ</button>
+      <button class="tab-btn" data-tab="creators">🌟 FPL คนดัง</button>
     </nav>
 
     <!-- ==================== TAB 1: PITCH & LINEUP ==================== -->
@@ -525,6 +526,54 @@
             </thead>
             <tbody></tbody>
           </table>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== TAB 6: FPL CREATORS ==================== -->
+    <main id="tab-creators" class="tab-panel">
+      <div class="card">
+        <div class="section-toolbar">
+          <div>
+            <h2>🌟 ทีมล่าสุดของ FPL คนดัง &amp; ท็อปแรงค์</h2>
+            <p class="muted" id="creatorFetchMeta">เลือกกุนซือคนดัง หรือใส่เลข Team ID เพื่อดู 15 ตัวล่าสุด (GW ที่เปิดเผยแล้ว)</p>
+          </div>
+          <div class="filter-row">
+            <input id="creatorIdInput" type="number" min="1" placeholder="ใส่ Team ID คนดัง..." style="width:155px;" />
+            <button id="creatorLoadBtn" class="btn btn-primary btn-sm" type="button">ดึงทีม 15 ตัว</button>
+          </div>
+        </div>
+
+        <div class="creator-presets mt-12" id="creatorPresets">
+          <button class="pill-btn active" data-creator-id="111" type="button">🔥 #111 Wirtz the Hype (Top 60k)</button>
+          <button class="pill-btn" data-creator-id="2" type="button">🏆 #2 Hjertøknuser (Top 110k)</button>
+          <button class="pill-btn" data-creator-id="555" type="button">🇹🇭 #555 Oversteer. (Thai)</button>
+          <button class="pill-btn" data-creator-id="100" type="button">⭐ #100 Charlie</button>
+          <button class="pill-btn" data-creator-id="333" type="button">⚡ #333 SpudGroß</button>
+          <button class="pill-btn" data-creator-id="444" type="button">🛡️ #444 Thunder FC</button>
+        </div>
+      </div>
+
+      <div id="creatorResultArea" class="pitch-column mt-12 hidden">
+        <div class="panel-header">
+          <div>
+            <h2 id="creatorTeamTitle">-</h2>
+            <p id="creatorTeamSub" class="muted"></p>
+          </div>
+          <div class="xpts-total-box">
+            <span id="creatorGwBadge">GW-</span>
+            <strong id="creatorPtsBadge">- pts</strong>
+          </div>
+        </div>
+        <div class="football-pitch">
+          <div class="pitch-row" id="creatorRowGK"></div>
+          <div class="pitch-row" id="creatorRowDEF"></div>
+          <div class="pitch-row" id="creatorRowMID"></div>
+          <div class="pitch-row" id="creatorRowFWD"></div>
+        </div>
+        <div class="bench-dock">
+          <div class="bench-label">ตัวสำรอง (4 คน)</div>
+          <div class="bench-row" id="creatorBench"></div>
         </div>
       </div>
     </main>

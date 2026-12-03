@@ -660,6 +660,70 @@ class FPLService:
             "players": items[:120],
         }
 
+    def get_creator_team(self, team_id: int) -> dict[str, Any]:
+        """Fetch the latest public 15-man squad of a famous/creator FPL manager."""
+        bootstrap = self.client.get_bootstrap()
+        fixtures = self.client.get_fixtures()
+        gw_ctx = get_gw_context(bootstrap)
+        current_gw = gw_ctx["current_gw"]
+
+        entry = self.client.get_entry(team_id)
+        picks_data = self.client.get_entry_picks(team_id, current_gw)
+        picks = picks_data.get("picks", [])
+        squad_ids = [int(p["element"]) for p in picks]
+
+        summaries = self.client.get_element_summaries_bulk(squad_ids)
+        proj = build_player_projections(bootstrap, fixtures, summaries, current_gw, horizon=2)
+        players_map = proj["players"]
+
+        starters = []
+        bench = []
+        for pick in sorted(picks, key=lambda x: int(x.get("position", 0))):
+            eid = int(pick["element"])
+            p = players_map.get(eid)
+            if not p:
+                continue
+            fx = next((f for f in p["upcoming_fixtures"] if f["gw"] == current_gw), None)
+            card = {
+                "id": p["id"],
+                "web_name": p["web_name"],
+                "full_name": p["full_name"],
+                "team_id": p["team_id"],
+                "team_short": p["team_short"],
+                "pos": p["pos"],
+                "pos_name": p["pos_name"],
+                "now_cost": p["now_cost"],
+                "xpts": round(p["gw_xpts"].get(current_gw, 0.0), 2),
+                "xmins": p["gw_xmins"].get(current_gw, 0.0),
+                "status": p["status"],
+                "fixture": fx,
+                "is_captain": bool(pick.get("is_captain")),
+                "is_vice_captain": bool(pick.get("is_vice_captain")),
+            }
+            if int(pick.get("position", 0)) <= 11:
+                starters.append(card)
+            else:
+                bench.append(card)
+
+        fetched_at_thai = datetime.now(timezone(timedelta(hours=7))).strftime("%d/%m/%Y %H:%M น.")
+        return {
+            "gw": current_gw,
+            "fetched_at_thai": fetched_at_thai,
+            "active_chip": picks_data.get("active_chip"),
+            "manager": {
+                "team_id": team_id,
+                "team_name": entry.get("name", f"Team #{team_id}"),
+                "player_name": f"{entry.get('player_first_name', '')} {entry.get('player_last_name', '')}".strip(),
+                "overall_points": entry.get("summary_overall_points", 0),
+                "overall_rank": entry.get("summary_overall_rank", 0),
+            },
+            "lineup": {
+                "gw": current_gw,
+                "starters": starters,
+                "bench": bench,
+            },
+        }
+
 
 SERVICE = FPLService()
 
@@ -754,6 +818,10 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
                     horizon=q_int("horizon", 5) or 5,
                 )
                 return self._send_json(data)
+
+            m_cr = re.fullmatch(r"/api/creator/(\d+)", path)
+            if m_cr:
+                return self._send_json(SERVICE.get_creator_team(int(m_cr.group(1))))
 
             if path == "/api/fixtures":
                 horizon = q_int("horizon", 6) or 6

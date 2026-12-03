@@ -405,7 +405,7 @@ input:focus, select:focus {
   border: 1px solid var(--border);
   border-radius: 13px;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 5px;
 }
 
@@ -1124,6 +1124,12 @@ input:focus, select:focus {
 .chance-yc { background: rgba(167, 139, 250, 0.16); color: var(--purple); padding: 2px 7px; border-radius: 6px; font-weight: 700; }
 
 .inj-news-cell { white-space: normal !important; min-width: 220px; max-width: 420px; }
+
+.creator-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
 
 .gain-pos { color: var(--emerald); font-weight: 700; }
 .gain-neg { color: var(--red); font-weight: 700; }
