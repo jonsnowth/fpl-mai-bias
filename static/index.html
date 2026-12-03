@@ -20,6 +20,8 @@
       document.documentElement.setAttribute("data-theme", theme);
       var savedFont = localStorage.getItem("fpl_font");
       if (savedFont) document.documentElement.style.setProperty("--font-family", savedFont);
+      var savedScale = localStorage.getItem("fpl_font_scale") || "1.12";
+      document.documentElement.style.setProperty("--ui-scale", savedScale);
     })();
   </script>
 </head>
@@ -58,6 +60,12 @@
           <option value='"IBM Plex Sans Thai", "Inter", sans-serif'>Aa IBM Plex (แดชบอร์ด)</option>
           <option value='"Sarabun", "Inter", sans-serif'>Aa Sarabun (อ่านสบาย)</option>
         </select>
+
+        <div class="font-size-controls" title="ปรับขนาดตัวอักษร">
+          <button id="fontDecBtn" class="btn btn-theme btn-sm" type="button">A−</button>
+          <span id="fontScaleLabel" class="font-scale-label">112%</span>
+          <button id="fontIncBtn" class="btn btn-theme btn-sm" type="button">A+</button>
+        </div>
 
         <button id="themeToggleBtn" class="btn btn-theme" type="button" title="สลับธีมสว่าง/มืด">☀️ โหมดสว่าง</button>
 

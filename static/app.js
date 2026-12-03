@@ -223,6 +223,19 @@ function initThemeAndPwa() {
       localStorage.setItem("fpl_font", val);
     });
   }
+
+  // Font size +/- controls (default 1.12 = +2 sizes)
+  let currentScale = parseFloat(localStorage.getItem("fpl_font_scale") || "1.12");
+  const applyScale = (val) => {
+    currentScale = Math.max(0.88, Math.min(1.36, Math.round(val * 100) / 100));
+    document.documentElement.style.setProperty("--ui-scale", String(currentScale));
+    localStorage.setItem("fpl_font_scale", String(currentScale));
+    const lbl = $("#fontScaleLabel");
+    if (lbl) lbl.textContent = `${Math.round(currentScale * 100)}%`;
+  };
+  applyScale(currentScale);
+  $("#fontDecBtn")?.addEventListener("click", () => applyScale(currentScale - 0.06));
+  $("#fontIncBtn")?.addEventListener("click", () => applyScale(currentScale + 0.06));
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js").catch(() => {});
   }

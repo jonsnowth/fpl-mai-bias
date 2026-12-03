@@ -1,5 +1,6 @@
 :root {
   --font-family: "Noto Sans Thai", "Inter", system-ui, -apple-system, sans-serif;
+  --ui-scale: 1.12;
   --bg: #0b0f17;
   --bg-elev: #121826;
   --bg-card: #161e2e;
@@ -32,6 +33,21 @@ body {
   max-width: 1440px;
   margin: 0 auto;
   padding: 16px 20px 48px;
+  zoom: var(--ui-scale);
+}
+
+.font-size-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.font-scale-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+  min-width: 38px;
+  text-align: center;
 }
 
 /* Header */
