@@ -254,7 +254,7 @@ class FPLClient:
         news_by_club: dict[str, str] = {}
         try:
             from bs4 import BeautifulSoup
-            resp = self._get_session().get("https://www.fantasyfootballscout.co.uk/team-news", timeout=5)
+            resp = self._get_session().get("https://www.fantasyfootballscout.co.uk/team-news", timeout=10)
             if resp.status_code == 200 and resp.text:
                 soup = BeautifulSoup(resp.text, "html.parser")
                 box = soup.select_one(".ffs-team-news") or soup
@@ -262,8 +262,8 @@ class FPLClient:
                     club = h2.get_text(" ", strip=True).lower()
                     if not club:
                         continue
-                    parent = h2.parent
-                    txt = parent.get_text(" ", strip=True) if parent else ""
+                    card = h2.parent.parent.parent if (h2.parent and h2.parent.parent and h2.parent.parent.parent) else h2.parent
+                    txt = card.get_text(" ", strip=True) if card else ""
                     if txt.lower().startswith(club):
                         txt = txt[len(club):].strip(" :-")
                     if txt:
@@ -325,7 +325,7 @@ class FPLClient:
         news_by_club: dict[str, str] = {}
         try:
             from bs4 import BeautifulSoup
-            resp = self._get_session().get("https://www.fantasyfootballscout.co.uk/team-news", timeout=5)
+            resp = self._get_session().get("https://www.fantasyfootballscout.co.uk/team-news", timeout=10)
             if resp.status_code == 200 and resp.text:
                 soup = BeautifulSoup(resp.text, "html.parser")
                 box = soup.select_one(".ffs-team-news") or soup
@@ -333,8 +333,8 @@ class FPLClient:
                     club = h2.get_text(" ", strip=True).lower()
                     if not club:
                         continue
-                    parent = h2.parent
-                    txt = parent.get_text(" ", strip=True) if parent else ""
+                    card = h2.parent.parent.parent if (h2.parent and h2.parent.parent and h2.parent.parent.parent) else h2.parent
+                    txt = card.get_text(" ", strip=True) if card else ""
                     if txt.lower().startswith(club):
                         txt = txt[len(club):].strip(" :-")
                     if txt:
@@ -433,7 +433,7 @@ class FPLClient:
         news_by_club: dict[str, str] = {}
         try:
             from bs4 import BeautifulSoup
-            resp = self._get_session().get("https://www.fantasyfootballscout.co.uk/team-news", timeout=5)
+            resp = self._get_session().get("https://www.fantasyfootballscout.co.uk/team-news", timeout=10)
             if resp.status_code == 200 and resp.text:
                 soup = BeautifulSoup(resp.text, "html.parser")
                 box = soup.select_one(".ffs-team-news") or soup
@@ -441,8 +441,8 @@ class FPLClient:
                     club = h2.get_text(" ", strip=True).lower()
                     if not club:
                         continue
-                    parent = h2.parent
-                    txt = parent.get_text(" ", strip=True) if parent else ""
+                    card = h2.parent.parent.parent if (h2.parent and h2.parent.parent and h2.parent.parent.parent) else h2.parent
+                    txt = card.get_text(" ", strip=True) if card else ""
                     if txt.lower().startswith(club):
                         txt = txt[len(club):].strip(" :-")
                     if txt:
@@ -504,7 +504,7 @@ class FPLClient:
         news_by_club: dict[str, str] = {}
         try:
             from bs4 import BeautifulSoup
-            resp = self._get_session().get("https://www.fantasyfootballscout.co.uk/team-news", timeout=5)
+            resp = self._get_session().get("https://www.fantasyfootballscout.co.uk/team-news", timeout=10)
             if resp.status_code == 200 and resp.text:
                 soup = BeautifulSoup(resp.text, "html.parser")
                 box = soup.select_one(".ffs-team-news") or soup
@@ -512,8 +512,8 @@ class FPLClient:
                     club = h2.get_text(" ", strip=True).lower()
                     if not club:
                         continue
-                    parent = h2.parent
-                    txt = parent.get_text(" ", strip=True) if parent else ""
+                    card = h2.parent.parent.parent if (h2.parent and h2.parent.parent and h2.parent.parent.parent) else h2.parent
+                    txt = card.get_text(" ", strip=True) if card else ""
                     if txt.lower().startswith(club):
                         txt = txt[len(club):].strip(" :-")
                     if txt:
