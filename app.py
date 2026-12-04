@@ -721,6 +721,7 @@ class FPLService:
                 "out_count": out_count,
                 "doubt_count": doubt_count,
             },
+            "ffs_team_news": ffs_news,
             "players": items[:120],
         }
 

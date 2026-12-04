@@ -1132,9 +1132,27 @@ async function loadInjuriesReport() {
     }
 
     renderInjuriesRows();
+    renderFfsTeamNews(data.ffs_team_news || {});
   } catch (err) {
     showError(err.message);
   }
+}
+
+function renderFfsTeamNews(ffsTeamNews) {
+  const grid = $("#ffsTeamNewsGrid");
+  if (!grid) return;
+  const entries = Object.entries(ffsTeamNews || {}).filter(([, v]) => v && String(v).trim());
+  if (!entries.length) {
+    grid.innerHTML = `<div class="muted">ยังไม่มีข้อมูลข่าวรายทีมจาก Fantasy Football Scout ในขณะนี้</div>`;
+    return;
+  }
+  grid.innerHTML = entries
+    .map(([team, text]) => `
+      <div class="card" style="padding:12px 14px;">
+        <div style="font-weight:700;color:var(--emerald);margin-bottom:4px;">${team}</div>
+        <div class="muted" style="font-size:12.5px;line-height:1.5;color:var(--text);">${String(text).replace(/</g, "&lt;")}</div>
+      </div>`)
+    .join("");
 }
 
 function renderInjuriesRows() {
@@ -1179,7 +1197,6 @@ function renderInjuriesRows() {
           <td><span class="${chCls}">${chText}</span></td>
           <td class="inj-news-cell">
             <div>${p.news}</div>
-            ${p.ffs_news ? `<div class="muted" style="font-size:11px;color:var(--cyan);margin-top:2px;">FFScout: ${p.ffs_news}...</div>` : ""}
             <div class="muted" style="font-size:11px;">${timeInfo} • <a class="source-link" href="${p.source_url}" target="_blank" rel="noopener noreferrer">${p.source_name || "เช็กข่าว"} ↗</a></div>
           </td>
           <td class="muted">${p.next_fixture}</td>
