@@ -1911,18 +1911,38 @@ function bindEvents() {
 
   // Model weights admin save/reset
   $("#modelSaveBtn")?.addEventListener("click", async () => {
-    const payload = {
-      prev_max: Number($("#mwPrevMax").value || 10),
-      l5: Number($("#mwL5").value || 35),
-      season: Number($("#mwSeason").value || 25),
-      l3: Number($("#mwL3").value || 15),
-      l1: Number($("#mwL1").value || 10),
-      l10: Number($("#mwL10").value || 5),
-      venue: Number($("#mwVenue").value || 30),
+    const readNum = (sel, def) => {
+      const v = $(sel)?.value;
+      return v === "" || v === undefined ? def : Number(v);
     };
+    const payload = {
+      prev_max: readNum("#mwPrevMax", 10),
+      l5: readNum("#mwL5", 35),
+      season: readNum("#mwSeason", 25),
+      l3: readNum("#mwL3", 15),
+      l1: readNum("#mwL1", 10),
+      l10: readNum("#mwL10", 5),
+      venue: readNum("#mwVenue", 30),
+    };
+    const saveBtn = $("#modelSaveBtn");
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.textContent = "⏳ กำลังบันทึก...";
+    }
     const ok = await window.FPLCloud?.saveModelWeights?.(payload);
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = ok ? "✅ บันทึกแล้ว!" : "💾 บันทึกค่าโมเดล";
+      if (ok) {
+        setTimeout(() => {
+          saveBtn.textContent = "💾 บันทึกค่าโมเดล";
+        }, 2500);
+      }
+    }
     if (ok) {
       $("#modelAdminBadge").textContent = "✅ บันทึกค่าโมเดลลงคลาวด์แล้ว!";
+    } else {
+      $("#modelAdminBadge").textContent = "❌ บันทึกไม่สำเร็จ (กรุณาเช็กสิทธิ์แอดมิน)";
     }
   });
   $("#modelResetBtn")?.addEventListener("click", async () => {
