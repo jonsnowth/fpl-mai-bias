@@ -1757,6 +1757,8 @@ const VALID_TABS = new Set(["pitch", "transfers", "wildcard", "fixtures", "stand
 let standingsData = null;
 let standingsLoadedOnce = false;
 let standingsMode = "all";
+let standingsSortKey = "pts";
+let standingsSortDesc = true;
 
 function renderStandingsTable(mode = standingsMode) {
   standingsMode = mode;
@@ -1767,7 +1769,11 @@ function renderStandingsTable(mode = standingsMode) {
   });
   const tbody = $("#standingsTable tbody");
   if (!tbody || !standingsData) return;
-  const rows = standingsData[mode] || [];
+  const rows = [...(standingsData[mode] || [])].sort((a, b) => {
+    const va = Number(a[standingsSortKey] ?? 0);
+    const vb = Number(b[standingsSortKey] ?? 0);
+    return standingsSortDesc ? vb - va : va - vb;
+  });
   tbody.innerHTML = rows
     .map(
       (r) => `
@@ -1952,6 +1958,18 @@ function bindEvents() {
 
   $$(".standings-mode-btn").forEach((btn) => {
     btn.addEventListener("click", () => renderStandingsTable(btn.dataset.mode));
+  });
+  $$("#standingsTable th[data-sort]").forEach((th) => {
+    th.addEventListener("click", () => {
+      const key = th.dataset.sort;
+      if (standingsSortKey === key) {
+        standingsSortDesc = !standingsSortDesc;
+      } else {
+        standingsSortKey = key;
+        standingsSortDesc = true;
+      }
+      renderStandingsTable(standingsMode);
+    });
   });
 
   // Injuries
