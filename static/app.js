@@ -283,20 +283,13 @@ async function initApp() {
   bindEvents();
   try {
     showLoading("กำลังโหลดข้อมูลนักเตะและโปรแกรมพรีเมียร์ลีก...");
-    const [overview, fixturesData] = await Promise.all([
-      apiGet("/api/overview"),
-      apiGet("/api/fixtures?horizon=6"),
-    ]);
+    const overview = await apiGet("/api/overview");
     state.overview = overview;
     state.playersIndex = overview.players_index || [];
-    state.fixturesData = fixturesData;
 
     renderHeaderContext(overview.gw_ctx);
     renderSpotlight(overview.top_spotlight || []);
     populateDatalist(state.playersIndex);
-    renderFdrTable();
-    renderBiasGrid();
-    loadScoutTable();
     syncSharedCreatorsFromCloud();
     initDevTextOverrides();
     initModelWeights();
@@ -1713,6 +1706,22 @@ function renderBiasGrid() {
 
 const VALID_TABS = new Set(["pitch", "transfers", "wildcard", "fixtures", "injuries", "creators", "model"]);
 
+let fixturesLoadedOnce = false;
+let scoutLoadedOnce = false;
+
+async function ensureFixturesLoaded() {
+  if (fixturesLoadedOnce && state.fixturesData) return;
+  fixturesLoadedOnce = true;
+  try {
+    state.fixturesData = await apiGet("/api/fixtures?horizon=6");
+    renderFdrTable();
+    renderBiasGrid();
+  } catch (err) {
+    fixturesLoadedOnce = false;
+    showError(err.message);
+  }
+}
+
 function switchToTab(tabName, updateUrl = true) {
   const target = VALID_TABS.has(tabName) ? tabName : "pitch";
   $$(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === target));
@@ -1720,6 +1729,13 @@ function switchToTab(tabName, updateUrl = true) {
 
   if (updateUrl && window.location.hash !== `#${target}`) {
     history.pushState(null, "", `#${target}`);
+  }
+  if (target === "fixtures") {
+    ensureFixturesLoaded();
+    if (!scoutLoadedOnce) {
+      scoutLoadedOnce = true;
+      loadScoutTable();
+    }
   }
   if (target === "creators" && !creatorLoadedOnce) {
     loadCreatorTeam(41);
