@@ -365,29 +365,6 @@ function parseDatalistPlayerId(inputVal) {
 
 /* ==================== LOAD TEAM & MANAGER BAR ==================== */
 
-async function loadTeam(teamId, useOverrides = false, saveCloud = true) {
-  if (!teamId) {
-    showError("กรุณากรอกเลข FPL Team ID ก่อนครับ");
-    return;
-  }
-  showError("");
-  state.teamId = Number(teamId);
-  $("#teamIdInput").value = state.teamId;
-
-  const params = new URLSearchParams({ horizon: String(state.horizon) });
-  if (useOverrides) {
-    const ftVal = $("#ftOverrideInput").value;
-    const bankVal = $("#bankOverrideInput").value;
-    if (ftVal !== "") params.set("ft", String(parseInt(ftVal, 10)));
-    if (bankVal !== "") params.set("bank", String(Math.round(parseFloat(bankVal) * 10)));
-  }
-  const biasPairs = Object.entries(state.teamBias || {})
-    .filter(([, v]) => Math.abs(Number(v)) > 0)
-    .map(([k, v]) => `${k}:${Number(v).toFixed(2)}`);
-  if (biasPairs.length > 0) {
-    params.set("bias", biasPairs.join(","));
-  }
-
 function getModelWeightsParam() {
   const readVal = (sel, def) => {
     const v = $(sel)?.value;
@@ -431,6 +408,29 @@ async function loadTransfersForTeam(teamId) {
     hideLoading();
   }
 }
+
+async function loadTeam(teamId, useOverrides = false, saveCloud = true) {
+  if (!teamId) {
+    showError("กรุณากรอกเลข FPL Team ID ก่อนครับ");
+    return;
+  }
+  showError("");
+  state.teamId = Number(teamId);
+  $("#teamIdInput").value = state.teamId;
+
+  const params = new URLSearchParams({ horizon: String(state.horizon) });
+  if (useOverrides) {
+    const ftVal = $("#ftOverrideInput").value;
+    const bankVal = $("#bankOverrideInput").value;
+    if (ftVal !== "") params.set("ft", String(parseInt(ftVal, 10)));
+    if (bankVal !== "") params.set("bank", String(Math.round(parseFloat(bankVal) * 10)));
+  }
+  const biasPairs = Object.entries(state.teamBias || {})
+    .filter(([, v]) => Math.abs(Number(v)) > 0)
+    .map(([k, v]) => `${k}:${Number(v).toFixed(2)}`);
+  if (biasPairs.length > 0) {
+    params.set("bias", biasPairs.join(","));
+  }
 
   params.set("mw", getModelWeightsParam());
   try {
@@ -1173,7 +1173,7 @@ async function loadInjuriesReport() {
     }
 
     renderInjuriesRows();
-    renderFfsTeamNews(data.ffs_team_news || {});
+    renderFfsTeamNews(res.ffs_team_news || {});
   } catch (err) {
     showError(err.message);
   }
