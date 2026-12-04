@@ -125,6 +125,7 @@
       <button class="tab-btn" data-tab="wildcard">🃏 Wildcard / FH</button>
       <button class="tab-btn" data-tab="fixtures">📅 ตารางแข่ง &amp; สถิติ</button>
       <button class="tab-btn" data-tab="standings">🏆 ตารางคะแนน</button>
+      <button class="tab-btn" data-tab="zonal">📊 ZONAL TABLE</button>
       <button class="tab-btn" data-tab="injuries">🏥 เช็กตัวเจ็บ</button>
       <button class="tab-btn" data-tab="creators">🌟 FPL คนดัง</button>
       <button class="tab-btn" data-tab="model">🧮 โมเดล xPts</button>
@@ -535,6 +536,33 @@
                 <th class="sortable" data-sort="xga" style="cursor:pointer;">xGA ⇅</th>
                 <th class="sortable" data-sort="xgd" style="cursor:pointer;">xGD ⇅</th>
                 <th class="sortable" data-sort="pts" style="cursor:pointer;">แต้ม ⇅</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== TAB: ZONAL TABLE ==================== -->
+    <main id="tab-zonal" class="tab-panel">
+      <div class="card">
+        <div class="section-toolbar">
+          <div>
+            <h2>📊 ZONAL TABLE</h2>
+            <p class="muted">อ้างอิงแนวทาง Zonal Matchups จาก <a class="source-link" href="https://x.com/Ghono_FF" target="_blank" rel="noopener noreferrer">@Ghono_FF ↗</a> (X/Twitter)</p>
+          </div>
+          <a class="btn btn-primary btn-sm" href="https://x.com/Ghono_FF" target="_blank" rel="noopener noreferrer">เปิด @Ghono_FF บน X ↗</a>
+        </div>
+        <div class="table-wrap mt-12">
+          <table class="data-table compact" id="zonalTable">
+            <thead>
+              <tr>
+                <th>ทีม</th>
+                <th>นัดถัดไป</th>
+                <th>เกมรุก (xG)</th>
+                <th>เกมรับ (xGA)</th>
+                <th>จุดแข็ง / โซนเจาะ</th>
               </tr>
             </thead>
             <tbody></tbody>

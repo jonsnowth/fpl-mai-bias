@@ -1752,7 +1752,7 @@ function renderBiasGrid() {
   });
 }
 
-const VALID_TABS = new Set(["pitch", "transfers", "wildcard", "fixtures", "standings", "injuries", "creators", "model"]);
+const VALID_TABS = new Set(["pitch", "transfers", "wildcard", "fixtures", "standings", "zonal", "injuries", "creators", "model"]);
 
 let standingsData = null;
 let standingsLoadedOnce = false;
@@ -1793,6 +1793,37 @@ function renderStandingsTable(mode = standingsMode) {
         <td><strong>${r.pts}</strong></td>
       </tr>`
     )
+    .join("");
+}
+
+async function renderZonalTable() {
+  const tbody = $("#zonalTable tbody");
+  if (!tbody) return;
+  if (!standingsData) {
+    try {
+      standingsData = await apiGet("/api/standings");
+    } catch {
+      tbody.innerHTML = `<tr><td colspan="5" class="muted">โหลดข้อมูลไม่สำเร็จ</td></tr>`;
+      return;
+    }
+  }
+  await ensureFixturesLoaded();
+  const rows = standingsData?.all || [];
+  const fdrRows = state.fixturesData?.teams || [];
+  const nextByTeam = new Map(fdrRows.map((t) => [t.team_id, t.fixtures?.[0]?.label || "-"]));
+  tbody.innerHTML = rows
+    .map((r) => {
+      const zoneNote =
+        r.xgd >= 5 ? "เจาะได้ทุกโซน (เกมรุกเด่น)" : r.xga >= r.xg + 3 ? "โซนรับเปิดพื้นที่เยอะ" : "สมดุล / เน้นเกมสวนกลับ";
+      return `
+      <tr>
+        <td><strong>${r.team_short}</strong> <span class="muted">${r.team_name}</span></td>
+        <td class="muted">${nextByTeam.get(r.team_id) || "-"}</td>
+        <td>${r.xg.toFixed(2)}</td>
+        <td>${r.xga.toFixed(2)}</td>
+        <td class="muted">${zoneNote}</td>
+      </tr>`;
+    })
     .join("");
 }
 
@@ -1843,6 +1874,9 @@ function switchToTab(tabName, updateUrl = true) {
   }
   if (target === "standings" && !standingsLoadedOnce) {
     loadStandings();
+  }
+  if (target === "zonal") {
+    renderZonalTable();
   }
   if (target === "creators" && !creatorLoadedOnce) {
     loadCreatorTeam(41);
