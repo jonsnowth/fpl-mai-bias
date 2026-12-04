@@ -230,6 +230,55 @@ class FPLClient:
         api_key = os.environ.get("ODDS_API_KEY", "").strip()
         if not api_key:
             return []
+
+    def get_ffs_team_news(self) -> dict[str, str]:
+        """Fetch latest club injury & team news summaries from Fantasy Football Scout (1h cache)."""
+        cache_key = "ffs_team_news"
+        ttl = 3600
+        now = time.time()
+        with self._lock:
+            if cache_key in self._mem_cache:
+                ts, payload = self._mem_cache[cache_key]
+                if now - ts < ttl:
+                    return payload
+        disk_path = self._cache_path(cache_key)
+        if disk_path.exists() and (now - disk_path.stat().st_mtime < ttl):
+            try:
+                payload = json.loads(disk_path.read_text(encoding="utf-8"))
+                with self._lock:
+                    self._mem_cache[cache_key] = (now, payload)
+                return payload
+            except (OSError, json.JSONDecodeError):
+                pass
+
+        news_by_club: dict[str, str] = {}
+        try:
+            from bs4 import BeautifulSoup
+            resp = self._get_session().get("https://www.fantasyfootballscout.co.uk/team-news", timeout=12)
+            if resp.status_code == 200 and resp.text:
+                soup = BeautifulSoup(resp.text, "html.parser")
+                box = soup.select_one(".ffs-team-news") or soup
+                for h2 in box.find_all("h2"):
+                    club = h2.get_text(" ", strip=True).lower()
+                    if not club:
+                        continue
+                    parent = h2.parent
+                    txt = parent.get_text(" ", strip=True) if parent else ""
+                    if txt.lower().startswith(club):
+                        txt = txt[len(club):].strip(" :-")
+                    if txt:
+                        news_by_club[club] = txt[:240]
+        except Exception:
+            pass
+
+        if news_by_club:
+            with self._lock:
+                self._mem_cache[cache_key] = (now, news_by_club)
+            try:
+                disk_path.write_text(json.dumps(news_by_club, ensure_ascii=False), encoding="utf-8")
+            except OSError:
+                pass
+        return news_by_club
         cache_key = "the_odds_api_epl"
         ttl = 21600
         now = time.time()
@@ -252,6 +301,55 @@ class FPLClient:
         except Exception:
             pass
         return []
+
+    def get_ffs_team_news(self) -> dict[str, str]:
+        """Fetch latest club injury & team news summaries from Fantasy Football Scout (1h cache)."""
+        cache_key = "ffs_team_news"
+        ttl = 3600
+        now = time.time()
+        with self._lock:
+            if cache_key in self._mem_cache:
+                ts, payload = self._mem_cache[cache_key]
+                if now - ts < ttl:
+                    return payload
+        disk_path = self._cache_path(cache_key)
+        if disk_path.exists() and (now - disk_path.stat().st_mtime < ttl):
+            try:
+                payload = json.loads(disk_path.read_text(encoding="utf-8"))
+                with self._lock:
+                    self._mem_cache[cache_key] = (now, payload)
+                return payload
+            except (OSError, json.JSONDecodeError):
+                pass
+
+        news_by_club: dict[str, str] = {}
+        try:
+            from bs4 import BeautifulSoup
+            resp = self._get_session().get("https://www.fantasyfootballscout.co.uk/team-news", timeout=12)
+            if resp.status_code == 200 and resp.text:
+                soup = BeautifulSoup(resp.text, "html.parser")
+                box = soup.select_one(".ffs-team-news") or soup
+                for h2 in box.find_all("h2"):
+                    club = h2.get_text(" ", strip=True).lower()
+                    if not club:
+                        continue
+                    parent = h2.parent
+                    txt = parent.get_text(" ", strip=True) if parent else ""
+                    if txt.lower().startswith(club):
+                        txt = txt[len(club):].strip(" :-")
+                    if txt:
+                        news_by_club[club] = txt[:240]
+        except Exception:
+            pass
+
+        if news_by_club:
+            with self._lock:
+                self._mem_cache[cache_key] = (now, news_by_club)
+            try:
+                disk_path.write_text(json.dumps(news_by_club, ensure_ascii=False), encoding="utf-8")
+            except OSError:
+                pass
+        return news_by_club
 
         with ThreadPoolExecutor(max_workers=max_workers) as pool:
             future_map = {pool.submit(self.get_element_summary, eid): eid for eid in unique_ids}
@@ -311,6 +409,55 @@ class FPLClient:
         api_key = os.environ.get("ODDS_API_KEY", "").strip()
         if not api_key:
             return []
+
+    def get_ffs_team_news(self) -> dict[str, str]:
+        """Fetch latest club injury & team news summaries from Fantasy Football Scout (1h cache)."""
+        cache_key = "ffs_team_news"
+        ttl = 3600
+        now = time.time()
+        with self._lock:
+            if cache_key in self._mem_cache:
+                ts, payload = self._mem_cache[cache_key]
+                if now - ts < ttl:
+                    return payload
+        disk_path = self._cache_path(cache_key)
+        if disk_path.exists() and (now - disk_path.stat().st_mtime < ttl):
+            try:
+                payload = json.loads(disk_path.read_text(encoding="utf-8"))
+                with self._lock:
+                    self._mem_cache[cache_key] = (now, payload)
+                return payload
+            except (OSError, json.JSONDecodeError):
+                pass
+
+        news_by_club: dict[str, str] = {}
+        try:
+            from bs4 import BeautifulSoup
+            resp = self._get_session().get("https://www.fantasyfootballscout.co.uk/team-news", timeout=12)
+            if resp.status_code == 200 and resp.text:
+                soup = BeautifulSoup(resp.text, "html.parser")
+                box = soup.select_one(".ffs-team-news") or soup
+                for h2 in box.find_all("h2"):
+                    club = h2.get_text(" ", strip=True).lower()
+                    if not club:
+                        continue
+                    parent = h2.parent
+                    txt = parent.get_text(" ", strip=True) if parent else ""
+                    if txt.lower().startswith(club):
+                        txt = txt[len(club):].strip(" :-")
+                    if txt:
+                        news_by_club[club] = txt[:240]
+        except Exception:
+            pass
+
+        if news_by_club:
+            with self._lock:
+                self._mem_cache[cache_key] = (now, news_by_club)
+            try:
+                disk_path.write_text(json.dumps(news_by_club, ensure_ascii=False), encoding="utf-8")
+            except OSError:
+                pass
+        return news_by_club
         cache_key = "the_odds_api_epl"
         ttl = 21600
         now = time.time()
@@ -333,6 +480,55 @@ class FPLClient:
         except Exception:
             pass
         return []
+
+    def get_ffs_team_news(self) -> dict[str, str]:
+        """Fetch latest club injury & team news summaries from Fantasy Football Scout (1h cache)."""
+        cache_key = "ffs_team_news"
+        ttl = 3600
+        now = time.time()
+        with self._lock:
+            if cache_key in self._mem_cache:
+                ts, payload = self._mem_cache[cache_key]
+                if now - ts < ttl:
+                    return payload
+        disk_path = self._cache_path(cache_key)
+        if disk_path.exists() and (now - disk_path.stat().st_mtime < ttl):
+            try:
+                payload = json.loads(disk_path.read_text(encoding="utf-8"))
+                with self._lock:
+                    self._mem_cache[cache_key] = (now, payload)
+                return payload
+            except (OSError, json.JSONDecodeError):
+                pass
+
+        news_by_club: dict[str, str] = {}
+        try:
+            from bs4 import BeautifulSoup
+            resp = self._get_session().get("https://www.fantasyfootballscout.co.uk/team-news", timeout=12)
+            if resp.status_code == 200 and resp.text:
+                soup = BeautifulSoup(resp.text, "html.parser")
+                box = soup.select_one(".ffs-team-news") or soup
+                for h2 in box.find_all("h2"):
+                    club = h2.get_text(" ", strip=True).lower()
+                    if not club:
+                        continue
+                    parent = h2.parent
+                    txt = parent.get_text(" ", strip=True) if parent else ""
+                    if txt.lower().startswith(club):
+                        txt = txt[len(club):].strip(" :-")
+                    if txt:
+                        news_by_club[club] = txt[:240]
+        except Exception:
+            pass
+
+        if news_by_club:
+            with self._lock:
+                self._mem_cache[cache_key] = (now, news_by_club)
+            try:
+                disk_path.write_text(json.dumps(news_by_club, ensure_ascii=False), encoding="utf-8")
+            except OSError:
+                pass
+        return news_by_club
 
 
 def get_gw_context(bootstrap: dict[str, Any]) -> dict[str, Any]:

@@ -58,6 +58,7 @@ class FPLService:
     ) -> tuple[dict[str, Any], list[dict[str, Any]], dict[str, Any], dict[str, Any]]:
         bootstrap = self.client.get_bootstrap()
         fixtures = self.client.get_fixtures()
+        ffs_news = self.client.get_ffs_team_news()
         gw_ctx = get_gw_context(bootstrap)
         target_ids = self._get_top_candidate_ids(bootstrap, limit=48)
         if extra_ids:
@@ -458,6 +459,7 @@ class FPLService:
 
         bootstrap = self.client.get_bootstrap()
         fixtures = self.client.get_fixtures()
+        ffs_news = self.client.get_ffs_team_news()
         gw_ctx = get_gw_context(bootstrap)
         start_gw = gw_ctx["next_gw"]
         if target_gw_raw is not None and str(target_gw_raw) != "":
@@ -482,6 +484,7 @@ class FPLService:
     def get_fixtures_data(self, horizon: int = 6) -> dict[str, Any]:
         bootstrap = self.client.get_bootstrap()
         fixtures = self.client.get_fixtures()
+        ffs_news = self.client.get_ffs_team_news()
         gw_ctx = get_gw_context(bootstrap)
         matrix = get_fixture_matrix(bootstrap, fixtures, gw_ctx["next_gw"], horizon=horizon)
         matrix["gw_ctx"] = gw_ctx
@@ -581,6 +584,7 @@ class FPLService:
         """Return injured, doubtful, suspended, and yellow-card-risk players sorted by EO% (ownership)."""
         bootstrap = self.client.get_bootstrap()
         fixtures = self.client.get_fixtures()
+        ffs_news = self.client.get_ffs_team_news()
         gw_ctx = get_gw_context(bootstrap)
         next_gw = gw_ctx["next_gw"]
         teams_by_id = {int(t["id"]): t for t in bootstrap.get("teams", [])}
@@ -629,6 +633,12 @@ class FPLService:
 
             tid = int(el["team"])
             pos = int(el["element_type"])
+            team_full_name = teams_by_id.get(tid, {}).get("name", "").lower()
+            ffs_snippet = ""
+            for k, v in ffs_news.items():
+                if team_full_name and (team_full_name in k or k in team_full_name):
+                    ffs_snippet = v
+                    break
             chance = el.get("chance_of_playing_next_round")
             if chance is None:
                 chance = 0 if eff_status in ("i", "s", "u", "n") else (100 if eff_status == "yc" else 50)
@@ -669,8 +679,9 @@ class FPLService:
                     "news_added": news_added_raw,
                     "news_updated_thai": news_updated_thai,
                     "news_age_th": news_age_th,
-                    "source_name": "FPL Official",
-                    "source_url": "https://www.premierinjuries.com/injury-table.php",
+                    "source_name": "FPL + FFScout" if ffs_snippet else "FPL Official",
+                    "ffs_news": ffs_snippet,
+                    "source_url": "https://www.fantasyfootballscout.co.uk/team-news" if ffs_snippet else "https://www.premierinjuries.com/injury-table.php",
                     "yellow_cards": yc,
                     "is_yc_risk": is_yc_risk,
                     "is_high_eo": eo >= 5.0,
@@ -706,6 +717,7 @@ class FPLService:
         """Fetch the latest public 15-man squad of a famous/creator FPL manager."""
         bootstrap = self.client.get_bootstrap()
         fixtures = self.client.get_fixtures()
+        ffs_news = self.client.get_ffs_team_news()
         gw_ctx = get_gw_context(bootstrap)
         current_gw = gw_ctx["current_gw"]
 

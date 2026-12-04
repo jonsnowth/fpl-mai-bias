@@ -300,6 +300,7 @@ async function initApp() {
     loadInjuriesReport();
     syncSharedCreatorsFromCloud();
     initDevTextOverrides();
+    initModelWeights();
   } catch (err) {
     showError(err.message);
   } finally {
@@ -1177,7 +1178,8 @@ function renderInjuriesRows() {
           <td><span class="${chCls}">${chText}</span></td>
           <td class="inj-news-cell">
             <div>${p.news}</div>
-            <div class="muted" style="font-size:11px;">${timeInfo} • <a class="source-link" href="${p.source_url}" target="_blank" rel="noopener noreferrer">เช็กข่าว ↗</a></div>
+            ${p.ffs_news ? `<div class="muted" style="font-size:11px;color:var(--cyan);margin-top:2px;">FFScout: ${p.ffs_news}...</div>` : ""}
+            <div class="muted" style="font-size:11px;">${timeInfo} • <a class="source-link" href="${p.source_url}" target="_blank" rel="noopener noreferrer">${p.source_name || "เช็กข่าว"} ↗</a></div>
           </td>
           <td class="muted">${p.next_fixture}</td>
         </tr>`;
@@ -1473,6 +1475,34 @@ function updateDevModeAdminUI(user = window.FPLCloud?.getCurrentUser?.()) {
     devModeActive = false;
     document.body.classList.remove("dev-mode-on");
   }
+  updateModelTabAdminUI(isAdmin);
+}
+
+function updateModelTabAdminUI(isAdmin) {
+  const badge = $("#modelAdminBadge");
+  const actions = $("#modelAdminActions");
+  if (badge) {
+    badge.textContent = isAdmin
+      ? "🛠️ สิทธิ์แอดมิน: แก้ไขและบันทึกน้ำหนักโมเดลได้"
+      : "🔒 ดูได้อย่างเดียว (เฉพาะแอดมินที่สามารถแก้ไขจูนสดได้)";
+  }
+  if (actions) actions.classList.toggle("hidden", !isAdmin);
+  ["#mwPrevMax", "#mwL5", "#mwSeason", "#mwL3", "#mwL1", "#mwL10", "#mwVenue"].forEach((sel) => {
+    const el = $(sel);
+    if (el) el.disabled = !isAdmin;
+  });
+}
+
+async function initModelWeights() {
+  const saved = await window.FPLCloud?.loadModelWeights?.();
+  if (!saved) return;
+  if (saved.prev_max !== undefined) $("#mwPrevMax").value = saved.prev_max;
+  if (saved.l5 !== undefined) $("#mwL5").value = saved.l5;
+  if (saved.season !== undefined) $("#mwSeason").value = saved.season;
+  if (saved.l3 !== undefined) $("#mwL3").value = saved.l3;
+  if (saved.l1 !== undefined) $("#mwL1").value = saved.l1;
+  if (saved.l10 !== undefined) $("#mwL10").value = saved.l10;
+  if (saved.venue !== undefined) $("#mwVenue").value = saved.venue;
 }
 
 document.addEventListener("click", async (e) => {
@@ -1635,7 +1665,7 @@ function renderBiasGrid() {
   });
 }
 
-const VALID_TABS = new Set(["pitch", "transfers", "wildcard", "fixtures", "injuries", "creators"]);
+const VALID_TABS = new Set(["pitch", "transfers", "wildcard", "fixtures", "injuries", "creators", "model"]);
 
 function switchToTab(tabName, updateUrl = true) {
   const target = VALID_TABS.has(tabName) ? tabName : "pitch";
@@ -1808,6 +1838,35 @@ function bindEvents() {
 
   // Copy / Compare with Creator (instant on select)
   $("#copyCreatorSelect")?.addEventListener("change", runCopyCreatorCompare);
+
+  // Model weights admin save/reset
+  $("#modelSaveBtn")?.addEventListener("click", async () => {
+    const payload = {
+      prev_max: Number($("#mwPrevMax").value || 10),
+      l5: Number($("#mwL5").value || 35),
+      season: Number($("#mwSeason").value || 25),
+      l3: Number($("#mwL3").value || 15),
+      l1: Number($("#mwL1").value || 10),
+      l10: Number($("#mwL10").value || 5),
+      venue: Number($("#mwVenue").value || 30),
+    };
+    const ok = await window.FPLCloud?.saveModelWeights?.(payload);
+    if (ok) {
+      $("#modelAdminBadge").textContent = "✅ บันทึกค่าโมเดลลงคลาวด์แล้ว!";
+    }
+  });
+  $("#modelResetBtn")?.addEventListener("click", async () => {
+    const defaults = { prev_max: 10, l5: 35, season: 25, l3: 15, l1: 10, l10: 5, venue: 30 };
+    $("#mwPrevMax").value = 10;
+    $("#mwL5").value = 35;
+    $("#mwSeason").value = 25;
+    $("#mwL3").value = 15;
+    $("#mwL1").value = 10;
+    $("#mwL10").value = 5;
+    $("#mwVenue").value = 30;
+    await window.FPLCloud?.saveModelWeights?.(defaults);
+    $("#modelAdminBadge").textContent = "↺ คืนค่าเริ่มต้นแล้ว";
+  });
 }
 
 document.addEventListener("DOMContentLoaded", initApp);

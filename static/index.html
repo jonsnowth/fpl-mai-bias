@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Kanit:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=6" />
+  <link rel="stylesheet" href="/styles.css?v=8" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -126,6 +126,7 @@
       <button class="tab-btn" data-tab="fixtures">📅 ตารางแข่ง &amp; สถิติ</button>
       <button class="tab-btn" data-tab="injuries">🏥 เช็กตัวเจ็บ</button>
       <button class="tab-btn" data-tab="creators">🌟 FPL คนดัง</button>
+      <button class="tab-btn" data-tab="model">🧮 โมเดล xPts</button>
     </nav>
 
     <!-- ==================== TAB 1: PITCH & LINEUP ==================== -->
@@ -622,6 +623,64 @@
         </div>
       </div>
     </main>
+
+    <!-- ==================== TAB 7: xPts MODEL & WEIGHTS ==================== -->
+    <main id="tab-model" class="tab-panel">
+      <div class="card">
+        <div class="section-toolbar">
+          <div>
+            <h2>🧮 โครงสร้างสูตรคำนวณ xPts &amp; น้ำหนักโมเดล</h2>
+            <p class="muted" id="modelAdminBadge">🔒 ดูได้อย่างเดียว (เฉพาะแอดมินที่สามารถแก้ไขจูนสดได้)</p>
+          </div>
+          <div id="modelAdminActions" class="filter-row hidden">
+            <button id="modelResetBtn" class="btn btn-ghost btn-sm" type="button">คืนค่าเริ่มต้น</button>
+            <button id="modelSaveBtn" class="btn btn-primary btn-sm" type="button">💾 บันทึกค่าโมเดล</button>
+          </div>
+        </div>
+
+        <div class="model-formula-box mt-12">
+          <strong>สมการหลักต่อ 1 นัด:</strong>
+          <code>xPts = App (1-2) + Goal (xG/90 × xMins × atk_mult × [6/5/4]) + Assist (xA/90 × xMins × atk_mult × 3) + CS (e^-xGA × [4/4/1/0]) - GC (Poisson) + Save (GK) + DefCon (+2) + Bonus - Yellow (-0.08)</code>
+        </div>
+
+        <div class="model-weights-grid mt-12" id="modelWeightsGrid">
+          <div class="mw-card">
+            <label for="mwPrevMax">ฟอร์มฤดูกาลก่อนสูงสุด (%)</label>
+            <input id="mwPrevMax" type="number" min="0" max="40" step="1" value="10" disabled />
+            <span class="muted">ลดลงเรื่อยๆ จนเหลือ 0% เมื่อเล่นครบ 1,800 นาที</span>
+          </div>
+          <div class="mw-card">
+            <label for="mwL5">น้ำหนัก 5 นัดล่าสุด (ส่วน)</label>
+            <input id="mwL5" type="number" min="0" max="100" step="1" value="35" disabled />
+          </div>
+          <div class="mw-card">
+            <label for="mwSeason">น้ำหนักทั้งฤดูกาล (ส่วน)</label>
+            <input id="mwSeason" type="number" min="0" max="100" step="1" value="25" disabled />
+          </div>
+          <div class="mw-card">
+            <label for="mwL3">น้ำหนัก 3 นัดล่าสุด (ส่วน)</label>
+            <input id="mwL3" type="number" min="0" max="100" step="1" value="15" disabled />
+          </div>
+          <div class="mw-card">
+            <label for="mwL1">น้ำหนักนัดล่าสุด (ส่วน)</label>
+            <input id="mwL1" type="number" min="0" max="100" step="1" value="10" disabled />
+          </div>
+          <div class="mw-card">
+            <label for="mwL10">น้ำหนัก 10 นัดล่าสุด (ส่วน)</label>
+            <input id="mwL10" type="number" min="0" max="100" step="1" value="5" disabled />
+          </div>
+          <div class="mw-card">
+            <label for="mwVenue">น้ำหนักเหย้า/เยือนรายตัว (%)</label>
+            <input id="mwVenue" type="number" min="0" max="60" step="5" value="30" disabled />
+            <span class="muted">ผสมฟอร์มเฉพาะเกมเหย้าหรือเยือน 5 นัดหลัง</span>
+          </div>
+          <div class="mw-card">
+            <label>แหล่งทำนายประตูก่อนเตะ</label>
+            <div style="font-size:12.5px;font-weight:700;color:var(--emerald)">FPL 50% + ClubElo 25% + Market/Poisson 25%</div>
+          </div>
+        </div>
+      </div>
+    </main>
   </div>
 
   <!-- Loading Overlay -->
@@ -636,7 +695,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=6"></script>
+  <script src="/app.js?v=8"></script>
   <script type="module" src="/firebase-sync.js"></script>
 </body>
 </html>
