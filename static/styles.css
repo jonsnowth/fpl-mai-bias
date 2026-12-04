@@ -1268,6 +1268,18 @@ input:focus, select:focus {
 .gain-pos { color: var(--emerald); font-weight: 700; }
 .gain-neg { color: var(--red); font-weight: 700; }
 
+/* Dev Mode Inline Text Editor */
+body.dev-mode-on [data-dev-key] {
+  outline: 1.5px dashed var(--amber);
+  outline-offset: 2px;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+body.dev-mode-on [data-dev-key]:hover {
+  background: rgba(245, 158, 11, 0.14);
+}
+
 /* Loading Overlay */
 .loading-overlay {
   position: fixed;

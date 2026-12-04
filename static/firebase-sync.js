@@ -203,12 +203,40 @@ async function saveSharedCreators(custom, hidden) {
   }
 }
 
+async function loadUiTexts() {
+  try {
+    const snap = await getDoc(doc(db, "app_config", "ui_texts"));
+    if (snap.exists()) return snap.data()?.texts || {};
+  } catch (err) {
+    console.error("Failed to load UI texts:", err);
+  }
+  return {};
+}
+
+async function saveUiTexts(textsMap) {
+  if (!currentUser) return false;
+  try {
+    await setDoc(
+      doc(db, "app_config", "ui_texts"),
+      { texts: textsMap, updatedAt: serverTimestamp() },
+      { merge: true }
+    );
+    return true;
+  } catch (err) {
+    window.showFplToast?.("บันทึกข้อความไม่สำเร็จ (ต้องล็อกอินสิทธิ์แอดมิน)");
+    console.error("Failed to save UI texts:", err);
+    return false;
+  }
+}
+
 window.FPLCloud = {
   signInWithGoogle,
   signOutUser,
   saveUserProfile,
   loadSharedCreators,
   saveSharedCreators,
+  loadUiTexts,
+  saveUiTexts,
   getCurrentUser: () => currentUser,
 };
 

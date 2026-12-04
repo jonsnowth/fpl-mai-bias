@@ -143,6 +143,7 @@ function syncProfileToCloud(partial) {
 
 window.onFplCloudAuthChange = function (user, saved) {
   renderCreatorAdminControls(user);
+  updateDevModeAdminUI(user);
   if (!user || !saved) return;
   isApplyingCloudData = true;
   try {
@@ -298,6 +299,7 @@ async function initApp() {
     loadScoutTable();
     loadInjuriesReport();
     syncSharedCreatorsFromCloud();
+    initDevTextOverrides();
   } catch (err) {
     showError(err.message);
   } finally {
@@ -1429,6 +1431,68 @@ async function loadCreatorTeam(teamId) {
   }
 }
 
+/* ==================== DEV MODE (INLINE TEXT EDITOR) ==================== */
+
+let devModeActive = false;
+let uiTextOverrides = {};
+
+function tagEditableElements() {
+  const selectors = "h1, h2, h3, .tab-btn, .section-label, .bench-label, .hero-empty p";
+  $$(selectors).forEach((el, idx) => {
+    if (!el.dataset.devKey) {
+      el.dataset.devKey = `ui_${idx}_${el.tagName.toLowerCase()}`;
+    }
+  });
+}
+
+function applyUiTextOverrides(map) {
+  uiTextOverrides = map || {};
+  tagEditableElements();
+  Object.entries(uiTextOverrides).forEach(([key, val]) => {
+    const el = document.querySelector(`[data-dev-key="${key}"]`);
+    if (el && typeof val === "string" && val.trim() !== "") {
+      el.textContent = val;
+    }
+  });
+}
+
+async function initDevTextOverrides() {
+  tagEditableElements();
+  const saved = await window.FPLCloud?.loadUiTexts?.();
+  if (saved && Object.keys(saved).length > 0) {
+    applyUiTextOverrides(saved);
+  }
+}
+
+function updateDevModeAdminUI(user = window.FPLCloud?.getCurrentUser?.()) {
+  const isAdmin = Boolean(user?.email && ADMIN_EMAILS.has(user.email.toLowerCase()));
+  $("#devModeRow")?.classList.toggle("hidden", !isAdmin);
+  if (!isAdmin && devModeActive) {
+    devModeActive = false;
+    document.body.classList.remove("dev-mode-on");
+  }
+}
+
+document.addEventListener("click", async (e) => {
+  if (!devModeActive) return;
+  const target = e.target.closest("[data-dev-key]");
+  if (!target) return;
+  e.preventDefault();
+  e.stopPropagation();
+
+  const key = target.dataset.devKey;
+  const current = target.textContent.trim();
+  const next = window.prompt("แก้ไขข้อความ (บันทึกลงคลาวด์ให้ทุกคนเห็น):", current);
+  if (next === null || next.trim() === "" || next.trim() === current) return;
+
+  target.textContent = next.trim();
+  uiTextOverrides[key] = next.trim();
+  const ok = await window.FPLCloud?.saveUiTexts?.(uiTextOverrides);
+  if (ok) {
+    showError("");
+  }
+}, true);
+
 /* ==================== BIAS MODE (20 TEAMS LIVE) ==================== */
 
 let biasDebounceTimer = null;
@@ -1682,6 +1746,14 @@ function bindEvents() {
     state.teamBias = {};
     renderBiasGrid();
     refreshTeamWithBias();
+  });
+
+  // Dev Mode toggle
+  $("#devModeBtn")?.addEventListener("click", () => {
+    devModeActive = !devModeActive;
+    document.body.classList.toggle("dev-mode-on", devModeActive);
+    $("#devModeBtn").textContent = devModeActive ? "✅ ปิดโหมด Dev" : "🛠️ เปิดแก้ข้อความ";
+    $("#settingsPopover")?.classList.add("hidden");
   });
 
   // Copy / Compare with Creator (instant on select)
