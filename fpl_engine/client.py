@@ -279,6 +279,59 @@ class FPLClient:
             except OSError:
                 pass
         return news_by_club
+
+    def get_understat_epl_players(self) -> dict[str, dict[str, float]]:
+        """Fetch EPL player shots & minutes from Understat (6h cache)."""
+        cache_key = "understat_epl_players"
+        ttl = 21600
+        now = time.time()
+        with self._lock:
+            if cache_key in self._mem_cache:
+                ts, payload = self._mem_cache[cache_key]
+                if now - ts < ttl:
+                    return payload
+        disk_path = self._cache_path(cache_key)
+        if disk_path.exists() and (now - disk_path.stat().st_mtime < ttl):
+            try:
+                payload = json.loads(disk_path.read_text(encoding="utf-8"))
+                with self._lock:
+                    self._mem_cache[cache_key] = (now, payload)
+                return payload
+            except (OSError, json.JSONDecodeError):
+                pass
+
+        result: dict[str, dict[str, float]] = {}
+        try:
+            import re
+            resp = self._get_session().get("https://understat.com/league/EPL", timeout=10)
+            if resp.status_code == 200 and resp.text:
+                m = re.search(r"playersData\s*=\s*JSON\.parse\('([^']+)'\)", resp.text)
+                if m:
+                    raw_json = m.group(1).encode("utf-8").decode("unicode_escape")
+                    rows = json.loads(raw_json)
+                    for r in rows:
+                        name = str(r.get("player_name", "")).strip().lower()
+                        if not name:
+                            continue
+                        shots = float(r.get("shots", 0) or 0)
+                        games = max(1.0, float(r.get("games", 0) or 0))
+                        mins = float(r.get("time", 0) or 0)
+                        result[name] = {
+                            "shots": shots,
+                            "shots_pg": round(shots / games, 2),
+                            "shots_p90": round(shots / max(1.0, mins / 90.0), 2) if mins > 0 else 0.0,
+                        }
+        except Exception:
+            pass
+
+        if result:
+            with self._lock:
+                self._mem_cache[cache_key] = (now, result)
+            try:
+                disk_path.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+            except OSError:
+                pass
+        return result
         cache_key = "the_odds_api_epl"
         ttl = 21600
         now = time.time()
@@ -350,6 +403,59 @@ class FPLClient:
             except OSError:
                 pass
         return news_by_club
+
+    def get_understat_epl_players(self) -> dict[str, dict[str, float]]:
+        """Fetch EPL player shots & minutes from Understat (6h cache)."""
+        cache_key = "understat_epl_players"
+        ttl = 21600
+        now = time.time()
+        with self._lock:
+            if cache_key in self._mem_cache:
+                ts, payload = self._mem_cache[cache_key]
+                if now - ts < ttl:
+                    return payload
+        disk_path = self._cache_path(cache_key)
+        if disk_path.exists() and (now - disk_path.stat().st_mtime < ttl):
+            try:
+                payload = json.loads(disk_path.read_text(encoding="utf-8"))
+                with self._lock:
+                    self._mem_cache[cache_key] = (now, payload)
+                return payload
+            except (OSError, json.JSONDecodeError):
+                pass
+
+        result: dict[str, dict[str, float]] = {}
+        try:
+            import re
+            resp = self._get_session().get("https://understat.com/league/EPL", timeout=10)
+            if resp.status_code == 200 and resp.text:
+                m = re.search(r"playersData\s*=\s*JSON\.parse\('([^']+)'\)", resp.text)
+                if m:
+                    raw_json = m.group(1).encode("utf-8").decode("unicode_escape")
+                    rows = json.loads(raw_json)
+                    for r in rows:
+                        name = str(r.get("player_name", "")).strip().lower()
+                        if not name:
+                            continue
+                        shots = float(r.get("shots", 0) or 0)
+                        games = max(1.0, float(r.get("games", 0) or 0))
+                        mins = float(r.get("time", 0) or 0)
+                        result[name] = {
+                            "shots": shots,
+                            "shots_pg": round(shots / games, 2),
+                            "shots_p90": round(shots / max(1.0, mins / 90.0), 2) if mins > 0 else 0.0,
+                        }
+        except Exception:
+            pass
+
+        if result:
+            with self._lock:
+                self._mem_cache[cache_key] = (now, result)
+            try:
+                disk_path.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+            except OSError:
+                pass
+        return result
 
         with ThreadPoolExecutor(max_workers=max_workers) as pool:
             future_map = {pool.submit(self.get_element_summary, eid): eid for eid in unique_ids}
@@ -458,6 +564,59 @@ class FPLClient:
             except OSError:
                 pass
         return news_by_club
+
+    def get_understat_epl_players(self) -> dict[str, dict[str, float]]:
+        """Fetch EPL player shots & minutes from Understat (6h cache)."""
+        cache_key = "understat_epl_players"
+        ttl = 21600
+        now = time.time()
+        with self._lock:
+            if cache_key in self._mem_cache:
+                ts, payload = self._mem_cache[cache_key]
+                if now - ts < ttl:
+                    return payload
+        disk_path = self._cache_path(cache_key)
+        if disk_path.exists() and (now - disk_path.stat().st_mtime < ttl):
+            try:
+                payload = json.loads(disk_path.read_text(encoding="utf-8"))
+                with self._lock:
+                    self._mem_cache[cache_key] = (now, payload)
+                return payload
+            except (OSError, json.JSONDecodeError):
+                pass
+
+        result: dict[str, dict[str, float]] = {}
+        try:
+            import re
+            resp = self._get_session().get("https://understat.com/league/EPL", timeout=10)
+            if resp.status_code == 200 and resp.text:
+                m = re.search(r"playersData\s*=\s*JSON\.parse\('([^']+)'\)", resp.text)
+                if m:
+                    raw_json = m.group(1).encode("utf-8").decode("unicode_escape")
+                    rows = json.loads(raw_json)
+                    for r in rows:
+                        name = str(r.get("player_name", "")).strip().lower()
+                        if not name:
+                            continue
+                        shots = float(r.get("shots", 0) or 0)
+                        games = max(1.0, float(r.get("games", 0) or 0))
+                        mins = float(r.get("time", 0) or 0)
+                        result[name] = {
+                            "shots": shots,
+                            "shots_pg": round(shots / games, 2),
+                            "shots_p90": round(shots / max(1.0, mins / 90.0), 2) if mins > 0 else 0.0,
+                        }
+        except Exception:
+            pass
+
+        if result:
+            with self._lock:
+                self._mem_cache[cache_key] = (now, result)
+            try:
+                disk_path.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+            except OSError:
+                pass
+        return result
         cache_key = "the_odds_api_epl"
         ttl = 21600
         now = time.time()
@@ -529,6 +688,59 @@ class FPLClient:
             except OSError:
                 pass
         return news_by_club
+
+    def get_understat_epl_players(self) -> dict[str, dict[str, float]]:
+        """Fetch EPL player shots & minutes from Understat (6h cache)."""
+        cache_key = "understat_epl_players"
+        ttl = 21600
+        now = time.time()
+        with self._lock:
+            if cache_key in self._mem_cache:
+                ts, payload = self._mem_cache[cache_key]
+                if now - ts < ttl:
+                    return payload
+        disk_path = self._cache_path(cache_key)
+        if disk_path.exists() and (now - disk_path.stat().st_mtime < ttl):
+            try:
+                payload = json.loads(disk_path.read_text(encoding="utf-8"))
+                with self._lock:
+                    self._mem_cache[cache_key] = (now, payload)
+                return payload
+            except (OSError, json.JSONDecodeError):
+                pass
+
+        result: dict[str, dict[str, float]] = {}
+        try:
+            import re
+            resp = self._get_session().get("https://understat.com/league/EPL", timeout=10)
+            if resp.status_code == 200 and resp.text:
+                m = re.search(r"playersData\s*=\s*JSON\.parse\('([^']+)'\)", resp.text)
+                if m:
+                    raw_json = m.group(1).encode("utf-8").decode("unicode_escape")
+                    rows = json.loads(raw_json)
+                    for r in rows:
+                        name = str(r.get("player_name", "")).strip().lower()
+                        if not name:
+                            continue
+                        shots = float(r.get("shots", 0) or 0)
+                        games = max(1.0, float(r.get("games", 0) or 0))
+                        mins = float(r.get("time", 0) or 0)
+                        result[name] = {
+                            "shots": shots,
+                            "shots_pg": round(shots / games, 2),
+                            "shots_p90": round(shots / max(1.0, mins / 90.0), 2) if mins > 0 else 0.0,
+                        }
+        except Exception:
+            pass
+
+        if result:
+            with self._lock:
+                self._mem_cache[cache_key] = (now, result)
+            try:
+                disk_path.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+            except OSError:
+                pass
+        return result
 
 
 def get_gw_context(bootstrap: dict[str, Any]) -> dict[str, Any]:
