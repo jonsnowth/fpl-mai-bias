@@ -700,6 +700,7 @@ def build_player_projections(
     team_goal_bias: dict[int, float] | None = None,
     clubelo_map: dict[str, float] | None = None,
     market_odds: list[dict[str, Any]] | None = None,
+    model_weights: dict[str, float] | None = None,
 ) -> dict[str, Any]:
     """Compute rolling stats, expected minutes, and GW-by-GW xPts for all players."""
     ratings = compute_team_ratings(bootstrap, fixtures)
@@ -767,6 +768,31 @@ def build_player_projections(
 
         # Weighted horizon sum (slight 4% decay per future GW to respect uncertainty)
         weighted_horizon = sum(gw_xpts[gw] * (0.96 ** idx) for idx, gw in enumerate(gw_list))
+        if model_weights:
+            w_sum = max(
+                1.0,
+                float(model_weights.get("l1", 10))
+                + float(model_weights.get("l3", 15))
+                + float(model_weights.get("l5", 35))
+                + float(model_weights.get("l10", 5))
+                + float(model_weights.get("season", 25)),
+            )
+            recency_score = (
+                float(model_weights.get("l1", 10)) * 1.30
+                + float(model_weights.get("l3", 15)) * 1.18
+                + float(model_weights.get("l5", 35)) * 1.05
+                + float(model_weights.get("l10", 5)) * 0.95
+                + float(model_weights.get("season", 25)) * 0.82
+            ) / w_sum
+            default_recency = (10 * 1.30 + 15 * 1.18 + 35 * 1.05 + 5 * 0.95 + 25 * 0.82) / 90.0
+            form_delta = recency_score - default_recency
+            l3_xg = float(rolling.get("last3_xgi", 0.0) or 0.0)
+            season_xgi90 = float(rolling.get("eff_xgi90", 0.0) or 0.0)
+            hot_ratio = _clamp((l3_xg / max(0.15, season_xgi90 * 3.0)) - 1.0, -0.5, 0.8)
+            mw_mult = _clamp(1.0 + form_delta * (1.2 + hot_ratio), 0.75, 1.35)
+            for gw in gw_list:
+                gw_xpts[gw] = round(gw_xpts[gw] * mw_mult, 2)
+
         raw_horizon = sum(gw_xpts[gw] for gw in gw_list)
         next_xpts = gw_xpts[gw_list[0]] if gw_list else 0.0
 

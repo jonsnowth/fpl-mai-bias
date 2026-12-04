@@ -55,14 +55,15 @@ class FPLService:
         extra_ids: list[int] | None = None,
         horizon: int = 6,
         team_goal_bias: dict[int, float] | None = None,
+        include_candidates: bool = True,
+        model_weights: dict[str, float] | None = None,
     ) -> tuple[dict[str, Any], list[dict[str, Any]], dict[str, Any], dict[str, Any]]:
         bootstrap = self.client.get_bootstrap()
         fixtures = self.client.get_fixtures()
-        ffs_news = self.client.get_ffs_team_news()
         gw_ctx = get_gw_context(bootstrap)
-        target_ids = self._get_top_candidate_ids(bootstrap, limit=48)
-        if extra_ids:
-            target_ids = list(dict.fromkeys(list(extra_ids) + target_ids))
+        target_ids = list(dict.fromkeys(list(extra_ids or [])))
+        if include_candidates:
+            target_ids = list(dict.fromkeys(target_ids + self._get_top_candidate_ids(bootstrap, limit=48)))
         summaries = self.client.get_element_summaries_bulk(target_ids)
         clubelo_map = self.client.get_clubelo_ratings()
         market_odds = self.client.get_market_odds_epl()
@@ -75,6 +76,7 @@ class FPLService:
             team_goal_bias=team_goal_bias,
             clubelo_map=clubelo_map,
             market_odds=market_odds,
+            model_weights=model_weights,
         )
         proj["goal_sources_note"] = (
             f"แหล่งข้อมูลทำนายประตู: FPL Official 50% • ClubElo 25% • "
@@ -89,6 +91,8 @@ class FPLService:
         bank_override: int | None = None,
         horizon: int = 5,
         team_goal_bias: dict[int, float] | None = None,
+        include_candidates: bool = True,
+        model_weights: dict[str, float] | None = None,
     ) -> dict[str, Any]:
         bootstrap = self.client.get_bootstrap()
         gw_ctx = get_gw_context(bootstrap)
@@ -113,6 +117,8 @@ class FPLService:
             extra_ids=squad_ids,
             horizon=max(6, horizon),
             team_goal_bias=team_goal_bias,
+            include_candidates=include_candidates,
+            model_weights=model_weights,
         )
         players_map = proj["players"]
 
@@ -199,9 +205,17 @@ class FPLService:
         bank_override: int | None = None,
         horizon: int = 5,
         team_goal_bias: dict[int, float] | None = None,
+        include_candidates: bool = False,
+        model_weights: dict[str, float] | None = None,
     ) -> dict[str, Any]:
         ctx = self._load_team_context(
-            team_id, ft_override, bank_override, horizon=horizon, team_goal_bias=team_goal_bias
+            team_id,
+            ft_override,
+            bank_override,
+            horizon=horizon,
+            team_goal_bias=team_goal_bias,
+            include_candidates=include_candidates,
+            model_weights=model_weights,
         )
         gw_ctx = ctx["gw_ctx"]
         next_gw = gw_ctx["next_gw"]

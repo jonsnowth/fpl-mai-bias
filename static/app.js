@@ -388,14 +388,57 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true) {
     params.set("bias", biasPairs.join(","));
   }
 
+function getModelWeightsParam() {
+  const readVal = (sel, def) => {
+    const v = $(sel)?.value;
+    return v === "" || v === undefined ? def : Number(v);
+  };
+  return [
+    readVal("#mwPrevMax", 10),
+    readVal("#mwL5", 35),
+    readVal("#mwSeason", 25),
+    readVal("#mwL3", 15),
+    readVal("#mwL1", 10),
+    readVal("#mwL10", 5),
+    readVal("#mwVenue", 30),
+  ].join(",");
+}
+
+let transfersLoadedForTeam = null;
+
+async function loadTransfersForTeam(teamId) {
+  if (!teamId) return;
+  const params = new URLSearchParams({ horizon: String(state.horizon) });
+  const ftVal = $("#ftOverrideInput").value;
+  const bankVal = $("#bankOverrideInput").value;
+  if (ftVal !== "") params.set("ft", String(parseInt(ftVal, 10)));
+  if (bankVal !== "") params.set("bank", String(Math.round(parseFloat(bankVal) * 10)));
+  params.set("mw", getModelWeightsParam());
+  const biasPairs = Object.entries(state.teamBias || {})
+    .filter(([, v]) => Math.abs(Number(v)) > 0)
+    .map(([k, v]) => `${k}:${Number(v).toFixed(2)}`);
+  if (biasPairs.length > 0) params.set("bias", biasPairs.join(","));
+
+  try {
+    showLoading("กำลังคำนวณแผนเปลี่ยนตัว (Top 48)...");
+    const transferData = await apiGet(`/api/transfers/${teamId}?${params.toString()}`);
+    state.transferData = transferData;
+    transfersLoadedForTeam = teamId;
+    renderTransfersTab();
+  } catch (err) {
+    showError(err.message);
+  } finally {
+    hideLoading();
+  }
+}
+
+  params.set("mw", getModelWeightsParam());
   try {
     showLoading(`กำลังโหลดทีม #${teamId}...`);
-    const [teamData, transferData] = await Promise.all([
-      apiGet(`/api/team/${teamId}?${params.toString()}`),
-      apiGet(`/api/transfers/${teamId}?${params.toString()}`),
-    ]);
+    const teamData = await apiGet(`/api/team/${teamId}?${params.toString()}`);
     state.teamData = teamData;
-    state.transferData = transferData;
+    state.transferData = null;
+    transfersLoadedForTeam = null;
     state.sandboxOutIds = [];
     state.sandboxSwaps = [];
 
@@ -1789,6 +1832,9 @@ function switchToTab(tabName, updateUrl = true) {
       loadScoutTable();
     }
   }
+  if (target === "transfers" && state.teamId && transfersLoadedForTeam !== state.teamId) {
+    loadTransfersForTeam(state.teamId);
+  }
   if (target === "standings" && !standingsLoadedOnce) {
     loadStandings();
   }
@@ -2016,6 +2062,7 @@ function bindEvents() {
     }
     if (ok) {
       $("#modelAdminBadge").textContent = "✅ บันทึกค่าโมเดลลงคลาวด์แล้ว!";
+      if (state.teamId) loadTeam(state.teamId);
     } else {
       $("#modelAdminBadge").textContent = "❌ บันทึกไม่สำเร็จ (กรุณาเช็กสิทธิ์แอดมิน)";
     }
