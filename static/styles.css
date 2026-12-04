@@ -756,6 +756,8 @@ input:focus, select:focus {
 
 .bias-team-card.pos { box-shadow: 0 0 0 2px #00e68a; }
 .bias-team-card.neg { box-shadow: 0 0 0 2px #f43f5e; }
+.bias-team-card.dimmed { opacity: 0.34; filter: grayscale(0.75); }
+.bias-team-card.dimmed:hover { opacity: 0.85; filter: grayscale(0.2); }
 .bias-team-top { font-size: 10px; font-weight: 800; line-height: 1.1; }
 .bias-stepper { display: flex; justify-content: space-between; align-items: center; }
 

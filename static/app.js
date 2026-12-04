@@ -461,6 +461,7 @@ function renderPitchTab(data) {
   $("#totalXiXpts").textContent = lu.starting_xpts_with_captain.toFixed(1);
 
   renderPitchNodes(lu, "pitch");
+  renderBiasGrid();
 
   // Captain Picks (clean & concise)
   const cp = lu.captain_picks || {};
@@ -1537,10 +1538,18 @@ function renderBiasGrid() {
   const teams = state.overview?.teams || [];
   if (!grid || !teams.length) return;
 
+  const squadTeamIds = new Set();
+  if (state.teamData?.lineup) {
+    [...(state.teamData.lineup.starters || []), ...(state.teamData.lineup.bench || [])].forEach((p) =>
+      squadTeamIds.add(Number(p.team_id))
+    );
+  }
+
   grid.innerHTML = teams
     .map((t) => {
       const val = Number(state.teamBias[t.id] || 0);
       const cls = val > 0 ? "pos" : val < 0 ? "neg" : "";
+      const isDimmed = squadTeamIds.size > 0 && !squadTeamIds.has(Number(t.id));
       const kit = CLUB_KIT_COLORS[t.short_name] || { body: "#334155" };
       const hasStripe = Boolean(kit.stripe);
       const isLight = !hasStripe && LIGHT_KIT_TEAMS.has(t.short_name);
@@ -1550,7 +1559,7 @@ function renderBiasGrid() {
       const fg = isLight ? "#0f172a" : "#ffffff";
       const valStr = val > 0 ? `+${val}` : `${val}`;
       return `
-        <div class="bias-team-card ${cls} ${isLight ? "light-bg" : ""} ${hasStripe ? "striped-bg" : ""}" data-hover-tid="${t.id}" style="background:${bgStyle};color:${fg};">
+        <div class="bias-team-card ${cls} ${isLight ? "light-bg" : ""} ${hasStripe ? "striped-bg" : ""} ${isDimmed ? "dimmed" : ""}" data-hover-tid="${t.id}" style="background:${bgStyle};color:${fg};">
           <div class="bias-team-top">${t.short_name}</div>
           <div class="bias-stepper">
             <button class="bias-step-btn" type="button" data-bias-tid="${t.id}" data-delta="-0.25">−</button>
