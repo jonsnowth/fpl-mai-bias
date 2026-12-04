@@ -1549,7 +1549,7 @@ document.addEventListener("click", async (e) => {
   if (!devModeActive) return;
   const raw = e.target;
   if (!raw || raw === document.body || raw === document.documentElement) return;
-  if (raw.closest("#devModeBtn, #devModeRow")) return;
+  if (raw.closest("#devModeBtn, #devModeRow, #devModeExitBtn")) return;
   if (["INPUT", "TEXTAREA", "SELECT", "OPTION"].includes(raw.tagName)) return;
 
   const target = raw.closest("[data-dev-key]") || raw;
@@ -1878,10 +1878,31 @@ function bindEvents() {
   });
 
   // Dev Mode toggle
+  const syncDevModeUI = () => {
+    document.body.classList.toggle("dev-mode-on", devModeActive);
+    const btn = $("#devModeBtn");
+    if (btn) btn.textContent = devModeActive ? "✅ ปิดโหมด Dev" : "🛠️ เปิดแก้ข้อความ";
+    let exitBtn = $("#devModeExitBtn");
+    if (devModeActive && !exitBtn) {
+      exitBtn = document.createElement("button");
+      exitBtn.id = "devModeExitBtn";
+      exitBtn.type = "button";
+      exitBtn.className = "btn btn-primary";
+      exitBtn.textContent = "❌ ยกเลิกโหมดแอดมิน";
+      exitBtn.style.cssText = "position:fixed;bottom:20px;right:20px;z-index:9999;box-shadow:0 6px 20px rgba(0,0,0,0.28);border-radius:999px;padding:10px 18px;font-weight:700;";
+      exitBtn.addEventListener("click", () => {
+        devModeActive = false;
+        syncDevModeUI();
+      });
+      document.body.appendChild(exitBtn);
+    } else if (exitBtn) {
+      exitBtn.classList.toggle("hidden", !devModeActive);
+    }
+  };
+
   $("#devModeBtn")?.addEventListener("click", () => {
     devModeActive = !devModeActive;
-    document.body.classList.toggle("dev-mode-on", devModeActive);
-    $("#devModeBtn").textContent = devModeActive ? "✅ ปิดโหมด Dev" : "🛠️ เปิดแก้ข้อความ";
+    syncDevModeUI();
     $("#settingsPopover")?.classList.add("hidden");
   });
 
