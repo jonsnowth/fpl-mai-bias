@@ -355,10 +355,29 @@ def compute_rolling_stats(
 
     # Estimate season appearances played by player's team
     history = (summary or {}).get("history", [])
+    history_past = (summary or {}).get("history_past", [])
     recent = [h for h in history if h.get("kickoff_time")][-5:]
     last3 = recent[-3:] if recent else []
     last3_xg = round(sum(float(h.get("expected_goals", 0) or 0) for h in last3), 2)
     last3_xgi = round(sum(float(h.get("expected_goal_involvements", 0) or 0) for h in last3), 2)
+
+    # Previous season per-90 baseline (15% weight when available with >= 270 mins)
+    has_prev = False
+    prev_xg90 = season_xg90
+    prev_xa90 = season_xa90
+    prev_defcon90 = season_defcon90
+    prev_saves90 = season_saves90
+    prev_bps90 = season_bps90
+    if history_past:
+        prev = history_past[-1]
+        p_mins = float(prev.get("minutes", 0) or 0)
+        if p_mins >= 270:
+            has_prev = True
+            prev_xg90 = (float(prev.get("expected_goals", 0) or 0) * 90.0) / p_mins
+            prev_xa90 = (float(prev.get("expected_assists", 0) or 0) * 90.0) / p_mins
+            prev_defcon90 = (float(prev.get("defensive_contribution", 0) or 0) * 90.0) / p_mins
+            prev_saves90 = (float(prev.get("saves", 0) or 0) * 90.0) / p_mins
+            prev_bps90 = (float(prev.get("bps", 0) or 0) * 90.0) / p_mins
 
     if recent:
         r_mins = sum(float(h.get("minutes", 0) or 0) for h in recent)
@@ -386,13 +405,16 @@ def compute_rolling_stats(
             r_saves90 = season_saves90
             r_bps90 = season_bps90
 
-        # Blend 65% recent (when >= 180 mins) with 35% season rate to avoid noisy spikes
-        w_recent = _clamp(r_mins / 270.0, 0.25, 0.65)
-        eff_xg90 = w_recent * r_xg90 + (1.0 - w_recent) * season_xg90
-        eff_xa90 = w_recent * r_xa90 + (1.0 - w_recent) * season_xa90
-        eff_defcon90 = w_recent * r_defcon90 + (1.0 - w_recent) * season_defcon90
-        eff_saves90 = w_recent * r_saves90 + (1.0 - w_recent) * season_saves90
-        eff_bps90 = w_recent * r_bps90 + (1.0 - w_recent) * season_bps90
+        # Blend recent + current season (85%) with previous season (15% when available)
+        w_prev = 0.15 if has_prev else 0.0
+        w_curr_total = 1.0 - w_prev
+        w_recent = _clamp(r_mins / 270.0, 0.25, 0.65) * w_curr_total
+        w_season = w_curr_total - w_recent
+        eff_xg90 = w_recent * r_xg90 + w_season * season_xg90 + w_prev * prev_xg90
+        eff_xa90 = w_recent * r_xa90 + w_season * season_xa90 + w_prev * prev_xa90
+        eff_defcon90 = w_recent * r_defcon90 + w_season * season_defcon90 + w_prev * prev_defcon90
+        eff_saves90 = w_recent * r_saves90 + w_season * season_saves90 + w_prev * prev_saves90
+        eff_bps90 = w_recent * r_bps90 + w_season * season_bps90 + w_prev * prev_bps90
 
         return {
             "has_rolling": True,
