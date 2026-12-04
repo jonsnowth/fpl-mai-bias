@@ -424,7 +424,7 @@ async function loadTransfersForTeam(teamId) {
     const transferData = await apiGet(`/api/transfers/${teamId}?${params.toString()}`);
     state.transferData = transferData;
     transfersLoadedForTeam = teamId;
-    renderTransfersTab();
+    renderTransfersTab(transferData);
   } catch (err) {
     showError(err.message);
   } finally {
@@ -649,7 +649,8 @@ function renderPlanCardHtml(item, idx, nextGwLabel, horizon) {
     </div>`;
 }
 
-function renderTransfersTab(tr) {
+function renderTransfersTab(tr = state.transferData) {
+  if (!tr) return;
   $("#transfersEmptyState").classList.add("hidden");
   $("#transfersContent").classList.remove("hidden");
 
