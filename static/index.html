@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Kanit:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=3" />
+  <link rel="stylesheet" href="/styles.css?v=4" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -188,16 +188,16 @@
         </section>
 
         <aside class="sidebar-column">
-          <!-- 1. Compact Live BIAS Panel -->
+          <!-- 1. Compact Live BIAS Match Predictor (10 Fixtures) -->
           <div class="card bias-card-compact">
             <div class="bias-header-compact">
               <div>
-                <h3>🔥 โหมด BIAS (บวก/ลบประตู)</h3>
-                <span class="muted" id="biasLiveStatus">กด +/− คำนวณทันที</span>
+                <h3>🔥 โหมด BIAS (ทายประตู 10 คู่)</h3>
+                <span class="muted" id="biasLiveStatus">ปรับ +/− ประตูคาดหวัง</span>
               </div>
               <button id="biasResetBtn" class="btn btn-ghost btn-sm" type="button">รีเซ็ต</button>
             </div>
-            <div id="biasTeamsGrid" class="bias-grid-compact"></div>
+            <div id="biasTeamsGrid" class="bias-matches-list"></div>
           </div>
 
           <!-- 2. Captain Picks -->
@@ -635,7 +635,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=3"></script>
+  <script src="/app.js?v=4"></script>
   <script type="module" src="/firebase-sync.js"></script>
 </body>
 </html>

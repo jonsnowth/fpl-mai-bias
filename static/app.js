@@ -1536,8 +1536,12 @@ function scheduleBiasRecalc() {
 
 function renderBiasGrid() {
   const grid = $("#biasTeamsGrid");
-  const teams = state.overview?.teams || [];
-  if (!grid || !teams.length) return;
+  const matches = state.teamData?.next_gw_matches || [];
+  if (!grid) return;
+  if (!matches.length) {
+    grid.innerHTML = `<div class="muted">โหลดทีมเพื่อดูตารางทายผล 10 คู่</div>`;
+    return;
+  }
 
   const squadTeamIds = new Set();
   if (state.teamData?.lineup) {
@@ -1546,29 +1550,34 @@ function renderBiasGrid() {
     );
   }
 
-  grid.innerHTML = teams
-    .map((t) => {
-      const val = Number(state.teamBias[t.id] || 0);
-      const cls = val > 0 ? "pos" : val < 0 ? "neg" : "";
-      const isDimmed = squadTeamIds.size > 0 && !squadTeamIds.has(Number(t.id));
-      const kit = CLUB_KIT_COLORS[t.short_name] || { body: "#334155" };
-      const hasStripe = Boolean(kit.stripe);
-      const isLight = !hasStripe && LIGHT_KIT_TEAMS.has(t.short_name);
-      const bgStyle = hasStripe
-        ? `linear-gradient(rgba(10,15,28,0.28), rgba(10,15,28,0.34)), repeating-linear-gradient(90deg, ${kit.body} 0px, ${kit.body} 9px, ${kit.stripe} 9px, ${kit.stripe} 18px)`
-        : kit.body;
-      const fg = isLight ? "#0f172a" : "#ffffff";
-      const valStr = val > 0 ? `+${val}` : `${val}`;
-      return `
-        <div class="bias-team-card ${cls} ${isLight ? "light-bg" : ""} ${hasStripe ? "striped-bg" : ""} ${isDimmed ? "dimmed" : ""}" data-hover-tid="${t.id}" style="background:${bgStyle};color:${fg};">
-          <div class="bias-team-top">${t.short_name}</div>
-          <div class="bias-stepper">
-            <button class="bias-step-btn" type="button" data-bias-tid="${t.id}" data-delta="-0.25">−</button>
-            <span class="bias-val">${valStr}</span>
-            <button class="bias-step-btn" type="button" data-bias-tid="${t.id}" data-delta="0.25">+</button>
-          </div>
-        </div>`;
-    })
+  const renderSide = (tid, shortName, predGoals, sideCls) => {
+    const delta = Number(state.teamBias[tid] || 0);
+    const val = Math.max(0.1, Number(predGoals)).toFixed(2);
+    const isDimmed = squadTeamIds.size > 0 && !squadTeamIds.has(Number(tid));
+    const kit = CLUB_KIT_COLORS[shortName] || { body: "#334155" };
+    const isLight = LIGHT_KIT_TEAMS.has(shortName);
+    const fg = isLight ? "#0f172a" : "#ffffff";
+    const valCls = delta > 0 ? "gain-pos" : delta < 0 ? "gain-neg" : "";
+    return `
+      <div class="bias-side ${sideCls} ${isDimmed ? "dimmed" : ""}" data-hover-tid="${tid}">
+        <span class="bias-team-pill" style="background:${kit.body};color:${fg};">${shortName}</span>
+        <div class="bias-stepper">
+          <button class="bias-step-btn" type="button" data-bias-tid="${tid}" data-delta="-0.25">−</button>
+          <span class="bias-val ${valCls}">${val}</span>
+          <button class="bias-step-btn" type="button" data-bias-tid="${tid}" data-delta="0.25">+</button>
+        </div>
+      </div>`;
+  };
+
+  grid.innerHTML = matches
+    .map(
+      (m) => `
+      <div class="bias-match-row">
+        ${renderSide(m.home_id, m.home_short, m.pred_home, "home")}
+        <span class="bias-vs">vs</span>
+        ${renderSide(m.away_id, m.away_short, m.pred_away, "away")}
+      </div>`
+    )
     .join("");
 
   $$(".bias-step-btn").forEach((btn) => {
@@ -1584,12 +1593,12 @@ function renderBiasGrid() {
     });
   });
 
-  $$(".bias-team-card[data-hover-tid]").forEach((card) => {
-    const tid = card.dataset.hoverTid;
-    card.addEventListener("mouseenter", () => {
+  $$(".bias-side[data-hover-tid]").forEach((el) => {
+    const tid = el.dataset.hoverTid;
+    el.addEventListener("mouseenter", () => {
       $$(`.player-node[data-team-id="${tid}"]`).forEach((n) => n.classList.add("bias-highlight"));
     });
-    card.addEventListener("mouseleave", () => {
+    el.addEventListener("mouseleave", () => {
       $$(`.player-node.bias-highlight`).forEach((n) => n.classList.remove("bias-highlight"));
     });
   });

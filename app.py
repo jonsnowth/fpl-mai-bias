@@ -294,9 +294,37 @@ class FPLService:
         depth_score = min(1.5, (sum(1 for p in bench_enriched if p["xmins"] >= 45) / 3.0) * 1.5)
         readiness = round(min(10.0, max(1.0, xpts_score + starter_score + depth_score)), 1)
 
+        # Build 10-match pre-match goal predictions for next_gw (for BIAS Score Predictor)
+        by_team_gw = ctx["proj"]["by_team_gw"]
+        seen_fx: set[int] = set()
+        next_gw_matches: list[dict[str, Any]] = []
+        for fx in ctx["fixtures"]:
+            if fx.get("event") != next_gw:
+                continue
+            fid = int(fx["id"])
+            if fid in seen_fx:
+                continue
+            seen_fx.add(fid)
+            th = int(fx["team_h"])
+            ta = int(fx["team_a"])
+            h_fx = next((f for f in by_team_gw[th].get(next_gw, []) if f["fixture_id"] == fid), None)
+            if h_fx:
+                next_gw_matches.append(
+                    {
+                        "fixture_id": fid,
+                        "home_id": th,
+                        "home_short": ctx["proj"]["ratings"][th]["short_name"],
+                        "away_id": ta,
+                        "away_short": h_fx["opponent_short"],
+                        "pred_home": h_fx["exp_goals_for"],
+                        "pred_away": h_fx["exp_goals_against"],
+                    }
+                )
+
         entry = ctx["entry"]
         return {
             "gw_ctx": gw_ctx,
+            "next_gw_matches": next_gw_matches,
             "manager": {
                 "team_id": team_id,
                 "team_name": entry.get("name", f"Team #{team_id}"),
