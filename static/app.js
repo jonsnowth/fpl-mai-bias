@@ -102,11 +102,14 @@ function showLoading(text = "กำลังดึงข้อมูลและ
   $("#loadingText").textContent = text;
   $("#loadingOverlay").classList.remove("hidden");
   clearInterval(loadingTimer);
-  setLoadingProgress(8);
+  setLoadingProgress(5);
   loadingTimer = setInterval(() => {
-    const step = loadingPct < 45 ? 7 : loadingPct < 75 ? 4 : loadingPct < 92 ? 1.5 : 0;
-    if (step > 0) setLoadingProgress(loadingPct + step);
-  }, 180);
+    const cap = 97;
+    if (loadingPct < cap) {
+      const step = Math.max(0.35, (cap - loadingPct) * 0.055);
+      setLoadingProgress(Math.min(cap, loadingPct + step));
+    }
+  }, 260);
 }
 
 function hideLoading() {
