@@ -172,6 +172,16 @@ class FPLClient:
         if not unique_ids:
             return results
 
+        with ThreadPoolExecutor(max_workers=max_workers) as pool:
+            future_map = {pool.submit(self.get_element_summary, eid): eid for eid in unique_ids}
+            for fut in as_completed(future_map):
+                eid = future_map[fut]
+                try:
+                    results[eid] = fut.result()
+                except FPLAPIError:
+                    results[eid] = {"history": [], "fixtures": []}
+        return results
+
     def get_clubelo_ratings(self) -> dict[str, float]:
         """Fetch today's English Premier League Elo ratings from ClubElo (free, no key)."""
         today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")

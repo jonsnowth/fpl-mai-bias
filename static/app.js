@@ -1557,6 +1557,7 @@ function renderBiasGrid() {
   const renderSide = (tid, shortName, predGoals, sideCls) => {
     const delta = Number(state.teamBias[tid] || 0);
     const val = Math.max(0.1, Number(predGoals)).toFixed(2);
+    const baseVal = Math.max(0.1, Number(predGoals) - delta);
     const isDimmed = squadTeamIds.size > 0 && !squadTeamIds.has(Number(tid));
     const kit = CLUB_KIT_COLORS[shortName] || { body: "#334155" };
     const isLight = LIGHT_KIT_TEAMS.has(shortName);
@@ -1567,21 +1568,25 @@ function renderBiasGrid() {
         <span class="bias-team-pill" style="background:${kit.body};color:${fg};">${shortName}</span>
         <div class="bias-stepper">
           <button class="bias-step-btn" type="button" data-bias-tid="${tid}" data-delta="-0.25">−</button>
-          <span class="bias-val ${valCls}">${val}</span>
+          <input class="bias-num-input ${valCls}" type="number" step="0.05" min="0.1" max="5.0" value="${val}" data-bias-input-tid="${tid}" data-base-goal="${baseVal.toFixed(2)}" title="พิมพ์แก้ประตูคาดหวัง" />
           <button class="bias-step-btn" type="button" data-bias-tid="${tid}" data-delta="0.25">+</button>
         </div>
       </div>`;
   };
 
   grid.innerHTML = matches
-    .map(
-      (m) => `
+    .map((m) => {
+      const hasMatchBias = Math.abs(Number(state.teamBias[m.home_id] || 0)) > 0 || Math.abs(Number(state.teamBias[m.away_id] || 0)) > 0;
+      return `
       <div class="bias-match-row">
         ${renderSide(m.home_id, m.home_short, m.pred_home, "home")}
-        <span class="bias-vs">vs</span>
+        <div class="bias-mid-col">
+          <span class="bias-vs">vs</span>
+          ${hasMatchBias ? `<button class="bias-row-reset" type="button" data-reset-h="${m.home_id}" data-reset-a="${m.away_id}" title="รีเซ็ตคู่นี้">↺</button>` : ""}
+        </div>
         ${renderSide(m.away_id, m.away_short, m.pred_away, "away")}
-      </div>`
-    )
+      </div>`;
+    })
     .join("");
 
   $$(".bias-step-btn").forEach((btn) => {
@@ -1592,6 +1597,28 @@ function renderBiasGrid() {
       const next = Math.max(-1.5, Math.min(2.0, Math.round((curr + delta) * 100) / 100));
       if (Math.abs(next) < 0.01) delete state.teamBias[tid];
       else state.teamBias[tid] = next;
+      renderBiasGrid();
+      scheduleBiasRecalc();
+    });
+  });
+
+  $$(".bias-num-input").forEach((inp) => {
+    inp.addEventListener("change", () => {
+      const tid = Number(inp.dataset.biasInputTid);
+      const base = Number(inp.dataset.baseGoal || 1.2);
+      const target = Math.max(0.1, Math.min(5.0, parseFloat(inp.value || base)));
+      const nextBias = Math.max(-2.0, Math.min(3.0, Math.round((target - base) * 100) / 100));
+      if (Math.abs(nextBias) < 0.01) delete state.teamBias[tid];
+      else state.teamBias[tid] = nextBias;
+      renderBiasGrid();
+      scheduleBiasRecalc();
+    });
+  });
+
+  $$(".bias-row-reset").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      delete state.teamBias[Number(btn.dataset.resetH)];
+      delete state.teamBias[Number(btn.dataset.resetA)];
       renderBiasGrid();
       scheduleBiasRecalc();
     });
