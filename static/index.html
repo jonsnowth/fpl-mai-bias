@@ -124,6 +124,7 @@
       <button class="tab-btn" data-tab="transfers">🔄 แผนเปลี่ยนตัว</button>
       <button class="tab-btn" data-tab="wildcard">🃏 Wildcard / FH</button>
       <button class="tab-btn" data-tab="fixtures">📅 ตารางแข่ง &amp; สถิติ</button>
+      <button class="tab-btn" data-tab="standings">🏆 ตารางคะแนน</button>
       <button class="tab-btn" data-tab="injuries">🏥 เช็กตัวเจ็บ</button>
       <button class="tab-btn" data-tab="creators">🌟 FPL คนดัง</button>
       <button class="tab-btn" data-tab="model">🧮 โมเดล xPts</button>
@@ -493,9 +494,47 @@
                 <th>GW ถัดไป</th>
                 <th>รวม 6 GW</th>
                 <th>xGI/90</th>
+                <th>ยิง/นัด</th>
+                <th>ตรงกรอบ/90</th>
                 <th>DefCon/90</th>
                 <th>ถือครอง</th>
                 <th>3 นัดหน้า</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== TAB: STANDINGS ==================== -->
+    <main id="tab-standings" class="tab-panel">
+      <div class="card">
+        <div class="section-toolbar">
+          <h2>🏆 ตารางอันดับคะแนนพรีเมียร์ลีก</h2>
+          <div class="filter-row">
+            <button class="btn btn-primary btn-sm standings-mode-btn" data-mode="all" type="button">ทั้งหมด</button>
+            <button class="btn btn-secondary btn-sm standings-mode-btn" data-mode="home" type="button">เฉพาะในบ้าน (Home)</button>
+            <button class="btn btn-secondary btn-sm standings-mode-btn" data-mode="away" type="button">เฉพาะทีมเยือน (Away)</button>
+          </div>
+        </div>
+        <div class="table-wrap mt-12">
+          <table class="data-table compact" id="standingsTable">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>ทีม</th>
+                <th>แข่ง</th>
+                <th>ชนะ</th>
+                <th>เสมอ</th>
+                <th>แพ้</th>
+                <th>ได้</th>
+                <th>เสีย</th>
+                <th>+/-</th>
+                <th>xG</th>
+                <th>xGA</th>
+                <th>xGD</th>
+                <th>แต้ม</th>
               </tr>
             </thead>
             <tbody></tbody>

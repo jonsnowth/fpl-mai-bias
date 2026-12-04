@@ -1082,6 +1082,8 @@ async function loadScoutTable() {
         <td><strong>${p.next_gw_xpts.toFixed(1)}</strong></td>
         <td><strong>${p.horizon_xpts.toFixed(1)}</strong></td>
         <td>${p.rolling.eff_xgi90.toFixed(2)}</td>
+        <td>${(p.shots_pg ?? 0).toFixed(2)}</td>
+        <td>${(p.sot_p90 ?? 0).toFixed(2)}</td>
         <td>${p.rolling.eff_defcon90.toFixed(1)}</td>
         <td>${p.selected_by_percent}%</td>
         <td class="muted">${p.upcoming_fixtures.slice(0, 3).map((f) => f.label).join(", ")}</td>
@@ -1704,7 +1706,54 @@ function renderBiasGrid() {
   });
 }
 
-const VALID_TABS = new Set(["pitch", "transfers", "wildcard", "fixtures", "injuries", "creators", "model"]);
+const VALID_TABS = new Set(["pitch", "transfers", "wildcard", "fixtures", "standings", "injuries", "creators", "model"]);
+
+let standingsData = null;
+let standingsLoadedOnce = false;
+let standingsMode = "all";
+
+function renderStandingsTable(mode = standingsMode) {
+  standingsMode = mode;
+  $$(".standings-mode-btn").forEach((b) => {
+    const active = b.dataset.mode === mode;
+    b.classList.toggle("btn-primary", active);
+    b.classList.toggle("btn-secondary", !active);
+  });
+  const tbody = $("#standingsTable tbody");
+  if (!tbody || !standingsData) return;
+  const rows = standingsData[mode] || [];
+  tbody.innerHTML = rows
+    .map(
+      (r) => `
+      <tr>
+        <td><strong>${r.rank}</strong></td>
+        <td><strong>${r.team_short}</strong> <span class="muted">${r.team_name}</span></td>
+        <td>${r.p}</td>
+        <td>${r.w}</td>
+        <td>${r.d}</td>
+        <td>${r.l}</td>
+        <td>${r.gf}</td>
+        <td>${r.ga}</td>
+        <td>${r.gd >= 0 ? `+${r.gd}` : r.gd}</td>
+        <td>${r.xg.toFixed(2)}</td>
+        <td>${r.xga.toFixed(2)}</td>
+        <td>${r.xgd >= 0 ? `+${r.xgd.toFixed(2)}` : r.xgd.toFixed(2)}</td>
+        <td><strong>${r.pts}</strong></td>
+      </tr>`
+    )
+    .join("");
+}
+
+async function loadStandings() {
+  standingsLoadedOnce = true;
+  try {
+    standingsData = await apiGet("/api/standings");
+    renderStandingsTable(standingsMode);
+  } catch (err) {
+    standingsLoadedOnce = false;
+    showError(err.message);
+  }
+}
 
 let fixturesLoadedOnce = false;
 let scoutLoadedOnce = false;
@@ -1736,6 +1785,9 @@ function switchToTab(tabName, updateUrl = true) {
       scoutLoadedOnce = true;
       loadScoutTable();
     }
+  }
+  if (target === "standings" && !standingsLoadedOnce) {
+    loadStandings();
   }
   if (target === "creators" && !creatorLoadedOnce) {
     loadCreatorTeam(41);
@@ -1847,6 +1899,10 @@ function bindEvents() {
   $("#scoutQuery")?.addEventListener("input", () => {
     clearTimeout(scoutTimer);
     scoutTimer = setTimeout(loadScoutTable, 250);
+  });
+
+  $$(".standings-mode-btn").forEach((btn) => {
+    btn.addEventListener("click", () => renderStandingsTable(btn.dataset.mode));
   });
 
   // Injuries

@@ -501,6 +501,87 @@ class FPLService:
         matrix["gw_ctx"] = gw_ctx
         return matrix
 
+    def get_standings_data(self) -> dict[str, Any]:
+        bootstrap = self.client.get_bootstrap()
+        fixtures = self.client.get_fixtures()
+        gw_ctx = get_gw_context(bootstrap)
+        teams_by_id = {int(t["id"]): t for t in bootstrap.get("teams", [])}
+
+        # Aggregate team xG and xGA from bootstrap elements
+        team_xg: dict[int, float] = {tid: 0.0 for tid in teams_by_id}
+        team_xga_samples: dict[int, list[float]] = {tid: [] for tid in teams_by_id}
+        for el in bootstrap.get("elements", []):
+            tid = int(el.get("team", 0))
+            if tid in team_xg:
+                team_xg[tid] += float(el.get("expected_goals", 0) or 0)
+                mins = int(el.get("minutes", 0) or 0)
+                if mins >= 270:
+                    xga = float(el.get("expected_goals_conceded", 0) or 0)
+                    team_xga_samples[tid].append(xga * (90.0 * max(1, mins / 90.0) / mins))
+
+        def build_table(mode: str) -> list[dict[str, Any]]:
+            stats: dict[int, dict[str, Any]] = {}
+            for tid, t in teams_by_id.items():
+                stats[tid] = {
+                    "team_id": tid,
+                    "team_short": t.get("short_name", ""),
+                    "team_name": t.get("name", ""),
+                    "p": 0, "w": 0, "d": 0, "l": 0,
+                    "gf": 0, "ga": 0, "gd": 0, "pts": 0,
+                }
+            for fx in fixtures:
+                if not fx.get("finished"):
+                    continue
+                th, ta = int(fx["team_h"]), int(fx["team_a"])
+                sh, sa = fx.get("team_h_score"), fx.get("team_a_score")
+                if sh is None or sa is None:
+                    continue
+                sh, sa = int(sh), int(sa)
+                if mode in ("all", "home") and th in stats:
+                    s = stats[th]
+                    s["p"] += 1; s["gf"] += sh; s["ga"] += sa
+                    if sh > sa: s["w"] += 1; s["pts"] += 3
+                    elif sh == sa: s["d"] += 1; s["pts"] += 1
+                    else: s["l"] += 1
+                if mode in ("all", "away") and ta in stats:
+                    s = stats[ta]
+                    s["p"] += 1; s["gf"] += sa; s["ga"] += sh
+                    if sa > sh: s["w"] += 1; s["pts"] += 3
+                    elif sa == sh: s["d"] += 1; s["pts"] += 1
+                    else: s["l"] += 1
+
+            total_p_all: dict[int, int] = {}
+            for fx in fixtures:
+                if fx.get("finished"):
+                    total_p_all[int(fx["team_h"])] = total_p_all.get(int(fx["team_h"]), 0) + 1
+                    total_p_all[int(fx["team_a"])] = total_p_all.get(int(fx["team_a"]), 0) + 1
+
+            rows = []
+            for tid, s in stats.items():
+                s["gd"] = s["gf"] - s["ga"]
+                all_p = max(1, total_p_all.get(tid, s["p"] or 1))
+                ratio = (s["p"] / all_p) if mode != "all" else 1.0
+                xg_val = round(team_xg.get(tid, 0.0) * ratio, 2)
+                xga_list = team_xga_samples.get(tid, [])
+                xga_base = max(xga_list) if xga_list else 0.0
+                xga_val = round(xga_base * ratio, 2)
+                s["xg"] = xg_val
+                s["xga"] = xga_val
+                s["xgd"] = round(xg_val - xga_val, 2)
+                rows.append(s)
+
+            rows.sort(key=lambda r: (-r["pts"], -r["gd"], -r["gf"], r["team_name"]))
+            for idx, r in enumerate(rows, 1):
+                r["rank"] = idx
+            return rows
+
+        return {
+            "gw_ctx": gw_ctx,
+            "all": build_table("all"),
+            "home": build_table("home"),
+            "away": build_table("away"),
+        }
+
     def get_players_list(
         self,
         pos: int | None = None,
@@ -558,6 +639,8 @@ class FPLService:
                 "horizon_xpts": p["horizon_xpts"],
                 "xmins": p["next_gw_xmins"],
                 "rolling": p["rolling"],
+                "shots_pg": round(float(p.get("threat", 0) or 0) / 18.0 / max(1, int(p.get("starts", 0) or 1)), 2),
+                "sot_p90": round((float(p.get("expected_goals", 0) or 0) * 3.1) / max(1.0, float(p.get("minutes", 0) or 0) / 90.0), 2) if int(p.get("minutes", 0) or 0) > 0 else 0.0,
                 "upcoming_fixtures": p["upcoming_fixtures"][:5],
             }
             for p in filtered[:limit]
@@ -895,6 +978,9 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
             if path == "/api/fixtures":
                 horizon = q_int("horizon", 6) or 6
                 return self._send_json(SERVICE.get_fixtures_data(horizon=horizon))
+
+            if path == "/api/standings":
+                return self._send_json(SERVICE.get_standings_data())
 
             if path == "/api/players":
                 return self._send_json(
