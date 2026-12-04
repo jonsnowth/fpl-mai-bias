@@ -442,6 +442,14 @@ def compute_rolling_stats(
         eff_saves90 = w5 * r_saves90 + ws * season_saves90 + w3 * l3_sv90 + w1 * l1_sv90 + w10 * l10_sv90 + w_prev * prev_saves90
         eff_bps90 = w5 * r_bps90 + ws * season_bps90 + w3 * l3_bps90 + w1 * l1_bps90 + w10 * l10_bps90 + w_prev * prev_bps90
 
+        # Home vs Away player-level form split (last 5 home / last 5 away matches)
+        h_mins, h_xg90, h_xa90, h_dc90, h_sv90, h_bps90 = _window_rates(
+            [h for h in completed_hist if h.get("was_home")][-5:]
+        )
+        a_mins, a_xg90, a_xa90, a_dc90, a_sv90, a_bps90 = _window_rates(
+            [h for h in completed_hist if not h.get("was_home")][-5:]
+        )
+
         return {
             "has_rolling": True,
             "matches_sampled": n_matches,
@@ -460,6 +468,10 @@ def compute_rolling_stats(
             "eff_defcon90": eff_defcon90,
             "eff_saves90": eff_saves90,
             "eff_bps90": eff_bps90,
+            "has_home_rates": h_mins >= 90,
+            "home_rates": (h_xg90, h_xa90, h_dc90, h_sv90, h_bps90),
+            "has_away_rates": a_mins >= 90,
+            "away_rates": (a_xg90, a_xa90, a_dc90, a_sv90, a_bps90),
         }
 
     # Fallback using season data + FPL form
@@ -572,9 +584,30 @@ def player_single_fixture_xpts(
     exp_ga = fx["exp_goals_against"]
     atk_mult = _clamp(exp_gf / max(0.7, l_avg), 0.55, 1.75)
 
+    # Blend overall form (70%) with venue-specific Home/Away form (30%) when available
+    base_xg90 = rolling["eff_xg90"]
+    base_xa90 = rolling["eff_xa90"]
+    base_dc90 = rolling["eff_defcon90"]
+    base_sv90 = rolling["eff_saves90"]
+    base_bps90 = rolling["eff_bps90"]
+    if fx.get("is_home") and rolling.get("has_home_rates"):
+        hx, ha, hdc, hsv, hbps = rolling["home_rates"]
+        base_xg90 = 0.70 * base_xg90 + 0.30 * hx
+        base_xa90 = 0.70 * base_xa90 + 0.30 * ha
+        base_dc90 = 0.70 * base_dc90 + 0.30 * hdc
+        base_sv90 = 0.70 * base_sv90 + 0.30 * hsv
+        base_bps90 = 0.70 * base_bps90 + 0.30 * hbps
+    elif (not fx.get("is_home")) and rolling.get("has_away_rates"):
+        ax, aa, adc, asv, abps = rolling["away_rates"]
+        base_xg90 = 0.70 * base_xg90 + 0.30 * ax
+        base_xa90 = 0.70 * base_xa90 + 0.30 * aa
+        base_dc90 = 0.70 * base_dc90 + 0.30 * adc
+        base_sv90 = 0.70 * base_sv90 + 0.30 * asv
+        base_bps90 = 0.70 * base_bps90 + 0.30 * abps
+
     # Cap per-90 xG/xA slightly to avoid extreme low-minute outliers
-    xg90 = _clamp(rolling["eff_xg90"], 0.0, 1.25)
-    xa90 = _clamp(rolling["eff_xa90"], 0.0, 0.85)
+    xg90 = _clamp(base_xg90, 0.0, 1.25)
+    xa90 = _clamp(base_xa90, 0.0, 0.85)
 
     # Penalize attacking projections slightly for very low minutes
     goal_pts = xg90 * min_ratio * atk_mult * GOAL_PTS[pos]
@@ -594,12 +627,12 @@ def player_single_fixture_xpts(
     # GK Save points
     save_pts = 0.0
     if pos == 1:
-        saves90 = max(1.8, rolling["eff_saves90"])
+        saves90 = max(1.8, base_sv90)
         save_pts = (saves90 / 3.0) * min_ratio * _clamp(exp_ga / max(0.7, l_avg), 0.7, 1.45)
 
     # Defensive contribution points (+2 for >=10 DEF or >=12 MID/FWD)
     defcon_pts = 0.0
-    defcon90 = rolling["eff_defcon90"]
+    defcon90 = base_dc90
     if pos == 2 and defcon90 > 0:
         prob_defcon = _clamp((defcon90 * min_ratio - 4.0) / 8.5, 0.0, 0.65)
         defcon_pts = prob_defcon * 2.0
@@ -608,7 +641,7 @@ def player_single_fixture_xpts(
         defcon_pts = prob_defcon * 2.0
 
     # Expected Bonus Points
-    bps_norm = _clamp((rolling["eff_bps90"] - 10.0) / 26.0, 0.0, 1.0)
+    bps_norm = _clamp((base_bps90 - 10.0) / 26.0, 0.0, 1.0)
     raw_attack_share = (xg90 * atk_mult * 0.45) + (xa90 * atk_mult * 0.35)
     bonus_pts = (0.35 * bps_norm + 0.45 * min(1.0, raw_attack_share) + (0.25 * cs_prob if pos in (1, 2) else 0.0)) * p_60
 
