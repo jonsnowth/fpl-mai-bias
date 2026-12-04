@@ -181,15 +181,20 @@ window.onFplCloudAuthChange = function (user, saved) {
   }
 };
 
+const API_BASE =
+  window.location.hostname.endsWith(".web.app") || window.location.hostname.endsWith(".firebaseapp.com")
+    ? "https://fpl-mai-bias.onrender.com"
+    : "";
+
 async function apiGet(url) {
-  const res = await fetch(url);
+  const res = await fetch(`${API_BASE}${url}`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
   return data;
 }
 
 async function apiPost(url, payload) {
-  const res = await fetch(url, {
+  const res = await fetch(`${API_BASE}${url}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),

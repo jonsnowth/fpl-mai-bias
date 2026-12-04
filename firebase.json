@@ -6,9 +6,7 @@
         "supportEmail": "jakkrit.sskj@gmail.com",
         "authorizedRedirectUris": [
           "https://pes-nbcc-2026.firebaseapp.com/__/auth/handler",
-          "https://fpl-mai-bias.web.app/__/auth/handler",
-          "https://fpl-mai-bias.onrender.com",
-          "http://127.0.0.1:8000"
+          "http://localhost:8000"
         ]
       }
     }
@@ -17,7 +15,7 @@
     "rules": "firestore.rules"
   },
   "hosting": {
-    "site": "fpl-mai-bias",
+    "site": "fplmaibias",
     "public": "static",
     "ignore": [
       "firebase.json",
