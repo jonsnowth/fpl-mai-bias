@@ -235,5 +235,6 @@ def get_gw_context(bootstrap: dict[str, Any]) -> dict[str, Any]:
         "hours_until_deadline": hours_until_deadline,
         "timing_advice": timing_advice,
         "timing_level": timing_level,
+        "fetched_at_thai": datetime.now(BANGKOK_TZ).strftime("%d/%m %H:%M น."),
         "max_ft": 1 + int(bootstrap.get("game_settings", {}).get("max_extra_free_transfers", 4)),
     }

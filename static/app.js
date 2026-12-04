@@ -310,9 +310,10 @@ async function initApp() {
 function renderHeaderContext(gwCtx) {
   if (!gwCtx) return;
   const shortDl = (gwCtx.deadline_thai || "-").replace(" (เวลาไทย)", "");
+  const fetchedAt = gwCtx.fetched_at_thai ? ` • ดึงข้อมูล ${gwCtx.fetched_at_thai}` : "";
   $("#deadlinePill").textContent = `GW${gwCtx.next_gw} • ปิด ${shortDl}`;
   $("#deadlinePill").title = gwCtx.timing_advice || "";
-  $("#gwSubtitle").textContent = gwCtx.timing_advice || `วางแผนสำหรับ ${gwCtx.next_gw_name}`;
+  $("#gwSubtitle").textContent = `${gwCtx.timing_advice || `วางแผนสำหรับ ${gwCtx.next_gw_name}`}${fetchedAt}`;
 
   const wcGwSel = $("#wcTargetGwSelect");
   if (wcGwSel && wcGwSel.options.length === 0) {
