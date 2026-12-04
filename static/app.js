@@ -2097,6 +2097,11 @@ function bindEvents() {
       l10: readNum("#mwL10", 5),
       venue: readNum("#mwVenue", 30),
     };
+    const formSum = payload.prev_max + payload.l5 + payload.season + payload.l3 + payload.l1 + payload.l10;
+    if (Math.round(formSum) !== 100) {
+      $("#modelAdminBadge").textContent = `⚠️ ผลรวมน้ำหนักฟอร์มทั้ง 6 ช่องต้องเท่ากับ 100% (ตอนนี้ ${formSum}%)`;
+      return;
+    }
     const saveBtn = $("#modelSaveBtn");
     if (saveBtn) {
       saveBtn.disabled = true;
