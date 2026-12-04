@@ -205,7 +205,7 @@ class FPLClient:
 
         elo_map: dict[str, float] = {}
         try:
-            resp = self._get_session().get(f"http://api.clubelo.com/{today_str}", timeout=8)
+            resp = self._get_session().get(f"http://api.clubelo.com/{today_str}", timeout=4)
             if resp.status_code == 200 and resp.text:
                 reader = csv.DictReader(io.StringIO(resp.text))
                 for row in reader:
@@ -254,7 +254,7 @@ class FPLClient:
         news_by_club: dict[str, str] = {}
         try:
             from bs4 import BeautifulSoup
-            resp = self._get_session().get("https://www.fantasyfootballscout.co.uk/team-news", timeout=12)
+            resp = self._get_session().get("https://www.fantasyfootballscout.co.uk/team-news", timeout=5)
             if resp.status_code == 200 and resp.text:
                 soup = BeautifulSoup(resp.text, "html.parser")
                 box = soup.select_one(".ffs-team-news") or soup
@@ -325,7 +325,7 @@ class FPLClient:
         news_by_club: dict[str, str] = {}
         try:
             from bs4 import BeautifulSoup
-            resp = self._get_session().get("https://www.fantasyfootballscout.co.uk/team-news", timeout=12)
+            resp = self._get_session().get("https://www.fantasyfootballscout.co.uk/team-news", timeout=5)
             if resp.status_code == 200 and resp.text:
                 soup = BeautifulSoup(resp.text, "html.parser")
                 box = soup.select_one(".ffs-team-news") or soup
@@ -384,7 +384,7 @@ class FPLClient:
 
         elo_map: dict[str, float] = {}
         try:
-            resp = self._get_session().get(f"http://api.clubelo.com/{today_str}", timeout=8)
+            resp = self._get_session().get(f"http://api.clubelo.com/{today_str}", timeout=4)
             if resp.status_code == 200 and resp.text:
                 reader = csv.DictReader(io.StringIO(resp.text))
                 for row in reader:
@@ -433,7 +433,7 @@ class FPLClient:
         news_by_club: dict[str, str] = {}
         try:
             from bs4 import BeautifulSoup
-            resp = self._get_session().get("https://www.fantasyfootballscout.co.uk/team-news", timeout=12)
+            resp = self._get_session().get("https://www.fantasyfootballscout.co.uk/team-news", timeout=5)
             if resp.status_code == 200 and resp.text:
                 soup = BeautifulSoup(resp.text, "html.parser")
                 box = soup.select_one(".ffs-team-news") or soup
@@ -504,7 +504,7 @@ class FPLClient:
         news_by_club: dict[str, str] = {}
         try:
             from bs4 import BeautifulSoup
-            resp = self._get_session().get("https://www.fantasyfootballscout.co.uk/team-news", timeout=12)
+            resp = self._get_session().get("https://www.fantasyfootballscout.co.uk/team-news", timeout=5)
             if resp.status_code == 200 and resp.text:
                 soup = BeautifulSoup(resp.text, "html.parser")
                 box = soup.select_one(".ffs-team-news") or soup

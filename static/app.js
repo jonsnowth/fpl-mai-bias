@@ -297,7 +297,6 @@ async function initApp() {
     renderFdrTable();
     renderBiasGrid();
     loadScoutTable();
-    loadInjuriesReport();
     syncSharedCreatorsFromCloud();
     initDevTextOverrides();
     initModelWeights();
@@ -1104,8 +1103,10 @@ async function loadScoutTable() {
 /* ==================== TAB 5: INJURIES ==================== */
 
 let injuriesCache = [];
+let injuriesLoadedOnce = false;
 
 async function loadInjuriesReport() {
+  injuriesLoadedOnce = true;
   try {
     const minEo = $("#injMinEoSelect")?.value ?? "5";
     const status = $("#injStatusSelect")?.value ?? "all";
@@ -1598,7 +1599,7 @@ function renderBiasGrid() {
         <span class="bias-team-pill" style="background:${kit.body};color:${fg};">${shortName}</span>
         <div class="bias-stepper">
           <button class="bias-step-btn" type="button" data-bias-tid="${tid}" data-delta="-0.25">−</button>
-          <input class="bias-num-input ${valCls}" type="number" step="0.05" min="0.1" max="5.0" value="${val}" data-bias-input-tid="${tid}" data-base-goal="${baseVal.toFixed(2)}" title="พิมพ์แก้ประตูคาดหวัง" />
+          <input class="bias-num-input ${valCls}" type="number" step="0.25" min="0.1" max="5.0" value="${val}" data-bias-input-tid="${tid}" data-base-goal="${baseVal.toFixed(2)}" title="พิมพ์แก้ประตูคาดหวัง (ทีละ 0.25)" />
           <button class="bias-step-btn" type="button" data-bias-tid="${tid}" data-delta="0.25">+</button>
         </div>
       </div>`;
@@ -1677,6 +1678,9 @@ function switchToTab(tabName, updateUrl = true) {
   }
   if (target === "creators" && !creatorLoadedOnce) {
     loadCreatorTeam(41);
+  }
+  if (target === "injuries" && !injuriesLoadedOnce) {
+    loadInjuriesReport();
   }
 }
 
