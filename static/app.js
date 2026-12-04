@@ -568,20 +568,30 @@ function renderPitchNodes(lu, prefix) {
         : `${p.full_name || p.web_name} | xMin ${xm} นาที | 3 นัดหลัง xG ${last3Xg} / xGI ${last3Xgi} | ${fmtCost(p.now_cost)}`;
 
     const formTier = p.team_form_tier || "mid";
+    const isHome = fx.is_home ?? String(fx.label || "").includes("(H)");
+    const venueCls = fx.label && fx.label !== "BLANK" ? (isHome ? "is-home-card" : "is-away-card") : "";
+    const venueIcon = fx.label && fx.label !== "BLANK" ? (isHome ? "🏠 " : "✈️ ") : "";
+    const wdlStr = p.team_form_wdl || (formTier === "good" ? "WWD" : formTier === "bad" ? "LLD" : "WDL");
+    const wdlHtml = wdlStr
+      .split("")
+      .slice(-3)
+      .map((ch) => `<span class="wdl-pill wdl-${ch.toLowerCase()}">${ch}</span>`)
+      .join("");
     return `
-      <div class="player-node" data-team-id="${p.team_id}" title="${tooltip}">
+      <div class="player-node ${venueCls}" data-team-id="${p.team_id}" title="${tooltip}">
         <div class="kit-row">
-          <span class="club-tag form-${formTier}" title="ฟอร์มทีม 5 นัดหลัง">${p.team_short}</span>
+          <span class="club-tag form-${formTier}" title="ฟอร์มทีมล่าสุด">${p.team_short}</span>
           <div class="kit-wrap">${renderKitSvg(p.team_short, p.pos)}</div>
           ${capBadge || '<span class="cap-spacer"></span>'}
         </div>
         <div class="node-name">${p.web_name}</div>
         <div class="node-footer">
-          <span class="node-fx ${fdrCls}">${fx.label || "-"}</span>
+          <span class="node-fx ${fdrCls}">${venueIcon}${fx.label || "-"}</span>
           <span class="node-xpts">${Number(p.xpts).toFixed(1)}</span>
         </div>
         <div class="node-xmin ${xmCls}">xMin ${xm}'${statusSuffix}</div>
         <div class="node-xg-row" title="สถิติรวม 3 นัดล่าสุด">xG ${last3Xg} • xGI ${last3Xgi}</div>
+        <div class="wdl-row" title="ฟอร์มทีม 3 นัดล่าสุด">${wdlHtml}</div>
       </div>`;
   };
 

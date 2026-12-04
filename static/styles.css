@@ -1550,3 +1550,55 @@ body.dev-mode-on [data-dev-key]:hover {
   opacity: 0.75;
   cursor: not-allowed;
 }
+
+/* ==================== PLAYER CARD ENHANCEMENTS ==================== */
+.player-node.is-home-card {
+  border-top: 3px solid #ea580c;
+  background: linear-gradient(180deg, #fff7ed 0%, #ffffff 35%);
+}
+.player-node.is-away-card {
+  border-top: 3px solid #64748b;
+  background: linear-gradient(180deg, #f8fafc 0%, #ffffff 35%);
+}
+.badge-c {
+  background: linear-gradient(135deg, #f59e0b, #ea580c) !important;
+  color: #ffffff !important;
+  font-size: 12px !important;
+  font-weight: 900 !important;
+  min-width: 24px !important;
+  height: 24px !important;
+  line-height: 24px !important;
+  border-radius: 999px !important;
+  box-shadow: 0 0 0 2px #ffffff, 0 2px 8px rgba(234, 88, 12, 0.55) !important;
+  transform: scale(1.08);
+}
+.badge-vc {
+  background: #1e293b !important;
+  color: #ffffff !important;
+  font-size: 10px !important;
+  font-weight: 800 !important;
+  min-width: 22px !important;
+  height: 22px !important;
+  line-height: 22px !important;
+  border-radius: 999px !important;
+  box-shadow: 0 0 0 2px #ffffff, 0 2px 6px rgba(30, 41, 59, 0.35) !important;
+}
+.wdl-row {
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+  margin-top: 3px;
+}
+.wdl-pill {
+  font-size: 9px;
+  font-weight: 800;
+  width: 14px;
+  height: 14px;
+  line-height: 14px;
+  border-radius: 3px;
+  text-align: center;
+  color: #ffffff;
+}
+.wdl-w { background: #16a34a; }
+.wdl-d { background: #d97706; }
+.wdl-l { background: #dc2626; }
