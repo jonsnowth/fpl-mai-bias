@@ -356,12 +356,30 @@ def compute_rolling_stats(
     # Estimate season appearances played by player's team
     history = (summary or {}).get("history", [])
     history_past = (summary or {}).get("history_past", [])
-    recent = [h for h in history if h.get("kickoff_time")][-5:]
-    last3 = recent[-3:] if recent else []
+    completed_hist = [h for h in history if h.get("kickoff_time")]
+    recent = completed_hist[-5:]
+    last1 = completed_hist[-1:]
+    last3 = completed_hist[-3:]
+    last10 = completed_hist[-10:]
     last3_xg = round(sum(float(h.get("expected_goals", 0) or 0) for h in last3), 2)
     last3_xgi = round(sum(float(h.get("expected_goal_involvements", 0) or 0) for h in last3), 2)
 
-    # Previous season per-90 baseline (15% weight when available with >= 270 mins)
+    def _window_rates(matches: list[dict[str, Any]]) -> tuple[float, float, float, float, float, float]:
+        if not matches:
+            return 0.0, season_xg90, season_xa90, season_defcon90, season_saves90, season_bps90
+        w_mins = sum(float(h.get("minutes", 0) or 0) for h in matches)
+        if w_mins < 45:
+            return w_mins, season_xg90, season_xa90, season_defcon90, season_saves90, season_bps90
+        return (
+            w_mins,
+            (sum(float(h.get("expected_goals", 0) or 0) for h in matches) * 90.0) / w_mins,
+            (sum(float(h.get("expected_assists", 0) or 0) for h in matches) * 90.0) / w_mins,
+            (sum(float(h.get("defensive_contribution", 0) or 0) for h in matches) * 90.0) / w_mins,
+            (sum(float(h.get("saves", 0) or 0) for h in matches) * 90.0) / w_mins,
+            (sum(float(h.get("bps", 0) or 0) for h in matches) * 90.0) / w_mins,
+        )
+
+    # Previous season per-90 baseline (10% max weight, decays linearly to 0% by 1,800 mins)
     has_prev = False
     prev_xg90 = season_xg90
     prev_xa90 = season_xa90
@@ -405,16 +423,24 @@ def compute_rolling_stats(
             r_saves90 = season_saves90
             r_bps90 = season_bps90
 
-        # Blend recent + current season (85%) with previous season (15% when available)
-        w_prev = 0.15 if has_prev else 0.0
-        w_curr_total = 1.0 - w_prev
-        w_recent = _clamp(r_mins / 270.0, 0.25, 0.65) * w_curr_total
-        w_season = w_curr_total - w_recent
-        eff_xg90 = w_recent * r_xg90 + w_season * season_xg90 + w_prev * prev_xg90
-        eff_xa90 = w_recent * r_xa90 + w_season * season_xa90 + w_prev * prev_xa90
-        eff_defcon90 = w_recent * r_defcon90 + w_season * season_defcon90 + w_prev * prev_defcon90
-        eff_saves90 = w_recent * r_saves90 + w_season * season_saves90 + w_prev * prev_saves90
-        eff_bps90 = w_recent * r_bps90 + w_season * season_bps90 + w_prev * prev_bps90
+        # Multi-window blend: prev season (10% -> 0% by 1800 mins) + current (35% L5, 25% season, 15% L3, 10% L1, 5% L10)
+        _, l1_xg90, l1_xa90, l1_dc90, l1_sv90, l1_bps90 = _window_rates(last1)
+        _, l3_xg90, l3_xa90, l3_dc90, l3_sv90, l3_bps90 = _window_rates(last3)
+        _, l10_xg90, l10_xa90, l10_dc90, l10_sv90, l10_bps90 = _window_rates(last10)
+
+        w_prev = max(0.0, 0.10 * (1.0 - season_mins / 1800.0)) if has_prev else 0.0
+        w_curr = 1.0 - w_prev
+        w5 = w_curr * (35.0 / 90.0)
+        ws = w_curr * (25.0 / 90.0)
+        w3 = w_curr * (15.0 / 90.0)
+        w1 = w_curr * (10.0 / 90.0)
+        w10 = w_curr * (5.0 / 90.0)
+
+        eff_xg90 = w5 * r_xg90 + ws * season_xg90 + w3 * l3_xg90 + w1 * l1_xg90 + w10 * l10_xg90 + w_prev * prev_xg90
+        eff_xa90 = w5 * r_xa90 + ws * season_xa90 + w3 * l3_xa90 + w1 * l1_xa90 + w10 * l10_xa90 + w_prev * prev_xa90
+        eff_defcon90 = w5 * r_defcon90 + ws * season_defcon90 + w3 * l3_dc90 + w1 * l1_dc90 + w10 * l10_dc90 + w_prev * prev_defcon90
+        eff_saves90 = w5 * r_saves90 + ws * season_saves90 + w3 * l3_sv90 + w1 * l1_sv90 + w10 * l10_sv90 + w_prev * prev_saves90
+        eff_bps90 = w5 * r_bps90 + ws * season_bps90 + w3 * l3_bps90 + w1 * l1_bps90 + w10 * l10_bps90 + w_prev * prev_bps90
 
         return {
             "has_rolling": True,
