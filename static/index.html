@@ -157,9 +157,17 @@
               </div>
               <p id="pitchSub" class="muted"></p>
             </div>
-            <div class="xpts-total-box">
-              <span>แต้มคาดหวัง (+กัปตัน)</span>
-              <strong id="totalXiXpts">0.0</strong>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <div class="form-preset-group" style="display:flex;gap:4px;flex-wrap:wrap;" title="เลือกน้ำหนักฟอร์มที่ใช้คำนวณ xPts">
+                <button class="btn btn-primary btn-sm form-preset-btn" data-preset="balanced" type="button">สมดุล</button>
+                <button class="btn btn-secondary btn-sm form-preset-btn" data-preset="l1" type="button">เน้น 1 นัด</button>
+                <button class="btn btn-secondary btn-sm form-preset-btn" data-preset="l3" type="button">เน้น 3 นัด</button>
+                <button class="btn btn-secondary btn-sm form-preset-btn" data-preset="l5" type="button">เน้น 5 นัด</button>
+              </div>
+              <div class="xpts-total-box">
+                <span>แต้มคาดหวัง (+กัปตัน)</span>
+                <strong id="totalXiXpts">0.0</strong>
+              </div>
             </div>
           </div>
 

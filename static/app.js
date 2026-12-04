@@ -2006,6 +2006,32 @@ function bindEvents() {
     });
   });
 
+  const FORM_PRESETS = {
+    balanced: { prev_max: 10, l5: 35, season: 25, l3: 15, l1: 10, l10: 5, venue: 30 },
+    l1: { prev_max: 5, l5: 15, season: 10, l3: 15, l1: 50, l10: 5, venue: 30 },
+    l3: { prev_max: 5, l5: 20, season: 10, l3: 50, l1: 10, l10: 5, venue: 30 },
+    l5: { prev_max: 5, l5: 55, season: 15, l3: 15, l1: 5, l10: 5, venue: 30 },
+  };
+  $$(".form-preset-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const p = FORM_PRESETS[btn.dataset.preset];
+      if (!p) return;
+      $$(".form-preset-btn").forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle("btn-primary", active);
+        b.classList.toggle("btn-secondary", !active);
+      });
+      if ($("#mwPrevMax")) $("#mwPrevMax").value = p.prev_max;
+      if ($("#mwL5")) $("#mwL5").value = p.l5;
+      if ($("#mwSeason")) $("#mwSeason").value = p.season;
+      if ($("#mwL3")) $("#mwL3").value = p.l3;
+      if ($("#mwL1")) $("#mwL1").value = p.l1;
+      if ($("#mwL10")) $("#mwL10").value = p.l10;
+      if ($("#mwVenue")) $("#mwVenue").value = p.venue;
+      if (state.teamId) loadTeam(state.teamId);
+    });
+  });
+
   // Injuries
   $("#injMinEoSelect")?.addEventListener("change", loadInjuriesReport);
   $("#injStatusSelect")?.addEventListener("change", loadInjuriesReport);
