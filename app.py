@@ -959,6 +959,26 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
                     out[int(k)] = max(-2.0, min(3.0, val))
             return out or None
 
+        def q_mw() -> dict[str, float] | None:
+            raw = (qs.get("mw", [""])[0] or "").strip()
+            if not raw:
+                return None
+            try:
+                parts = [float(x) for x in raw.split(",")]
+                if len(parts) >= 7:
+                    return {
+                        "prev_max": parts[0],
+                        "l5": parts[1],
+                        "season": parts[2],
+                        "l3": parts[3],
+                        "l1": parts[4],
+                        "l10": parts[5],
+                        "venue": parts[6],
+                    }
+            except ValueError:
+                return None
+            return None
+
         try:
             if path == "/api/overview":
                 return self._send_json(SERVICE.get_overview())
@@ -972,6 +992,7 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
                     bank_override=q_int("bank"),
                     horizon=q_int("horizon", 5) or 5,
                     team_goal_bias=q_bias(),
+                    model_weights=q_mw(),
                 )
                 return self._send_json(data)
 
