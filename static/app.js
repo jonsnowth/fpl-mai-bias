@@ -462,7 +462,6 @@ async function loadTransfersForTeam(teamId) {
     renderHeaderContext(teamData.gw_ctx);
     renderManagerMeta(teamData.manager);
     renderPitchTab(teamData);
-    renderTransfersTab(transferData);
     preloadCreatorsSequentially();
   } catch (err) {
     showError(err.message);
