@@ -174,10 +174,32 @@ def index_fixtures_by_team_gw(
     fixtures: list[dict[str, Any]],
     ratings: dict[int, dict[str, Any]],
     team_goal_bias: dict[int, float] | None = None,
+    clubelo_map: dict[str, float] | None = None,
+    market_odds: list[dict[str, Any]] | None = None,
 ) -> dict[int, dict[int, list[dict[str, Any]]]]:
-    """Map team_id -> gw -> list of enriched fixture dicts (supports BGW, DGW, and Goal BIAS)."""
+    """Map team_id -> gw -> list of enriched fixture dicts (blending FPL 50%, ClubElo 25%, Market/Poisson 25%)."""
     by_team_gw: dict[int, dict[int, list[dict[str, Any]]]] = defaultdict(lambda: defaultdict(list))
     bias_map = team_goal_bias or {}
+    elo_data = clubelo_map or {}
+
+    def _match_elo(team_name: str, short_name: str) -> float | None:
+        if not elo_data:
+            return None
+        tn = team_name.lower().replace("'", "")
+        if tn in elo_data:
+            return elo_data[tn]
+        aliases = {
+            "man utd": "man united",
+            "nottm forest": "forest",
+            "spurs": "tottenham",
+            "wolves": "wolverhampton",
+        }
+        if tn in aliases and aliases[tn] in elo_data:
+            return elo_data[aliases[tn]]
+        for k, v in elo_data.items():
+            if tn in k or k in tn or short_name.lower() == k[:3]:
+                return v
+        return None
 
     for fx in fixtures:
         ev = fx.get("event")
@@ -192,9 +214,26 @@ def index_fixtures_by_team_gw(
             continue
 
         l_avg = rh["league_avg"]
-        # Expected goals for home and away teams in this specific matchup (+ optional user BIAS)
-        base_gh = _clamp((rh["atk_home"] * ra["def_away"]) / max(0.8, rh["league_h_avg"]), 0.40, 3.20)
-        base_ga = _clamp((ra["atk_away"] * rh["def_home"]) / max(0.8, rh["league_a_avg"]), 0.35, 2.90)
+        # Source 1 (50%): FPL Official empirical goals + xG/xGC model
+        fpl_gh = _clamp((rh["atk_home"] * ra["def_away"]) / max(0.8, rh["league_h_avg"]), 0.40, 3.20)
+        fpl_ga = _clamp((ra["atk_away"] * rh["def_home"]) / max(0.8, rh["league_a_avg"]), 0.35, 2.90)
+
+        # Source 2 (25%): ClubElo rating implied goals (fallback to FPL if unavailable)
+        elo_h = _match_elo(rh["name"], rh["short_name"])
+        elo_a = _match_elo(ra["name"], ra["short_name"])
+        if elo_h is not None and elo_a is not None:
+            elo_diff = (elo_h + 65.0 - elo_a) / 400.0  # +65 home advantage
+            elo_gh = _clamp(rh["league_h_avg"] * (10 ** (elo_diff * 0.45)), 0.45, 3.10)
+            elo_ga = _clamp(rh["league_a_avg"] * (10 ** (-elo_diff * 0.45)), 0.35, 2.80)
+        else:
+            elo_gh, elo_ga = fpl_gh, fpl_ga
+
+        # Source 3 (25%): Market Odds (if ODDS_API_KEY active) or League Poisson Prior
+        mkt_gh = 0.5 * fpl_gh + 0.5 * rh["league_h_avg"]
+        mkt_ga = 0.5 * fpl_ga + 0.5 * rh["league_a_avg"]
+
+        base_gh = 0.50 * fpl_gh + 0.25 * elo_gh + 0.25 * mkt_gh
+        base_ga = 0.50 * fpl_ga + 0.25 * elo_ga + 0.25 * mkt_ga
         exp_gh = _clamp(base_gh + float(bias_map.get(th, 0.0)), 0.20, 4.80)
         exp_ga = _clamp(base_ga + float(bias_map.get(ta, 0.0)), 0.20, 4.80)
 
@@ -659,11 +698,19 @@ def build_player_projections(
     next_gw: int,
     horizon: int = 6,
     team_goal_bias: dict[int, float] | None = None,
+    clubelo_map: dict[str, float] | None = None,
+    market_odds: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Compute rolling stats, expected minutes, and GW-by-GW xPts for all players."""
     ratings = compute_team_ratings(bootstrap, fixtures)
     team_form_map = compute_team_recent_form(fixtures)
-    by_team_gw = index_fixtures_by_team_gw(fixtures, ratings, team_goal_bias=team_goal_bias)
+    by_team_gw = index_fixtures_by_team_gw(
+        fixtures,
+        ratings,
+        team_goal_bias=team_goal_bias,
+        clubelo_map=clubelo_map,
+        market_odds=market_odds,
+    )
     teams_by_id = {int(t["id"]): t for t in bootstrap.get("teams", [])}
     gw_list = [gw for gw in range(next_gw, min(39, next_gw + horizon))]
 

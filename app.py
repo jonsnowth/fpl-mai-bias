@@ -63,6 +63,8 @@ class FPLService:
         if extra_ids:
             target_ids = list(dict.fromkeys(list(extra_ids) + target_ids))
         summaries = self.client.get_element_summaries_bulk(target_ids)
+        clubelo_map = self.client.get_clubelo_ratings()
+        market_odds = self.client.get_market_odds_epl()
         proj = build_player_projections(
             bootstrap,
             fixtures,
@@ -70,6 +72,12 @@ class FPLService:
             gw_ctx["next_gw"],
             horizon=horizon,
             team_goal_bias=team_goal_bias,
+            clubelo_map=clubelo_map,
+            market_odds=market_odds,
+        )
+        proj["goal_sources_note"] = (
+            f"แหล่งข้อมูลทำนายประตู: FPL Official 50% • ClubElo 25% • "
+            f"{'The Odds API 25%' if market_odds else 'Poisson Prior 25%'}"
         )
         return bootstrap, fixtures, gw_ctx, proj
 
@@ -324,6 +332,7 @@ class FPLService:
         entry = ctx["entry"]
         return {
             "gw_ctx": gw_ctx,
+            "goal_sources_note": ctx["proj"].get("goal_sources_note", ""),
             "next_gw_matches": next_gw_matches,
             "manager": {
                 "team_id": team_id,

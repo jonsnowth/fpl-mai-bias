@@ -1537,6 +1537,10 @@ function scheduleBiasRecalc() {
 function renderBiasGrid() {
   const grid = $("#biasTeamsGrid");
   const matches = state.teamData?.next_gw_matches || [];
+  const noteEl = $("#biasSourcesNote");
+  if (noteEl) {
+    noteEl.textContent = state.teamData?.goal_sources_note || "แหล่งข้อมูล: FPL Official 50% • ClubElo 25% • Poisson Prior 25%";
+  }
   if (!grid) return;
   if (!matches.length) {
     grid.innerHTML = `<div class="muted">โหลดทีมเพื่อดูตารางทายผล 10 คู่</div>`;

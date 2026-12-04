@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import json
+import os
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -169,6 +172,77 @@ class FPLClient:
         if not unique_ids:
             return results
 
+    def get_clubelo_ratings(self) -> dict[str, float]:
+        """Fetch today's English Premier League Elo ratings from ClubElo (free, no key)."""
+        today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        cache_key = f"clubelo_{today_str}"
+        ttl = 21600  # 6 hours
+        now = time.time()
+        with self._lock:
+            if cache_key in self._mem_cache:
+                ts, payload = self._mem_cache[cache_key]
+                if now - ts < ttl:
+                    return payload
+        disk_path = self._cache_path(cache_key)
+        if disk_path.exists() and (now - disk_path.stat().st_mtime < ttl):
+            try:
+                payload = json.loads(disk_path.read_text(encoding="utf-8"))
+                with self._lock:
+                    self._mem_cache[cache_key] = (now, payload)
+                return payload
+            except (OSError, json.JSONDecodeError):
+                pass
+
+        elo_map: dict[str, float] = {}
+        try:
+            resp = self._get_session().get(f"http://api.clubelo.com/{today_str}", timeout=8)
+            if resp.status_code == 200 and resp.text:
+                reader = csv.DictReader(io.StringIO(resp.text))
+                for row in reader:
+                    if row.get("Country") == "ENG" and str(row.get("Level")) == "1":
+                        club = str(row.get("Club", "")).strip().lower()
+                        if club and row.get("Elo"):
+                            elo_map[club] = float(row["Elo"])
+        except Exception:
+            pass
+
+        if elo_map:
+            with self._lock:
+                self._mem_cache[cache_key] = (now, elo_map)
+            try:
+                disk_path.write_text(json.dumps(elo_map), encoding="utf-8")
+            except OSError:
+                pass
+        return elo_map
+
+    def get_market_odds_epl(self) -> list[dict[str, Any]]:
+        """Fetch live EPL match odds from The Odds API if ODDS_API_KEY env var is configured."""
+        api_key = os.environ.get("ODDS_API_KEY", "").strip()
+        if not api_key:
+            return []
+        cache_key = "the_odds_api_epl"
+        ttl = 21600
+        now = time.time()
+        with self._lock:
+            if cache_key in self._mem_cache:
+                ts, payload = self._mem_cache[cache_key]
+                if now - ts < ttl:
+                    return payload
+        try:
+            url = (
+                "https://api.the-odds-api.com/v4/sports/soccer_epl/odds/"
+                f"?apiKey={api_key}&regions=uk&markets=h2h,totals&oddsFormat=decimal"
+            )
+            resp = self._get_session().get(url, timeout=10)
+            if resp.status_code == 200:
+                data = resp.json()
+                with self._lock:
+                    self._mem_cache[cache_key] = (now, data)
+                return data
+        except Exception:
+            pass
+        return []
+
         with ThreadPoolExecutor(max_workers=max_workers) as pool:
             future_map = {pool.submit(self.get_element_summary, eid): eid for eid in unique_ids}
             for fut in as_completed(future_map):
@@ -178,6 +252,77 @@ class FPLClient:
                 except FPLAPIError:
                     results[eid] = {"history": [], "fixtures": []}
         return results
+
+    def get_clubelo_ratings(self) -> dict[str, float]:
+        """Fetch today's English Premier League Elo ratings from ClubElo (free, no key)."""
+        today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        cache_key = f"clubelo_{today_str}"
+        ttl = 21600  # 6 hours
+        now = time.time()
+        with self._lock:
+            if cache_key in self._mem_cache:
+                ts, payload = self._mem_cache[cache_key]
+                if now - ts < ttl:
+                    return payload
+        disk_path = self._cache_path(cache_key)
+        if disk_path.exists() and (now - disk_path.stat().st_mtime < ttl):
+            try:
+                payload = json.loads(disk_path.read_text(encoding="utf-8"))
+                with self._lock:
+                    self._mem_cache[cache_key] = (now, payload)
+                return payload
+            except (OSError, json.JSONDecodeError):
+                pass
+
+        elo_map: dict[str, float] = {}
+        try:
+            resp = self._get_session().get(f"http://api.clubelo.com/{today_str}", timeout=8)
+            if resp.status_code == 200 and resp.text:
+                reader = csv.DictReader(io.StringIO(resp.text))
+                for row in reader:
+                    if row.get("Country") == "ENG" and str(row.get("Level")) == "1":
+                        club = str(row.get("Club", "")).strip().lower()
+                        if club and row.get("Elo"):
+                            elo_map[club] = float(row["Elo"])
+        except Exception:
+            pass
+
+        if elo_map:
+            with self._lock:
+                self._mem_cache[cache_key] = (now, elo_map)
+            try:
+                disk_path.write_text(json.dumps(elo_map), encoding="utf-8")
+            except OSError:
+                pass
+        return elo_map
+
+    def get_market_odds_epl(self) -> list[dict[str, Any]]:
+        """Fetch live EPL match odds from The Odds API if ODDS_API_KEY env var is configured."""
+        api_key = os.environ.get("ODDS_API_KEY", "").strip()
+        if not api_key:
+            return []
+        cache_key = "the_odds_api_epl"
+        ttl = 21600
+        now = time.time()
+        with self._lock:
+            if cache_key in self._mem_cache:
+                ts, payload = self._mem_cache[cache_key]
+                if now - ts < ttl:
+                    return payload
+        try:
+            url = (
+                "https://api.the-odds-api.com/v4/sports/soccer_epl/odds/"
+                f"?apiKey={api_key}&regions=uk&markets=h2h,totals&oddsFormat=decimal"
+            )
+            resp = self._get_session().get(url, timeout=10)
+            if resp.status_code == 200:
+                data = resp.json()
+                with self._lock:
+                    self._mem_cache[cache_key] = (now, data)
+                return data
+        except Exception:
+            pass
+        return []
 
 
 def get_gw_context(bootstrap: dict[str, Any]) -> dict[str, Any]:
