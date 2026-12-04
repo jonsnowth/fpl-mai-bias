@@ -477,6 +477,17 @@ class FPLService:
             locked_ids=locked_ids,
             excluded_ids=excluded_ids,
         )
+        # Ensure all 15 selected players have real last-3 xG/xGI even if outside top-48 pre-fetch
+        missing_ids = [eid for eid in res.get("squad_ids", []) if eid not in summaries]
+        if missing_ids:
+            from fpl_engine.model import compute_rolling_stats
+            extra_summaries = self.client.get_element_summaries_bulk(missing_ids)
+            for slot in res["lineup"].get("starters", []) + res["lineup"].get("bench", []):
+                eid = slot.get("id")
+                if eid in extra_summaries:
+                    rolling = compute_rolling_stats(extra_summaries[eid])
+                    slot["last3_xg"] = rolling["last3_xg"]
+                    slot["last3_xgi"] = rolling["last3_xgi"]
         res["gw_ctx"] = gw_ctx
         res["target_gw"] = start_gw
         return res
