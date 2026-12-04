@@ -1450,11 +1450,33 @@ function tagEditableElements() {
   });
 }
 
+function getDevElementKey(el) {
+  if (el?.dataset?.devKey) return el.dataset.devKey;
+  const parts = [];
+  let cur = el;
+  while (cur && cur !== document.body && cur.nodeType === 1) {
+    if (cur.id) {
+      parts.unshift(`#${CSS.escape(cur.id)}`);
+      break;
+    }
+    const tag = cur.tagName.toLowerCase();
+    const siblings = cur.parentElement
+      ? Array.from(cur.parentElement.children).filter((c) => c.tagName === cur.tagName)
+      : [];
+    const idx = siblings.indexOf(cur) + 1;
+    parts.unshift(siblings.length > 1 ? `${tag}:nth-of-type(${idx})` : tag);
+    cur = cur.parentElement;
+  }
+  return `sel:${parts.join(" > ")}`;
+}
+
 function applyUiTextOverrides(map) {
   uiTextOverrides = map || {};
   tagEditableElements();
   Object.entries(uiTextOverrides).forEach(([key, val]) => {
-    const el = document.querySelector(`[data-dev-key="${key}"]`);
+    const el = key.startsWith("sel:")
+      ? document.querySelector(key.slice(4))
+      : document.querySelector(`[data-dev-key="${key}"]`);
     if (el && typeof val === "string" && val.trim() !== "") {
       el.textContent = val;
     }
@@ -1508,13 +1530,19 @@ async function initModelWeights() {
 
 document.addEventListener("click", async (e) => {
   if (!devModeActive) return;
-  const target = e.target.closest("[data-dev-key]");
-  if (!target) return;
+  const raw = e.target;
+  if (!raw || raw === document.body || raw === document.documentElement) return;
+  if (raw.closest("#devModeBtn, #devModeRow")) return;
+  if (["INPUT", "TEXTAREA", "SELECT", "OPTION"].includes(raw.tagName)) return;
+
+  const target = raw.closest("[data-dev-key]") || raw;
+  const current = target.textContent.trim();
+  if (!current) return;
+
   e.preventDefault();
   e.stopPropagation();
 
-  const key = target.dataset.devKey;
-  const current = target.textContent.trim();
+  const key = getDevElementKey(target);
   const next = window.prompt("แก้ไขข้อความ (บันทึกลงคลาวด์ให้ทุกคนเห็น):", current);
   if (next === null || next.trim() === "" || next.trim() === current) return;
 
