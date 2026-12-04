@@ -405,7 +405,7 @@ input:focus, select:focus {
   border: 1px solid var(--border);
   border-radius: 13px;
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 5px;
 }
 
@@ -1503,4 +1503,50 @@ body.dev-mode-on [data-dev-key]:hover {
   cursor: pointer;
   padding: 0 3px;
   line-height: 1;
+}
+
+/* Model xPts Tab */
+.model-formula-box {
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.model-formula-box code {
+  display: block;
+  margin-top: 4px;
+  color: var(--emerald);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  white-space: normal;
+}
+
+.model-weights-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.mw-card {
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.mw-card label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.mw-card input:disabled {
+  opacity: 0.75;
+  cursor: not-allowed;
 }

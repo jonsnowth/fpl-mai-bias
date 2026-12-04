@@ -229,6 +229,32 @@ async function saveUiTexts(textsMap) {
   }
 }
 
+async function loadModelWeights() {
+  try {
+    const snap = await getDoc(doc(db, "app_config", "model_weights"));
+    if (snap.exists()) return snap.data();
+  } catch (err) {
+    console.error("Failed to load model weights:", err);
+  }
+  return null;
+}
+
+async function saveModelWeights(weights) {
+  if (!currentUser) return false;
+  try {
+    await setDoc(
+      doc(db, "app_config", "model_weights"),
+      { ...weights, updatedAt: serverTimestamp() },
+      { merge: true }
+    );
+    return true;
+  } catch (err) {
+    window.showFplToast?.("บันทึกค่าโมเดลไม่สำเร็จ (ต้องล็อกอินสิทธิ์แอดมิน)");
+    console.error("Failed to save model weights:", err);
+    return false;
+  }
+}
+
 window.FPLCloud = {
   signInWithGoogle,
   signOutUser,
@@ -237,6 +263,8 @@ window.FPLCloud = {
   saveSharedCreators,
   loadUiTexts,
   saveUiTexts,
+  loadModelWeights,
+  saveModelWeights,
   getCurrentUser: () => currentUser,
 };
 
