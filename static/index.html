@@ -377,6 +377,15 @@
             <label for="wcBudgetInput">งบรวม (£m)</label>
             <input id="wcBudgetInput" type="number" min="70" max="130" step="0.1" value="100.0" />
           </div>
+          <div class="field">
+            <label>น้ำหนักฟอร์มที่ใช้จัดทีม</label>
+            <div class="form-preset-group" style="display:flex;gap:4px;flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm form-preset-btn" data-preset="balanced" type="button">สมดุล</button>
+              <button class="btn btn-secondary btn-sm form-preset-btn" data-preset="l1" type="button">เน้น 1 นัด</button>
+              <button class="btn btn-secondary btn-sm form-preset-btn" data-preset="l3" type="button">เน้น 3 นัด</button>
+              <button class="btn btn-secondary btn-sm form-preset-btn" data-preset="l5" type="button">เน้น 5 นัด</button>
+            </div>
+          </div>
           <button id="runWcBtn" class="btn btn-primary btn-lg" type="button">⚡ จัดทีมที่ดีที่สุด</button>
         </div>
 

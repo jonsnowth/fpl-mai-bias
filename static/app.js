@@ -989,12 +989,23 @@ async function runWildcardOptimizer() {
   const targetGw = $("#wcTargetGwSelect")?.value ? Number($("#wcTargetGwSelect").value) : null;
   try {
     showLoading(`กำลังจัดทีม 15 คนสำหรับ ${targetGw ? "GW" + targetGw : "สัปดาห์ถัดไป"}...`);
+    const mwParts = getModelWeightsParam().split(",").map(Number);
+    const modelWeights = {
+      prev_max: mwParts[0] ?? 10,
+      l5: mwParts[1] ?? 35,
+      season: mwParts[2] ?? 25,
+      l3: mwParts[3] ?? 15,
+      l1: mwParts[4] ?? 10,
+      l10: mwParts[5] ?? 5,
+      venue: mwParts[6] ?? 30,
+    };
     const res = await apiPost("/api/optimize-squad", {
       mode,
       budget,
       target_gw: targetGw,
       locked_ids: state.wcLocked.map((x) => x.id),
       excluded_ids: state.wcExcluded.map((x) => x.id),
+      model_weights: modelWeights,
     });
     if (!res.valid) {
       showError((res.errors || ["จัดทีมไม่สำเร็จ"]).join(" | "));
@@ -2026,8 +2037,9 @@ function bindEvents() {
     btn.addEventListener("click", () => {
       const p = FORM_PRESETS[btn.dataset.preset];
       if (!p) return;
+      const presetKey = btn.dataset.preset;
       $$(".form-preset-btn").forEach((b) => {
-        const active = b === btn;
+        const active = b.dataset.preset === presetKey;
         b.classList.toggle("btn-primary", active);
         b.classList.toggle("btn-secondary", !active);
       });
