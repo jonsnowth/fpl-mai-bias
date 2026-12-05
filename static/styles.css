@@ -1620,3 +1620,26 @@ body.dev-mode-on [data-dev-key]:hover {
 #standingsTable td:nth-child(2) .muted {
   font-size: 11px;
 }
+
+@media (max-width: 900px) {
+  #standingsTable {
+    width: 100%;
+    min-width: 0 !important;
+  }
+  #standingsTable th,
+  #standingsTable td {
+    padding: 4px 2px;
+    font-size: 10.5px;
+  }
+  #standingsTable td:nth-child(2) .muted {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  #standingsTable th,
+  #standingsTable td {
+    padding: 3px 1.5px;
+    font-size: 9.5px;
+  }
+}
