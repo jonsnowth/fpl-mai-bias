@@ -1604,3 +1604,19 @@ body.dev-mode-on [data-dev-key]:hover {
 .wdl-w { background: #16a34a; }
 .wdl-d { background: #d97706; }
 .wdl-l { background: #dc2626; }
+
+/* ==================== COMPACT STANDINGS TABLE ==================== */
+#standingsTable th,
+#standingsTable td {
+  padding: 5px 6px;
+  font-size: 12px;
+  white-space: nowrap;
+  text-align: center;
+}
+#standingsTable th:nth-child(2),
+#standingsTable td:nth-child(2) {
+  text-align: left;
+}
+#standingsTable td:nth-child(2) .muted {
+  font-size: 11px;
+}
