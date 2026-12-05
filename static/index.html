@@ -356,6 +356,61 @@
           </div>
         </div>
       </div>
+
+      <!-- Head-to-Head Compare -->
+      <div id="fx-sub-compare" class="card mt-16">
+        <h2>⚔️ เปรียบเทียบนักเตะตัวต่อตัว (1 vs 1)</h2>
+        <div class="compare-controls">
+          <input id="cmpSearch1" type="text" list="playersDatalist" placeholder="เลือกนักเตะคนที่ 1..." />
+          <span class="vs-badge">VS</span>
+          <input id="cmpSearch2" type="text" list="playersDatalist" placeholder="เลือกนักเตะคนที่ 2..." />
+          <button id="runCompareBtn" class="btn btn-primary" type="button">เปรียบเทียบ</button>
+        </div>
+        <div id="compareResult" class="compare-result hidden"></div>
+      </div>
+
+      <!-- Scout Table -->
+      <div id="fx-sub-scout" class="card mt-16">
+        <div class="section-toolbar">
+          <h2>🔍 ค้นหานักเตะฟอร์มแรง</h2>
+          <div class="filter-row">
+            <input id="scoutQuery" type="text" placeholder="ค้นหาชื่อ / ทีม..." />
+            <select id="scoutPos">
+              <option value="">ทุกตำแหน่ง</option>
+              <option value="1">GK</option>
+              <option value="2">DEF</option>
+              <option value="3">MID</option>
+              <option value="4">FWD</option>
+            </select>
+            <select id="scoutSort">
+              <option value="horizon">เรียง 6-GW xPts</option>
+              <option value="next">เรียง GW ถัดไป</option>
+              <option value="xgi">เรียง xGI/90</option>
+              <option value="defcon">เรียง DefCon/90</option>
+              <option value="value">เรียงความคุ้มค่า</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap mt-12">
+          <table class="data-table compact" id="scoutTable">
+            <thead>
+              <tr>
+                <th>นักเตะ</th>
+                <th>ราคา</th>
+                <th>GW ถัดไป</th>
+                <th>รวม 6 GW</th>
+                <th>xGI/90</th>
+                <th>ยิง/นัด</th>
+                <th>ตรงกรอบ/90</th>
+                <th>DefCon/90</th>
+                <th>ถือครอง</th>
+                <th>3 นัดหน้า</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
     </main>
 
     <!-- ==================== TAB 3: WILDCARD / FREE HIT ==================== -->
@@ -445,14 +500,8 @@
 
     <!-- ==================== TAB 4: FIXTURES & STATS ==================== -->
     <main id="tab-fixtures" class="tab-panel">
-      <div class="sub-tabs-bar">
-        <button class="sub-tab-btn active" data-fx-sub="fdr" type="button">📅 ตารางความยาก FDR (20 ทีม)</button>
-        <button class="sub-tab-btn" data-fx-sub="compare" type="button">⚔️ เทียบนักเตะ 1 ต่อ 1</button>
-        <button class="sub-tab-btn" data-fx-sub="scout" type="button">🔍 ค้นหานักเตะฟอร์มแรง</button>
-      </div>
-
       <!-- Sub 1: FDR Matrix -->
-      <div id="fx-sub-fdr" class="card mt-12">
+      <div id="fx-sub-fdr" class="card">
         <div class="section-toolbar">
           <h2>ตารางแข่ง 6 สัปดาห์หน้า</h2>
           <div class="mode-pills" id="fdrModePills">
@@ -464,61 +513,6 @@
         <div class="table-wrap mt-12">
           <table class="data-table fdr-table" id="fdrTable">
             <thead></thead>
-            <tbody></tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- Sub 2: Head-to-Head Compare -->
-      <div id="fx-sub-compare" class="card mt-12 hidden">
-        <h2>เปรียบเทียบนักเตะตัวต่อตัว</h2>
-        <div class="compare-controls">
-          <input id="cmpSearch1" type="text" list="playersDatalist" placeholder="เลือกนักเตะคนที่ 1..." />
-          <span class="vs-badge">VS</span>
-          <input id="cmpSearch2" type="text" list="playersDatalist" placeholder="เลือกนักเตะคนที่ 2..." />
-          <button id="runCompareBtn" class="btn btn-primary" type="button">เปรียบเทียบ</button>
-        </div>
-        <div id="compareResult" class="compare-result hidden"></div>
-      </div>
-
-      <!-- Sub 3: Scout Table -->
-      <div id="fx-sub-scout" class="card mt-12 hidden">
-        <div class="section-toolbar">
-          <h2>ค้นหานักเตะฟอร์มแรง</h2>
-          <div class="filter-row">
-            <input id="scoutQuery" type="text" placeholder="ค้นหาชื่อ / ทีม..." />
-            <select id="scoutPos">
-              <option value="">ทุกตำแหน่ง</option>
-              <option value="1">GK</option>
-              <option value="2">DEF</option>
-              <option value="3">MID</option>
-              <option value="4">FWD</option>
-            </select>
-            <select id="scoutSort">
-              <option value="horizon">เรียง 6-GW xPts</option>
-              <option value="next">เรียง GW ถัดไป</option>
-              <option value="xgi">เรียง xGI/90</option>
-              <option value="defcon">เรียง DefCon/90</option>
-              <option value="value">เรียงความคุ้มค่า</option>
-            </select>
-          </div>
-        </div>
-        <div class="table-wrap mt-12">
-          <table class="data-table compact" id="scoutTable">
-            <thead>
-              <tr>
-                <th>นักเตะ</th>
-                <th>ราคา</th>
-                <th>GW ถัดไป</th>
-                <th>รวม 6 GW</th>
-                <th>xGI/90</th>
-                <th>ยิง/นัด</th>
-                <th>ตรงกรอบ/90</th>
-                <th>DefCon/90</th>
-                <th>ถือครอง</th>
-                <th>3 นัดหน้า</th>
-              </tr>
-            </thead>
             <tbody></tbody>
           </table>
         </div>
