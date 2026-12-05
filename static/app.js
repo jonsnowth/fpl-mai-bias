@@ -644,9 +644,9 @@ function renderPlanCardHtml(item, idx, nextGwLabel, horizon) {
           .map(
             (s) => `
           <div class="swap-line">
-            <span>❌ <strong>${s.out.web_name}</strong> <span class="muted">(${fmtCost(s.out.selling_cost)})</span></span>
+            <span>❌ <span class="pos-pill pos-${s.out.pos}">${s.out.pos_name || ""}</span> <strong>${s.out.web_name}</strong> <span class="muted">(${fmtCost(s.out.selling_cost)})</span></span>
             <span>➔</span>
-            <span>✅ <strong>${s.in.web_name}</strong> <span class="muted">(${fmtCost(s.in.now_cost)})</span></span>
+            <span>✅ <span class="pos-pill pos-${s.in.pos}">${s.in.pos_name || ""}</span> <strong>${s.in.web_name}</strong> <span class="muted">(${fmtCost(s.in.now_cost)})</span></span>
           </div>`
           )
           .join("")
