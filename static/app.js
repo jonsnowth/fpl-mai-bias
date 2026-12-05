@@ -284,22 +284,47 @@ function initDisplayAndPwa() {
 async function initApp() {
   initDisplayAndPwa();
   bindEvents();
-  try {
-    showLoading("กำลังโหลดข้อมูลนักเตะและโปรแกรมพรีเมียร์ลีก...");
-    const overview = await apiGet("/api/overview");
+
+  const applyOverview = (overview) => {
     state.overview = overview;
     state.playersIndex = overview.players_index || [];
-
     renderHeaderContext(overview.gw_ctx);
     renderSpotlight(overview.top_spotlight || []);
     populateDatalist(state.playersIndex);
+  };
+
+  let usedCache = false;
+  try {
+    const cachedRaw = localStorage.getItem("fpl_overview_cache_v1");
+    if (cachedRaw) {
+      const cached = JSON.parse(cachedRaw);
+      if (cached?.data && cached?.ts && Date.now() - cached.ts < 30 * 60 * 1000) {
+        applyOverview(cached.data);
+        usedCache = true;
+      }
+    }
+  } catch {
+    // ignore cache parse errors
+  }
+
+  try {
+    if (!usedCache) {
+      showLoading("กำลังโหลดข้อมูลนักเตะและโปรแกรมพรีเมียร์ลีก...");
+    }
+    const overview = await apiGet("/api/overview");
+    applyOverview(overview);
+    try {
+      localStorage.setItem("fpl_overview_cache_v1", JSON.stringify({ ts: Date.now(), data: overview }));
+    } catch {
+      // ignore storage quota errors
+    }
     syncSharedCreatorsFromCloud();
     initDevTextOverrides();
     initModelWeights();
   } catch (err) {
-    showError(err.message);
+    if (!usedCache) showError(err.message);
   } finally {
-    hideLoading();
+    if (!usedCache) hideLoading();
   }
 }
 
