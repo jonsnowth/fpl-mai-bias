@@ -159,6 +159,7 @@ def compute_team_recent_form(fixtures: list[dict[str, Any]]) -> dict[int, tuple[
     for tid, res_list in team_results.items():
         res_list.sort(key=lambda x: x[0])
         last5 = [pts for _, pts in res_list[-5:]]
+        wdl3 = "".join("W" if p == 3 else "D" if p == 1 else "L" for _, p in res_list[-3:])
         total_pts = sum(last5)
         if total_pts >= 10:
             tier = "hot"
@@ -166,7 +167,7 @@ def compute_team_recent_form(fixtures: list[dict[str, Any]]) -> dict[int, tuple[
             tier = "mid"
         else:
             tier = "cold"
-        form_map[tid] = (tier, total_pts)
+        form_map[tid] = (tier, total_pts, wdl3)
     return form_map
 
 
@@ -803,8 +804,9 @@ def build_player_projections(
             "team_id": tid,
             "team_short": team_info.get("short_name", ""),
             "team_name": team_info.get("name", ""),
-            "team_form_tier": team_form_map.get(tid, ("mid", 7))[0],
-            "team_form_pts": team_form_map.get(tid, ("mid", 7))[1],
+            "team_form_tier": team_form_map.get(tid, ("mid", 7, "WDL"))[0],
+            "team_form_pts": team_form_map.get(tid, ("mid", 7, "WDL"))[1],
+            "team_form_wdl": team_form_map.get(tid, ("mid", 7, "WDL"))[2],
             "pos": pos,
             "pos_name": POS_NAMES[pos],
             "now_cost": int(el["now_cost"]),
