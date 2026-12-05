@@ -580,7 +580,7 @@ function renderPitchNodes(lu, prefix) {
     return `
       <div class="player-node ${venueCls}" data-team-id="${p.team_id}" title="${tooltip}">
         <div class="kit-row">
-          <span class="club-tag form-${formTier}" title="ฟอร์มทีมล่าสุด">${p.team_short}</span>
+          <span class="cap-spacer"></span>
           <div class="kit-wrap">${renderKitSvg(p.team_short, p.pos)}</div>
           ${capBadge || '<span class="cap-spacer"></span>'}
         </div>
@@ -591,7 +591,10 @@ function renderPitchNodes(lu, prefix) {
         </div>
         <div class="node-xmin ${xmCls}">xMin ${xm}'${statusSuffix}</div>
         <div class="node-xg-row" title="สถิติรวม 3 นัดล่าสุด">xG ${last3Xg} • xGI ${last3Xgi}</div>
-        <div class="wdl-row" title="ฟอร์มทีม 3 นัดล่าสุด">${wdlHtml}</div>
+        <div class="wdl-row" title="ฟอร์มทีม 3 นัดล่าสุด" style="align-items:center;gap:4px;">
+          <span class="club-tag form-${formTier}" style="font-size:9px;padding:1px 5px;">${p.team_short}</span>
+          ${wdlHtml}
+        </div>
       </div>`;
   };
 
