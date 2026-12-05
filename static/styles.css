@@ -587,8 +587,8 @@ input:focus, select:focus {
 .pitch-row {
   display: flex;
   justify-content: center;
-  flex-wrap: wrap;
-  gap: 7px;
+  flex-wrap: nowrap;
+  gap: 6px;
 }
 
 .bench-dock {
