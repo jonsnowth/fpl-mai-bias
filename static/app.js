@@ -648,6 +648,11 @@ async function loadLivePoints(tid) {
     const res = await apiGet(`/api/live/${tid}`);
     state.lastLiveData = res;
     const all = res.players || [];
+    const nameCounts = {};
+    all.forEach((p) => {
+      const nm = p.web_name || "";
+      nameCounts[nm] = (nameCounts[nm] || 0) + 1;
+    });
     const starters = all.filter((p) => p.mult > 0);
     const bench = all.filter((p) => p.mult === 0);
     const rows = { 1: [], 2: [], 3: [], 4: [] };
