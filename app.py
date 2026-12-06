@@ -155,6 +155,12 @@ class FPLService:
         available_chips = get_available_chips(bootstrap.get("chips", []), chips_history, next_gw)
         total_sellable_squad = sum(v["selling_cost"] for v in valuations)
         total_market_squad = sum(v["now_cost"] for v in valuations)
+        official_market_value = int(
+            picks_data.get("entry_history", {}).get("value")
+            or entry.get("last_deadline_value")
+            or (total_market_squad + bank)
+        )
+        locked_profit_total = max(0, total_market_squad - total_sellable_squad)
 
         return {
             "bootstrap": bootstrap,
@@ -174,8 +180,8 @@ class FPLService:
             "entry_bank": entry_bank,
             "bank": bank,
             "available_chips": available_chips,
-            "total_sellable_value": total_sellable_squad + bank,
-            "total_market_value": int(picks_data.get("entry_history", {}).get("value") or entry.get("last_deadline_value") or (total_market_squad + bank)),
+            "total_sellable_value": max(0, official_market_value - locked_profit_total),
+            "total_market_value": official_market_value,
             "prev_overall_rank": int(history_current[-2].get("overall_rank") or 0) if len(history_current) >= 2 else 0,
             "rank_history": [
                 {"gw": int(h.get("event", 0)), "rank": int(h.get("overall_rank", 0) or 0), "pts": int(h.get("points", 0) or 0)}
