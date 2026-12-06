@@ -2726,6 +2726,9 @@ function switchToTab(tabName, updateUrl = true) {
     loadModelBacktest();
   }
   if (isSandbox) {
+    $("#transfersContent")?.classList.remove("hidden");
+    $("#tr-sub-sandbox")?.classList.remove("hidden");
+    $("#tr-sub-alts")?.classList.add("hidden");
     document.querySelector('.sub-tab-btn[data-tr-sub="sandbox"]')?.click();
     if (state.teamData) {
       try { renderSandbox(); } catch {}
