@@ -646,6 +646,7 @@ async function loadLivePoints(tid) {
   strip.innerHTML = `<span class="muted">🔴 กำลังดึงคะแนนสด GW ปัจจุบัน...</span>`;
   try {
     const res = await apiGet(`/api/live/${tid}`);
+    state.lastLiveData = res;
     const all = res.players || [];
     const starters = all.filter((p) => p.mult > 0);
     const bench = all.filter((p) => p.mult === 0);
@@ -2595,60 +2596,119 @@ function bindEvents() {
     btn.addEventListener("click", () => renderStandingsTable(btn.dataset.mode));
   });
   const exportNodeAsPng = async (selector, filename, isLive = false) => {
-    const pitchEl = $(isLive ? "#tab-live .football-pitch" : "#pitchGraphic");
-    const benchEl = $(isLive ? "#tab-live .bench-dock" : "#tab-pitch .bench-dock");
-    const target = pitchEl || $(selector);
-    if (!target || typeof window.html2canvas !== "function") {
+    if (typeof window.html2canvas !== "function") {
       return showError("กำลังโหลดเครื่องมือแชร์รูป กรุณารอสักครู่แล้วลองใหม่ครับ");
     }
+    const mgr = state.teamData?.manager || {};
+    const mgrName = mgr.team_name || "FPL MAI BIAS";
+    const posLabel = { 1: "GKP", 2: "DEF", 3: "MID", 4: "FWD" };
+
+    let starters = [];
+    let bench = [];
+    let gwNum = "";
+    let scoreHeadline = "";
+    let unit = "pts";
+
+    if (isLive && state.lastLiveData) {
+      const lv = state.lastLiveData;
+      const all = lv.players || [];
+      starters = all.filter((p) => p.mult > 0).map((p) => ({
+        ...p,
+        scoreVal: p.pts * Math.max(1, p.mult),
+        isCap: p.mult >= 2,
+        isVc: Boolean(p.is_vice),
+      }));
+      bench = all.filter((p) => p.mult === 0);
+      gwNum = lv.gw || state.overview?.gw_ctx?.current_gw || "";
+      scoreHeadline = `${lv.total_live_pts ?? 0} Points`;
+      unit = "pts";
+    } else if (state.teamData?.lineup) {
+      const lu = state.teamData.lineup;
+      starters = (lu.starters || []).map((p) => ({
+        ...p,
+        scoreVal: Number((Number(p.xpts || 0) * (p.is_captain ? 2 : 1)).toFixed(1)),
+        isCap: Boolean(p.is_captain),
+        isVc: Boolean(p.is_vice_captain),
+      }));
+      bench = lu.bench || [];
+      gwNum = state.overview?.gw_ctx?.next_gw || "";
+      scoreHeadline = `${Number(lu.starting_xpts_with_captain || 0).toFixed(1)} xPts`;
+      unit = "xPts";
+    } else {
+      return showError("กรุณาโหลดข้อมูลทีมก่อนสร้างการ์ดแชร์ครับ");
+    }
+
+    if (!starters.length) return showError("ไม่พบรายชื่อผู้เล่นตัวจริง");
+
+    const topP = [...starters].sort((a, b) => Number(b.scoreVal) - Number(a.scoreVal))[0];
+    const capP = starters.find((p) => p.isCap) || starters[0];
+    const vcP = starters.find((p) => p.isVc) || starters[1] || starters[0];
+    const benchNames = bench.map((b) => b.web_name).join(", ");
+
+    const cardEl = document.createElement("div");
+    cardEl.style.cssText =
+      "position:fixed;left:-9999px;top:0;width:440px;padding:26px 22px 20px;box-sizing:border-box;" +
+      "background:linear-gradient(155deg,#00e5ff 0%,#3b82f6 52%,#7c3aed 100%);" +
+      "font-family:'Noto Sans Thai',system-ui,-apple-system,sans-serif;color:#0f172a;border-radius:0;";
+
+    cardEl.innerHTML = `
+      <div style="text-align:center;color:#0f172a;margin-bottom:16px;">
+        <div style="display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:18px;letter-spacing:-0.3px;margin-bottom:6px;">
+          <span style="background:#37003c;color:#00ff87;padding:2px 8px;border-radius:8px;font-size:13px;">FPL</span>
+          <span>FPL MAI BIAS</span>
+        </div>
+        <div style="font-size:32px;font-weight:900;line-height:1.1;letter-spacing:-0.5px;">${scoreHeadline}</div>
+        <div style="font-size:24px;font-weight:800;line-height:1.2;margin-top:2px;">${mgrName}</div>
+        <div style="font-size:15px;font-weight:700;opacity:0.88;margin-top:3px;">Gameweek ${gwNum}</div>
+      </div>
+
+      <div style="background:#ffffff;border-radius:22px;padding:10px;box-shadow:0 14px 30px rgba(15,23,42,0.22);">
+        <div style="background:linear-gradient(135deg,#60a5fa 0%,#38bdf8 100%);border-radius:16px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;color:#0f172a;">
+          <div>
+            <div style="font-size:12px;font-weight:800;opacity:0.85;">Top Performer</div>
+            <div style="font-size:26px;font-weight:900;margin-top:4px;line-height:1.1;">${topP.scoreVal} ${unit}</div>
+            <div style="font-size:16px;font-weight:800;margin-top:4px;">${topP.web_name}</div>
+            <div style="font-size:11px;font-weight:700;opacity:0.8;">${posLabel[topP.pos] || "MID"}</div>
+          </div>
+          <div style="transform:scale(1.65);transform-origin:center right;padding-right:10px;">
+            ${renderKitSvg(topP.team_short || "", topP.pos)}
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;padding:12px 6px;align-items:center;text-align:center;">
+          <div style="border-right:1px solid #e2e8f0;padding-right:8px;">
+            <span style="display:inline-flex;width:18px;height:18px;border-radius:50%;background:#37003c;color:#fff;font-size:11px;font-weight:800;align-items:center;justify-content:center;margin-bottom:3px;">C</span>
+            <div style="font-size:14px;font-weight:800;color:#0f172a;">${capP.web_name}</div>
+          </div>
+          <div style="padding-left:8px;">
+            <span style="display:inline-flex;width:18px;height:18px;border-radius:50%;background:#37003c;color:#fff;font-size:11px;font-weight:800;align-items:center;justify-content:center;margin-bottom:3px;">V</span>
+            <div style="font-size:14px;font-weight:800;color:#0f172a;">${vcP.web_name}</div>
+          </div>
+        </div>
+
+        <div style="background:#37003c;border-radius:16px;padding:14px 18px;color:#ffffff;">
+          ${starters
+            .map(
+              (p) => `
+            <div style="display:grid;grid-template-columns:68px 1fr 40px;align-items:center;padding:3.5px 0;font-size:13.5px;">
+              <span style="font-weight:700;color:#e2e8f0;">${p.scoreVal} <span style="font-weight:500;font-size:11.5px;opacity:0.8;">${unit}</span></span>
+              <span style="font-weight:800;color:#ffffff;">${p.web_name}${p.isCap ? " ©" : ""}</span>
+              <span style="text-align:right;font-size:11px;font-weight:700;color:#cbd5e1;">${posLabel[p.pos] || "MID"}</span>
+            </div>`
+            )
+            .join("")}
+        </div>
+      </div>
+
+      <div style="text-align:center;color:#ffffff;margin-top:12px;">
+        <div style="font-size:11.5px;font-weight:600;color:#0f172a;opacity:0.85;">${benchNames}</div>
+        <div style="font-size:13px;font-weight:800;margin-top:8px;letter-spacing:0.3px;">fplmaibias.web.app</div>
+      </div>
+    `;
+
+    document.body.appendChild(cardEl);
     try {
-      const pitchCanvas = await window.html2canvas(target, { backgroundColor: "#0f5132", scale: 2, useCORS: true });
-      const benchCanvas = benchEl ? await window.html2canvas(benchEl, { backgroundColor: "#fff3e6", scale: 2, useCORS: true }) : null;
-      const pad = 28, headerH = 84, footerH = 48;
-      const contentW = Math.max(pitchCanvas.width, benchCanvas ? benchCanvas.width : 0);
-      const contentH = pitchCanvas.height + (benchCanvas ? benchCanvas.height + 16 : 0);
-      const out = document.createElement("canvas");
-      out.width = contentW + pad * 2;
-      out.height = contentH + headerH + footerH + pad * 2;
-      const ctx = out.getContext("2d");
-      ctx.fillStyle = "#fffaf5";
-      ctx.fillRect(0, 0, out.width, out.height);
-
-      const grad = ctx.createLinearGradient(0, 0, out.width, headerH);
-      grad.addColorStop(0, "#ea580c");
-      grad.addColorStop(1, "#f97316");
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, out.width, headerH);
-
-      const mgr = state.teamData?.manager || {};
-      const mgrName = mgr.team_name || "FPL MAI BIAS";
-      const gwNum = state.overview?.gw_ctx?.next_gw || "";
-      const ptsText = isLive ? ($("#livePointsStrip strong span")?.textContent || "LIVE") : `${$("#totalXiXpts")?.textContent || "0.0"} xPts`;
-
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 26px 'Noto Sans Thai', sans-serif";
-      ctx.fillText(`FPL MAI BIAS • ${mgrName}`, pad, 38);
-      ctx.font = "600 17px 'Noto Sans Thai', sans-serif";
-      ctx.fillStyle = "rgba(255,255,255,0.9)";
-      ctx.fillText(`${isLive ? "คะแนนสด GW ปัจจุบัน" : `แผนจัดตัว GW${gwNum}`} • อันดับ #${Number(mgr.overall_rank || 0).toLocaleString()}`, pad, 66);
-
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(out.width - pad - 170, 16, 170, 52);
-      ctx.fillStyle = "#ea580c";
-      ctx.font = "bold 22px 'Noto Sans Thai', sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(ptsText, out.width - pad - 85, 50);
-      ctx.textAlign = "left";
-
-      ctx.drawImage(pitchCanvas, pad + (contentW - pitchCanvas.width) / 2, headerH + pad);
-      if (benchCanvas) {
-        ctx.drawImage(benchCanvas, pad + (contentW - benchCanvas.width) / 2, headerH + pad + pitchCanvas.height + 16);
-      }
-
-      ctx.fillStyle = "#78716c";
-      ctx.font = "600 17px 'Noto Sans Thai', sans-serif";
-      ctx.fillText(`💎 มูลค่าทีม ${fmtCost(mgr.total_market_value || 0)} • fplmaibias.web.app`, pad, out.height - 16);
-
+      const out = await window.html2canvas(cardEl, { scale: 2, useCORS: true, backgroundColor: null });
       const dataUrl = out.toDataURL("image/png");
       const img = $("#sharePreviewImg");
       const dl = $("#downloadShareImgBtn");
@@ -2661,6 +2721,8 @@ function bindEvents() {
       }
     } catch (err) {
       showError("ไม่สามารถสร้างรูปภาพได้: " + err.message);
+    } finally {
+      cardEl.remove();
     }
   };
   $("#closeSharePreviewBtn")?.addEventListener("click", () => $("#sharePreviewModal")?.classList.add("hidden"));
