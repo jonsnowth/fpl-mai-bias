@@ -688,6 +688,8 @@ class FPLService:
                 "horizon_xpts": p["horizon_xpts"],
                 "xmins": p["next_gw_xmins"],
                 "rolling": p["rolling"],
+                "net_transfers": p.get("transfers_in_event", 0) - p.get("transfers_out_event", 0),
+                "goals_minus_xg": round(float(p.get("goals_scored", 0)) - float(p.get("expected_goals", 0)), 2),
                 "shots_pg": (understat.get(p["full_name"].lower()) or understat.get(p["web_name"].lower()) or {}).get("shots_pg", round(float(p.get("threat", 0) or 0) / 18.0 / max(1, int(p.get("starts", 0) or 1)), 2)),
                 "sot_p90": (understat.get(p["full_name"].lower()) or understat.get(p["web_name"].lower()) or {}).get("shots_p90", round((float(p.get("expected_goals", 0) or 0) * 3.1) / max(1.0, float(p.get("minutes", 0) or 0) / 90.0), 2) if int(p.get("minutes", 0) or 0) > 0 else 0.0),
                 "upcoming_fixtures": p["upcoming_fixtures"][:5],

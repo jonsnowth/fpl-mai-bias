@@ -1144,6 +1144,23 @@ function renderFdrTable() {
     return a[k] - b[k];
   });
 
+  const swingBox = $("#fixtureSwingBox");
+  if (swingBox && data.teams?.length) {
+    const swings = data.teams
+      .map((t) => {
+        const c = t.cells || [];
+        const first2 = c.slice(0, 2).reduce((s, x) => s + Number(x.overall_fdr || 3), 0) / Math.max(1, c.slice(0, 2).length);
+        const next4 = c.slice(2, 6).reduce((s, x) => s + Number(x.overall_fdr || 3), 0) / Math.max(1, c.slice(2, 6).length);
+        return { short: t.short_name, diff: first2 - next4, next4 };
+      })
+      .filter((x) => x.diff > 0.15)
+      .sort((a, b) => b.diff - a.diff)
+      .slice(0, 5);
+    swingBox.innerHTML = swings.length
+      ? `<strong>🔄 Fixture Swing (ทีมที่โปรแกรมกำลังเปลี่ยนจาก ยาก ➔ ง่าย):</strong> ${swings.map((s) => `<span style="margin-left:8px;"><strong>${s.short}</strong> <span class="muted">(FDR ถัดไป ${s.next4.toFixed(1)})</span></span>`).join(" • ")}`
+      : `<span class="muted">ยังไม่มีทีมที่โปรแกรมสวิงชัดเจนในช่วง 6 สัปดาห์นี้</span>`;
+  }
+
   $("#fdrTable tbody").innerHTML = sortedTeams
     .map((t) => {
       const avgVal =
@@ -1216,20 +1233,53 @@ let scoutTimer = null;
 let scoutPlayersCache = [];
 let scoutSortKey = "horizon_xpts";
 let scoutSortDesc = true;
+let scoutQuickFilter = "all";
+
+function getWatchlistSet() {
+  try {
+    return new Set(JSON.parse(localStorage.getItem("fpl_watchlist_v1") || "[]").map(Number));
+  } catch {
+    return new Set();
+  }
+}
+
+function toggleWatchlist(id) {
+  const set = getWatchlistSet();
+  if (set.has(id)) set.delete(id);
+  else set.add(id);
+  try {
+    localStorage.setItem("fpl_watchlist_v1", JSON.stringify([...set]));
+  } catch {
+    // ignore
+  }
+  renderScoutRows();
+}
 
 function renderScoutRows() {
   const getVal = (p, k) => {
     if (k === "eff_xgi90" || k === "eff_defcon90") return Number(p.rolling?.[k] ?? 0);
     return Number(p[k] ?? 0);
   };
-  const rows = [...scoutPlayersCache].sort((a, b) =>
+  const watchSet = getWatchlistSet();
+  let rows = [...scoutPlayersCache];
+  if (scoutQuickFilter === "diff") rows = rows.filter((p) => Number(p.selected_by_percent ?? 0) < 10);
+  else if (scoutQuickFilter === "rise") rows = rows.filter((p) => Number(p.net_transfers ?? 0) >= 15000);
+  else if (scoutQuickFilter === "under") rows = rows.filter((p) => Number(p.goals_minus_xg ?? 0) <= -0.5);
+  else if (scoutQuickFilter === "watch") rows = rows.filter((p) => watchSet.has(Number(p.id)));
+
+  rows.sort((a, b) =>
     scoutSortDesc ? getVal(b, scoutSortKey) - getVal(a, scoutSortKey) : getVal(a, scoutSortKey) - getVal(b, scoutSortKey)
   );
   $("#scoutTable tbody").innerHTML = rows
-    .map(
-      (p) => `
+    .map((p) => {
+      const starred = watchSet.has(Number(p.id));
+      const net = Number(p.net_transfers ?? 0);
+      const priceIcon = net >= 20000 ? ' <span title="ย้ายเข้าเยอะ ใกล้ขึ้นราคา">📈</span>' : net <= -20000 ? ' <span title="ย้ายออกเยอะ ใกล้ลงราคา">📉</span>' : "";
+      const gxg = Number(p.goals_minus_xg ?? 0);
+      const gxgTag = Math.abs(gxg) >= 0.5 ? ` <span class="muted" style="font-size:10px;color:${gxg < 0 ? "#059669" : "#d97706"};" title="Goals - xG">${gxg >= 0 ? `+${gxg}` : gxg} G-xG</span>` : "";
+      return `
       <tr>
-        <td><span class="pos-pill pos-${p.pos}">${p.pos_name}</span> <strong>${p.web_name}</strong> <span class="muted">${p.team_short}</span></td>
+        <td><button class="btn-ghost watch-star-btn" data-id="${p.id}" type="button" style="border:none;background:none;cursor:pointer;padding:0 4px 0 0;font-size:14px;" title="เก็บเข้า Watchlist">${starred ? "⭐" : "☆"}</button><span class="pos-pill pos-${p.pos}">${p.pos_name}</span> <strong>${p.web_name}</strong> <span class="muted">${p.team_short}</span>${priceIcon}${gxgTag}</td>
         <td>${fmtCost(p.now_cost)}</td>
         <td><strong>${p.next_gw_xpts.toFixed(1)}</strong></td>
         <td><strong>${p.horizon_xpts.toFixed(1)}</strong></td>
@@ -1239,9 +1289,12 @@ function renderScoutRows() {
         <td>${p.rolling.eff_defcon90.toFixed(1)}</td>
         <td>${p.selected_by_percent}%</td>
         <td class="muted">${p.upcoming_fixtures.slice(0, 3).map((f) => f.label).join(", ")}</td>
-      </tr>`
-    )
+      </tr>`;
+    })
     .join("");
+  $$("#scoutTable .watch-star-btn").forEach((btn) => {
+    btn.addEventListener("click", () => toggleWatchlist(Number(btn.dataset.id)));
+  });
 }
 
 async function loadScoutTable() {
@@ -2127,6 +2180,18 @@ function bindEvents() {
     } catch (err) {
       showError("ไม่สามารถสร้างรูปภาพได้: " + err.message);
     }
+  });
+
+  $$(".scout-qf-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      scoutQuickFilter = btn.dataset.qf || "all";
+      $$(".scout-qf-btn").forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle("btn-primary", active);
+        b.classList.toggle("btn-secondary", !active);
+      });
+      renderScoutRows();
+    });
   });
 
   $("#scoutLoadBtn")?.addEventListener("click", loadScoutTable);

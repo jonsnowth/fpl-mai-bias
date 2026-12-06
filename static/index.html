@@ -399,6 +399,13 @@
             <button id="scoutLoadBtn" class="btn btn-primary btn-sm" type="button">🔍 โหลดรายชื่อ</button>
           </div>
         </div>
+        <div class="scout-quick-filters" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">
+          <button class="btn btn-primary btn-sm scout-qf-btn" data-qf="all" type="button">ทั้งหมด</button>
+          <button class="btn btn-secondary btn-sm scout-qf-btn" data-qf="diff" type="button">⚔️ Diff (&lt;10% EO)</button>
+          <button class="btn btn-secondary btn-sm scout-qf-btn" data-qf="rise" type="button">📈 ใกล้ขึ้นราคา</button>
+          <button class="btn btn-secondary btn-sm scout-qf-btn" data-qf="under" type="button">💎 น่าช้อน (ต่ำกว่า xG)</button>
+          <button class="btn btn-secondary btn-sm scout-qf-btn" data-qf="watch" type="button">⭐ Watchlist</button>
+        </div>
         <div class="table-wrap mt-12">
           <table class="data-table compact" id="scoutTable">
             <thead>
@@ -518,6 +525,7 @@
             <button class="pill-btn" data-fdr="defensive" type="button">เกมรับ (คลีนชีต)</button>
           </div>
         </div>
+        <div id="fixtureSwingBox" class="mt-12" style="padding:10px 12px;border-radius:10px;background:var(--bg-soft);border:1px solid var(--border);font-size:12.5px;"></div>
         <div class="table-wrap mt-12">
           <table class="data-table fdr-table" id="fdrTable">
             <thead></thead>
