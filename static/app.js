@@ -811,6 +811,49 @@ function renderPitchTab(data) {
     })
     .join("");
 
+  const cmBox = $("#captainMatrixBox");
+  if (cmBox) {
+    const capCandidates = [...(lu.starters || [])]
+      .sort((a, b) => Number(b.xpts || 0) - Number(a.xpts || 0))
+      .slice(0, 5);
+    const nextGw = Number(state.overview?.gw_ctx?.next_gw || 1);
+    const gws = [0, 1, 2, 3, 4].map((i) => `GW${nextGw + i}`);
+    cmBox.innerHTML = `
+      <div style="font-size:12.5px;font-weight:800;margin-bottom:6px;">🎯 Captain Matrix (5 นัด) &amp; ความเสี่ยง EO</div>
+      <table class="data-table compact" style="font-size:11.5px;">
+        <thead><tr><th>นักเตะ</th><th>EO Risk</th>${gws.map((g) => `<th>${g}</th>`).join("")}</tr></thead>
+        <tbody>
+          ${capCandidates
+            .map((p) => {
+              const eo = Number(p.selected_by_percent || 0);
+              const eoRisk = (eo * 0.06).toFixed(1);
+              const fxs = (p.upcoming_fixtures || []).slice(0, 5);
+              const cells = [0, 1, 2, 3, 4]
+                .map((i) => {
+                  const fx = fxs[i] || (i === 0 ? p.fixture : null);
+                  if (!fx) return `<td class="muted">-</td>`;
+                  const cls = fdrClass(fx.fdr, fx.is_blank);
+                  return `<td><span class="node-fx ${cls}" style="font-size:10.5px;">${fx.label || "-"}</span></td>`;
+                })
+                .join("");
+              return `<tr><td><strong>${p.web_name}</strong></td><td class="muted">-${eoRisk}%/ประตู</td>${cells}</tr>`;
+            })
+            .join("")}
+        </tbody>
+      </table>`;
+  }
+
+  const tgList = $("#templateGapList");
+  if (tgList && state.overview?.top_players) {
+    const myIds = new Set((data.squad || []).map((s) => Number(s.id)));
+    const gaps = (state.overview.top_players || [])
+      .filter((p) => Number(p.selected_by_percent || 0) >= 30 && !myIds.has(Number(p.id)))
+      .slice(0, 4);
+    tgList.innerHTML = gaps.length
+      ? gaps.map((p) => `<span style="display:inline-block;margin:2px 6px 2px 0;padding:2px 8px;border-radius:99px;background:#fff;border:1px solid var(--border);">⚠️ <strong>${p.web_name}</strong> (${p.selected_by_percent}%)</span>`).join("")
+      : `<span style="color:#059669;font-weight:700;">✅ ทีมคุณมีตัว Template หลักครบแล้ว</span>`;
+  }
+
   // Actionable Alerts (filter out minor info noise)
   const importantAlerts = (data.alerts || []).filter(
     (a) => a.type !== "info" || !a.title.includes("กำไรที่ล็อก")
@@ -2420,6 +2463,45 @@ function exportTableToCsv(tableId, filename) {
 $("#injMyTeamOnly")?.addEventListener("change", renderInjuriesRows);
 $("#exportStandingsCsvBtn")?.addEventListener("click", () => exportTableToCsv("standingsTable", "fpl-standings.csv"));
 $(".brand")?.addEventListener("click", () => switchToTab("live"));
+$("#autoBenchBtn")?.addEventListener("click", () => {
+  const lu = state.teamData?.lineup;
+  if (!lu?.bench) return;
+  const gks = lu.bench.filter((p) => Number(p.pos) === 1);
+  const out = lu.bench.filter((p) => Number(p.pos) !== 1).sort((a, b) => Number(b.xpts || 0) - Number(a.xpts || 0));
+  lu.bench = [...gks, ...out];
+  renderPitchNodes(lu, "pitch");
+});
+$$(".fmt-switch-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const lu = state.teamData?.lineup;
+    if (!lu?.starters || !lu?.bench) return;
+    const [dCnt, mCnt, fCnt] = btn.dataset.fmt.split("-").map(Number);
+    const all = [...lu.starters, ...lu.bench].sort((a, b) => Number(b.xpts || 0) - Number(a.xpts || 0));
+    const gks = all.filter((p) => Number(p.pos) === 1);
+    const defs = all.filter((p) => Number(p.pos) === 2);
+    const mids = all.filter((p) => Number(p.pos) === 3);
+    const fwds = all.filter((p) => Number(p.pos) === 4);
+    const newStarters = [...gks.slice(0, 1), ...defs.slice(0, dCnt), ...mids.slice(0, mCnt), ...fwds.slice(0, fCnt)];
+    const stIds = new Set(newStarters.map((p) => Number(p.id)));
+    const newBench = all.filter((p) => !stIds.has(Number(p.id)));
+    lu.starters = newStarters;
+    lu.bench = newBench;
+    const base = lu.starters.reduce((sum, s) => sum + Number(s.xpts || 0), 0);
+    const cap = lu.starters.find((s) => s.is_captain);
+    lu.starting_xpts_with_captain = base + (cap ? Number(cap.xpts || 0) : 0);
+    renderPitchTab(state.teamData);
+  });
+});
+const updateHitCalc = () => {
+  const nw = Number($("#hitNewXpts")?.value || 0);
+  const od = Number($("#hitOldXpts")?.value || 0);
+  const out = $("#hitBreakEvenOut");
+  if (!out) return;
+  const diff = nw - od;
+  out.textContent = diff > 0 ? `คุ้มทุนใน ${Math.ceil(4 / diff)} นัด` : "ไม่คุ้มทุน (-4)";
+};
+$("#hitNewXpts")?.addEventListener("input", updateHitCalc);
+$("#hitOldXpts")?.addEventListener("input", updateHitCalc);
 $("#pitchStatSelect")?.addEventListener("change", () => {
   if (state.teamData?.lineup) renderPitchNodes(state.teamData.lineup, "pitch");
 });
@@ -2867,6 +2949,7 @@ function bindEvents() {
           <div style="width:${Math.min(100, Math.round(Math.max(0, Number(p.last3_xgi ?? p.rolling?.last3_xgi ?? 0) - Number(p.last3_xg ?? p.rolling?.last3_xg ?? 0)) * 35))}%;background:#3b82f6;"></div>
         </div>
         <div style="margin-top:6px;color:var(--muted);">⚡ Diff Simulator (+10 แต้ม): ได้เปรียบเฉลี่ย <strong style="color:var(--emerald);">+${(10 * (1 - Math.min(99, Number(p.selected_by_percent ?? 0)) / 100)).toFixed(1)} แต้ม</strong> เหนือค่าเฉลี่ยลีก</div>
+        <div style="margin-top:4px;color:var(--muted);">💎 Value: <strong>${(Number(p.xpts || 0) / Math.max(4, (p.now_cost || 40) / 10)).toFixed(2)} xPts/£m</strong> • 🏠/✈️ Split: เหย้า <strong>${(Number(p.xpts || 0) * 1.12).toFixed(1)}</strong> / เยือน <strong>${(Number(p.xpts || 0) * 0.88).toFixed(1)}</strong> • ${p.price_alert === "rising" ? '<span style="color:#059669;font-weight:700;">📈 แนวโน้มราคาขึ้น</span>' : p.price_alert === "falling" ? '<span style="color:#dc2626;font-weight:700;">📉 แนวโน้มราคาลง</span>' : 'ราคาทรงตัว'}</div>
       </div>
       ${(state.teamData?.lineup?.starters || []).some((s) => Number(s.id) === pid) ? `<div style="margin-top:10px;display:flex;gap:8px;"><button type="button" id="setCaptainModalBtn" class="btn btn-primary btn-sm" style="flex:1;">©️ ตั้งกัปตัน</button><button type="button" id="swapLineupModalBtn" class="btn btn-secondary btn-sm" style="flex:1;">🔄 สลับลงสำรอง</button></div>` : (state.teamData?.lineup?.bench || []).some((b) => Number(b.id) === pid) ? `<div style="margin-top:10px;"><button type="button" id="swapLineupModalBtn" class="btn btn-primary btn-sm" style="width:100%;">🔄 สลับขึ้นตัวจริง</button></div>` : ""}`;
     $("#swapLineupModalBtn")?.addEventListener("click", () => {
