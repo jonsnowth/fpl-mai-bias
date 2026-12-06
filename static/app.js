@@ -1977,7 +1977,7 @@ function renderBiasGrid() {
   });
 }
 
-const VALID_TABS = new Set(["pitch", "transfers", "wildcard", "fixtures", "standings", "zonal", "injuries", "creators", "model"]);
+const VALID_TABS = new Set(["pitch", "transfers", "wildcard", "fixtures", "standings", "zonal", "league", "injuries", "creators", "model"]);
 
 let standingsData = null;
 let standingsLoadedOnce = false;
@@ -2244,6 +2244,64 @@ function bindEvents() {
       });
       renderScoutRows();
     });
+  });
+
+  $("#livePointsBtn")?.addEventListener("click", async () => {
+    const tid = state.teamId || Number($("#teamIdInput")?.value);
+    if (!tid) return showError("กรุณากรอกเลข FPL Team ID และโหลดทีมก่อนครับ");
+    const strip = $("#livePointsStrip");
+    if (!strip) return;
+    strip.classList.remove("hidden");
+    strip.innerHTML = `<span class="muted">🔴 กำลังดึงคะแนนสด GW ปัจจุบัน...</span>`;
+    try {
+      const res = await apiGet(`/api/live/${tid}`);
+      const starters = (res.players || []).filter((p) => p.mult > 0);
+      strip.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <strong>🔴 คะแนนสด GW${res.gw}: <span style="color:var(--emerald);font-size:16px;">${res.total_live_pts} แต้ม</span></strong>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('livePointsStrip').classList.add('hidden')">✕ ปิด</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+          ${starters.map((p) => `<span style="padding:2px 6px;border-radius:6px;background:var(--bg-soft);">${p.web_name}${p.mult >= 2 ? " (C)" : ""}: <strong>${p.pts * p.mult}</strong> <span class="muted">(${p.minutes}' • BPS ${p.bps})</span></span>`).join("")}
+        </div>`;
+    } catch (err) {
+      strip.innerHTML = `<span class="muted">❌ ${err.message}</span>`;
+    }
+  });
+
+  $("#loadLeagueBtn")?.addEventListener("click", async () => {
+    const lid = Number($("#leagueIdInput")?.value);
+    if (!lid) return showError("กรุณากรอกเลข Classic League ID ก่อนครับ");
+    try {
+      showLoading(`กำลังโหลดตารางลีก #${lid}...`);
+      const res = await apiGet(`/api/league/${lid}`);
+      if ($("#leagueTitle")) $("#leagueTitle").textContent = `🏅 ${res.league_name}`;
+      const tbody = $("#leagueTable tbody");
+      if (tbody) {
+        tbody.innerHTML = (res.standings || [])
+          .map(
+            (r) => `
+          <tr>
+            <td><strong>#${r.rank}</strong></td>
+            <td><strong>${r.entry_name}</strong> <span class="muted">(${r.player_name})</span></td>
+            <td>${r.event_total}</td>
+            <td><strong>${r.total}</strong></td>
+            <td><button class="btn btn-secondary btn-sm scout-rival-btn" data-entry="${r.entry}" type="button">👁️ ส่องทีม</button></td>
+          </tr>`
+          )
+          .join("");
+        $$("#leagueTable .scout-rival-btn").forEach((b) => {
+          b.addEventListener("click", () => {
+            switchToTab("creators", true);
+            loadCreatorTeam(Number(b.dataset.entry));
+          });
+        });
+      }
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      hideLoading();
+    }
   });
 
   $("#scoutLoadBtn")?.addEventListener("click", loadScoutTable);

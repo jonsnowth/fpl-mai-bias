@@ -113,8 +113,10 @@
         <label for="bankOverrideInput">เงินเหลือ (£m)</label>
         <input id="bankOverrideInput" type="number" min="0" max="150" step="0.1" title="งบคงเหลือในธนาคาร" />
         <button id="applyOverridesBtn" class="btn btn-secondary btn-sm" type="button">ปรับค่า</button>
+        <button id="livePointsBtn" class="btn btn-secondary btn-sm" type="button">🔴 คะแนนสด</button>
       </div>
     </section>
+    <div id="livePointsStrip" class="card hidden" style="margin-top:8px;padding:10px 14px;font-size:12.5px;"></div>
 
     <!-- Toast / Error Banner -->
     <div id="alertToast" class="toast hidden"></div>
@@ -127,6 +129,7 @@
       <button class="tab-btn" data-tab="fixtures">📅 ตารางแข่ง &amp; สถิติ</button>
       <button class="tab-btn" data-tab="standings">🏆 ตารางคะแนน</button>
       <button class="tab-btn" data-tab="zonal">📊 ZONAL TABLE</button>
+      <button class="tab-btn" data-tab="league">🏅 ลีกเพื่อน</button>
       <button class="tab-btn" data-tab="injuries">🏥 เช็กตัวเจ็บ</button>
       <button class="tab-btn" data-tab="creators">🌟 FPL คนดัง</button>
       <button class="tab-btn" data-tab="model">🧮 โมเดล xPts</button>
@@ -598,6 +601,36 @@
                 <th>เกมรุก (xG)</th>
                 <th>เกมรับ (xGA)</th>
                 <th>จุดแข็ง / โซนเจาะ</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== TAB: MINI-LEAGUE RIVALS ==================== -->
+    <main id="tab-league" class="tab-panel">
+      <div class="card">
+        <div class="section-toolbar">
+          <div>
+            <h2 id="leagueTitle">🏅 ตารางลีกเพื่อน (Mini-League Rivals)</h2>
+            <p class="muted">กรอก Classic League ID เพื่อส่องอันดับและกดดูทีมของคู่แข่งได้ทันที</p>
+          </div>
+          <div class="filter-row">
+            <input id="leagueIdInput" type="number" placeholder="League ID เช่น 314..." style="width:150px;" />
+            <button id="loadLeagueBtn" class="btn btn-primary btn-sm" type="button">โหลดลีก</button>
+          </div>
+        </div>
+        <div class="table-wrap mt-12">
+          <table class="data-table compact" id="leagueTable">
+            <thead>
+              <tr>
+                <th>อันดับ</th>
+                <th>ชื่อทีม / ผู้จัดการ</th>
+                <th>GW ล่าสุด</th>
+                <th>แต้มรวม</th>
+                <th>ส่องทีม</th>
               </tr>
             </thead>
             <tbody></tbody>

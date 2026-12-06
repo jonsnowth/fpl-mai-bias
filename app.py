@@ -625,6 +625,71 @@ class FPLService:
             "away": build_table("away"),
         }
 
+    def get_league_standings(self, league_id: int) -> dict[str, Any]:
+        resp = self.client._get_session().get(
+            f"https://fantasy.premierleague.com/api/leagues-classic/{league_id}/standings/",
+            timeout=10,
+        )
+        if resp.status_code != 200:
+            raise FPLAPIError(f"ไม่พบข้อมูลลีก #{league_id}", status_code=404)
+        raw = resp.json()
+        league = raw.get("league", {})
+        results = raw.get("standings", {}).get("results", [])[:25]
+        return {
+            "league_id": league_id,
+            "league_name": league.get("name", f"League #{league_id}"),
+            "standings": [
+                {
+                    "rank": r.get("rank"),
+                    "last_rank": r.get("last_rank"),
+                    "entry": r.get("entry"),
+                    "entry_name": r.get("entry_name", ""),
+                    "player_name": r.get("player_name", ""),
+                    "event_total": r.get("event_total", 0),
+                    "total": r.get("total", 0),
+                }
+                for r in results
+            ],
+        }
+
+    def get_live_team_points(self, team_id: int) -> dict[str, Any]:
+        bootstrap = self.client.get_bootstrap()
+        gw_ctx = get_gw_context(bootstrap)
+        current_gw = gw_ctx["current_gw"]
+        picks_data = self.client.get_entry_picks(team_id, current_gw)
+        picks = picks_data.get("picks", [])
+        elements_by_id = {int(e["id"]): e for e in bootstrap.get("elements", [])}
+
+        resp = self.client._get_session().get(
+            f"https://fantasy.premierleague.com/api/event/{current_gw}/live/",
+            timeout=10,
+        )
+        live_map: dict[int, dict[str, Any]] = {}
+        if resp.status_code == 200:
+            for el in resp.json().get("elements", []):
+                live_map[int(el["id"])] = el.get("stats", {})
+
+        players = []
+        total_live = 0
+        for p in sorted(picks, key=lambda x: int(x.get("position", 0))):
+            eid = int(p["element"])
+            mult = int(p.get("multiplier", 0))
+            st = live_map.get(eid, {})
+            pts = int(st.get("total_points", 0) or 0)
+            if mult > 0:
+                total_live += pts * mult
+            el_info = elements_by_id.get(eid, {})
+            players.append({
+                "id": eid,
+                "web_name": el_info.get("web_name", f"#{eid}"),
+                "pos": int(el_info.get("element_type", 3)),
+                "pts": pts,
+                "bps": int(st.get("bps", 0) or 0),
+                "minutes": int(st.get("minutes", 0) or 0),
+                "mult": mult,
+            })
+        return {"gw": current_gw, "total_live_pts": total_live, "players": players}
+
     def get_players_list(
         self,
         pos: int | None = None,
@@ -1059,6 +1124,14 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
 
             if path == "/api/standings":
                 return self._send_json(SERVICE.get_standings_data())
+
+            m_lg = re.fullmatch(r"/api/league/(\d+)", path)
+            if m_lg:
+                return self._send_json(SERVICE.get_league_standings(int(m_lg.group(1))))
+
+            m_lv = re.fullmatch(r"/api/live/(\d+)", path)
+            if m_lv:
+                return self._send_json(SERVICE.get_live_team_points(int(m_lv.group(1))))
 
             if path == "/api/players":
                 return self._send_json(
