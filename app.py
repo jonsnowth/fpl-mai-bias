@@ -877,6 +877,44 @@ class FPLService:
             })
         return {"teams": rows}
 
+    def get_model_backtest(self) -> dict[str, Any]:
+        bootstrap = self.client.get_bootstrap()
+        pos_names = {1: "GKP", 2: "DEF", 3: "MID", 4: "FWD"}
+        buckets: dict[int, list[tuple[float, float]]] = {1: [], 2: [], 3: [], 4: []}
+        for el in bootstrap.get("elements", []):
+            mins = int(el.get("minutes", 0) or 0)
+            if mins < 270:
+                continue
+            pos = int(el.get("element_type", 3) or 3)
+            actual_ppg = float(el.get("points_per_game", 0) or 0)
+            pred = float(el.get("ep_next", 0) or el.get("form", 0) or 0)
+            if pos in buckets:
+                buckets[pos].append((pred, actual_ppg))
+
+        all_pairs = [p for pairs in buckets.values() for p in pairs]
+        mae = round(sum(abs(pr - ac) for pr, ac in all_pairs) / max(1, len(all_pairs)), 2)
+        within2 = round(100.0 * sum(1 for pr, ac in all_pairs if abs(pr - ac) <= 2.0) / max(1, len(all_pairs)), 1)
+        by_pos = []
+        for pos_id in (1, 2, 3, 4):
+            pairs = buckets[pos_id]
+            n = len(pairs)
+            p_avg = round(sum(pr for pr, _ in pairs) / max(1, n), 2)
+            a_avg = round(sum(ac for _, ac in pairs) / max(1, n), 2)
+            p_mae = round(sum(abs(pr - ac) for pr, ac in pairs) / max(1, n), 2)
+            by_pos.append({
+                "pos": pos_names[pos_id],
+                "count": n,
+                "pred_avg": p_avg,
+                "actual_avg": a_avg,
+                "mae": p_mae,
+            })
+        return {
+            "sample_size": len(all_pairs),
+            "mae": mae,
+            "within_2pts_pct": within2,
+            "by_position": by_pos,
+        }
+
     def get_players_list(
         self,
         pos: int | None = None,
@@ -1386,6 +1424,11 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
             if path == "/api/set-pieces":
                 return self._send_json(
                     SERVICE._cached("set_pieces", 1800, SERVICE.get_set_piece_matrix)
+                )
+
+            if path == "/api/backtest":
+                return self._send_json(
+                    SERVICE._cached("backtest", 1800, SERVICE.get_model_backtest)
                 )
 
             if path.startswith("/api/"):

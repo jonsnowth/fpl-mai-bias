@@ -2634,6 +2634,34 @@ async function ensureFixturesLoaded() {
   }
 }
 
+async function loadModelBacktest() {
+  const box = $("#backtestBody");
+  if (!box) return;
+  try {
+    const res = await apiGet("/api/backtest");
+    box.innerHTML = `
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+        <span>📏 ความคลาดเคลื่อนเฉลี่ย (MAE): <strong style="color:var(--emerald);">±${res.mae} แต้ม</strong></span>
+        <span>🎯 แม่นยำในช่วง ±2 แต้ม: <strong style="color:#059669;">${res.within_2pts_pct}%</strong></span>
+        <span>👥 ตัวอย่าง: <strong>${res.sample_size}</strong> คน</span>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table compact">
+          <thead><tr><th>ตำแหน่ง</th><th>จำนวน</th><th>ค่าเฉลี่ยคาดหวัง</th><th>ค่าเฉลี่ยจริง</th><th>คลาดเคลื่อน (±)</th></tr></thead>
+          <tbody>
+            ${(res.by_position || [])
+              .map(
+                (r) => `<tr><td><strong>${r.pos}</strong></td><td>${r.count}</td><td>${r.pred_avg}</td><td>${r.actual_avg}</td><td>±${r.mae}</td></tr>`
+              )
+              .join("")}
+          </tbody>
+        </table>
+      </div>`;
+  } catch (err) {
+    box.innerHTML = `<span class="muted">โหลดผล Backtest ไม่สำเร็จ: ${err.message}</span>`;
+  }
+}
+
 async function loadSetPieceMatrix() {
   const tbody = $("#setPieceTable tbody");
   if (!tbody) return;
@@ -2693,6 +2721,9 @@ function switchToTab(tabName, updateUrl = true) {
   }
   if (target === "setpieces") {
     loadSetPieceMatrix();
+  }
+  if (target === "model") {
+    loadModelBacktest();
   }
   if (isSandbox) {
     document.querySelector('.sub-tab-btn[data-tr-sub="sandbox"]')?.click();
