@@ -542,22 +542,22 @@ function renderManagerMeta(mgr) {
 
   const currRank = Number(mgr.overall_rank || 0);
   const prevRank = Number(mgr.prev_overall_rank || 0);
-  const rankArrow =
+  const rankBadge =
     prevRank > 0 && currRank > 0
       ? currRank < prevRank
-        ? ` <span style="color:#16a34a;font-weight:900;" title="อันดับดีขึ้นจาก #${prevRank.toLocaleString()}">▼</span>`
+        ? `<span style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:999px;background:#16a34a;color:#fff;font-size:10px;font-weight:900;" title="อันดับดีขึ้นจาก #${prevRank.toLocaleString()}">▼</span>`
         : currRank > prevRank
-        ? ` <span style="color:#dc2626;font-weight:900;" title="อันดับลดลงจาก #${prevRank.toLocaleString()}">▲</span>`
+        ? `<span style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:999px;background:#dc2626;color:#fff;font-size:10px;font-weight:900;" title="อันดับลดลงจาก #${prevRank.toLocaleString()}">▲</span>`
         : ""
       : "";
 
-  const pill = "display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:#ffffff;border:1px solid #fed7aa;font-size:12.5px;";
+  const kpiCard = "display:inline-flex;flex-direction:column;justify-content:center;padding:4px 10px;border-radius:10px;background:#ffffff;border:1px solid #fed7aa;line-height:1.2;";
   $("#managerMeta").innerHTML = `
-    <span style="${pill}background:linear-gradient(135deg,#fff7ed,#ffedd5);border-color:#fdba74;">👤 <strong>${mgr.team_name}</strong></span>
-    <span style="${pill}">🏆 <strong>${Number(mgr.overall_points).toLocaleString()}</strong> แต้ม <span class="muted">(#${currRank.toLocaleString()}${rankArrow})</span></span>
-    <span style="${pill}">💎 มูลค่าทีม <strong>${fmtCost(mgr.total_market_value || mgr.total_sellable_value)}</strong></span>
-    <span style="${pill}">💰 ขายจริง <strong>${fmtCost(mgr.total_sellable_value)}</strong></span>
-    <span style="${pill}">💵 เงินสด <strong>${fmtCost(mgr.bank ?? mgr.entry_bank ?? 0)}</strong></span>
+    <span style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:12px;background:linear-gradient(135deg,#ea580c,#f97316);color:#ffffff;font-weight:800;font-size:13.5px;box-shadow:0 2px 8px rgba(234,88,12,0.25);">👤 ${mgr.team_name}</span>
+    <div style="${kpiCard}"><span class="muted" style="font-size:10px;">แต้มรวม • อันดับโลก</span><span style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;"><strong>${Number(mgr.overall_points).toLocaleString()}</strong> <span class="muted">(#${currRank.toLocaleString()})</span> ${rankBadge}</span></div>
+    <div style="${kpiCard}"><span class="muted" style="font-size:10px;">💎 มูลค่าทีม</span><strong style="font-size:12.5px;color:#c2410c;">${fmtCost(mgr.total_market_value || mgr.total_sellable_value)}</strong></div>
+    <div style="${kpiCard}"><span class="muted" style="font-size:10px;">💰 ขายจริง</span><strong style="font-size:12.5px;">${fmtCost(mgr.total_sellable_value)}</strong></div>
+    <div style="${kpiCard}"><span class="muted" style="font-size:10px;">💵 เงินสด</span><strong style="font-size:12.5px;color:#059669;">${fmtCost(mgr.bank ?? mgr.entry_bank ?? 0)}</strong></div>
     <span style="display:inline-flex;align-items:center;gap:4px;">${chipsHtml}</span>
   `;
 
@@ -2462,34 +2462,60 @@ function bindEvents() {
   $$(".standings-mode-btn").forEach((btn) => {
     btn.addEventListener("click", () => renderStandingsTable(btn.dataset.mode));
   });
-  const exportNodeAsPng = async (selector, filename) => {
-    const target = $(selector);
+  const exportNodeAsPng = async (selector, filename, isLive = false) => {
+    const pitchEl = $(isLive ? "#tab-live .football-pitch" : "#pitchGraphic");
+    const benchEl = $(isLive ? "#tab-live .bench-dock" : "#tab-pitch .bench-dock");
+    const target = pitchEl || $(selector);
     if (!target || typeof window.html2canvas !== "function") {
       return showError("กำลังโหลดเครื่องมือแชร์รูป กรุณารอสักครู่แล้วลองใหม่ครับ");
     }
     try {
-      const raw = await window.html2canvas(target, { backgroundColor: "#fffaf5", scale: 2, useCORS: true });
-      const pad = 28, headerH = 68, footerH = 40;
+      const pitchCanvas = await window.html2canvas(target, { backgroundColor: "#0f5132", scale: 2, useCORS: true });
+      const benchCanvas = benchEl ? await window.html2canvas(benchEl, { backgroundColor: "#fff3e6", scale: 2, useCORS: true }) : null;
+      const pad = 28, headerH = 84, footerH = 48;
+      const contentW = Math.max(pitchCanvas.width, benchCanvas ? benchCanvas.width : 0);
+      const contentH = pitchCanvas.height + (benchCanvas ? benchCanvas.height + 16 : 0);
       const out = document.createElement("canvas");
-      out.width = raw.width + pad * 2;
-      out.height = raw.height + headerH + footerH + pad;
+      out.width = contentW + pad * 2;
+      out.height = contentH + headerH + footerH + pad * 2;
       const ctx = out.getContext("2d");
       ctx.fillStyle = "#fffaf5";
       ctx.fillRect(0, 0, out.width, out.height);
+
       const grad = ctx.createLinearGradient(0, 0, out.width, headerH);
       grad.addColorStop(0, "#ea580c");
       grad.addColorStop(1, "#f97316");
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, out.width, headerH);
+
+      const mgr = state.teamData?.manager || {};
+      const mgrName = mgr.team_name || "FPL MAI BIAS";
+      const gwNum = state.overview?.gw_ctx?.next_gw || "";
+      const ptsText = isLive ? ($("#livePointsStrip strong span")?.textContent || "LIVE") : `${$("#totalXiXpts")?.textContent || "0.0"} xPts`;
+
       ctx.fillStyle = "#ffffff";
       ctx.font = "bold 26px 'Noto Sans Thai', sans-serif";
-      const mgrName = state.teamData?.manager?.team_name || "FPL MAI BIAS";
-      const gwNum = state.overview?.gw_ctx?.next_gw || "";
-      ctx.fillText(`FPL MAI BIAS • ${mgrName}${gwNum ? ` (GW${gwNum})` : ""}`, pad, 43);
-      ctx.drawImage(raw, pad, headerH + 14);
+      ctx.fillText(`FPL MAI BIAS • ${mgrName}`, pad, 38);
+      ctx.font = "600 17px 'Noto Sans Thai', sans-serif";
+      ctx.fillStyle = "rgba(255,255,255,0.9)";
+      ctx.fillText(`${isLive ? "คะแนนสด GW ปัจจุบัน" : `แผนจัดตัว GW${gwNum}`} • อันดับ #${Number(mgr.overall_rank || 0).toLocaleString()}`, pad, 66);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(out.width - pad - 170, 16, 170, 52);
+      ctx.fillStyle = "#ea580c";
+      ctx.font = "bold 22px 'Noto Sans Thai', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(ptsText, out.width - pad - 85, 50);
+      ctx.textAlign = "left";
+
+      ctx.drawImage(pitchCanvas, pad + (contentW - pitchCanvas.width) / 2, headerH + pad);
+      if (benchCanvas) {
+        ctx.drawImage(benchCanvas, pad + (contentW - benchCanvas.width) / 2, headerH + pad + pitchCanvas.height + 16);
+      }
+
       ctx.fillStyle = "#78716c";
-      ctx.font = "600 18px 'Noto Sans Thai', sans-serif";
-      ctx.fillText("fplmaibias.web.app", pad, out.height - 14);
+      ctx.font = "600 17px 'Noto Sans Thai', sans-serif";
+      ctx.fillText(`💎 มูลค่าทีม ${fmtCost(mgr.total_market_value || 0)} • fplmaibias.web.app`, pad, out.height - 16);
 
       const dataUrl = out.toDataURL("image/png");
       const img = $("#sharePreviewImg");
@@ -2511,10 +2537,10 @@ function bindEvents() {
   });
 
   $("#exportPitchBtn")?.addEventListener("click", () =>
-    exportNodeAsPng("#tab-pitch .pitch-column", `fpl-mai-bias-gw${state.overview?.gw_ctx?.next_gw || "team"}.png`)
+    exportNodeAsPng("#pitchGraphic", `fpl-mai-bias-gw${state.overview?.gw_ctx?.next_gw || "team"}.png`, false)
   );
   $("#exportLiveBtn")?.addEventListener("click", () =>
-    exportNodeAsPng("#tab-live .card", `fpl-mai-bias-live.png`)
+    exportNodeAsPng("#tab-live .football-pitch", `fpl-mai-bias-live.png`, true)
   );
 
   $("#shareTeamBtn")?.addEventListener("click", async () => {

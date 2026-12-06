@@ -175,7 +175,13 @@ class FPLService:
             "bank": bank,
             "available_chips": available_chips,
             "total_sellable_value": total_sellable_squad + bank,
-            "total_market_value": total_market_squad + bank,
+            "total_market_value": int(picks_data.get("entry_history", {}).get("value") or entry.get("last_deadline_value") or (total_market_squad + bank)),
+            "prev_overall_rank": int(history_current[-2].get("overall_rank") or 0) if len(history_current) >= 2 else 0,
+            "rank_history": [
+                {"gw": int(h.get("event", 0)), "rank": int(h.get("overall_rank", 0) or 0), "pts": int(h.get("points", 0) or 0)}
+                for h in history_current
+                if h.get("overall_rank")
+            ],
             "freehit_rollback": freehit_rollback,
         }
 
@@ -1063,18 +1069,6 @@ class FPLService:
                 "player_name": f"{entry.get('player_first_name', '')} {entry.get('player_last_name', '')}".strip(),
                 "overall_points": entry.get("summary_overall_points", 0),
                 "overall_rank": entry.get("summary_overall_rank", 0),
-                "prev_overall_rank": int(ctx.get("prev_overall_rank", 0) or 0),
-                "rank_history": ctx.get("rank_history", []),
-                "transfer_history": [
-                    {
-                        "gw": int(t.get("event", 0)),
-                        "out_name": players_map.get(int(t.get("element_out", 0)), {}).get("web_name", "?"),
-                        "in_name": players_map.get(int(t.get("element_in", 0)), {}).get("web_name", "?"),
-                        "out_cost": int(t.get("element_out_cost", 0) or 0),
-                        "in_cost": int(t.get("element_in_cost", 0) or 0),
-                    }
-                    for t in reversed(ctx.get("transfers", [])[-10:])
-                ],
             },
             "lineup": {
                 "gw": current_gw,
