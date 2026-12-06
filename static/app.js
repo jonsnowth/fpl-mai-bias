@@ -1425,15 +1425,7 @@ async function loadInjuriesReport() {
     injuriesCache = res.players || [];
 
     const s = res.summary || {};
-    const sortBy = $("#injSortSelect")?.value || "latest";
-  rows.sort((a, b) => {
-    if (sortBy === "latest") {
-      return String(b.news_added || "").localeCompare(String(a.news_added || ""));
-    }
-    return Number(b.selected_by_percent || 0) - Number(a.selected_by_percent || 0);
-  });
-
-  const kpi = $("#injKpiGrid");
+    const kpi = $("#injKpiGrid");
     if (kpi) {
       kpi.innerHTML = `
         <span>🔥 ตัวหลัก EO>=5%: <strong>${s.high_eo_count ?? 0}</strong></span>
