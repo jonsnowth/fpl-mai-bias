@@ -2643,7 +2643,15 @@ if (window.matchMedia && window.matchMedia("(hover: hover)").matches) {
     });
   });
   $$("select").forEach((sel) => {
+    sel.addEventListener("change", () => {
+      sel.dataset.justPicked = "1";
+      sel.blur();
+    });
+    sel.addEventListener("mouseleave", () => {
+      delete sel.dataset.justPicked;
+    });
     sel.addEventListener("mouseenter", () => {
+      if (sel.dataset.justPicked) return;
       try {
         sel.showPicker?.();
       } catch {
