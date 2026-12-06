@@ -893,12 +893,37 @@ function renderPitchNodes(lu, prefix) {
   });
 
   const gwOffset = Number(state.pitchGwOffset || 0);
-  const nextGw = Number(state.overview?.gw_ctx?.next_gw || state.teamData?.gw_ctx?.next_gw || 0);
-  if ($("#pitchGwLabel") && nextGw) $("#pitchGwLabel").textContent = `GW${nextGw + gwOffset}`;
+  const nextGw = Number(state.overview?.gw_ctx?.next_gw || state.teamData?.gw_ctx?.next_gw || 1);
+  const gwSel = $("#pitchGwSelect");
+  if (gwSel && nextGw) {
+    if (!gwSel.options.length || Number(gwSel.dataset.baseGw || 0) !== nextGw) {
+      gwSel.dataset.baseGw = String(nextGw);
+      gwSel.innerHTML = Array.from({ length: Math.max(1, 38 - nextGw + 1) }, (_, i) => `<option value="${i}">GW${nextGw + i}</option>`).join("");
+    }
+    gwSel.value = String(gwOffset);
+  }
 
   const statMode = $("#pitchStatSelect")?.value || "xpts";
+  const getGwXpts = (p) => {
+    const base = Number(p.xpts || 0);
+    if (gwOffset === 0) return base;
+    const fx = p.upcoming_fixtures?.[gwOffset];
+    if (!fx) return base;
+    if (fx.is_blank) return 0;
+    const fdr = Number(fx.fdr || 3);
+    const fdrMult = fdr === 1 ? 1.25 : fdr === 2 ? 1.12 : fdr === 3 ? 1.0 : fdr === 4 ? 0.88 : 0.76;
+    const homeMult = fx.is_home ? 1.06 : 0.94;
+    return Number((base * fdrMult * homeMult).toFixed(1));
+  };
+  if ($("#totalXiXpts") && gwOffset > 0) {
+    const xiSum = (lu.starters || []).reduce((s, p) => s + getGwXpts(p) * (p.is_captain ? 2 : 1), 0);
+    $("#totalXiXpts").textContent = xiSum.toFixed(1);
+  } else if ($("#totalXiXpts") && lu.starting_xpts_with_captain !== undefined) {
+    $("#totalXiXpts").textContent = Number(lu.starting_xpts_with_captain).toFixed(1);
+  }
   const cardHtml = (p, benchRole = "") => {
     const fx = (gwOffset > 0 && p.upcoming_fixtures?.[gwOffset]) ? p.upcoming_fixtures[gwOffset] : (p.fixture || {});
+    const cardXpts = getGwXpts(p);
     const fdrCls = fdrClass(fx.fdr, fx.is_blank);
     const capBadge = p.is_captain
       ? `<span class="cap-tag">C</span>`
@@ -948,7 +973,7 @@ function renderPitchNodes(lu, prefix) {
         ${benchRole ? `<div class="muted" style="font-size:11px;font-weight:700;color:#ea580c;text-align:center;">${benchRole}</div>` : ""}
         <div class="node-footer" style="flex-direction:column;align-items:center;gap:3px;">
           <span class="node-fx ${fdrCls}">${venueIcon}${fx.label || "-"}</span>
-          ${statMode === "xpts" ? `<span class="node-xpts">${Number(p.xpts).toFixed(1)}</span>` : statMode === "xg" ? `<span class="node-xpts" style="font-size:11px;">${last3Xg}/${last3Xgi}</span>` : statMode === "xmin" ? `<span class="node-xpts ${xmCls}" style="font-size:11px;">${xm}'</span>` : `<span class="wdl-row" style="gap:2px;">${wdlHtml}</span>`}
+          ${statMode === "xpts" ? `<span class="node-xpts">${cardXpts.toFixed(1)}</span>` : statMode === "xg" ? `<span class="node-xpts" style="font-size:11px;">${last3Xg}/${last3Xgi}</span>` : statMode === "xmin" ? `<span class="node-xpts ${xmCls}" style="font-size:11px;">${xm}'</span>` : `<span class="wdl-row" style="gap:2px;">${wdlHtml}</span>`}
         </div>
       </div>`;
   };
@@ -2492,7 +2517,13 @@ $("#prevGwPitchBtn")?.addEventListener("click", () => {
   if (state.teamData?.lineup) renderPitchNodes(state.teamData.lineup, "pitch");
 });
 $("#nextGwPitchBtn")?.addEventListener("click", () => {
-  state.pitchGwOffset = Math.min(4, Number(state.pitchGwOffset || 0) + 1);
+  const nextGw = Number(state.overview?.gw_ctx?.next_gw || state.teamData?.gw_ctx?.next_gw || 1);
+  const maxOff = Math.max(0, 38 - nextGw);
+  state.pitchGwOffset = Math.min(maxOff, Number(state.pitchGwOffset || 0) + 1);
+  if (state.teamData?.lineup) renderPitchNodes(state.teamData.lineup, "pitch");
+});
+$("#pitchGwSelect")?.addEventListener("change", (e) => {
+  state.pitchGwOffset = Math.max(0, Number(e.target.value || 0));
   if (state.teamData?.lineup) renderPitchNodes(state.teamData.lineup, "pitch");
 });
 $("#autoBenchBtn")?.addEventListener("click", () => {
