@@ -542,6 +542,13 @@ function renderManagerMeta(mgr) {
     <span class="meta-item">มูลค่าขายจริง <strong>${fmtCost(mgr.total_sellable_value)}</strong></span>
     ${chipsHtml}
   `;
+
+  const lgSel = $("#leagueSelect");
+  if (lgSel) {
+    const leagues = mgr.classic_leagues || [];
+    lgSel.innerHTML = `<option value="">-- เลือกลีกของทีมฉัน (${leagues.length}) --</option>` +
+      leagues.map((l) => `<option value="${l.id}">${l.name} (#${l.rank || "-"})</option>`).join("");
+  }
 }
 
 /* ==================== TAB 1: PITCH & SIDEBAR ==================== */
@@ -2273,6 +2280,13 @@ function bindEvents() {
     } catch (err) {
       strip.innerHTML = `<span class="muted">❌ ${err.message}</span>`;
     }
+  });
+
+  $("#leagueSelect")?.addEventListener("change", () => {
+    const val = $("#leagueSelect")?.value;
+    if (!val) return;
+    if ($("#leagueIdInput")) $("#leagueIdInput").value = val;
+    $("#loadLeagueBtn")?.click();
   });
 
   $("#loadLeagueBtn")?.addEventListener("click", async () => {

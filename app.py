@@ -372,6 +372,11 @@ class FPLService:
                 "total_sellable_value": ctx["total_sellable_value"],
                 "total_market_value": ctx["total_market_value"],
                 "available_chips": ctx["available_chips"],
+                "classic_leagues": [
+                    {"id": int(l["id"]), "name": l.get("name", ""), "rank": l.get("entry_rank")}
+                    for l in entry.get("leagues", {}).get("classic", [])
+                    if l.get("id")
+                ],
             },
             "readiness_score": readiness,
             "playable_starters": playable_starters,
