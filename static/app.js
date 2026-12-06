@@ -1392,6 +1392,10 @@ function renderScoutRows() {
 }
 
 async function loadScoutTable() {
+  const tbody = $("#scoutTable tbody");
+  if (tbody && !scoutPlayersCache.length) {
+    tbody.innerHTML = `<tr><td colspan="16" class="muted" style="text-align:center;padding:18px;">⏳ กำลังโหลดรายชื่อนักเตะ...</td></tr>`;
+  }
   try {
     const params = new URLSearchParams({
       q: $("#scoutQuery")?.value || "",
@@ -2164,7 +2168,7 @@ function switchToTab(tabName, updateUrl = true) {
   if (target === "transfers") {
     // Do not auto-load on tab switch; user can click to calculate transfers or scout
   }
-  if (target === "scout" && !scoutLoadedOnce) {
+  if (target === "scout" && (!scoutLoadedOnce || !scoutPlayersCache.length)) {
     scoutLoadedOnce = true;
     loadScoutTable();
   }
