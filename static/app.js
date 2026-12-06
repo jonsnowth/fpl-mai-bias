@@ -1477,8 +1477,20 @@ function renderInjuriesRows() {
 
   if (!rows.length) {
     tbody.innerHTML = `<tr><td colspan="6" class="muted" style="text-align:center;padding:18px;">ไม่พบนักเตะในเงื่อนไขที่เลือก</td></tr>`;
-    return;
   }
+
+  const kpi = $("#injKpiGrid");
+  if (kpi) {
+    const outCnt = rows.filter((x) => x.chance_of_playing === 0).length;
+    const doubtCnt = rows.filter((x) => x.chance_of_playing > 0 && x.chance_of_playing < 100).length;
+    const highEoCnt = rows.filter((x) => x.selected_by_percent >= 5.0).length;
+    kpi.innerHTML = `
+      <span>📋 แสดง: <strong>${rows.length}</strong> คน</span>
+      <span>🔥 ตัวหลัก EO≥5%: <strong>${highEoCnt}</strong></span>
+      <span>🔴 เจ็บ/แบน 0%: <strong>${outCnt}</strong></span>
+      <span>🟡 เช็กฟิต: <strong>${doubtCnt}</strong></span>`;
+  }
+  if (!rows.length) return;
 
   tbody.innerHTML = rows
     .map((p) => {
@@ -2077,11 +2089,19 @@ async function renderZonalTable() {
   await ensureFixturesLoaded();
   const rows = standingsData?.all || [];
   const fdrRows = state.fixturesData?.teams || [];
-  const nextByTeam = new Map(fdrRows.map((t) => [t.team_id, t.fixtures?.[0]?.label || "-"]));
+  const nextByTeam = new Map(fdrRows.map((t) => [t.team_id, t.cells?.[0]?.label || "-"]));
+  const topAtkIds = new Set([...rows].sort((a, b) => b.xg - a.xg).slice(0, 5).map((r) => r.team_id));
+  const topDefIds = new Set([...rows].sort((a, b) => a.xga - b.xga).slice(0, 5).map((r) => r.team_id));
+  const weakDefIds = new Set([...rows].sort((a, b) => b.xga - a.xga).slice(0, 5).map((r) => r.team_id));
   tbody.innerHTML = rows
     .map((r) => {
-      const zoneNote =
-        r.xgd >= 5 ? "เจาะได้ทุกโซน (เกมรุกเด่น)" : r.xga >= r.xg + 3 ? "โซนรับเปิดพื้นที่เยอะ" : "สมดุล / เน้นเกมสวนกลับ";
+      const zoneNote = topAtkIds.has(r.team_id)
+        ? "🔥 เกมรุกท็อป 5 (เจาะได้ทุกโซน)"
+        : weakDefIds.has(r.team_id)
+        ? "⚠️ โซนรับเปิดพื้นที่เยอะ"
+        : topDefIds.has(r.team_id)
+        ? "🛡️ เกมรับเหนียวแน่น"
+        : "⚖️ สมดุล / เกมสวนกลับ";
       return `
       <tr>
         <td><strong>${r.team_short}</strong> <span class="muted">${r.team_name}</span></td>
