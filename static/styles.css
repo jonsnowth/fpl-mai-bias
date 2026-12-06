@@ -1367,9 +1367,10 @@ body.dev-mode-on [data-dev-key]:hover {
   }
   .player-node {
     width: auto;
-    flex: 0 1 calc(20% - 3px);
+    flex: 1 1 0;
     min-width: 0;
-    max-width: 78px;
+    max-width: 112px;
+    padding: 6px 4px;
     padding: 4px 2px 5px;
     border-radius: 8px;
   }
