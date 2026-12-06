@@ -2180,6 +2180,10 @@ async function ensureFixturesLoaded() {
 function switchToTab(tabName, updateUrl = true) {
   const target = VALID_TABS.has(tabName) ? tabName : "pitch";
   $$(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === target));
+  $$(".tab-cat-btn").forEach((c) => c.classList.remove("active"));
+  const activeBtn = document.querySelector(`.tab-btn[data-tab="${target}"]`);
+  activeBtn?.closest(".tab-group")?.querySelector(".tab-cat-btn")?.classList.add("active");
+  $$(".tab-dropdown").forEach((d) => d.classList.add("hidden"));
   $$(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${target}`));
 
   if (updateUrl && window.location.hash !== `#${target}`) {
@@ -2216,6 +2220,20 @@ function switchToTab(tabName, updateUrl = true) {
 /* ==================== EVENTS ==================== */
 
 function bindEvents() {
+  $$(".tab-cat-btn").forEach((catBtn) => {
+    catBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const dd = catBtn.parentElement?.querySelector(".tab-dropdown");
+      const wasHidden = dd?.classList.contains("hidden");
+      $$(".tab-dropdown").forEach((d) => d.classList.add("hidden"));
+      if (dd && wasHidden) dd.classList.remove("hidden");
+    });
+  });
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".tab-group")) {
+      $$(".tab-dropdown").forEach((d) => d.classList.add("hidden"));
+    }
+  });
   // Primary 6 tabs with per-tab URL hash (#pitch, #transfers, #wildcard, #fixtures, #injuries, #creators)
   $$(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => switchToTab(btn.dataset.tab, true));

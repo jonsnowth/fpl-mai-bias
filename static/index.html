@@ -120,38 +120,46 @@
         <button id="livePointsBtn" class="btn btn-secondary btn-sm" type="button">🔴 คะแนนสด</button>
       </div>
     </section>
-    <div id="livePointsStrip" class="card hidden" style="margin-top:8px;padding:10px 14px;font-size:12.5px;"></div>
 
     <!-- Toast / Error Banner -->
     <div id="alertToast" class="toast hidden"></div>
 
-    <!-- Clean 5-Item Mode Navigation -->
+    <!-- Compact 4-Category Dropdown Navigation -->
     <nav class="tab-nav" role="tablist">
       <div class="tab-group">
-        <span class="tab-group-label">ทีมของฉัน</span>
-        <button class="tab-btn active" data-tab="pitch">⚽ จัดตัว 11 คน</button>
-        <button class="tab-btn" data-tab="transfers">🔄 แผนเปลี่ยนตัว / WC / FH</button>
+        <button class="tab-cat-btn active" type="button">⚽ ทีมของฉัน ▾</button>
+        <div class="tab-dropdown hidden">
+          <button class="tab-btn active" data-tab="pitch">⚽ จัดตัว 11 คน</button>
+          <button class="tab-btn" data-tab="transfers">🔄 แผนเปลี่ยนตัว / WC / FH</button>
+        </div>
       </div>
       <div class="tab-group">
-        <span class="tab-group-label">ข้อมูลลีก</span>
-        <button class="tab-btn" data-tab="scout">🔍 ค้นหานักเตะ</button>
-        <button class="tab-btn" data-tab="fixtures">📅 ตารางแข่ง &amp; สถิติ</button>
-        <button class="tab-btn" data-tab="standings">🏆 ตารางคะแนน</button>
+        <button class="tab-cat-btn" type="button">📊 ข้อมูลลีก ▾</button>
+        <div class="tab-dropdown hidden">
+          <button class="tab-btn" data-tab="scout">🔍 ค้นหานักเตะ</button>
+          <button class="tab-btn" data-tab="fixtures">📅 ตารางแข่ง &amp; สถิติ</button>
+          <button class="tab-btn" data-tab="standings">🏆 ตารางคะแนน</button>
+        </div>
       </div>
       <div class="tab-group">
-        <span class="tab-group-label">โซเชียล</span>
-        <button class="tab-btn" data-tab="league">🏅 ลีกเพื่อน</button>
-        <button class="tab-btn" data-tab="creators">🌟 FPL คนดัง</button>
+        <button class="tab-cat-btn" type="button">👥 โซเชียล ▾</button>
+        <div class="tab-dropdown hidden">
+          <button class="tab-btn" data-tab="league">🏅 ลีกเพื่อน</button>
+          <button class="tab-btn" data-tab="creators">🌟 FPL คนดัง</button>
+        </div>
       </div>
       <div class="tab-group">
-        <span class="tab-group-label">เครื่องมือ</span>
-        <button class="tab-btn" data-tab="injuries">🏥 เช็กตัวเจ็บ</button>
-        <button class="tab-btn" data-tab="model">🧮 โมเดล xPts</button>
+        <button class="tab-cat-btn" type="button">🛠️ เครื่องมือ ▾</button>
+        <div class="tab-dropdown hidden">
+          <button class="tab-btn" data-tab="injuries">🏥 เช็กตัวเจ็บ</button>
+          <button class="tab-btn" data-tab="model">🧮 โมเดล xPts</button>
+        </div>
       </div>
     </nav>
 
     <!-- ==================== TAB 1: PITCH & LINEUP ==================== -->
     <main id="tab-pitch" class="tab-panel active">
+      <div id="livePointsStrip" class="card hidden" style="margin-bottom:12px;padding:10px 14px;font-size:12.5px;"></div>
       <div id="pitchEmptyState" class="hero-empty">
         <div class="hero-empty-main">
           <h2>วิเคราะห์และจัดทีม FPL ด้วยข้อมูลจริง</h2>
