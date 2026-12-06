@@ -1778,7 +1778,7 @@ let devModeActive = false;
 let uiTextOverrides = {};
 
 function tagEditableElements() {
-  const selectors = "h1, h2, h3, .tab-btn, .section-label, .bench-label, .hero-empty p";
+  const selectors = "h1, h2, h3, .section-label, .bench-label, .hero-empty p";
   $$(selectors).forEach((el, idx) => {
     if (!el.dataset.devKey) {
       el.dataset.devKey = `ui_${idx}_${el.tagName.toLowerCase()}`;
