@@ -1,40 +1,40 @@
 :root {
   --font-family: "Noto Sans Thai", "Inter", system-ui, -apple-system, sans-serif;
   --ui-scale: 1.12;
-  --bg: #fffaf5;
+  --bg: #f6fafe;
   --bg-card: #ffffff;
-  --bg-soft: #fff3e6;
+  --bg-soft: #eef6fd;
   --bg-input: #ffffff;
-  --border: #fed7aa;
-  --text: #1c1917;
-  --muted: #78716c;
-  --emerald: #ea580c;
-  --emerald-bright: #f97316;
-  --emerald-dim: rgba(249, 115, 22, 0.12);
-  --cyan: #0284c7;
+  --border: #cfe4f7;
+  --text: #0f2447;
+  --muted: #4b6484;
+  --emerald: #f26d16;
+  --emerald-bright: #fb8532;
+  --emerald-dim: rgba(242, 109, 22, 0.12);
+  --cyan: #0ea5e9;
   --amber: #d97706;
   --red: #e11d48;
   --purple: #7c3aed;
-  --shadow: 0 2px 12px rgba(234, 88, 12, 0.08);
+  --shadow: 0 2px 14px rgba(15, 36, 71, 0.08);
   --radius: 14px;
 }
 
 [data-theme="light"] {
-  --bg: #fffaf5;
+  --bg: #f6fafe;
   --bg-card: #ffffff;
-  --bg-soft: #fff3e6;
+  --bg-soft: #eef6fd;
   --bg-input: #ffffff;
-  --border: #fed7aa;
-  --text: #1c1917;
-  --muted: #78716c;
-  --emerald: #ea580c;
-  --emerald-bright: #f97316;
-  --emerald-dim: rgba(249, 115, 22, 0.12);
-  --cyan: #0284c7;
+  --border: #cfe4f7;
+  --text: #0f2447;
+  --muted: #4b6484;
+  --emerald: #f26d16;
+  --emerald-bright: #fb8532;
+  --emerald-dim: rgba(242, 109, 22, 0.12);
+  --cyan: #0ea5e9;
   --amber: #d97706;
   --red: #e11d48;
   --purple: #7c3aed;
-  --shadow: 0 2px 12px rgba(234, 88, 12, 0.08);
+  --shadow: 0 2px 14px rgba(15, 36, 71, 0.08);
 }
 
 * {
@@ -1867,4 +1867,17 @@ html, body {
   .node-xg-row, .club-tag, .muted, .data-table th, .data-table td {
     font-size: max(11px, 0.72rem) !important;
   }
+}
+
+
+/* Brand Logo in Topbar */
+.brand-logo {
+  width: 54px;
+  height: 54px;
+  object-fit: cover;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1.5px solid #bae6fd;
+  box-shadow: 0 2px 10px rgba(14, 165, 233, 0.18);
+  flex-shrink: 0;
 }
