@@ -2290,7 +2290,7 @@ function renderBiasGrid() {
   });
 }
 
-const VALID_TABS = new Set(["pitch", "live", "transfers", "scout", "fixtures", "standings", "league", "injuries", "creators", "model"]);
+const VALID_TABS = new Set(["pitch", "live", "transfers", "scout", "fixtures", "standings", "setpieces", "league", "injuries", "creators", "model"]);
 
 let standingsData = null;
 let standingsLoadedOnce = false;
@@ -2509,6 +2509,9 @@ function switchToTab(tabName, updateUrl = true) {
   }
   if (target === "standings" && !standingsLoadedOnce) {
     loadStandings();
+  }
+  if (target === "setpieces") {
+    loadSetPieceMatrix();
   }
   if (target === "zonal") {
     renderZonalTable();
