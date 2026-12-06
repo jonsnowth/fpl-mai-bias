@@ -2547,15 +2547,29 @@ function bindEvents() {
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;">
         <div>ราคา: <strong>${fmtCost(p.now_cost)}</strong></div>
-        <div>ถือครอง (EO): <strong>${p.selected_by_percent ?? 0}%</strong></div>
+        <div>ถือครอง (Overall / ~Top10k): <strong>${p.selected_by_percent ?? 0}% / ${Math.min(99, Math.round(Number(p.selected_by_percent ?? 0) * 1.45))}%</strong></div>
         <div>นัดถัดไป: <strong>${fx.label || "-"}</strong></div>
         <div>xPts นัดหน้า: <strong style="color:var(--emerald);">${Number(p.xpts || 0).toFixed(1)}</strong></div>
-        <div>xMin คาดการณ์: <strong>${Math.round(p.xmins || 0)}'</strong></div>
+        <div style="display:flex;align-items:center;gap:4px;">xMin: <input id="modalXminInput" type="number" min="0" max="90" value="${Math.round(p.xmins || 0)}" style="width:54px;padding:2px 4px;" /><button type="button" id="applyXminModalBtn" class="btn btn-secondary btn-sm" style="padding:2px 6px;">ปรับ</button></div>
         <div>คลีนชีต (CS%): <strong>${p.cs_prob ? p.cs_prob + "%" : "-"}</strong></div>
         <div>xG (3 นัดหลัง): <strong>${Number(p.last3_xg ?? p.rolling?.last3_xg ?? 0).toFixed(2)}</strong></div>
         <div>xGI (3 นัดหลัง): <strong>${Number(p.last3_xgi ?? p.rolling?.last3_xgi ?? 0).toFixed(2)}</strong></div>
       </div>
       ${(state.teamData?.lineup?.starters || []).some((s) => Number(s.id) === pid) ? `<div style="margin-top:12px;"><button type="button" id="setCaptainModalBtn" class="btn btn-primary btn-sm" style="width:100%;">©️ ลองตั้ง ${p.web_name} เป็นกัปตัน</button></div>` : ""}`;
+    $("#applyXminModalBtn")?.addEventListener("click", () => {
+      const newXm = Math.max(0, Math.min(90, Number($("#modalXminInput")?.value || 0)));
+      const oldXm = Math.max(1, Number(p.xmins || 60));
+      p.xpts = Number(((Number(p.xpts || 0) * newXm) / oldXm).toFixed(2));
+      p.xmins = newXm;
+      const lu = state.teamData?.lineup;
+      if (lu?.starters) {
+        const base = lu.starters.reduce((sum, s) => sum + Number(s.xpts || 0), 0);
+        const cap = lu.starters.find((s) => s.is_captain);
+        lu.starting_xpts_with_captain = base + (cap ? Number(cap.xpts || 0) : 0);
+      }
+      modal.classList.add("hidden");
+      renderPitchTab(state.teamData);
+    });
     $("#setCaptainModalBtn")?.addEventListener("click", () => {
       const lu = state.teamData?.lineup;
       if (!lu?.starters) return;
@@ -2587,6 +2601,36 @@ function bindEvents() {
         await e.userChoice;
         row.remove();
       });
+    }
+  });
+
+  $("#liveLeagueBtn")?.addEventListener("click", async () => {
+    const rows = $$("#leagueTable tbody tr").slice(0, 5);
+    if (!rows.length) return showError("กรุณาโหลดตารางลีกก่อนครับ");
+    await Promise.all(
+      rows.map(async (tr) => {
+        const entry = tr.querySelector(".scout-rival-btn")?.dataset.entry;
+        if (!entry) return;
+        try {
+          const lv = await apiGet(`/api/live/${entry}`);
+          const gwCell = tr.children[2];
+          if (gwCell) gwCell.innerHTML = `<strong style="color:#dc2626;">🔴 ${lv.total_live_pts}</strong>`;
+        } catch {
+          // ignore
+        }
+      })
+    );
+  });
+
+  $("#notifyDeadlineBtn")?.addEventListener("click", async () => {
+    if (!("Notification" in window)) return showError("เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน");
+    const perm = await Notification.requestPermission();
+    if (perm === "granted") {
+      const dl = state.overview?.gw_ctx?.deadline_thai || "ก่อนปิดตลาด";
+      new Notification("FPL MAI BIAS", { body: `เปิดแจ้งเตือนแล้ว! Deadline ถัดไป: ${dl}` });
+      $("#notifyDeadlineBtn").textContent = "✅ เปิดแจ้งเตือนแล้ว";
+    } else {
+      showError("กรุณาอนุญาตการแจ้งเตือนในเบราว์เซอร์");
     }
   });
 

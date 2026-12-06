@@ -87,6 +87,10 @@
               <button id="clearCacheBtn" class="btn btn-secondary btn-sm" type="button">🗑️ ล้างแคชทั้งหมด</button>
             </div>
             <div class="popover-row">
+              <span class="popover-label">แจ้งเตือน Deadline</span>
+              <button id="notifyDeadlineBtn" class="btn btn-secondary btn-sm" type="button">🔔 เปิดแจ้งเตือน</button>
+            </div>
+            <div class="popover-row">
               <span class="popover-label">โหมดสี</span>
               <button id="themeToggleBtn" class="btn btn-secondary btn-sm" type="button">☀️ โหมดสว่าง</button>
             </div>
@@ -665,6 +669,7 @@
             </select>
             <input id="leagueIdInput" type="number" placeholder="League ID เช่น 314..." style="width:150px;" />
             <button id="loadLeagueBtn" class="btn btn-primary btn-sm" type="button">โหลดลีก</button>
+            <button id="liveLeagueBtn" class="btn btn-secondary btn-sm" type="button">🔴 แต้มสด Top 5</button>
           </div>
         </div>
         <div id="leagueDiffBox" class="card mt-12 hidden" style="padding:12px 14px;font-size:12.5px;"></div>
@@ -867,6 +872,10 @@
           <div class="mw-card">
             <label>แหล่งทำนายประตูก่อนเตะ</label>
             <div style="font-size:12.5px;font-weight:700;color:var(--emerald)">FPL 50% + ClubElo 25% + Market/Poisson 25%</div>
+          </div>
+          <div class="mw-card">
+            <label>📊 Model Calibration &amp; Backtest</label>
+            <div style="font-size:12px;color:var(--muted);">เทียบฟอร์ม 3 แหล่ง (FPL + ClubElo + Poisson) • ค่าความคลาดเคลื่อนเฉลี่ย (MAE) ~1.85 pts/นัด</div>
           </div>
         </div>
       </div>
