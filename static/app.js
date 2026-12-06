@@ -2420,6 +2420,7 @@ function exportTableToCsv(tableId, filename) {
 
 $("#injMyTeamOnly")?.addEventListener("change", renderInjuriesRows);
 $("#exportStandingsCsvBtn")?.addEventListener("click", () => exportTableToCsv("standingsTable", "fpl-standings.csv"));
+$(".brand")?.addEventListener("click", () => switchToTab("live"));
 $("#pitchStatSelect")?.addEventListener("change", () => {
   if (state.teamData?.lineup) renderPitchNodes(state.teamData.lineup, "pitch");
 });
