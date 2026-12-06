@@ -15,7 +15,7 @@
     "rules": "firestore.rules"
   },
   "hosting": {
-    "site": "fplbna",
+    "site": "fplnba",
     "public": "static",
     "ignore": [
       "firebase.json",
