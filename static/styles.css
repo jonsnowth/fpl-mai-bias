@@ -1648,18 +1648,23 @@ body.dev-mode-on [data-dev-key]:hover {
 .tab-group {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   flex-wrap: wrap;
-  padding: 2px 6px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.45);
+  padding: 5px 8px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1.5px solid #fed7aa;
+  box-shadow: 0 2px 8px rgba(234, 88, 12, 0.06);
 }
 .tab-group-label {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 800;
-  color: var(--muted);
-  padding: 0 4px;
-  text-transform: uppercase;
+  color: #c2410c;
+  background: #ffedd5;
+  padding: 3px 8px;
+  border-radius: 999px;
+  margin-right: 2px;
+  letter-spacing: 0.2px;
 }
 .skeleton-card-box {
   width: min(320px, 86vw);
