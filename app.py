@@ -1349,7 +1349,8 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
 
             m_lv = re.fullmatch(r"/api/live/(\d+)", path)
             if m_lv:
-                return self._send_json(SERVICE.get_live_team_points(int(m_lv.group(1))))
+                lid = int(m_lv.group(1))
+                return self._send_json(SERVICE._cached(f"live:{lid}", 30, lambda: SERVICE.get_live_team_points(lid)))
 
             if path == "/api/players":
                 return self._send_json(

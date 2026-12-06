@@ -689,7 +689,6 @@ async function loadLivePoints(tid) {
             ${badge}
           </div>
           <div class="node-name">${nameCounts[p.web_name] > 1 ? `${p.web_name} (${p.team_short})` : p.web_name}</div>
-        ${benchRole ? `<div class="muted" style="font-size:11px;font-weight:700;color:#ea580c;text-align:center;">${benchRole}</div>` : ""}
           <div class="node-footer">
             <span class="muted" style="font-size:10.5px;">${p.minutes}'</span>
             <span class="node-xpts" style="font-size:14px;">${ptsShown}</span>
