@@ -442,6 +442,7 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true) {
   showError("");
   state.teamId = Number(teamId);
   $("#teamIdInput").value = state.teamId;
+  $$(".demo-trigger-btn").forEach((b) => b.classList.add("hidden"));
 
   const params = new URLSearchParams({ horizon: String(state.horizon) });
   if (useOverrides) {
@@ -1637,6 +1638,7 @@ function updateDevModeAdminUI(user = window.FPLCloud?.getCurrentUser?.()) {
     document.body.classList.remove("dev-mode-on");
   }
   updateModelTabAdminUI(isAdmin);
+  $$(".demo-trigger-btn").forEach((b) => b.classList.toggle("hidden", Boolean(user || state.teamId)));
 }
 
 function updateModelTabAdminUI(isAdmin) {
