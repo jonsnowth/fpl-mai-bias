@@ -825,7 +825,7 @@ function renderPitchNodes(lu, prefix) {
     const csVal = Number(p.cs_prob ?? 0);
     const csBadge = p.pos <= 2 && csVal > 0 ? `<span class="muted" style="font-size:9px;font-weight:700;color:#059669;" title="โอกาสคลีนชีต">CS ${Math.round(csVal)}%</span>` : "";
     return `
-      <div class="player-node ${venueCls}" data-team-id="${p.team_id}" title="${tooltip} | EO ${eoVal}%">
+      <div class="player-node ${venueCls}" data-team-id="${p.team_id}" data-pid="${p.id}" style="cursor:pointer;" title="${tooltip} | EO ${eoVal}%">
         <div class="kit-row">
           <span class="cap-spacer" style="font-size:10px;display:flex;gap:1px;">${eoTag}${spTag}</span>
           <div class="kit-wrap">${renderKitSvg(p.team_short, p.pos)}</div>
@@ -1339,9 +1339,19 @@ function renderFdrTable() {
       .filter((x) => x.diff > 0.15)
       .sort((a, b) => b.diff - a.diff)
       .slice(0, 5);
-    swingBox.innerHTML = swings.length
+    const bdgw = [];
+    data.gws.forEach((gw, idx) => {
+      const blanks = data.teams.filter((t) => t.cells?.[idx]?.is_blank).length;
+      const doubles = data.teams.filter((t) => t.cells?.[idx]?.is_double).length;
+      if (blanks > 0) bdgw.push(`GW${gw}: Blank ${blanks} ทีม`);
+      if (doubles > 0) bdgw.push(`GW${gw}: Double ${doubles} ทีม`);
+    });
+    const bdgwHtml = bdgw.length
+      ? `<div style="margin-top:6px;"><strong>⚡ Blank / Double GW Detector:</strong> ${bdgw.join(" • ")}</div>`
+      : "";
+    swingBox.innerHTML = (swings.length
       ? `<strong>🔄 Fixture Swing (ทีมที่โปรแกรมกำลังเปลี่ยนจาก ยาก ➔ ง่าย):</strong> ${swings.map((s) => `<span style="margin-left:8px;"><strong>${s.short}</strong> <span class="muted">(FDR ถัดไป ${s.next4.toFixed(1)})</span></span>`).join(" • ")}`
-      : `<span class="muted">ยังไม่มีทีมที่โปรแกรมสวิงชัดเจนในช่วง 6 สัปดาห์นี้</span>`;
+      : `<span class="muted">ยังไม่มีทีมที่โปรแกรมสวิงชัดเจนในช่วงนี้</span>`) + bdgwHtml;
   }
 
   $("#fdrTable tbody").innerHTML = sortedTeams
@@ -2508,6 +2518,41 @@ function bindEvents() {
     });
   });
 
+  document.addEventListener("click", (e) => {
+    const node = e.target.closest(".player-node[data-pid]");
+    if (!node || devModeActive) return;
+    const pid = Number(node.dataset.pid);
+    const allP = [
+      ...(state.teamData?.lineup?.starters || []),
+      ...(state.teamData?.lineup?.bench || []),
+    ];
+    const p = allP.find((x) => Number(x.id) === pid);
+    if (!p) return;
+    const modal = $("#playerDetailModal");
+    const body = $("#playerDetailBody");
+    if (!modal || !body) return;
+    const fx = p.next_fixture || {};
+    body.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="margin:0;">${p.full_name || p.web_name} <span class="muted">(${p.team_short})</span></h3>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('playerDetailModal').classList.add('hidden')">✕ ปิด</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;">
+        <div>ราคา: <strong>${fmtCost(p.now_cost)}</strong></div>
+        <div>ถือครอง (EO): <strong>${p.selected_by_percent ?? 0}%</strong></div>
+        <div>นัดถัดไป: <strong>${fx.label || "-"}</strong></div>
+        <div>xPts นัดหน้า: <strong style="color:var(--emerald);">${Number(p.xpts || 0).toFixed(1)}</strong></div>
+        <div>xMin คาดการณ์: <strong>${Math.round(p.xmins || 0)}'</strong></div>
+        <div>คลีนชีต (CS%): <strong>${p.cs_prob ? p.cs_prob + "%" : "-"}</strong></div>
+        <div>xG (3 นัดหลัง): <strong>${Number(p.last3_xg ?? p.rolling?.last3_xg ?? 0).toFixed(2)}</strong></div>
+        <div>xGI (3 นัดหลัง): <strong>${Number(p.last3_xgi ?? p.rolling?.last3_xgi ?? 0).toFixed(2)}</strong></div>
+      </div>`;
+    modal.classList.remove("hidden");
+  });
+  $("#playerDetailModal")?.addEventListener("click", (e) => {
+    if (e.target === $("#playerDetailModal")) $("#playerDetailModal").classList.add("hidden");
+  });
+
   $("#guideBtn")?.addEventListener("click", () => $("#guideModal")?.classList.remove("hidden"));
   $("#closeGuideBtn")?.addEventListener("click", () => $("#guideModal")?.classList.add("hidden"));
   $("#guideModal")?.addEventListener("click", (e) => {
@@ -2544,10 +2589,43 @@ function bindEvents() {
             <td><strong>${r.entry_name}</strong> <span class="muted">(${r.player_name})</span></td>
             <td>${r.event_total}</td>
             <td><strong>${r.total}</strong></td>
-            <td><button class="btn btn-secondary btn-sm scout-rival-btn" data-entry="${r.entry}" type="button">👁️ ส่องทีม</button></td>
+            <td>
+              <button class="btn btn-secondary btn-sm scout-rival-btn" data-entry="${r.entry}" type="button">👁️ ส่องทีม</button>
+              <button class="btn btn-primary btn-sm diff-rival-btn" data-entry="${r.entry}" data-name="${(r.entry_name || "").replace(/"/g, "&quot;")}" type="button">⚔️ เทียบ Diff</button>
+            </td>
           </tr>`
           )
           .join("");
+        $$("#leagueTable .diff-rival-btn").forEach((b) => {
+          b.addEventListener("click", async () => {
+            const box = $("#leagueDiffBox");
+            if (!box) return;
+            if (!state.teamData?.lineup) {
+              return showError("กรุณาโหลดทีมของคุณก่อนเทียบ Diff ครับ");
+            }
+            box.classList.remove("hidden");
+            box.innerHTML = `<span class="muted">⏳ กำลังเทียบทีมกับ ${b.dataset.name}...</span>`;
+            try {
+              const rival = await apiGet(`/api/creator/${Number(b.dataset.entry)}`);
+              const myPlayers = [...(state.teamData.lineup.starters || []), ...(state.teamData.lineup.bench || [])];
+              const rivalPlayers = [...(rival.lineup?.starters || []), ...(rival.lineup?.bench || [])];
+              const myIds = new Set(myPlayers.map((p) => p.id));
+              const rivalIds = new Set(rivalPlayers.map((p) => p.id));
+              const onlyMine = myPlayers.filter((p) => !rivalIds.has(p.id)).map((p) => `${p.web_name} (${p.team_short})`);
+              const onlyRival = rivalPlayers.filter((p) => !myIds.has(p.id)).map((p) => `${p.web_name} (${p.team_short})`);
+              box.innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                  <strong>⚔️ เทียบ Diff กับ ${b.dataset.name}</strong>
+                  <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('leagueDiffBox').classList.add('hidden')">✕ ปิด</button>
+                </div>
+                <div>🟢 <strong>เรามี / เขาไม่มี (${onlyMine.length}):</strong> ${onlyMine.join(", ") || "-"}</div>
+                <div style="margin-top:4px;">🔴 <strong>เขามี / เราไม่มี (${onlyRival.length}):</strong> ${onlyRival.join(", ") || "-"}</div>`;
+            } catch (err) {
+              box.innerHTML = `<span class="muted">❌ ${err.message}</span>`;
+            }
+          });
+        });
+
         $$("#leagueTable .scout-rival-btn").forEach((b) => {
           b.addEventListener("click", () => {
             switchToTab("creators", true);

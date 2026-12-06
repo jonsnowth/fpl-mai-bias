@@ -258,6 +258,8 @@
             <div id="captainCards" class="captain-list"></div>
           </div>
 
+          <div id="rankHistoryCard" class="card mt-12 hidden"></div>
+
           <!-- 3. Actionable Team Alerts -->
           <div class="card">
             <h3>🔔 ข้อควรระวังของทีม</h3>
@@ -665,6 +667,7 @@
             <button id="loadLeagueBtn" class="btn btn-primary btn-sm" type="button">โหลดลีก</button>
           </div>
         </div>
+        <div id="leagueDiffBox" class="card mt-12 hidden" style="padding:12px 14px;font-size:12.5px;"></div>
         <div class="table-wrap mt-12">
           <table class="data-table compact" id="leagueTable">
             <thead>
@@ -884,6 +887,10 @@
       </div>
       <span id="loadingPercent" class="loading-percent">0%</span>
     </div>
+  </div>
+
+  <div id="playerDetailModal" class="hidden" style="position:fixed;inset:0;z-index:9998;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;padding:16px;">
+    <div class="card" id="playerDetailBody" style="max-width:440px;width:100%;padding:18px 20px;"></div>
   </div>
 
   <div id="guideModal" class="hidden" style="position:fixed;inset:0;z-index:9998;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;padding:16px;">
