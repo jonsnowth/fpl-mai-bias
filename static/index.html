@@ -118,7 +118,6 @@
         <label for="bankOverrideInput">เงินเหลือ (£m)</label>
         <input id="bankOverrideInput" type="number" min="0" max="150" step="0.1" title="งบคงเหลือในธนาคาร" />
         <button id="applyOverridesBtn" class="btn btn-secondary btn-sm" type="button">ปรับค่า</button>
-        <button id="livePointsBtn" class="btn btn-secondary btn-sm" type="button">🔴 คะแนนสด</button>
       </div>
     </section>
 
@@ -131,6 +130,7 @@
         <button class="tab-cat-btn active" type="button">⚽ ทีมของฉัน ▾</button>
         <div class="tab-dropdown hidden">
           <button class="tab-btn active" data-tab="pitch">⚽ จัดตัว 11 คน</button>
+          <button class="tab-btn" data-tab="live">🔴 คะแนนสด</button>
           <button class="tab-btn" data-tab="transfers">🔄 แผนเปลี่ยนตัว / WC / FH</button>
         </div>
       </div>
@@ -160,7 +160,6 @@
 
     <!-- ==================== TAB 1: PITCH & LINEUP ==================== -->
     <main id="tab-pitch" class="tab-panel active">
-      <div id="livePointsStrip" class="card hidden" style="margin-bottom:12px;padding:10px 14px;font-size:12.5px;"></div>
       <div id="pitchEmptyState" class="hero-empty">
         <div class="hero-empty-main">
           <h2>วิเคราะห์และจัดทีม FPL ด้วยข้อมูลจริง</h2>
@@ -256,6 +255,17 @@
             <div id="teamAlertsList" class="alerts-list"></div>
           </div>
         </aside>
+      </div>
+    </main>
+
+    <!-- ==================== TAB: LIVE POINTS ==================== -->
+    <main id="tab-live" class="tab-panel">
+      <div class="card">
+        <div class="section-toolbar">
+          <h2>🔴 คะแนนสด GW ปัจจุบัน</h2>
+          <button id="refreshLiveBtn" class="btn btn-primary btn-sm" type="button">🔄 รีเฟรชคะแนนสด</button>
+        </div>
+        <div id="livePointsStrip" class="mt-12" style="font-size:13px;">กรุณาโหลดทีมก่อนเพื่อดูคะแนนสด</div>
       </div>
     </main>
 

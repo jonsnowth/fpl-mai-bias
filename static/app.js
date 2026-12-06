@@ -554,8 +554,6 @@ function renderManagerMeta(mgr) {
     lgSel.innerHTML = `<option value="">-- เลือกลีกของทีมฉัน (${leagues.length}) --</option>` +
       leagues.map((l) => `<option value="${l.id}">${l.name} (#${l.rank || "-"})</option>`).join("");
   }
-  if (mgr.team_id) loadLivePoints(mgr.team_id);
-
   const slot = $("#settingsTeamSlot");
   const searchBox = $("#topbarSearchBox");
   const overridesBox = $("#overridesBox");
@@ -2076,7 +2074,7 @@ function renderBiasGrid() {
   });
 }
 
-const VALID_TABS = new Set(["pitch", "transfers", "scout", "fixtures", "standings", "league", "injuries", "creators", "model"]);
+const VALID_TABS = new Set(["pitch", "live", "transfers", "scout", "fixtures", "standings", "league", "injuries", "creators", "model"]);
 
 let standingsData = null;
 let standingsLoadedOnce = false;
@@ -2207,6 +2205,10 @@ function switchToTab(tabName, updateUrl = true) {
   }
   if (target === "transfers") {
     // Do not auto-load on tab switch; user can click to calculate transfers or scout
+  }
+  if (target === "live") {
+    const tid = state.teamId || Number($("#teamIdInput")?.value);
+    if (tid) loadLivePoints(tid);
   }
   if (target === "scout" && (!scoutLoadedOnce || !scoutPlayersCache.length)) {
     scoutLoadedOnce = true;
@@ -2381,7 +2383,7 @@ function bindEvents() {
     if (e.target === $("#guideModal")) $("#guideModal").classList.add("hidden");
   });
 
-  $("#livePointsBtn")?.addEventListener("click", () => {
+  $("#refreshLiveBtn")?.addEventListener("click", () => {
     const tid = state.teamId || Number($("#teamIdInput")?.value);
     if (!tid) return showError("กรุณากรอกเลข FPL Team ID และโหลดทีมก่อนครับ");
     loadLivePoints(tid);
