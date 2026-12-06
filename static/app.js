@@ -1919,13 +1919,7 @@ function switchToTab(tabName, updateUrl = true) {
     }
   }
   if (target === "transfers") {
-    if (state.teamId && transfersLoadedForTeam !== state.teamId) {
-      loadTransfersForTeam(state.teamId);
-    }
-    if (!scoutLoadedOnce) {
-      scoutLoadedOnce = true;
-      loadScoutTable();
-    }
+    // Do not auto-load on tab switch; user can click to calculate transfers or scout
   }
   if (target === "standings" && !standingsLoadedOnce) {
     loadStandings();
