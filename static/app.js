@@ -586,14 +586,49 @@ async function loadLivePoints(tid) {
   strip.innerHTML = `<span class="muted">🔴 กำลังดึงคะแนนสด GW ปัจจุบัน...</span>`;
   try {
     const res = await apiGet(`/api/live/${tid}`);
-    const starters = (res.players || []).filter((p) => p.mult > 0);
+    const all = res.players || [];
+    const starters = all.filter((p) => p.mult > 0);
+    const bench = all.filter((p) => p.mult === 0);
+    const rows = { 1: [], 2: [], 3: [], 4: [] };
+    starters.forEach((p) => (rows[p.pos] || rows[3]).push(p));
+
+    const liveCard = (p) => {
+      const badge =
+        p.mult >= 2
+          ? `<span class="cap-badge badge-c">${p.mult >= 3 ? "TC" : "C"}</span>`
+          : p.is_vice
+          ? `<span class="cap-badge badge-vc">VC</span>`
+          : `<span class="cap-spacer"></span>`;
+      const ptsShown = p.pts * Math.max(1, p.mult);
+      return `
+        <div class="player-node">
+          <div class="kit-row">
+            <span class="club-tag form-mid" style="font-size:9px;padding:1px 5px;">${p.team_short || "-"}</span>
+            <div class="kit-wrap">${renderKitSvg(p.team_short || "", p.pos)}</div>
+            ${badge}
+          </div>
+          <div class="node-name">${p.web_name}</div>
+          <div class="node-footer">
+            <span class="muted" style="font-size:10.5px;">${p.minutes}'</span>
+            <span class="node-xpts" style="font-size:14px;">${ptsShown}</span>
+          </div>
+          <div class="node-xg-row">BPS ${p.bps}</div>
+        </div>`;
+    };
+
     strip.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
-        <strong>🔴 คะแนนสด GW${res.gw}: <span style="color:var(--emerald);font-size:16px;">${res.total_live_pts} แต้ม</span></strong>
-        <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('livePointsStrip').classList.add('hidden')">✕ ปิด</button>
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+        <strong>🔴 คะแนนสด GW${res.gw}: <span style="color:var(--emerald);font-size:18px;">${res.total_live_pts} แต้ม</span></strong>
       </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
-        ${starters.map((p) => `<span style="padding:2px 6px;border-radius:6px;background:var(--bg-soft);">${p.web_name}${p.mult >= 2 ? " (C)" : ""}: <strong>${p.pts * p.mult}</strong> <span class="muted">(${p.minutes}' • BPS ${p.bps})</span></span>`).join("")}
+      <div class="football-pitch">
+        <div class="pitch-row">${rows[1].map(liveCard).join("")}</div>
+        <div class="pitch-row">${rows[2].map(liveCard).join("")}</div>
+        <div class="pitch-row">${rows[3].map(liveCard).join("")}</div>
+        <div class="pitch-row">${rows[4].map(liveCard).join("")}</div>
+      </div>
+      <div class="bench-dock">
+        <div class="bench-label">ตัวสำรอง</div>
+        <div class="bench-row">${bench.map(liveCard).join("")}</div>
       </div>`;
   } catch (err) {
     strip.innerHTML = `<span class="muted">❌ ${err.message}</span>`;

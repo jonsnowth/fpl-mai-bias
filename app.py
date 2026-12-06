@@ -677,6 +677,7 @@ class FPLService:
         picks_data = self.client.get_entry_picks(team_id, current_gw)
         picks = picks_data.get("picks", [])
         elements_by_id = {int(e["id"]): e for e in bootstrap.get("elements", [])}
+        teams_by_id = {int(t["id"]): t for t in bootstrap.get("teams", [])}
 
         resp = self.client._get_session().get(
             f"https://fantasy.premierleague.com/api/event/{current_gw}/live/",
@@ -700,11 +701,13 @@ class FPLService:
             players.append({
                 "id": eid,
                 "web_name": el_info.get("web_name", f"#{eid}"),
+                "team_short": teams_by_id.get(int(el_info.get("team", 0) or 0), {}).get("short_name", ""),
                 "pos": int(el_info.get("element_type", 3)),
                 "pts": pts,
                 "bps": int(st.get("bps", 0) or 0),
                 "minutes": int(st.get("minutes", 0) or 0),
                 "mult": mult,
+                "is_vice": bool(p.get("is_vice_captain")),
             })
         return {"gw": current_gw, "total_live_pts": total_live, "players": players}
 
