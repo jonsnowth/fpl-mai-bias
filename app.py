@@ -912,6 +912,7 @@ class FPLService:
                     "news": news or (f"สะสมใบเหลือง {yc} ใบ (อีก 1 ใบโดนแบน)" if is_yc_risk else "-"),
                     "news_added": news_added_raw,
                     "news_updated_thai": news_updated_thai,
+                    "news_added": str(el.get("news_added") or ""),
                     "news_age_th": news_age_th,
                     "source_name": "FPL + FFScout" if ffs_snippet else "FPL Official",
                     "ffs_news": ffs_snippet,
@@ -945,6 +946,7 @@ class FPLService:
                 "doubt_count": doubt_count,
             },
             "ffs_team_news": ffs_news,
+            "bbc_news": self.client.get_bbc_injury_news(),
             "players": items[:120],
         }
 

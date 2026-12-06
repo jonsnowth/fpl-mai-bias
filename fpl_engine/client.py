@@ -332,6 +332,50 @@ class FPLClient:
             except OSError:
                 pass
         return result
+
+    def get_bbc_injury_news(self) -> list[dict[str, Any]]:
+        """Fetch real-time Premier League & injury news from BBC Sport RSS (15m cache)."""
+        cache_key = "bbc_injury_news"
+        ttl = 900
+        now = time.time()
+        with self._lock:
+            if cache_key in self._mem_cache:
+                ts, payload = self._mem_cache[cache_key]
+                if now - ts < ttl:
+                    return payload
+
+        items: list[dict[str, Any]] = []
+        try:
+            import re
+            import xml.etree.ElementTree as ET
+            resp = self._get_session().get("https://feeds.bbci.co.uk/sport/football/premier-league/rss.xml", timeout=10)
+            if resp.status_code == 200 and resp.text:
+                root = ET.fromstring(resp.text)
+                inj_re = re.compile(r"injur|doubt|fit|ruled out|suspend|ban|return|hamstring|knee|ankle|knock|illness|surgery|team news", re.I)
+                for item in root.findall("./channel/item")[:25]:
+                    title = (item.findtext("title") or "").strip()
+                    desc = (item.findtext("description") or "").strip()
+                    link = (item.findtext("link") or "").strip()
+                    pub = (item.findtext("pubDate") or "").strip()
+                    if not title:
+                        continue
+                    is_inj = bool(inj_re.search(f"{title} {desc}"))
+                    items.append({
+                        "title": title,
+                        "summary": desc[:220],
+                        "link": link,
+                        "pub_date": pub,
+                        "is_injury": is_inj,
+                    })
+                items.sort(key=lambda x: (0 if x["is_injury"] else 1))
+                items = items[:12]
+        except Exception:
+            pass
+
+        if items:
+            with self._lock:
+                self._mem_cache[cache_key] = (now, items)
+        return items
         cache_key = "the_odds_api_epl"
         ttl = 21600
         now = time.time()
@@ -456,6 +500,50 @@ class FPLClient:
             except OSError:
                 pass
         return result
+
+    def get_bbc_injury_news(self) -> list[dict[str, Any]]:
+        """Fetch real-time Premier League & injury news from BBC Sport RSS (15m cache)."""
+        cache_key = "bbc_injury_news"
+        ttl = 900
+        now = time.time()
+        with self._lock:
+            if cache_key in self._mem_cache:
+                ts, payload = self._mem_cache[cache_key]
+                if now - ts < ttl:
+                    return payload
+
+        items: list[dict[str, Any]] = []
+        try:
+            import re
+            import xml.etree.ElementTree as ET
+            resp = self._get_session().get("https://feeds.bbci.co.uk/sport/football/premier-league/rss.xml", timeout=10)
+            if resp.status_code == 200 and resp.text:
+                root = ET.fromstring(resp.text)
+                inj_re = re.compile(r"injur|doubt|fit|ruled out|suspend|ban|return|hamstring|knee|ankle|knock|illness|surgery|team news", re.I)
+                for item in root.findall("./channel/item")[:25]:
+                    title = (item.findtext("title") or "").strip()
+                    desc = (item.findtext("description") or "").strip()
+                    link = (item.findtext("link") or "").strip()
+                    pub = (item.findtext("pubDate") or "").strip()
+                    if not title:
+                        continue
+                    is_inj = bool(inj_re.search(f"{title} {desc}"))
+                    items.append({
+                        "title": title,
+                        "summary": desc[:220],
+                        "link": link,
+                        "pub_date": pub,
+                        "is_injury": is_inj,
+                    })
+                items.sort(key=lambda x: (0 if x["is_injury"] else 1))
+                items = items[:12]
+        except Exception:
+            pass
+
+        if items:
+            with self._lock:
+                self._mem_cache[cache_key] = (now, items)
+        return items
 
         with ThreadPoolExecutor(max_workers=max_workers) as pool:
             future_map = {pool.submit(self.get_element_summary, eid): eid for eid in unique_ids}
@@ -617,6 +705,50 @@ class FPLClient:
             except OSError:
                 pass
         return result
+
+    def get_bbc_injury_news(self) -> list[dict[str, Any]]:
+        """Fetch real-time Premier League & injury news from BBC Sport RSS (15m cache)."""
+        cache_key = "bbc_injury_news"
+        ttl = 900
+        now = time.time()
+        with self._lock:
+            if cache_key in self._mem_cache:
+                ts, payload = self._mem_cache[cache_key]
+                if now - ts < ttl:
+                    return payload
+
+        items: list[dict[str, Any]] = []
+        try:
+            import re
+            import xml.etree.ElementTree as ET
+            resp = self._get_session().get("https://feeds.bbci.co.uk/sport/football/premier-league/rss.xml", timeout=10)
+            if resp.status_code == 200 and resp.text:
+                root = ET.fromstring(resp.text)
+                inj_re = re.compile(r"injur|doubt|fit|ruled out|suspend|ban|return|hamstring|knee|ankle|knock|illness|surgery|team news", re.I)
+                for item in root.findall("./channel/item")[:25]:
+                    title = (item.findtext("title") or "").strip()
+                    desc = (item.findtext("description") or "").strip()
+                    link = (item.findtext("link") or "").strip()
+                    pub = (item.findtext("pubDate") or "").strip()
+                    if not title:
+                        continue
+                    is_inj = bool(inj_re.search(f"{title} {desc}"))
+                    items.append({
+                        "title": title,
+                        "summary": desc[:220],
+                        "link": link,
+                        "pub_date": pub,
+                        "is_injury": is_inj,
+                    })
+                items.sort(key=lambda x: (0 if x["is_injury"] else 1))
+                items = items[:12]
+        except Exception:
+            pass
+
+        if items:
+            with self._lock:
+                self._mem_cache[cache_key] = (now, items)
+        return items
         cache_key = "the_odds_api_epl"
         ttl = 21600
         now = time.time()
@@ -741,6 +873,50 @@ class FPLClient:
             except OSError:
                 pass
         return result
+
+    def get_bbc_injury_news(self) -> list[dict[str, Any]]:
+        """Fetch real-time Premier League & injury news from BBC Sport RSS (15m cache)."""
+        cache_key = "bbc_injury_news"
+        ttl = 900
+        now = time.time()
+        with self._lock:
+            if cache_key in self._mem_cache:
+                ts, payload = self._mem_cache[cache_key]
+                if now - ts < ttl:
+                    return payload
+
+        items: list[dict[str, Any]] = []
+        try:
+            import re
+            import xml.etree.ElementTree as ET
+            resp = self._get_session().get("https://feeds.bbci.co.uk/sport/football/premier-league/rss.xml", timeout=10)
+            if resp.status_code == 200 and resp.text:
+                root = ET.fromstring(resp.text)
+                inj_re = re.compile(r"injur|doubt|fit|ruled out|suspend|ban|return|hamstring|knee|ankle|knock|illness|surgery|team news", re.I)
+                for item in root.findall("./channel/item")[:25]:
+                    title = (item.findtext("title") or "").strip()
+                    desc = (item.findtext("description") or "").strip()
+                    link = (item.findtext("link") or "").strip()
+                    pub = (item.findtext("pubDate") or "").strip()
+                    if not title:
+                        continue
+                    is_inj = bool(inj_re.search(f"{title} {desc}"))
+                    items.append({
+                        "title": title,
+                        "summary": desc[:220],
+                        "link": link,
+                        "pub_date": pub,
+                        "is_injury": is_inj,
+                    })
+                items.sort(key=lambda x: (0 if x["is_injury"] else 1))
+                items = items[:12]
+        except Exception:
+            pass
+
+        if items:
+            with self._lock:
+                self._mem_cache[cache_key] = (now, items)
+        return items
 
 
 def get_gw_context(bootstrap: dict[str, Any]) -> dict[str, Any]:

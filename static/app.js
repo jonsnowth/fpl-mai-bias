@@ -1425,7 +1425,15 @@ async function loadInjuriesReport() {
     injuriesCache = res.players || [];
 
     const s = res.summary || {};
-    const kpi = $("#injKpiGrid");
+    const sortBy = $("#injSortSelect")?.value || "latest";
+  rows.sort((a, b) => {
+    if (sortBy === "latest") {
+      return String(b.news_added || "").localeCompare(String(a.news_added || ""));
+    }
+    return Number(b.selected_by_percent || 0) - Number(a.selected_by_percent || 0);
+  });
+
+  const kpi = $("#injKpiGrid");
     if (kpi) {
       kpi.innerHTML = `
         <span>🔥 ตัวหลัก EO>=5%: <strong>${s.high_eo_count ?? 0}</strong></span>
@@ -1443,26 +1451,45 @@ async function loadInjuriesReport() {
     }
 
     renderInjuriesRows();
-    renderFfsTeamNews(res.ffs_team_news || {});
+    renderBbcInjuryNews(res.bbc_news || [], res.ffs_team_news || {});
   } catch (err) {
     showError(err.message);
   }
 }
 
-function renderFfsTeamNews(ffsTeamNews) {
+function renderBbcInjuryNews(bbcNews, ffsTeamNews) {
   const grid = $("#ffsTeamNewsGrid");
   if (!grid) return;
+  const bbcList = Array.isArray(bbcNews) ? bbcNews : [];
+  if (bbcList.length) {
+    grid.innerHTML = bbcList
+      .map(
+        (n) => `
+      <div class="card" style="padding:12px 14px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
+          <span style="font-size:11px;font-weight:800;color:${n.is_injury ? "#dc2626" : "var(--emerald)"};">${n.is_injury ? "🏥 ข่าวเจ็บ / ทีม" : "⚽ พรีเมียร์ลีก"}</span>
+          <span class="muted" style="font-size:10.5px;">${(n.pub_date || "").replace("+0000", "GMT")}</span>
+        </div>
+        <a href="${n.link}" target="_blank" rel="noopener noreferrer" style="font-weight:700;color:var(--text);text-decoration:none;display:block;margin-bottom:4px;">${n.title} ↗</a>
+        <div class="muted" style="font-size:12px;line-height:1.45;">${n.summary || ""}</div>
+      </div>`
+      )
+      .join("");
+    return;
+  }
   const entries = Object.entries(ffsTeamNews || {}).filter(([, v]) => v && String(v).trim());
   if (!entries.length) {
-    grid.innerHTML = `<div class="muted">ยังไม่มีข้อมูลข่าวรายทีมจาก Fantasy Football Scout ในขณะนี้</div>`;
+    grid.innerHTML = `<div class="muted">ยังไม่มีข้อมูลข่าวรายทีมในขณะนี้</div>`;
     return;
   }
   grid.innerHTML = entries
-    .map(([team, text]) => `
+    .map(
+      ([team, text]) => `
       <div class="card" style="padding:12px 14px;">
         <div style="font-weight:700;color:var(--emerald);margin-bottom:4px;">${team}</div>
         <div class="muted" style="font-size:12.5px;line-height:1.5;color:var(--text);">${String(text).replace(/</g, "&lt;")}</div>
-      </div>`)
+      </div>`
+    )
     .join("");
 }
 
@@ -1482,6 +1509,14 @@ function renderInjuriesRows() {
   if (!rows.length) {
     tbody.innerHTML = `<tr><td colspan="6" class="muted" style="text-align:center;padding:18px;">ไม่พบนักเตะในเงื่อนไขที่เลือก</td></tr>`;
   }
+
+  const sortBy = $("#injSortSelect")?.value || "latest";
+  rows.sort((a, b) => {
+    if (sortBy === "latest") {
+      return String(b.news_added || "").localeCompare(String(a.news_added || ""));
+    }
+    return Number(b.selected_by_percent || 0) - Number(a.selected_by_percent || 0);
+  });
 
   const kpi = $("#injKpiGrid");
   if (kpi) {
@@ -2453,6 +2488,7 @@ function bindEvents() {
   $("#injMinEoSelect")?.addEventListener("change", loadInjuriesReport);
   $("#injStatusSelect")?.addEventListener("change", loadInjuriesReport);
   $("#injRefreshBtn")?.addEventListener("click", loadInjuriesReport);
+  $("#injSortSelect")?.addEventListener("change", renderInjuriesRows);
   $("#injSearchInput")?.addEventListener("input", renderInjuriesRows);
 
   // Creators tab
