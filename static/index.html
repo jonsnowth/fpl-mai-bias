@@ -263,12 +263,12 @@
 
         <!-- Sub-navigation for Sandbox vs Alternatives (No more stacked giant tables) -->
         <div class="sub-tabs-bar mt-20">
-          <button class="sub-tab-btn active" data-tr-sub="sandbox" type="button">🛠️ ลองจัดซื้อ-ขายเอง (Sandbox)</button>
-          <button class="sub-tab-btn" data-tr-sub="alts" type="button">📋 ทางเลือกอื่นเพิ่มเติม</button>
+          <button class="sub-tab-btn" data-tr-sub="sandbox" type="button">🛠️ ลองจัดซื้อ-ขายเอง (Sandbox)</button>
+          <button class="sub-tab-btn active" data-tr-sub="alts" type="button">📋 ทางเลือกอื่นเพิ่มเติม</button>
         </div>
 
         <!-- Sub-panel A: Interactive Sandbox -->
-        <div id="tr-sub-sandbox" class="card mt-12">
+        <div id="tr-sub-sandbox" class="card mt-12 hidden">
           <div class="sandbox-header">
             <div>
               <h3>กระดานจำลองซื้อ-ขาย (คิดราคาขายจริงให้อัตโนมัติ)</h3>
@@ -337,7 +337,7 @@
         </div>
 
         <!-- Sub-panel B: Top Alternatives -->
-        <div id="tr-sub-alts" class="card mt-12 hidden">
+        <div id="tr-sub-alts" class="card mt-12">
           <h3>ทางเลือกอื่นที่น่าสนใจ</h3>
           <div class="table-wrap mt-8">
             <table class="data-table" id="altPlansTable">
