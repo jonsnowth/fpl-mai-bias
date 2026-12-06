@@ -558,6 +558,7 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
     renderHeaderContext(teamData.gw_ctx);
     renderManagerMeta(teamData.manager);
     renderPitchTab(teamData);
+    try { renderSandbox(); } catch {}
     if ($("#tab-live")?.classList.contains("active")) {
       loadLivePoints(teamId);
     }
@@ -2358,7 +2359,7 @@ function renderBiasGrid() {
   });
 }
 
-const VALID_TABS = new Set(["pitch", "live", "transfers", "scout", "fixtures", "standings", "setpieces", "league", "injuries", "creators", "model"]);
+const VALID_TABS = new Set(["pitch", "live", "transfers", "sandbox", "scout", "fixtures", "standings", "setpieces", "league", "injuries", "creators", "model"]);
 
 let standingsData = null;
 let standingsLoadedOnce = false;
@@ -2625,7 +2626,9 @@ async function loadSetPieceMatrix() {
 }
 
 function switchToTab(tabName, updateUrl = true) {
-  const target = VALID_TABS.has(tabName) ? tabName : "live";
+  const rawTarget = VALID_TABS.has(tabName) ? tabName : "live";
+  const isSandbox = rawTarget === "sandbox";
+  const target = isSandbox ? "transfers" : rawTarget;
   $$(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === target));
   $$(".tab-cat-btn").forEach((c) => c.classList.remove("active"));
   const activeBtn = document.querySelector(`.tab-btn[data-tab="${target}"]`);
@@ -2659,6 +2662,12 @@ function switchToTab(tabName, updateUrl = true) {
   }
   if (target === "setpieces") {
     loadSetPieceMatrix();
+  }
+  if (isSandbox) {
+    document.querySelector('.sub-tab-btn[data-tr-sub="sandbox"]')?.click();
+    if (state.teamData) {
+      try { renderSandbox(); } catch {}
+    }
   }
   if (target === "zonal") {
     renderZonalTable();
