@@ -2468,15 +2468,47 @@ function bindEvents() {
       return showError("กำลังโหลดเครื่องมือแชร์รูป กรุณารอสักครู่แล้วลองใหม่ครับ");
     }
     try {
-      const canvas = await window.html2canvas(target, { backgroundColor: "#fffaf5", scale: 2, useCORS: true });
-      const link = document.createElement("a");
-      link.download = filename;
-      link.href = canvas.toDataURL("image/png");
-      link.click();
+      const raw = await window.html2canvas(target, { backgroundColor: "#fffaf5", scale: 2, useCORS: true });
+      const pad = 28, headerH = 68, footerH = 40;
+      const out = document.createElement("canvas");
+      out.width = raw.width + pad * 2;
+      out.height = raw.height + headerH + footerH + pad;
+      const ctx = out.getContext("2d");
+      ctx.fillStyle = "#fffaf5";
+      ctx.fillRect(0, 0, out.width, out.height);
+      const grad = ctx.createLinearGradient(0, 0, out.width, headerH);
+      grad.addColorStop(0, "#ea580c");
+      grad.addColorStop(1, "#f97316");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, out.width, headerH);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 26px 'Noto Sans Thai', sans-serif";
+      const mgrName = state.teamData?.manager?.team_name || "FPL MAI BIAS";
+      const gwNum = state.overview?.gw_ctx?.next_gw || "";
+      ctx.fillText(`FPL MAI BIAS • ${mgrName}${gwNum ? ` (GW${gwNum})` : ""}`, pad, 43);
+      ctx.drawImage(raw, pad, headerH + 14);
+      ctx.fillStyle = "#78716c";
+      ctx.font = "600 18px 'Noto Sans Thai', sans-serif";
+      ctx.fillText("fplmaibias.web.app", pad, out.height - 14);
+
+      const dataUrl = out.toDataURL("image/png");
+      const img = $("#sharePreviewImg");
+      const dl = $("#downloadShareImgBtn");
+      const modal = $("#sharePreviewModal");
+      if (img && dl && modal) {
+        img.src = dataUrl;
+        dl.href = dataUrl;
+        dl.download = filename;
+        modal.classList.remove("hidden");
+      }
     } catch (err) {
       showError("ไม่สามารถสร้างรูปภาพได้: " + err.message);
     }
   };
+  $("#closeSharePreviewBtn")?.addEventListener("click", () => $("#sharePreviewModal")?.classList.add("hidden"));
+  $("#sharePreviewModal")?.addEventListener("click", (e) => {
+    if (e.target === $("#sharePreviewModal")) $("#sharePreviewModal").classList.add("hidden");
+  });
 
   $("#exportPitchBtn")?.addEventListener("click", () =>
     exportNodeAsPng("#tab-pitch .pitch-column", `fpl-mai-bias-gw${state.overview?.gw_ctx?.next_gw || "team"}.png`)

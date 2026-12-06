@@ -898,6 +898,19 @@
     </div>
   </div>
 
+  <div id="sharePreviewModal" class="hidden" style="position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.68);display:flex;align-items:center;justify-content:center;padding:16px;">
+    <div class="card" style="max-width:680px;width:100%;padding:18px 20px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="margin:0;">📸 พรีวิวรูปแชร์ทีม</h3>
+        <button id="closeSharePreviewBtn" class="btn btn-secondary btn-sm" type="button">✕ ปิด</button>
+      </div>
+      <img id="sharePreviewImg" alt="Preview" style="width:100%;max-height:66vh;object-fit:contain;border-radius:12px;border:1px solid var(--border);background:#fff;" />
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+        <a id="downloadShareImgBtn" class="btn btn-primary" download="fpl-mai-bias.png">⬇️ บันทึกรูปลงเครื่อง (.png)</a>
+      </div>
+    </div>
+  </div>
+
   <div id="playerDetailModal" class="hidden" style="position:fixed;inset:0;z-index:9998;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;padding:16px;">
     <div class="card" id="playerDetailBody" style="max-width:440px;width:100%;padding:18px 20px;"></div>
   </div>
