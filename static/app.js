@@ -2375,6 +2375,17 @@ function bindEvents() {
     }
   });
 
+  $("#fdrHorizonSelect")?.addEventListener("change", async () => {
+    const h = Number($("#fdrHorizonSelect")?.value || 6);
+    if ($("#fdrHeading")) $("#fdrHeading").textContent = `ตารางแข่ง ${h} สัปดาห์หน้า`;
+    try {
+      state.fixturesData = await apiGet(`/api/fixtures?horizon=${h}`);
+      renderFdrTable();
+    } catch (err) {
+      showError(err.message);
+    }
+  });
+
   $("#scoutLoadBtn")?.addEventListener("click", loadScoutTable);
   $$("#scoutTable th[data-sort]").forEach((th) => {
     th.addEventListener("click", () => {
