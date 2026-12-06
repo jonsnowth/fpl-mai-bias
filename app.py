@@ -8,6 +8,7 @@ import json
 import mimetypes
 import os
 import re
+import threading
 import time
 from datetime import datetime, timedelta, timezone
 from http import HTTPStatus
@@ -39,11 +40,28 @@ class FPLService:
     def __init__(self, client: FPLClient | None = None) -> None:
         self.client = client or FPLClient()
         self._resp_cache: dict[str, tuple[float, Any]] = {}
+        self._refreshing_keys: set[str] = set()
 
     def _cached(self, key: str, ttl: int, fn: Any) -> Any:
         now = time.time()
         hit = self._resp_cache.get(key)
-        if hit and (now - hit[0] < ttl):
+        if hit:
+            if now - hit[0] < ttl:
+                return hit[1]
+            # Stale-while-revalidate: return stale immediately and refresh in background
+            if key not in self._refreshing_keys:
+                self._refreshing_keys.add(key)
+
+                def _bg_refresh() -> None:
+                    try:
+                        val = fn()
+                        self._resp_cache[key] = (time.time(), val)
+                    except Exception as exc:
+                        print(f"[cache bg refresh failed] {key}: {exc}", flush=True)
+                    finally:
+                        self._refreshing_keys.discard(key)
+
+                threading.Thread(target=_bg_refresh, daemon=True).start()
             return hit[1]
         val = fn()
         self._resp_cache[key] = (now, val)
@@ -1432,6 +1450,21 @@ def run_server(host: str | None = None, port: int | None = None) -> None:
     bind_host = host or ("0.0.0.0" if os.environ.get("PORT") else "127.0.0.1")
     server = ThreadingHTTPServer((bind_host, bind_port), FPLRequestHandler)
     print(f"FPL MAI BIAS running at http://{bind_host}:{bind_port}", flush=True)
+
+    def _warm_up() -> None:
+        for name, fn in [
+            ("overview", SERVICE.get_overview),
+            ("fixtures:6", lambda: SERVICE.get_fixtures_data(horizon=6)),
+            ("players:40", lambda: SERVICE.get_players_list(limit=40)),
+            ("standings", SERVICE.get_standings_data),
+            ("set_pieces", SERVICE.get_set_piece_matrix),
+        ]:
+            try:
+                SERVICE._cached(name, 600, fn)
+            except Exception as exc:
+                print(f"[warmup] {name} failed: {exc}", flush=True)
+
+    threading.Thread(target=_warm_up, daemon=True).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:

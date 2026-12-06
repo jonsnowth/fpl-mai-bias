@@ -1865,11 +1865,12 @@ html, body {
   -webkit-overflow-scrolling: touch;
 }
 @media (max-width: 600px) {
-  .btn, button.btn-sm, .bias-step-btn, input, select, .tab-btn, .pill-btn {
+  button, .btn, button.btn-sm, .bias-step-btn, input, select, .tab-btn, .pill-btn, .star-btn {
     min-height: 40px;
     min-width: 40px;
   }
-  .node-xg-row, .club-tag, .muted, .data-table th, .data-table td {
+  .node-xg-row, .club-tag, .muted, .data-table th, .data-table td,
+  .node-name, .node-xpts, .node-fx, .node-top, .cap-tag, .wdl-pill, .badge, .pill-btn {
     font-size: max(11px, 0.72rem) !important;
   }
 }
