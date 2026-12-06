@@ -1604,17 +1604,44 @@ function renderBbcInjuryNews(bbcNews, ffsTeamNews) {
     .join("");
 }
 
+function translateInjuryNews(news) {
+  if (!news) return "";
+  const dict = [
+    [/hamstring/gi, "แฮมสตริง (ต้นขาหลัง)"],
+    [/knee/gi, "หัวเข่า"],
+    [/ankle/gi, "ข้อเท้า"],
+    [/calf/gi, "น่อง"],
+    [/groin/gi, "ขาหนีบ"],
+    [/thigh/gi, "ต้นขา"],
+    [/shoulder/gi, "หัวไหล่"],
+    [/back/gi, "หลัง"],
+    [/illness/gi, "ป่วย"],
+    [/suspended/gi, "ติดโทษแบน"],
+    [/knock/gi, "เจ็บเล็กน้อย"],
+    [/unknown return date/gi, "ยังไม่กำหนดวันคืนสนาม"],
+    [/expected back/gi, "คาดว่าจะกลับมา"],
+  ];
+  let out = news;
+  dict.forEach(([re, th]) => {
+    if (re.test(out)) out += ` [${th}]`;
+  });
+  return out;
+}
+
 function renderInjuriesRows() {
   const tbody = $("#injuriesTable tbody");
   if (!tbody) return;
   const q = ($("#injSearchInput")?.value || "").trim().toLowerCase();
+  const myOnly = $("#injMyTeamOnly")?.checked;
+  const myIds = new Set((state.teamData?.squad || []).map((p) => Number(p.id)));
   const rows = injuriesCache.filter(
     (p) =>
-      !q ||
-      p.web_name.toLowerCase().includes(q) ||
-      p.full_name.toLowerCase().includes(q) ||
-      p.team_short.toLowerCase().includes(q) ||
-      (p.news || "").toLowerCase().includes(q)
+      (!myOnly || myIds.has(Number(p.id))) &&
+      (!q ||
+        p.web_name.toLowerCase().includes(q) ||
+        p.full_name.toLowerCase().includes(q) ||
+        p.team_short.toLowerCase().includes(q) ||
+        (p.news || "").toLowerCase().includes(q))
   );
 
   if (!rows.length) {
@@ -1667,7 +1694,7 @@ function renderInjuriesRows() {
           <td>${fmtCost(p.now_cost)}</td>
           <td><span class="${chCls}">${chText}</span></td>
           <td class="inj-news-cell">
-            <div>${p.news}</div>
+            <div>${translateInjuryNews(p.news)}</div>
             <div class="muted" style="font-size:11px;">${timeInfo} • <a class="source-link" href="${p.source_url}" target="_blank" rel="noopener noreferrer">${p.source_name || "เช็กข่าว"} ↗</a></div>
           </td>
           <td class="muted">${p.next_fixture}</td>
@@ -2294,6 +2321,27 @@ async function loadStandings() {
 
 let fixturesLoadedOnce = false;
 let scoutLoadedOnce = false;
+
+function exportTableToCsv(tableId, filename) {
+  const table = document.getElementById(tableId);
+  if (!table) return;
+  const rows = Array.from(table.querySelectorAll("tr"));
+  const csv = rows
+    .map((tr) =>
+      Array.from(tr.querySelectorAll("th,td"))
+        .map((cell) => `"${(cell.innerText || "").replace(/\s+/g, " ").trim().replace(/"/g, '""')}"`)
+        .join(",")
+    )
+    .join("\n");
+  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+}
+
+$("#injMyTeamOnly")?.addEventListener("change", renderInjuriesRows);
+$("#exportStandingsCsvBtn")?.addEventListener("click", () => exportTableToCsv("standingsTable", "fpl-standings.csv"));
 
 async function ensureFixturesLoaded() {
   if (fixturesLoadedOnce && state.fixturesData) return;

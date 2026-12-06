@@ -1820,3 +1820,17 @@ body.dev-mode-on [data-dev-key]:hover {
 [data-theme="dark"] .data-table tbody tr:hover {
   background: rgba(249, 115, 22, 0.14);
 }
+
+
+/* Sticky first column for Scout table */
+#scoutTable th:first-child,
+#scoutTable td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--card, #ffffff);
+  box-shadow: 2px 0 6px rgba(15, 23, 42, 0.06);
+}
+#scoutTable thead th:first-child {
+  z-index: 3;
+}

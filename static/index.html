@@ -646,6 +646,7 @@
             <button class="btn btn-primary btn-sm standings-mode-btn" data-mode="all" type="button">ทั้งหมด</button>
             <button class="btn btn-secondary btn-sm standings-mode-btn" data-mode="home" type="button">เฉพาะในบ้าน (Home)</button>
             <button class="btn btn-secondary btn-sm standings-mode-btn" data-mode="away" type="button">เฉพาะทีมเยือน (Away)</button>
+            <button class="btn btn-secondary btn-sm" id="exportStandingsCsvBtn" type="button">📥 Export CSV</button>
           </div>
         </div>
         <div class="table-wrap mt-12">
@@ -717,6 +718,7 @@
           <h2>🏥 อัปเดตอาการบาดเจ็บ &amp; โทษแบน</h2>
           <div class="filter-row">
             <input id="injSearchInput" type="text" placeholder="ค้นหาชื่อ / ทีม..." />
+            <label style="display:flex;align-items:center;gap:4px;font-size:12.5px;cursor:pointer;"><input id="injMyTeamOnly" type="checkbox" /> เฉพาะทีมฉัน</label>
             <select id="injMinEoSelect">
               <option value="5" selected>EO >= 5% (ตัวหลัก)</option>
               <option value="2">EO >= 2%</option>
