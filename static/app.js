@@ -2246,6 +2246,12 @@ function bindEvents() {
     });
   });
 
+  $("#guideBtn")?.addEventListener("click", () => $("#guideModal")?.classList.remove("hidden"));
+  $("#closeGuideBtn")?.addEventListener("click", () => $("#guideModal")?.classList.add("hidden"));
+  $("#guideModal")?.addEventListener("click", (e) => {
+    if (e.target === $("#guideModal")) $("#guideModal").classList.add("hidden");
+  });
+
   $("#livePointsBtn")?.addEventListener("click", async () => {
     const tid = state.teamId || Number($("#teamIdInput")?.value);
     if (!tid) return showError("กรุณากรอกเลข FPL Team ID และโหลดทีมก่อนครับ");
