@@ -306,7 +306,7 @@ class FPLService:
                         "detail": p["news"] or "เช็กความฟิตก่อน Deadline",
                     }
                 )
-            elif p["xmins"] < 45:
+            elif p["xmins"] < 45 and p["id"] in {s["id"] for s in lineup["starters"]}:
                 alerts.append(
                     {
                         "type": "warning",
@@ -1171,13 +1171,17 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
 
             if path == "/api/players":
                 return self._send_json(
-                    SERVICE.get_players_list(
-                        pos=q_int("pos"),
-                        team_id=q_int("team"),
-                        max_cost=q_int("max_cost"),
-                        query=qs.get("q", [""])[0],
-                        sort_by=qs.get("sort", ["horizon"])[0],
-                        limit=q_int("limit", 60) or 60,
+                    SERVICE._cached(
+                        f"players:{parsed.query}",
+                        300,
+                        lambda: SERVICE.get_players_list(
+                            pos=q_int("pos"),
+                            team_id=q_int("team"),
+                            max_cost=q_int("max_cost"),
+                            query=qs.get("q", [""])[0],
+                            sort_by=qs.get("sort", ["horizon"])[0],
+                            limit=q_int("limit", 60) or 60,
+                        ),
                     )
                 )
 

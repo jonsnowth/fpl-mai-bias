@@ -1414,6 +1414,10 @@ function renderScoutRows() {
   rows.sort((a, b) =>
     scoutSortDesc ? getVal(b, scoutSortKey) - getVal(a, scoutSortKey) : getVal(a, scoutSortKey) - getVal(b, scoutSortKey)
   );
+  if (!rows.length) {
+    $("#scoutTable tbody").innerHTML = `<tr><td colspan="16" class="muted" style="text-align:center;padding:18px;">ไม่พบนักเตะในเงื่อนไขนี้ (หากเลือก ⭐ Watchlist ให้กดดาว ☆ หน้าชื่อนักเตะเพื่อเพิ่มก่อนครับ)</td></tr>`;
+    return;
+  }
   $("#scoutTable tbody").innerHTML = rows
     .map((p) => {
       const starred = watchSet.has(Number(p.id));
@@ -1590,10 +1594,12 @@ function renderInjuriesRows() {
         p.status === "yc"
           ? `${p.yellow_cards} เหลือง`
           : `${p.chance_of_playing}% • ${p.chance_of_playing === 0 ? "ไม่พร้อม" : "เช็กฟิต"}`;
+      const isStale = p.news_added && Date.now() - Date.parse(p.news_added) > 7 * 86400 * 1000;
+      const staleTag = isStale ? ` • <span style="color:#d97706;font-weight:700;">⚠️ ข่าวเก่า (&gt;7 วัน)</span>` : "";
       const timeInfo =
         p.news_updated_thai && p.news_updated_thai !== "-"
-          ? `อัปเดต ${p.news_updated_thai}${p.news_age_th ? ` (${p.news_age_th})` : ""}`
-          : "ข้อมูลจาก FPL Official";
+          ? `อัปเดต ${p.news_updated_thai}${p.news_age_th ? ` (${p.news_age_th})` : ""}${staleTag}`
+          : `ข้อมูลจาก FPL Official${staleTag}`;
 
       return `
         <tr>
