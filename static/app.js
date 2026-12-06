@@ -458,9 +458,40 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true) {
   }
 
   params.set("mw", getModelWeightsParam());
+  const cacheKey = `fpl_team_cache_v1_${teamId}_${params.toString()}`;
+  let usedTeamCache = false;
+  if (!useOverrides) {
+    try {
+      const raw = localStorage.getItem(cacheKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.data && parsed?.ts && Date.now() - parsed.ts < 30 * 60 * 1000) {
+          const teamData = parsed.data;
+          state.teamData = teamData;
+          state.transferData = null;
+          transfersLoadedForTeam = null;
+          state.sandboxOutIds = [];
+          state.sandboxSwaps = [];
+          renderHeaderContext(teamData.gw_ctx);
+          renderManagerMeta(teamData.manager);
+          renderPitchTab(teamData);
+          usedTeamCache = true;
+        }
+      }
+    } catch {
+      // ignore cache errors
+    }
+  }
+  if (usedTeamCache) return;
+
   try {
     showLoading(`กำลังโหลดทีม #${teamId}...`);
     const teamData = await apiGet(`/api/team/${teamId}?${params.toString()}`);
+    try {
+      localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data: teamData }));
+    } catch {
+      // ignore quota errors
+    }
     state.teamData = teamData;
     state.transferData = null;
     transfersLoadedForTeam = null;
