@@ -382,8 +382,8 @@ class FPLService:
                 "transfer_history": [
                     {
                         "gw": int(t.get("event", 0)),
-                        "out_name": elements_by_id.get(int(t.get("element_out", 0)), {}).get("web_name", "?"),
-                        "in_name": elements_by_id.get(int(t.get("element_in", 0)), {}).get("web_name", "?"),
+                        "out_name": players_map.get(int(t.get("element_out", 0)), {}).get("web_name", "?"),
+                        "in_name": players_map.get(int(t.get("element_in", 0)), {}).get("web_name", "?"),
                         "out_cost": int(t.get("element_out_cost", 0) or 0),
                         "in_cost": int(t.get("element_in_cost", 0) or 0),
                     }
@@ -1047,8 +1047,8 @@ class FPLService:
                 "transfer_history": [
                     {
                         "gw": int(t.get("event", 0)),
-                        "out_name": elements_by_id.get(int(t.get("element_out", 0)), {}).get("web_name", "?"),
-                        "in_name": elements_by_id.get(int(t.get("element_in", 0)), {}).get("web_name", "?"),
+                        "out_name": players_map.get(int(t.get("element_out", 0)), {}).get("web_name", "?"),
+                        "in_name": players_map.get(int(t.get("element_in", 0)), {}).get("web_name", "?"),
                         "out_cost": int(t.get("element_out_cost", 0) or 0),
                         "in_cost": int(t.get("element_in_cost", 0) or 0),
                     }
