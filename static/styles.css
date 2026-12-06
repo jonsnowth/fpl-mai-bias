@@ -1779,18 +1779,23 @@ body.dev-mode-on [data-dev-key]:hover {
 }
 .tab-dropdown {
   position: absolute;
-  top: calc(100% + 6px);
+  top: 100%;
   left: 0;
   z-index: 250;
   min-width: 220px;
   background: #ffffff;
-  border: 1.5px solid #fed7aa;
+  border: 1.5px solid #cfe4f7;
   border-radius: 12px;
-  box-shadow: 0 10px 28px rgba(28, 25, 23, 0.14);
+  box-shadow: 0 10px 28px rgba(15, 36, 71, 0.14);
   padding: 6px;
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+@media (hover: hover) {
+  .tab-group:hover > .tab-dropdown {
+    display: flex !important;
+  }
 }
 .tab-dropdown .tab-btn {
   width: 100%;
