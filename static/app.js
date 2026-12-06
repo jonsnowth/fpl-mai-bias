@@ -2126,6 +2126,15 @@ function bindEvents() {
     });
   });
 
+  $("#calcTransfersBtn")?.addEventListener("click", () => {
+    const tid = state.teamId || Number($("#teamIdInput")?.value);
+    if (tid) {
+      loadTransfersForTeam(tid);
+    } else {
+      showError("กรุณากรอกเลข FPL Team ID ก่อนครับ");
+    }
+  });
+
   // Injuries
   $("#injMinEoSelect")?.addEventListener("change", loadInjuriesReport);
   $("#injStatusSelect")?.addEventListener("change", loadInjuriesReport);

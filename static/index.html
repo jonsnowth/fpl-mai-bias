@@ -230,9 +230,12 @@
     <!-- ==================== TAB 2: TRANSFER PLANNER ==================== -->
     <main id="tab-transfers" class="tab-panel">
       <div id="transfersEmptyState" class="hero-empty">
-        <h2>กรุณาโหลดทีมก่อนดูแผนเปลี่ยนตัว</h2>
-        <p>กรอก Team ID ด้านบน หรือคลิกปุ่มด้านล่างเพื่อทดลองระบบคำนวณแผนเปลี่ยนตัวและราคาขายจริง</p>
-        <button class="btn btn-ghost demo-trigger-btn" type="button">⚡ ทดลองดูทีมตัวอย่าง (#100)</button>
+        <h2>คำนวณแผนเปลี่ยนตัว &amp; ราคาขายจริง</h2>
+        <p>กดปุ่มด้านล่างเพื่อคำนวณแผนเปลี่ยนตัวของทีมคุณ (ดึงข้อมูล Top 48) หรือทดลองดูทีมตัวอย่าง</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px;">
+          <button id="calcTransfersBtn" class="btn btn-primary" type="button">⚡ คำนวณแผนเปลี่ยนตัวของทีมฉัน</button>
+          <button class="btn btn-ghost demo-trigger-btn" type="button">⚡ ทดลองดูทีมตัวอย่าง (#100)</button>
+        </div>
       </div>
 
       <div id="transfersContent" class="hidden">
