@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import gzip
 import json
 import mimetypes
 import os
 import re
+import time
 from datetime import datetime, timedelta, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -35,6 +37,16 @@ class FPLService:
 
     def __init__(self, client: FPLClient | None = None) -> None:
         self.client = client or FPLClient()
+        self._resp_cache: dict[str, tuple[float, Any]] = {}
+
+    def _cached(self, key: str, ttl: int, fn: Any) -> Any:
+        now = time.time()
+        hit = self._resp_cache.get(key)
+        if hit and (now - hit[0] < ttl):
+            return hit[1]
+        val = fn()
+        self._resp_cache[key] = (now, val)
+        return val
 
     def _get_top_candidate_ids(self, bootstrap: dict[str, Any], limit: int = 48) -> list[int]:
         """Select top active players across positions to pre-fetch rolling match summaries."""
@@ -1034,9 +1046,14 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
 
     def _send_json(self, data: Any, status: int = 200) -> None:
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        use_gzip = len(body) > 1024 and "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
+        if use_gzip:
+            body = gzip.compress(body, compresslevel=6)
         self.send_response(status)
         self._send_cors_headers()
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        if use_gzip:
+            self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
@@ -1099,7 +1116,7 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
 
         try:
             if path == "/api/overview":
-                return self._send_json(SERVICE.get_overview())
+                return self._send_json(SERVICE._cached("overview", 300, SERVICE.get_overview))
 
             m_team = re.fullmatch(r"/api/team/(\d+)", path)
             if m_team:
@@ -1132,10 +1149,10 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
 
             if path == "/api/fixtures":
                 horizon = q_int("horizon", 6) or 6
-                return self._send_json(SERVICE.get_fixtures_data(horizon=horizon))
+                return self._send_json(SERVICE._cached(f"fixtures:{horizon}", 300, lambda: SERVICE.get_fixtures_data(horizon=horizon)))
 
             if path == "/api/standings":
-                return self._send_json(SERVICE.get_standings_data())
+                return self._send_json(SERVICE._cached("standings", 300, SERVICE.get_standings_data))
 
             m_lg = re.fullmatch(r"/api/league/(\d+)", path)
             if m_lg:
