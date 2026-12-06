@@ -492,6 +492,14 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed?.data && parsed?.ts && Date.now() - parsed.ts < 30 * 60 * 1000) {
+          try {
+            const ovRaw = localStorage.getItem(`fpl_saved_overrides_${teamId}`);
+            if (ovRaw) {
+              const ov = JSON.parse(ovRaw);
+              if (ov.ft !== undefined && ov.ft !== null && $("#ftOverrideInput")) $("#ftOverrideInput").value = ov.ft;
+              if (ov.bank !== undefined && ov.bank !== null && $("#bankOverrideInput")) $("#bankOverrideInput").value = ov.bank;
+            }
+          } catch {}
           const teamData = parsed.data;
           try {
             const savedRaw = localStorage.getItem(`fpl_saved_squad_${teamId}`);
@@ -538,6 +546,14 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
       $("#ftOverrideInput").value = teamData.manager.available_ft;
       $("#bankOverrideInput").value = (teamData.manager.bank / 10).toFixed(1);
     }
+    try {
+      const ovRaw = localStorage.getItem(`fpl_saved_overrides_${teamId}`);
+      if (ovRaw && !forceRefresh) {
+        const ov = JSON.parse(ovRaw);
+        if (ov.ft !== undefined && ov.ft !== null && $("#ftOverrideInput")) $("#ftOverrideInput").value = ov.ft;
+        if (ov.bank !== undefined && ov.bank !== null && $("#bankOverrideInput")) $("#bankOverrideInput").value = ov.bank;
+      }
+    } catch {}
     try {
       const savedRaw = localStorage.getItem(`fpl_saved_squad_${teamId}`);
       if (savedRaw && !forceRefresh) {
@@ -2556,6 +2572,13 @@ $("#saveSquadBtn")?.addEventListener("click", () => {
         bench: lu.bench,
         starting_xpts_with_captain: lu.starting_xpts_with_captain,
         savedAt: Date.now(),
+      })
+    );
+    localStorage.setItem(
+      `fpl_saved_overrides_${tid}`,
+      JSON.stringify({
+        ft: $("#ftOverrideInput")?.value ?? "",
+        bank: $("#bankOverrideInput")?.value ?? "",
       })
     );
     $("#resetSavedSquadBtn")?.classList.remove("hidden");
