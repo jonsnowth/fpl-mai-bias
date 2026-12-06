@@ -98,8 +98,9 @@ class FPLService:
             )
             return bootstrap, fixtures, gw_ctx, proj
 
-        if not team_goal_bias and not model_weights:
-            return self._cached(f"base_proj:{horizon}:{include_candidates}", 600, _compute)
+        if not team_goal_bias:
+            mw_key = json.dumps(model_weights or {}, sort_keys=True)
+            return self._cached(f"base_proj:{horizon}:{include_candidates}:{mw_key}", 600, _compute)
         return _compute()
 
     def _load_team_context(
@@ -1279,13 +1280,15 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
                 horizon = q_int("horizon", 5) or 5
                 bias = q_bias()
                 mw = q_mw()
-                if ft_ov is None and bank_ov is None and not bias and not mw:
+                if ft_ov is None and bank_ov is None and not bias:
+                    mw_key = json.dumps(mw or {}, sort_keys=True)
                     data = SERVICE._cached(
-                        f"team_analysis:{team_id}:{horizon}",
+                        f"team_analysis:{team_id}:{horizon}:{mw_key}",
                         60,
                         lambda: SERVICE.get_team_analysis(
                             team_id=team_id,
                             horizon=horizon,
+                            model_weights=mw,
                         ),
                     )
                 else:

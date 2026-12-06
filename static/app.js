@@ -669,7 +669,8 @@ async function loadLivePoints(tid) {
             <div class="kit-wrap">${renderKitSvg(p.team_short || "", p.pos)}</div>
             ${badge}
           </div>
-          <div class="node-name">${p.web_name}</div>
+          <div class="node-name">${nameCounts[p.web_name] > 1 ? `${p.web_name} (${p.team_short})` : p.web_name}</div>
+        ${benchRole ? `<div class="muted" style="font-size:11px;font-weight:700;color:#ea580c;text-align:center;">${benchRole}</div>` : ""}
           <div class="node-footer">
             <span class="muted" style="font-size:10.5px;">${p.minutes}'</span>
             <span class="node-xpts" style="font-size:14px;">${ptsShown}</span>
@@ -809,8 +810,13 @@ function renderPitchTab(data) {
 function renderPitchNodes(lu, prefix) {
   const rows = { 1: [], 2: [], 3: [], 4: [] };
   (lu.starters || []).forEach((p) => rows[p.pos].push(p));
+  const nameCounts = {};
+  [...(lu.starters || []), ...(lu.bench || [])].forEach((p) => {
+    const nm = p.web_name || "";
+    nameCounts[nm] = (nameCounts[nm] || 0) + 1;
+  });
 
-  const cardHtml = (p) => {
+  const cardHtml = (p, benchRole = "") => {
     const fx = p.fixture || {};
     const fdrCls = fdrClass(fx.fdr, fx.is_blank);
     const capBadge = p.is_captain
@@ -857,7 +863,8 @@ function renderPitchNodes(lu, prefix) {
           <div class="kit-wrap">${renderKitSvg(p.team_short, p.pos)}</div>
           ${capBadge || '<span class="cap-spacer"></span>'}
         </div>
-        <div class="node-name">${p.web_name}</div>
+        <div class="node-name">${nameCounts[p.web_name] > 1 ? `${p.web_name} (${p.team_short})` : p.web_name}</div>
+        ${benchRole ? `<div class="muted" style="font-size:11px;font-weight:700;color:#ea580c;text-align:center;">${benchRole}</div>` : ""}
         <div class="node-footer">
           <span class="node-fx ${fdrCls}">${venueIcon}${fx.label || "-"}</span>
           <span class="node-xpts">${Number(p.xpts).toFixed(1)}</span>
@@ -871,11 +878,17 @@ function renderPitchNodes(lu, prefix) {
       </div>`;
   };
 
-  $(`#${prefix}RowGK`).innerHTML = rows[1].map(cardHtml).join("");
-  $(`#${prefix}RowDEF`).innerHTML = rows[2].map(cardHtml).join("");
-  $(`#${prefix}RowMID`).innerHTML = rows[3].map(cardHtml).join("");
-  $(`#${prefix}RowFWD`).innerHTML = rows[4].map(cardHtml).join("");
-  $(`#${prefix}Bench`).innerHTML = (lu.bench || []).map(cardHtml).join("");
+  $(`#${prefix}RowGK`).innerHTML = rows[1].map((p) => cardHtml(p)).join("");
+  $(`#${prefix}RowDEF`).innerHTML = rows[2].map((p) => cardHtml(p)).join("");
+  $(`#${prefix}RowMID`).innerHTML = rows[3].map((p) => cardHtml(p)).join("");
+  $(`#${prefix}RowFWD`).innerHTML = rows[4].map((p) => cardHtml(p)).join("");
+  let outIdx = 0;
+  $(`#${prefix}Bench`).innerHTML = (lu.bench || [])
+    .map((p) => {
+      const role = p.pos === 1 ? "GK สำรอง" : `สำรอง #${++outIdx}`;
+      return cardHtml(p, role);
+    })
+    .join("");
 }
 
 /* ==================== TAB 2: TRANSFERS & SANDBOX ==================== */

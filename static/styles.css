@@ -1359,40 +1359,47 @@ body.dev-mode-on [data-dev-key]:hover {
   .tab-btn { font-size: 11.5px; padding: 8px 8px; }
 
   /* Keep full 5-player pitch rows & 4-player bench on 1 clean row without overflow */
-  .pitch-column { padding: 10px 8px; }
-  .football-pitch { padding: 10px 4px; gap: 8px; }
+  .pitch-layout > * { min-width: 0; max-width: 100%; width: 100%; box-sizing: border-box; }
+  .pitch-column { padding: 8px 6px; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+  .football-pitch { padding: 10px 4px; gap: 6px; width: 100%; max-width: 100%; box-sizing: border-box; }
   .pitch-row {
+    display: flex;
     flex-wrap: nowrap;
-    gap: 4px;
+    justify-content: center;
+    gap: 3px;
+    width: 100%;
+    max-width: 100%;
   }
   .player-node {
     width: auto;
     flex: 1 1 0;
     min-width: 0;
-    max-width: 112px;
-    padding: 6px 4px;
+    max-width: calc((100% - 12px) / 5);
     padding: 4px 2px 5px;
     border-radius: 8px;
+    box-sizing: border-box;
+    overflow: hidden;
   }
-  .bench-dock { padding: 8px 6px; }
+  .bench-dock { padding: 8px 6px; width: 100%; max-width: 100%; box-sizing: border-box; }
   .bench-row {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 4px;
+    width: 100%;
   }
   .bench-row .player-node {
     flex: none;
     max-width: none;
     width: 100%;
   }
-  .node-top { font-size: 8.5px; }
-  .club-tag { padding: 1px 3px; font-size: 8.5px; }
-  .cap-tag { padding: 1px 3px; font-size: 8.5px; }
+  .node-top { font-size: 11px; }
+  .club-tag { padding: 1px 3px; font-size: 11px; }
+  .cap-tag { padding: 1px 3px; font-size: 11px; }
   .kit-wrap { margin: 2px 0 1px; }
-  .kit-svg { width: 38px; height: 34px; }
-  .node-name { font-size: 10px; }
+  .kit-svg { width: 32px; height: 28px; }
+  .node-name { font-size: 11px; }
   .node-footer { gap: 2px; flex-wrap: nowrap; }
-  .node-fx { font-size: 8px; padding: 1px 3px; overflow: hidden; text-overflow: ellipsis; }
-  .node-xpts { font-size: 10px; }
+  .node-fx { font-size: 11px; padding: 1px 3px; overflow: hidden; text-overflow: ellipsis; }
+  .node-xpts { font-size: 11px; }
   .node-xmin { font-size: 8.5px; margin-top: 2px; }
   .node-xg-row { font-size: 7.5px; }
 
@@ -1853,10 +1860,11 @@ html, body {
   -webkit-overflow-scrolling: touch;
 }
 @media (max-width: 600px) {
-  .btn, button.btn-sm, input, select, .tab-btn, .pill-btn {
-    min-height: 36px;
+  .btn, button.btn-sm, .bias-step-btn, input, select, .tab-btn, .pill-btn {
+    min-height: 40px;
+    min-width: 40px;
   }
-  .node-xg-row, .club-tag, .muted {
+  .node-xg-row, .club-tag, .muted, .data-table th, .data-table td {
     font-size: max(11px, 0.72rem) !important;
   }
 }
