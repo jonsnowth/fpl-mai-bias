@@ -1320,6 +1320,10 @@ async function runSandboxSimulation() {
     }
     const p = res.plan;
     const lu = res.new_lineup;
+    if (state.teamData && lu) {
+      state.teamData.lineup = lu;
+      renderPitchTab(state.teamData);
+    }
     box.innerHTML = `
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
         <div>
@@ -1331,6 +1335,7 @@ async function runSandboxSimulation() {
           <div class="muted">กัปตัน: ${lu.starters.find((x) => x.is_captain)?.web_name || "-"}</div>
         </div>
       </div>`;
+    switchToTab("pitch");
   } catch (err) {
     const eb = $("#errorBanner");
     if (eb) {
