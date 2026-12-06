@@ -821,6 +821,7 @@ function renderPitchNodes(lu, prefix) {
     nameCounts[nm] = (nameCounts[nm] || 0) + 1;
   });
 
+  const statMode = $("#pitchStatSelect")?.value || "xpts";
   const cardHtml = (p, benchRole = "") => {
     const fx = p.fixture || {};
     const fdrCls = fdrClass(fx.fdr, fx.is_blank);
@@ -872,13 +873,7 @@ function renderPitchNodes(lu, prefix) {
         ${benchRole ? `<div class="muted" style="font-size:11px;font-weight:700;color:#ea580c;text-align:center;">${benchRole}</div>` : ""}
         <div class="node-footer">
           <span class="node-fx ${fdrCls}">${venueIcon}${fx.label || "-"}</span>
-          <span class="node-xpts">${Number(p.xpts).toFixed(1)}</span>
-        </div>
-        <div class="node-xmin ${xmCls}">xMin ${xm}'${statusSuffix} ${csBadge}</div>
-        <div class="node-xg-row" title="สถิติรวม 3 นัดล่าสุด">xG ${last3Xg} • xGI ${last3Xgi}</div>
-        <div class="wdl-row" title="ฟอร์มทีม 3 นัดล่าสุด" style="align-items:center;gap:4px;">
-          <span class="club-tag form-${formTier}" style="font-size:9px;padding:1px 5px;">${p.team_short}</span>
-          ${wdlHtml}
+          ${statMode === "xpts" ? `<span class="node-xpts">${Number(p.xpts).toFixed(1)}</span>` : statMode === "xg" ? `<span class="node-xpts" style="font-size:11px;">${last3Xg}/${last3Xgi}</span>` : statMode === "xmin" ? `<span class="node-xpts ${xmCls}" style="font-size:11px;">${xm}'</span>` : `<span class="wdl-row" style="gap:2px;">${wdlHtml}</span>`}
         </div>
       </div>`;
   };
@@ -2411,6 +2406,9 @@ function exportTableToCsv(tableId, filename) {
 
 $("#injMyTeamOnly")?.addEventListener("change", renderInjuriesRows);
 $("#exportStandingsCsvBtn")?.addEventListener("click", () => exportTableToCsv("standingsTable", "fpl-standings.csv"));
+$("#pitchStatSelect")?.addEventListener("change", () => {
+  if (state.teamData?.lineup) renderPitchNodes(state.teamData.lineup, "pitch");
+});
 
 async function ensureFixturesLoaded() {
   if (fixturesLoadedOnce && state.fixturesData) return;
