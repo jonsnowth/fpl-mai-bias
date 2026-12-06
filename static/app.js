@@ -2409,6 +2409,17 @@ $("#exportStandingsCsvBtn")?.addEventListener("click", () => exportTableToCsv("s
 $("#pitchStatSelect")?.addEventListener("change", () => {
   if (state.teamData?.lineup) renderPitchNodes(state.teamData.lineup, "pitch");
 });
+if (window.matchMedia && window.matchMedia("(hover: hover)").matches) {
+  $$("select").forEach((sel) => {
+    sel.addEventListener("mouseenter", () => {
+      try {
+        sel.showPicker?.();
+      } catch {
+        // ignore if browser blocks non-gesture showPicker
+      }
+    });
+  });
+}
 
 async function ensureFixturesLoaded() {
   if (fixturesLoadedOnce && state.fixturesData) return;

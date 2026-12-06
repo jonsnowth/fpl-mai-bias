@@ -1900,3 +1900,11 @@ html, body {
 #standingsTable thead th:nth-child(2) {
   z-index: 3;
 }
+
+
+/* Open custom popovers & dropdowns on hover on desktop */
+@media (hover: hover) {
+  .settings-wrap:hover > .settings-popover {
+    display: block !important;
+  }
+}
