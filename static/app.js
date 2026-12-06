@@ -1788,6 +1788,8 @@ function tagEditableElements() {
 
 function getDevElementKey(el) {
   if (el?.dataset?.devKey) return el.dataset.devKey;
+  if (el?.dataset?.tab) return `tab:${el.dataset.tab}`;
+  if (el?.id) return `sel:#${CSS.escape(el.id)}`;
   const parts = [];
   let cur = el;
   while (cur && cur !== document.body && cur.nodeType === 1) {
@@ -1810,7 +1812,10 @@ function applyUiTextOverrides(map) {
   uiTextOverrides = map || {};
   tagEditableElements();
   Object.entries(uiTextOverrides).forEach(([key, val]) => {
-    const el = key.startsWith("sel:")
+    if (key.startsWith("sel:") && key.includes("nav") && key.includes("button:nth-of-type")) return;
+    const el = key.startsWith("tab:")
+      ? document.querySelector(`.tab-btn[data-tab="${key.slice(4)}"]`)
+      : key.startsWith("sel:")
       ? document.querySelector(key.slice(4))
       : document.querySelector(`[data-dev-key="${key}"]`);
     if (el && typeof val === "string" && val.trim() !== "") {
