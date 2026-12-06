@@ -434,7 +434,7 @@ async function loadTransfersForTeam(teamId) {
   }
 }
 
-async function loadTeam(teamId, useOverrides = false, saveCloud = true) {
+async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRefresh = false) {
   if (!teamId) {
     showError("กรุณากรอกเลข FPL Team ID ก่อนครับ");
     return;
@@ -461,7 +461,7 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true) {
   params.set("mw", getModelWeightsParam());
   const cacheKey = `fpl_team_cache_v1_${teamId}_${params.toString()}`;
   let usedTeamCache = false;
-  if (!useOverrides) {
+  if (!useOverrides && !forceRefresh) {
     try {
       const raw = localStorage.getItem(cacheKey);
       if (raw) {
@@ -499,7 +499,7 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true) {
     state.sandboxOutIds = [];
     state.sandboxSwaps = [];
 
-    if (!useOverrides) {
+    if (!useOverrides && !forceRefresh) {
       $("#ftOverrideInput").value = teamData.manager.available_ft;
       $("#bankOverrideInput").value = (teamData.manager.bank / 10).toFixed(1);
     }
@@ -1191,18 +1191,21 @@ async function runCompare() {
 
 let scoutTimer = null;
 
-async function loadScoutTable() {
-  try {
-    const params = new URLSearchParams({
-      q: $("#scoutQuery")?.value || "",
-      pos: $("#scoutPos")?.value || "",
-      sort: $("#scoutSort")?.value || "horizon",
-      limit: "40",
-    });
-    const res = await apiGet(`/api/players?${params.toString()}`);
-    $("#scoutTable tbody").innerHTML = (res.players || [])
-      .map(
-        (p) => `
+let scoutPlayersCache = [];
+let scoutSortKey = "horizon_xpts";
+let scoutSortDesc = true;
+
+function renderScoutRows() {
+  const getVal = (p, k) => {
+    if (k === "eff_xgi90" || k === "eff_defcon90") return Number(p.rolling?.[k] ?? 0);
+    return Number(p[k] ?? 0);
+  };
+  const rows = [...scoutPlayersCache].sort((a, b) =>
+    scoutSortDesc ? getVal(b, scoutSortKey) - getVal(a, scoutSortKey) : getVal(a, scoutSortKey) - getVal(b, scoutSortKey)
+  );
+  $("#scoutTable tbody").innerHTML = rows
+    .map(
+      (p) => `
       <tr>
         <td><span class="pos-pill pos-${p.pos}">${p.pos_name}</span> <strong>${p.web_name}</strong> <span class="muted">${p.team_short}</span></td>
         <td>${fmtCost(p.now_cost)}</td>
@@ -1215,8 +1218,21 @@ async function loadScoutTable() {
         <td>${p.selected_by_percent}%</td>
         <td class="muted">${p.upcoming_fixtures.slice(0, 3).map((f) => f.label).join(", ")}</td>
       </tr>`
-      )
-      .join("");
+    )
+    .join("");
+}
+
+async function loadScoutTable() {
+  try {
+    const params = new URLSearchParams({
+      q: $("#scoutQuery")?.value || "",
+      pos: $("#scoutPos")?.value || "",
+      sort: $("#scoutSort")?.value || "horizon",
+      limit: "40",
+    });
+    const res = await apiGet(`/api/players?${params.toString()}`);
+    scoutPlayersCache = res.players || [];
+    renderScoutRows();
   } catch (err) {
     showError(err.message);
   }
@@ -1995,7 +2011,7 @@ function bindEvents() {
   });
 
   // Load Team & Demo triggers
-  $("#loadTeamBtn")?.addEventListener("click", () => loadTeam($("#teamIdInput").value, false));
+  $("#loadTeamBtn")?.addEventListener("click", () => loadTeam($("#teamIdInput").value, false, true, true));
   $$(".demo-trigger-btn").forEach((btn) => btn.addEventListener("click", () => loadTeam(100, false)));
   $("#applyOverridesBtn")?.addEventListener("click", () => {
     if (state.teamId) loadTeam(state.teamId, true);
@@ -2075,6 +2091,7 @@ function bindEvents() {
   $$(".standings-mode-btn").forEach((btn) => {
     btn.addEventListener("click", () => renderStandingsTable(btn.dataset.mode));
   });
+  $("#scoutLoadBtn")?.addEventListener("click", loadScoutTable);
   $$("#scoutTable th[data-sort]").forEach((th) => {
     th.addEventListener("click", () => {
       const key = th.dataset.sort;

@@ -388,8 +388,16 @@ class FPLService:
         ft_override: int | None = None,
         bank_override: int | None = None,
         horizon: int = 5,
+        model_weights: dict[str, float] | None = None,
     ) -> dict[str, Any]:
-        ctx = self._load_team_context(team_id, ft_override, bank_override, horizon=horizon)
+        ctx = self._load_team_context(
+            team_id,
+            ft_override,
+            bank_override,
+            horizon=horizon,
+            include_candidates=True,
+            model_weights=model_weights,
+        )
         recs = recommend_transfers(
             squad_ids=ctx["squad_ids"],
             valuations_by_id=ctx["valuations_by_id"],
@@ -1019,6 +1027,7 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
                     ft_override=q_int("ft"),
                     bank_override=q_int("bank"),
                     horizon=q_int("horizon", 5) or 5,
+                    model_weights=q_mw(),
                 )
                 return self._send_json(data)
 
