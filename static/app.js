@@ -321,6 +321,10 @@ async function initApp() {
     syncSharedCreatorsFromCloud();
     initDevTextOverrides();
     initModelWeights();
+    const urlTeam = new URLSearchParams(window.location.search).get("team");
+    if (urlTeam && /^\d+$/.test(urlTeam)) {
+      loadTeam(Number(urlTeam));
+    }
   } catch (err) {
     if (!usedCache) showError(err.message);
   } finally {
@@ -576,6 +580,42 @@ function renderManagerMeta(mgr) {
     if (overridesBox && overridesBox.parentElement !== slot) slot.appendChild(overridesBox);
     slot.classList.remove("hidden");
   }
+
+  // Save to Multi-Team Switcher (#13)
+  try {
+    const list = JSON.parse(localStorage.getItem("fpl_saved_teams_v1") || "[]").filter((x) => Number(x.id) !== Number(mgr.team_id));
+    list.unshift({ id: Number(mgr.team_id), name: mgr.team_name || `Team #${mgr.team_id}` });
+    localStorage.setItem("fpl_saved_teams_v1", JSON.stringify(list.slice(0, 5)));
+    renderSavedTeamsPills();
+  } catch {
+    // ignore
+  }
+}
+
+function renderSavedTeamsPills() {
+  const row = $("#savedTeamsRow");
+  const box = $("#savedTeamsPills");
+  if (!row || !box) return;
+  let list = [];
+  try {
+    list = JSON.parse(localStorage.getItem("fpl_saved_teams_v1") || "[]");
+  } catch {
+    list = [];
+  }
+  if (!list.length) {
+    row.classList.add("hidden");
+    return;
+  }
+  row.classList.remove("hidden");
+  box.innerHTML = list
+    .map((t) => `<button type="button" class="btn btn-secondary btn-sm saved-team-pill" data-tid="${t.id}" style="font-size:11px;padding:3px 8px;">${t.name} (#${t.id})</button>`)
+    .join("");
+  $$(".saved-team-pill").forEach((b) => {
+    b.addEventListener("click", () => {
+      $("#settingsPopover")?.classList.add("hidden");
+      loadTeam(Number(b.dataset.tid));
+    });
+  });
 }
 
 async function loadLivePoints(tid) {
@@ -2404,20 +2444,56 @@ function bindEvents() {
   $$(".standings-mode-btn").forEach((btn) => {
     btn.addEventListener("click", () => renderStandingsTable(btn.dataset.mode));
   });
-  $("#exportPitchBtn")?.addEventListener("click", async () => {
-    const target = $("#tab-pitch .pitch-column");
+  const exportNodeAsPng = async (selector, filename) => {
+    const target = $(selector);
     if (!target || typeof window.html2canvas !== "function") {
       return showError("กำลังโหลดเครื่องมือแชร์รูป กรุณารอสักครู่แล้วลองใหม่ครับ");
     }
     try {
       const canvas = await window.html2canvas(target, { backgroundColor: "#fffaf5", scale: 2, useCORS: true });
       const link = document.createElement("a");
-      link.download = `fpl-mai-bias-gw${state.overview?.gw_ctx?.next_gw || "team"}.png`;
+      link.download = filename;
       link.href = canvas.toDataURL("image/png");
       link.click();
     } catch (err) {
       showError("ไม่สามารถสร้างรูปภาพได้: " + err.message);
     }
+  };
+
+  $("#exportPitchBtn")?.addEventListener("click", () =>
+    exportNodeAsPng("#tab-pitch .pitch-column", `fpl-mai-bias-gw${state.overview?.gw_ctx?.next_gw || "team"}.png`)
+  );
+  $("#exportLiveBtn")?.addEventListener("click", () =>
+    exportNodeAsPng("#tab-live .card", `fpl-mai-bias-live.png`)
+  );
+
+  $("#shareTeamBtn")?.addEventListener("click", async () => {
+    const tid = state.teamId || Number($("#teamIdInput")?.value);
+    if (!tid) return showError("กรุณาโหลดทีมก่อนแชร์ลิงก์ครับ");
+    const url = `${window.location.origin}/?team=${tid}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      const btn = $("#shareTeamBtn");
+      if (btn) {
+        const old = btn.textContent;
+        btn.textContent = "✅ คัดลอกลิงก์แล้ว!";
+        setTimeout(() => (btn.textContent = old), 2000);
+      }
+    } catch {
+      window.prompt("คัดลอกลิงก์นี้เพื่อแชร์ทีม:", url);
+    }
+  });
+
+  $("#clearCacheBtn")?.addEventListener("click", () => {
+    try {
+      localStorage.removeItem("fpl_overview_cache_v1");
+      Object.keys(localStorage)
+        .filter((k) => k.startsWith("fpl_team_cache_v1_"))
+        .forEach((k) => localStorage.removeItem(k));
+    } catch {
+      // ignore
+    }
+    window.location.reload();
   });
 
   $$(".scout-qf-btn").forEach((btn) => {

@@ -1790,3 +1790,33 @@ body.dev-mode-on [data-dev-key]:hover {
   text-align: left;
   padding: 8px 12px;
 }
+
+/* ==================== DARK ORANGE MODE (#10) ==================== */
+[data-theme="dark"] {
+  --bg: #0f1117;
+  --bg-card: #171a23;
+  --bg-soft: #1f2430;
+  --bg-input: #12151e;
+  --border: #2e3445;
+  --text: #f3f4f6;
+  --muted: #9ca3af;
+  --emerald: #f97316;
+  --emerald-bright: #fb923c;
+  --emerald-dim: rgba(249, 115, 22, 0.16);
+  --shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+}
+[data-theme="dark"] .tab-cat-btn,
+[data-theme="dark"] .tab-dropdown,
+[data-theme="dark"] .player-node {
+  background: #171a23;
+  border-color: #2e3445;
+  color: #f3f4f6;
+}
+[data-theme="dark"] .data-table thead th {
+  background: #1f2430;
+  color: #fb923c;
+  border-bottom-color: #2e3445;
+}
+[data-theme="dark"] .data-table tbody tr:hover {
+  background: rgba(249, 115, 22, 0.14);
+}

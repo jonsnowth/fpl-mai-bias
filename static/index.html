@@ -78,6 +78,14 @@
           </button>
           <div id="settingsPopover" class="settings-popover hidden">
             <div id="settingsTeamSlot" class="hidden" style="display:flex;flex-direction:column;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--border);margin-bottom:8px;"></div>
+            <div id="savedTeamsRow" class="popover-row hidden">
+              <span class="popover-label">ทีมที่บันทึกไว้</span>
+              <div id="savedTeamsPills" style="display:flex;gap:4px;flex-wrap:wrap;"></div>
+            </div>
+            <div class="popover-row">
+              <span class="popover-label">แคชข้อมูล</span>
+              <button id="clearCacheBtn" class="btn btn-secondary btn-sm" type="button">🗑️ ล้างแคชทั้งหมด</button>
+            </div>
             <div class="popover-row">
               <span class="popover-label">โหมดสี</span>
               <button id="themeToggleBtn" class="btn btn-secondary btn-sm" type="button">☀️ โหมดสว่าง</button>
@@ -196,6 +204,7 @@
                 <strong id="totalXiXpts">0.0</strong>
               </div>
               <button id="exportPitchBtn" class="btn btn-secondary btn-sm" type="button" title="แชร์รูปทีมเป็น PNG">📸 แชร์รูปทีม</button>
+              <button id="shareTeamBtn" class="btn btn-secondary btn-sm" type="button" title="คัดลอกลิงก์แชร์ทีม">🔗 แชร์ลิงก์</button>
             </div>
           </div>
 
@@ -263,7 +272,10 @@
       <div class="card">
         <div class="section-toolbar">
           <h2>🔴 คะแนนสด GW ปัจจุบัน</h2>
-          <button id="refreshLiveBtn" class="btn btn-primary btn-sm" type="button">🔄 รีเฟรชคะแนนสด</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button id="refreshLiveBtn" class="btn btn-primary btn-sm" type="button">🔄 รีเฟรชคะแนนสด</button>
+            <button id="exportLiveBtn" class="btn btn-secondary btn-sm" type="button">📸 แชร์รูป</button>
+          </div>
         </div>
         <div id="livePointsStrip" class="mt-12" style="font-size:13px;">กรุณาโหลดทีมก่อนเพื่อดูคะแนนสด</div>
       </div>
