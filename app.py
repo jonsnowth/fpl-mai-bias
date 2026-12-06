@@ -107,8 +107,14 @@ class FPLService:
         model_weights: dict[str, float] | None = None,
     ) -> dict[str, Any]:
         bootstrap = self.client.get_bootstrap()
+        fixtures = self.client.get_fixtures()
         gw_ctx = get_gw_context(bootstrap)
         current_gw = gw_ctx["current_gw"]
+        unfinished_teams = set()
+        for fx in fixtures:
+            if fx.get("event") == current_gw and not (fx.get("finished") or fx.get("finished_provisional")):
+                unfinished_teams.add(int(fx["team_h"]))
+                unfinished_teams.add(int(fx["team_a"]))
         next_gw = gw_ctx["next_gw"]
 
         entry = self.client.get_entry(team_id)
@@ -683,8 +689,14 @@ class FPLService:
 
     def get_live_team_points(self, team_id: int) -> dict[str, Any]:
         bootstrap = self.client.get_bootstrap()
+        fixtures = self.client.get_fixtures()
         gw_ctx = get_gw_context(bootstrap)
         current_gw = gw_ctx["current_gw"]
+        unfinished_teams = set()
+        for fx in fixtures:
+            if fx.get("event") == current_gw and not (fx.get("finished") or fx.get("finished_provisional")):
+                unfinished_teams.add(int(fx["team_h"]))
+                unfinished_teams.add(int(fx["team_a"]))
         picks_data = self.client.get_entry_picks(team_id, current_gw)
         picks = picks_data.get("picks", [])
         elements_by_id = {int(e["id"]): e for e in bootstrap.get("elements", [])}
@@ -712,6 +724,7 @@ class FPLService:
             players.append({
                 "id": eid,
                 "web_name": el_info.get("web_name", f"#{eid}"),
+                "team_id": int(el_info.get("team", 0) or 0),
                 "team_short": teams_by_id.get(int(el_info.get("team", 0) or 0), {}).get("short_name", ""),
                 "pos": int(el_info.get("element_type", 3)),
                 "pts": pts,
@@ -725,7 +738,7 @@ class FPLService:
         starters_lv = [p for p in players if p["mult"] > 0]
         bench_lv = [p for p in players if p["mult"] == 0]
         for st_p in starters_lv:
-            if st_p["minutes"] == 0:
+            if st_p["minutes"] == 0 and st_p["team_id"] not in unfinished_teams:
                 for b_p in bench_lv:
                     if b_p["minutes"] > 0 and not b_p.get("_subbed") and ((st_p["pos"] == 1) == (b_p["pos"] == 1)):
                         b_p["_subbed"] = True
