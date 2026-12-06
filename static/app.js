@@ -544,6 +544,9 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
     renderHeaderContext(teamData.gw_ctx);
     renderManagerMeta(teamData.manager);
     renderPitchTab(teamData);
+    if ($("#tab-live")?.classList.contains("active")) {
+      loadLivePoints(teamId);
+    }
     preloadCreatorsSequentially();
   } catch (err) {
     const eb = $("#errorBanner");
@@ -2478,7 +2481,7 @@ async function loadSetPieceMatrix() {
 }
 
 function switchToTab(tabName, updateUrl = true) {
-  const target = VALID_TABS.has(tabName) ? tabName : "pitch";
+  const target = VALID_TABS.has(tabName) ? tabName : "live";
   $$(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === target));
   $$(".tab-cat-btn").forEach((c) => c.classList.remove("active"));
   const activeBtn = document.querySelector(`.tab-btn[data-tab="${target}"]`);
