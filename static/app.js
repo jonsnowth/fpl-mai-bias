@@ -2668,7 +2668,7 @@ function bindEvents() {
       <div style="text-align:center;color:#0f172a;margin-bottom:16px;">
         <div style="display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:18px;letter-spacing:-0.3px;margin-bottom:6px;">
           <span style="background:#37003c;color:#00ff87;padding:2px 8px;border-radius:8px;font-size:13px;">FPL</span>
-          <span>FPL MAI BIAS</span>
+          <span>FPL ไร้อคติ (NO BIAS)</span>
         </div>
         <div style="font-size:32px;font-weight:900;line-height:1.1;letter-spacing:-0.5px;">${scoreHeadline}</div>
         <div style="font-size:24px;font-weight:800;line-height:1.2;margin-top:2px;">${mgrName}</div>
@@ -2715,7 +2715,7 @@ function bindEvents() {
 
       <div style="text-align:center;color:#ffffff;margin-top:12px;">
         <div style="font-size:11.5px;font-weight:600;color:#0f172a;opacity:0.85;">${benchNames}</div>
-        <div style="font-size:13px;font-weight:800;margin-top:8px;letter-spacing:0.3px;">fplmaibias.web.app</div>
+        <div style="font-size:13px;font-weight:800;margin-top:8px;letter-spacing:0.3px;">fplnba.web.app</div>
       </div>
     `;
 
