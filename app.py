@@ -1366,7 +1366,7 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
 
             if path == "/api/set-pieces":
                 return self._send_json(
-                    RESPONSE_CACHE.get_or_set("set_pieces", 1800, SERVICE.get_set_piece_matrix)
+                    SERVICE._cached("set_pieces", 1800, SERVICE.get_set_piece_matrix)
                 )
 
             if path.startswith("/api/"):
