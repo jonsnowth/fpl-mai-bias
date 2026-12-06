@@ -422,7 +422,7 @@ async function loadTransfersForTeam(teamId) {
   if (biasPairs.length > 0) params.set("bias", biasPairs.join(","));
 
   try {
-    showLoading("กำลังคำนวณแผนเปลี่ยนตัว (Top 48)...");
+    showLoading("กำลังคำนวณแผนเปลี่ยนตัว (Top 100)...");
     const transferData = await apiGet(`/api/transfers/${teamId}?${params.toString()}`);
     state.transferData = transferData;
     transfersLoadedForTeam = teamId;

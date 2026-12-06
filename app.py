@@ -75,7 +75,7 @@ class FPLService:
         gw_ctx = get_gw_context(bootstrap)
         target_ids = list(dict.fromkeys(list(extra_ids or [])))
         if include_candidates:
-            target_ids = list(dict.fromkeys(target_ids + self._get_top_candidate_ids(bootstrap, limit=48)))
+            target_ids = list(dict.fromkeys(target_ids + self._get_top_candidate_ids(bootstrap, limit=100)))
         summaries = self.client.get_element_summaries_bulk(target_ids)
         clubelo_map = self.client.get_clubelo_ratings()
         market_odds = self.client.get_market_odds_epl()
@@ -514,7 +514,7 @@ class FPLService:
         if target_gw_raw is not None and str(target_gw_raw) != "":
             start_gw = max(gw_ctx["next_gw"], min(38, int(target_gw_raw)))
 
-        target_ids = list(dict.fromkeys(list(locked_ids) + self._get_top_candidate_ids(bootstrap, limit=85)))
+        target_ids = list(dict.fromkeys(list(locked_ids) + self._get_top_candidate_ids(bootstrap, limit=100)))
         summaries = self.client.get_element_summaries_bulk(target_ids)
         clubelo_map = self.client.get_clubelo_ratings()
         market_odds = self.client.get_market_odds_epl()
