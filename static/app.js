@@ -2042,6 +2042,19 @@ function bindEvents() {
   $$(".standings-mode-btn").forEach((btn) => {
     btn.addEventListener("click", () => renderStandingsTable(btn.dataset.mode));
   });
+  $$("#scoutTable th[data-sort]").forEach((th) => {
+    th.addEventListener("click", () => {
+      const key = th.dataset.sort;
+      if (scoutSortKey === key) {
+        scoutSortDesc = !scoutSortDesc;
+      } else {
+        scoutSortKey = key;
+        scoutSortDesc = true;
+      }
+      renderScoutRows();
+    });
+  });
+
   $$("#standingsTable th[data-sort]").forEach((th) => {
     th.addEventListener("click", () => {
       const key = th.dataset.sort;
