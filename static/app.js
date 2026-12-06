@@ -543,6 +543,11 @@ function renderManagerMeta(mgr) {
     ${chipsHtml}
   `;
 
+  const wcBudget = $("#wcBudgetInput");
+  if (wcBudget && mgr.total_sellable_value) {
+    wcBudget.value = (Number(mgr.total_sellable_value) / 10).toFixed(1);
+  }
+
   const lgSel = $("#leagueSelect");
   if (lgSel) {
     const leagues = mgr.classic_leagues || [];
@@ -555,19 +560,19 @@ function renderManagerMeta(mgr) {
 
 function renderChipStrategy(data) {
   const el = $("#chipStrategyContent");
-  if (!el || !data?.chips) return;
-  const chips = data.chips || {};
+  const availChips = data?.manager?.available_chips || [];
+  if (!el || !availChips.length) return;
   const nextGw = Number(data.gw_ctx?.next_gw || 1);
-  const avail = [
-    { key: "wildcard", label: "Wildcard (WC)", tip: `แนะนำเก็บไว้ปรับโครงสร้างทีมช่วงโปรแกรมเปลี่ยน (GW${Math.min(38, nextGw + 3)}–GW${Math.min(38, nextGw + 6)})` },
-    { key: "freehit", label: "Free Hit (FH)", tip: "แนะนำเก็บไว้ใช้ช่วง Blank GW ที่มีทีมเตะน้อยกว่า 8 คู่" },
-    { key: "bboost", label: "Bench Boost (BB)", tip: "ใช้ช่วง Double GW หรือสัปดาห์ที่ตัวสำรอง 4 คนคาดหวัง ≥ 14 xPts" },
-    { key: "3xc", label: "Triple Captain (TC)", tip: "ใช้กับตัวท็อป (xPts ≥ 8.0) ในเกมเหย้าที่เจอทีมท้ายตารางหรือ Double GW" },
-  ];
-  el.innerHTML = avail
+  const tips = {
+    WC: `แนะนำเก็บไว้ปรับโครงสร้างทีมช่วงโปรแกรมเปลี่ยน (GW${Math.min(38, nextGw + 3)}–GW${Math.min(38, nextGw + 6)})`,
+    FH: "แนะนำเก็บไว้ใช้ช่วง Blank GW ที่มีทีมเตะน้อยกว่า 8 คู่",
+    BB: "ใช้ช่วง Double GW หรือสัปดาห์ที่ตัวสำรอง 4 คนคาดหวัง ≥ 14 xPts",
+    TC: "ใช้กับตัวท็อป (xPts ≥ 8.0) ในเกมเหย้าที่เจอทีมท้ายตารางหรือ Double GW",
+  };
+  el.innerHTML = availChips
     .map((c) => {
-      const used = chips[c.key] === true;
-      return `<div style="margin-top:4px;">${used ? "✅ <s>" + c.label + "</s> (ใช้แล้ว)" : `🟢 <strong>${c.label}</strong>: ${c.tip}`}</div>`;
+      const tip = tips[c.short] || "";
+      return `<div style="margin-top:4px;">${!c.available ? `✅ <s>${c.label} (${c.short})</s> (ใช้แล้ว)` : `🟢 <strong>${c.label} (${c.short})</strong>: ${tip}`}</div>`;
     })
     .join("");
 }
