@@ -1834,3 +1834,29 @@ body.dev-mode-on [data-dev-key]:hover {
 #scoutTable thead th:first-child {
   z-index: 3;
 }
+
+
+/* Ensure hidden loading overlay never blocks header clicks */
+#loadingOverlay.hidden {
+  pointer-events: none !important;
+  display: none !important;
+}
+
+/* Mobile 390px accessibility & overflow polish */
+html, body {
+  overflow-x: clip;
+  max-width: 100%;
+}
+.table-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 600px) {
+  .btn, button.btn-sm, input, select, .tab-btn, .pill-btn {
+    min-height: 36px;
+  }
+  .node-xg-row, .club-tag, .muted {
+    font-size: max(11px, 0.72rem) !important;
+  }
+}

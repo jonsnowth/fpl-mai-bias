@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import gzip
 import json
 import mimetypes
@@ -70,31 +71,36 @@ class FPLService:
         include_candidates: bool = True,
         model_weights: dict[str, float] | None = None,
     ) -> tuple[dict[str, Any], list[dict[str, Any]], dict[str, Any], dict[str, Any]]:
-        bootstrap = self.client.get_bootstrap()
-        fixtures = self.client.get_fixtures()
-        gw_ctx = get_gw_context(bootstrap)
-        target_ids = list(dict.fromkeys(list(extra_ids or [])))
-        if include_candidates:
-            target_ids = list(dict.fromkeys(target_ids + self._get_top_candidate_ids(bootstrap, limit=100)))
-        summaries = self.client.get_element_summaries_bulk(target_ids)
-        clubelo_map = self.client.get_clubelo_ratings()
-        market_odds = self.client.get_market_odds_epl()
-        proj = build_player_projections(
-            bootstrap,
-            fixtures,
-            summaries,
-            gw_ctx["next_gw"],
-            horizon=horizon,
-            team_goal_bias=team_goal_bias,
-            clubelo_map=clubelo_map,
-            market_odds=market_odds,
-            model_weights=model_weights,
-        )
-        proj["goal_sources_note"] = (
-            f"แหล่งข้อมูลทำนายประตู: FPL Official 50% • ClubElo 25% • "
-            f"{'The Odds API 25%' if market_odds else 'Poisson Prior 25%'}"
-        )
-        return bootstrap, fixtures, gw_ctx, proj
+        def _compute() -> tuple[dict[str, Any], list[dict[str, Any]], dict[str, Any], dict[str, Any]]:
+            bootstrap = self.client.get_bootstrap()
+            fixtures = self.client.get_fixtures()
+            gw_ctx = get_gw_context(bootstrap)
+            target_ids = list(dict.fromkeys(list(extra_ids or [])))
+            if include_candidates:
+                target_ids = list(dict.fromkeys(target_ids + self._get_top_candidate_ids(bootstrap, limit=100)))
+            summaries = self.client.get_element_summaries_bulk(target_ids)
+            clubelo_map = self.client.get_clubelo_ratings()
+            market_odds = self.client.get_market_odds_epl()
+            proj = build_player_projections(
+                bootstrap,
+                fixtures,
+                summaries,
+                gw_ctx["next_gw"],
+                horizon=horizon,
+                team_goal_bias=team_goal_bias,
+                clubelo_map=clubelo_map,
+                market_odds=market_odds,
+                model_weights=model_weights,
+            )
+            proj["goal_sources_note"] = (
+                f"แหล่งข้อมูลทำนายประตู: FPL Official 50% • ClubElo 25% • "
+                f"{'The Odds API 25%' if market_odds else 'Poisson Prior 25%'}"
+            )
+            return bootstrap, fixtures, gw_ctx, proj
+
+        if not team_goal_bias and not model_weights:
+            return self._cached(f"base_proj:{horizon}:{include_candidates}", 600, _compute)
+        return _compute()
 
     def _load_team_context(
         self,
@@ -117,10 +123,15 @@ class FPLService:
                 unfinished_teams.add(int(fx["team_a"]))
         next_gw = gw_ctx["next_gw"]
 
-        entry = self.client.get_entry(team_id)
-        history = self.client.get_entry_history(team_id)
-        transfers = self.client.get_entry_transfers(team_id)
-        picks_data = self.client.get_entry_picks(team_id, current_gw)
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            f_entry = pool.submit(self.client.get_entry, team_id)
+            f_hist = pool.submit(self.client.get_entry_history, team_id)
+            f_tr = pool.submit(self.client.get_entry_transfers, team_id)
+            f_picks = pool.submit(self.client.get_entry_picks, team_id, current_gw)
+            entry = f_entry.result()
+            history = f_hist.result()
+            transfers = f_tr.result()
+            picks_data = f_picks.result()
 
         freehit_rollback = False
         if picks_data.get("active_chip") == "freehit" and current_gw > 1:
@@ -1263,14 +1274,29 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
             m_team = re.fullmatch(r"/api/team/(\d+)", path)
             if m_team:
                 team_id = int(m_team.group(1))
-                data = SERVICE.get_team_analysis(
-                    team_id=team_id,
-                    ft_override=q_int("ft"),
-                    bank_override=q_int("bank"),
-                    horizon=q_int("horizon", 5) or 5,
-                    team_goal_bias=q_bias(),
-                    model_weights=q_mw(),
-                )
+                ft_ov = q_int("ft")
+                bank_ov = q_int("bank")
+                horizon = q_int("horizon", 5) or 5
+                bias = q_bias()
+                mw = q_mw()
+                if ft_ov is None and bank_ov is None and not bias and not mw:
+                    data = SERVICE._cached(
+                        f"team_analysis:{team_id}:{horizon}",
+                        60,
+                        lambda: SERVICE.get_team_analysis(
+                            team_id=team_id,
+                            horizon=horizon,
+                        ),
+                    )
+                else:
+                    data = SERVICE.get_team_analysis(
+                        team_id=team_id,
+                        ft_override=ft_ov,
+                        bank_override=bank_ov,
+                        horizon=horizon,
+                        team_goal_bias=bias,
+                        model_weights=mw,
+                    )
                 return self._send_json(data)
 
             m_tr = re.fullmatch(r"/api/transfers/(\d+)", path)

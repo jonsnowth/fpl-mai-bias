@@ -432,7 +432,17 @@ async function loadTransfersForTeam(teamId) {
     transfersLoadedForTeam = teamId;
     renderTransfersTab(transferData);
   } catch (err) {
-    showError(err.message);
+    const eb = $("#errorBanner");
+    if (eb) {
+      eb.innerHTML = `<span>❌ โหลดทีมไม่สำเร็จ: ${err.message || "เกิดข้อผิดพลาด"}</span> <button type="button" id="retryLoadTeamBtn" class="btn btn-secondary btn-sm" style="margin-left:8px;">🔄 ลองใหม่</button>`;
+      eb.classList.remove("hidden");
+      $("#retryLoadTeamBtn")?.addEventListener("click", () => {
+        eb.classList.add("hidden");
+        loadTeam(teamId, useOverrides, saveCloud, true);
+      });
+    } else {
+      showError(`โหลดทีมไม่สำเร็จ: ${err.message}`);
+    }
   } finally {
     hideLoading();
   }
@@ -525,7 +535,17 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
     renderPitchTab(teamData);
     preloadCreatorsSequentially();
   } catch (err) {
-    showError(err.message);
+    const eb = $("#errorBanner");
+    if (eb) {
+      eb.innerHTML = `<span>❌ โหลดทีมไม่สำเร็จ: ${err.message || "เกิดข้อผิดพลาด"}</span> <button type="button" id="retryLoadTeamBtn" class="btn btn-secondary btn-sm" style="margin-left:8px;">🔄 ลองใหม่</button>`;
+      eb.classList.remove("hidden");
+      $("#retryLoadTeamBtn")?.addEventListener("click", () => {
+        eb.classList.add("hidden");
+        loadTeam(teamId, useOverrides, saveCloud, true);
+      });
+    } else {
+      showError(`โหลดทีมไม่สำเร็จ: ${err.message}`);
+    }
   } finally {
     hideLoading();
   }
@@ -1224,7 +1244,17 @@ async function runSandboxSimulation() {
         </div>
       </div>`;
   } catch (err) {
-    showError(err.message);
+    const eb = $("#errorBanner");
+    if (eb) {
+      eb.innerHTML = `<span>❌ โหลดทีมไม่สำเร็จ: ${err.message || "เกิดข้อผิดพลาด"}</span> <button type="button" id="retryLoadTeamBtn" class="btn btn-secondary btn-sm" style="margin-left:8px;">🔄 ลองใหม่</button>`;
+      eb.classList.remove("hidden");
+      $("#retryLoadTeamBtn")?.addEventListener("click", () => {
+        eb.classList.add("hidden");
+        loadTeam(teamId, useOverrides, saveCloud, true);
+      });
+    } else {
+      showError(`โหลดทีมไม่สำเร็จ: ${err.message}`);
+    }
   } finally {
     hideLoading();
   }
@@ -1311,7 +1341,17 @@ async function runWildcardOptimizer() {
       )
       .join("");
   } catch (err) {
-    showError(err.message);
+    const eb = $("#errorBanner");
+    if (eb) {
+      eb.innerHTML = `<span>❌ โหลดทีมไม่สำเร็จ: ${err.message || "เกิดข้อผิดพลาด"}</span> <button type="button" id="retryLoadTeamBtn" class="btn btn-secondary btn-sm" style="margin-left:8px;">🔄 ลองใหม่</button>`;
+      eb.classList.remove("hidden");
+      $("#retryLoadTeamBtn")?.addEventListener("click", () => {
+        eb.classList.add("hidden");
+        loadTeam(teamId, useOverrides, saveCloud, true);
+      });
+    } else {
+      showError(`โหลดทีมไม่สำเร็จ: ${err.message}`);
+    }
   } finally {
     hideLoading();
   }
@@ -1424,7 +1464,17 @@ async function runCompare() {
         </table>
       </div>`;
   } catch (err) {
-    showError(err.message);
+    const eb = $("#errorBanner");
+    if (eb) {
+      eb.innerHTML = `<span>❌ โหลดทีมไม่สำเร็จ: ${err.message || "เกิดข้อผิดพลาด"}</span> <button type="button" id="retryLoadTeamBtn" class="btn btn-secondary btn-sm" style="margin-left:8px;">🔄 ลองใหม่</button>`;
+      eb.classList.remove("hidden");
+      $("#retryLoadTeamBtn")?.addEventListener("click", () => {
+        eb.classList.add("hidden");
+        loadTeam(teamId, useOverrides, saveCloud, true);
+      });
+    } else {
+      showError(`โหลดทีมไม่สำเร็จ: ${err.message}`);
+    }
   } finally {
     hideLoading();
   }
