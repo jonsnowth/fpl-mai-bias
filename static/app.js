@@ -891,9 +891,13 @@ function renderPitchNodes(lu, prefix) {
     nameCounts[nm] = (nameCounts[nm] || 0) + 1;
   });
 
+  const gwOffset = Number(state.pitchGwOffset || 0);
+  const nextGw = Number(state.overview?.gw_ctx?.next_gw || state.teamData?.gw_ctx?.next_gw || 0);
+  if ($("#pitchGwLabel") && nextGw) $("#pitchGwLabel").textContent = `GW${nextGw + gwOffset}`;
+
   const statMode = $("#pitchStatSelect")?.value || "xpts";
   const cardHtml = (p, benchRole = "") => {
-    const fx = p.fixture || {};
+    const fx = (gwOffset > 0 && p.upcoming_fixtures?.[gwOffset]) ? p.upcoming_fixtures[gwOffset] : (p.fixture || {});
     const fdrCls = fdrClass(fx.fdr, fx.is_blank);
     const capBadge = p.is_captain
       ? `<span class="cap-tag">C</span>`
@@ -2477,6 +2481,14 @@ function exportTableToCsv(tableId, filename) {
 $("#injMyTeamOnly")?.addEventListener("change", renderInjuriesRows);
 $("#exportStandingsCsvBtn")?.addEventListener("click", () => exportTableToCsv("standingsTable", "fpl-standings.csv"));
 $(".brand")?.addEventListener("click", () => switchToTab("live"));
+$("#prevGwPitchBtn")?.addEventListener("click", () => {
+  state.pitchGwOffset = Math.max(0, Number(state.pitchGwOffset || 0) - 1);
+  if (state.teamData?.lineup) renderPitchNodes(state.teamData.lineup, "pitch");
+});
+$("#nextGwPitchBtn")?.addEventListener("click", () => {
+  state.pitchGwOffset = Math.min(4, Number(state.pitchGwOffset || 0) + 1);
+  if (state.teamData?.lineup) renderPitchNodes(state.teamData.lineup, "pitch");
+});
 $("#autoBenchBtn")?.addEventListener("click", () => {
   const lu = state.teamData?.lineup;
   if (!lu?.bench) return;
