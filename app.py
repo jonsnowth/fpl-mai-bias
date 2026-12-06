@@ -612,8 +612,9 @@ class FPLService:
                     "team_name": t.get("name", ""),
                     "p": 0, "w": 0, "d": 0, "l": 0,
                     "gf": 0, "ga": 0, "gd": 0, "pts": 0,
+                    "cs": 0, "wdl5": [],
                 }
-            for fx in fixtures:
+            for fx in sorted(fixtures, key=lambda x: (int(x.get("event") or 0), str(x.get("kickoff_time") or ""))):
                 if not fx.get("finished"):
                     continue
                 th, ta = int(fx["team_h"]), int(fx["team_a"])
@@ -624,15 +625,17 @@ class FPLService:
                 if mode in ("all", "home") and th in stats:
                     s = stats[th]
                     s["p"] += 1; s["gf"] += sh; s["ga"] += sa
-                    if sh > sa: s["w"] += 1; s["pts"] += 3
-                    elif sh == sa: s["d"] += 1; s["pts"] += 1
-                    else: s["l"] += 1
+                    if sa == 0: s["cs"] += 1
+                    if sh > sa: s["w"] += 1; s["pts"] += 3; s["wdl5"].append("W")
+                    elif sh == sa: s["d"] += 1; s["pts"] += 1; s["wdl5"].append("D")
+                    else: s["l"] += 1; s["wdl5"].append("L")
                 if mode in ("all", "away") and ta in stats:
                     s = stats[ta]
                     s["p"] += 1; s["gf"] += sa; s["ga"] += sh
-                    if sa > sh: s["w"] += 1; s["pts"] += 3
-                    elif sa == sh: s["d"] += 1; s["pts"] += 1
-                    else: s["l"] += 1
+                    if sh == 0: s["cs"] += 1
+                    if sa > sh: s["w"] += 1; s["pts"] += 3; s["wdl5"].append("W")
+                    elif sa == sh: s["d"] += 1; s["pts"] += 1; s["wdl5"].append("D")
+                    else: s["l"] += 1; s["wdl5"].append("L")
 
             total_p_all: dict[int, int] = {}
             for fx in fixtures:
@@ -652,6 +655,7 @@ class FPLService:
                 s["xg"] = xg_val
                 s["xga"] = xga_val
                 s["xgd"] = round(xg_val - xga_val, 2)
+                s["wdl5"] = s["wdl5"][-5:]
                 rows.append(s)
 
             rows.sort(key=lambda r: (-r["pts"], -r["gd"], -r["gf"], r["team_name"]))
@@ -717,6 +721,38 @@ class FPLService:
             for el in resp.json().get("elements", []):
                 live_map[int(el["id"])] = el.get("stats", {})
 
+        # Compute provisional bonus (3/2/1) per team/fixture from BPS when official bonus is 0
+        est_bonus_map: dict[int, int] = {}
+        for fx in fixtures:
+            if fx.get("event") != current_gw or not fx.get("started"):
+                continue
+            fx_teams = {int(fx["team_h"]), int(fx["team_a"])}
+            fx_bps = []
+            for eid, st in live_map.items():
+                el_info = elements_by_id.get(eid)
+                if el_info and int(el_info.get("team", 0) or 0) in fx_teams and int(st.get("minutes", 0) or 0) > 0:
+                    fx_bps.append((int(st.get("bps", 0) or 0), eid, int(st.get("bonus", 0) or 0)))
+            if not fx_bps:
+                continue
+            if any(b > 0 for _, _, b in fx_bps):
+                continue
+            fx_bps.sort(key=lambda x: x[0], reverse=True)
+            bonus_pts = [3, 2, 1]
+            idx = 0
+            rank_idx = 0
+            while idx < len(fx_bps) and rank_idx < 3:
+                top_score = fx_bps[idx][0]
+                if top_score <= 0:
+                    break
+                tied = []
+                while idx < len(fx_bps) and fx_bps[idx][0] == top_score:
+                    tied.append(fx_bps[idx][1])
+                    idx += 1
+                b_val = bonus_pts[rank_idx]
+                for eid in tied:
+                    est_bonus_map[eid] = b_val
+                rank_idx += len(tied)
+
         players = []
         total_live = 0
         for p in sorted(picks, key=lambda x: int(x.get("position", 0))):
@@ -724,6 +760,7 @@ class FPLService:
             mult = int(p.get("multiplier", 0))
             st = live_map.get(eid, {})
             pts = int(st.get("total_points", 0) or 0)
+            est_bonus = est_bonus_map.get(eid, 0) if int(st.get("bonus", 0) or 0) == 0 else 0
             if mult > 0:
                 total_live += pts * mult
             el_info = elements_by_id.get(eid, {})
@@ -735,6 +772,7 @@ class FPLService:
                 "pos": int(el_info.get("element_type", 3)),
                 "pts": pts,
                 "bps": int(st.get("bps", 0) or 0),
+                "est_bonus": est_bonus,
                 "minutes": int(st.get("minutes", 0) or 0),
                 "mult": mult,
                 "is_vice": bool(p.get("is_vice_captain")),
@@ -760,6 +798,48 @@ class FPLService:
                             auto_subs.append(f"{st_p['web_name']} ➔ {b_p['web_name']} (+{b_p['pts']})")
                             break
         return {"gw": current_gw, "total_live_pts": total_live, "auto_subs": auto_subs, "players": players}
+
+    def get_set_piece_matrix(self) -> dict[str, Any]:
+        bootstrap = self.client.get_bootstrap()
+        teams_by_id = {int(t["id"]): t for t in bootstrap.get("teams", [])}
+        matrix: dict[int, dict[str, Any]] = {
+            tid: {
+                "team_id": tid,
+                "team_short": t.get("short_name", ""),
+                "team_name": t.get("name", ""),
+                "penalties": [],
+                "free_kicks": [],
+                "corners": [],
+            }
+            for tid, t in teams_by_id.items()
+        }
+        for el in bootstrap.get("elements", []):
+            tid = int(el.get("team", 0) or 0)
+            if tid not in matrix:
+                continue
+            name = el.get("web_name", "")
+            pen = el.get("penalties_order")
+            fk = el.get("direct_freekicks_order")
+            crn = el.get("corners_and_indirect_freekicks_order")
+            if pen is not None:
+                matrix[tid]["penalties"].append((int(pen), name))
+            if fk is not None:
+                matrix[tid]["free_kicks"].append((int(fk), name))
+            if crn is not None:
+                matrix[tid]["corners"].append((int(crn), name))
+
+        rows = []
+        for tid in sorted(matrix.keys(), key=lambda k: matrix[k]["team_short"]):
+            row = matrix[tid]
+            rows.append({
+                "team_id": row["team_id"],
+                "team_short": row["team_short"],
+                "team_name": row["team_name"],
+                "penalties": [n for _, n in sorted(row["penalties"])][:3],
+                "free_kicks": [n for _, n in sorted(row["free_kicks"])][:3],
+                "corners": [n for _, n in sorted(row["corners"])][:3],
+            })
+        return {"teams": rows}
 
     def get_players_list(
         self,
@@ -1247,6 +1327,11 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
                 status_filter = qs.get("status", ["all"])[0]
                 return self._send_json(
                     SERVICE.get_injuries_report(min_eo=min_eo, status_filter=status_filter)
+                )
+
+            if path == "/api/set-pieces":
+                return self._send_json(
+                    RESPONSE_CACHE.get_or_set("set_pieces", 1800, SERVICE.get_set_piece_matrix)
                 )
 
             if path.startswith("/api/"):

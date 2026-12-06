@@ -640,6 +640,7 @@ async function loadLivePoints(tid) {
           ? `<span class="cap-badge badge-vc">VC</span>`
           : `<span class="cap-spacer"></span>`;
       const ptsShown = p.pts * Math.max(1, p.mult);
+      const bonusBadge = p.est_bonus > 0 ? ` <span style="color:#d97706;font-weight:700;">(+${p.est_bonus}B)</span>` : "";
       return `
         <div class="player-node">
           <div class="kit-row">
@@ -652,7 +653,7 @@ async function loadLivePoints(tid) {
             <span class="muted" style="font-size:10.5px;">${p.minutes}'</span>
             <span class="node-xpts" style="font-size:14px;">${ptsShown}</span>
           </div>
-          <div class="node-xg-row">BPS ${p.bps}</div>
+          <div class="node-xg-row">BPS ${p.bps}${bonusBadge}</div>
         </div>`;
     };
 
@@ -2211,7 +2212,14 @@ function renderStandingsTable(mode = standingsMode) {
   });
   tbody.innerHTML = rows
     .map(
-      (r) => `
+      (r) => {
+        const wdlDots = (r.wdl5 || [])
+          .map((res) => {
+            const bg = res === "W" ? "#10b981" : res === "D" ? "#94a3b8" : "#ef4444";
+            return `<span title="${res}" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${bg};margin-right:2px;"></span>`;
+          })
+          .join("");
+        return `
       <tr>
         <td><strong>${r.rank}</strong></td>
         <td><strong>${r.team_short}</strong> <span class="muted">${r.team_name}</span></td>
@@ -2222,11 +2230,14 @@ function renderStandingsTable(mode = standingsMode) {
         <td>${r.gf}</td>
         <td>${r.ga}</td>
         <td>${r.gd >= 0 ? `+${r.gd}` : r.gd}</td>
+        <td>${r.cs ?? 0}</td>
+        <td>${wdlDots || "-"}</td>
         <td>${r.xg.toFixed(2)}</td>
         <td>${r.xga.toFixed(2)}</td>
         <td>${r.xgd >= 0 ? `+${r.xgd.toFixed(2)}` : r.xgd.toFixed(2)}</td>
         <td><strong>${r.pts}</strong></td>
-      </tr>`
+      </tr>`;
+      }
     )
     .join("");
 }
@@ -2291,9 +2302,32 @@ async function ensureFixturesLoaded() {
     state.fixturesData = await apiGet("/api/fixtures?horizon=6");
     renderFdrTable();
     renderBiasGrid();
+    loadSetPieceMatrix();
   } catch (err) {
     fixturesLoadedOnce = false;
     showError(err.message);
+  }
+}
+
+async function loadSetPieceMatrix() {
+  const tbody = $("#setPieceTable tbody");
+  if (!tbody) return;
+  try {
+    const res = await apiGet("/api/set-pieces");
+    const teams = res.teams || [];
+    tbody.innerHTML = teams
+      .map(
+        (t) => `
+      <tr>
+        <td><strong>${t.team_short}</strong> <span class="muted">${t.team_name}</span></td>
+        <td>${(t.penalties || []).join(", ") || "-"}</td>
+        <td>${(t.free_kicks || []).join(", ") || "-"}</td>
+        <td>${(t.corners || []).join(", ") || "-"}</td>
+      </tr>`
+      )
+      .join("");
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="4" class="muted">โหลด Set-Piece Matrix ไม่สำเร็จ</td></tr>`;
   }
 }
 
@@ -2613,7 +2647,44 @@ function bindEvents() {
         <div>xG (3 นัดหลัง): <strong>${Number(p.last3_xg ?? p.rolling?.last3_xg ?? 0).toFixed(2)}</strong></div>
         <div>xGI (3 นัดหลัง): <strong>${Number(p.last3_xgi ?? p.rolling?.last3_xgi ?? 0).toFixed(2)}</strong></div>
       </div>
-      ${(state.teamData?.lineup?.starters || []).some((s) => Number(s.id) === pid) ? `<div style="margin-top:12px;"><button type="button" id="setCaptainModalBtn" class="btn btn-primary btn-sm" style="width:100%;">©️ ลองตั้ง ${p.web_name} เป็นกัปตัน</button></div>` : ""}`;
+      <div style="margin-top:10px;background:var(--surface-2,rgba(148,163,184,0.12));padding:8px 10px;border-radius:8px;font-size:12px;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>xG / xGI (3 นัด)</span><strong>${Number(p.last3_xg ?? p.rolling?.last3_xg ?? 0).toFixed(2)} / ${Number(p.last3_xgi ?? p.rolling?.last3_xgi ?? 0).toFixed(2)}</strong></div>
+        <div style="height:8px;background:rgba(148,163,184,0.25);border-radius:99px;overflow:hidden;display:flex;">
+          <div style="width:${Math.min(100, Math.round(Number(p.last3_xg ?? p.rolling?.last3_xg ?? 0) * 35))}%;background:#10b981;"></div>
+          <div style="width:${Math.min(100, Math.round(Math.max(0, Number(p.last3_xgi ?? p.rolling?.last3_xgi ?? 0) - Number(p.last3_xg ?? p.rolling?.last3_xg ?? 0)) * 35))}%;background:#3b82f6;"></div>
+        </div>
+      </div>
+      ${(state.teamData?.lineup?.starters || []).some((s) => Number(s.id) === pid) ? `<div style="margin-top:10px;display:flex;gap:8px;"><button type="button" id="setCaptainModalBtn" class="btn btn-primary btn-sm" style="flex:1;">©️ ตั้งกัปตัน</button><button type="button" id="swapLineupModalBtn" class="btn btn-secondary btn-sm" style="flex:1;">🔄 สลับลงสำรอง</button></div>` : (state.teamData?.lineup?.bench || []).some((b) => Number(b.id) === pid) ? `<div style="margin-top:10px;"><button type="button" id="swapLineupModalBtn" class="btn btn-primary btn-sm" style="width:100%;">🔄 สลับขึ้นตัวจริง</button></div>` : ""}`;
+    $("#swapLineupModalBtn")?.addEventListener("click", () => {
+      const lu = state.teamData?.lineup;
+      if (!lu?.starters || !lu?.bench) return;
+      const stIdx = lu.starters.findIndex((s) => Number(s.id) === pid);
+      const bnIdx = lu.bench.findIndex((b) => Number(b.id) === pid);
+      if (stIdx >= 0) {
+        const stP = lu.starters[stIdx];
+        const targetIdx = lu.bench.findIndex((b) => Number(b.pos) === Number(stP.pos));
+        const swapIdx = targetIdx >= 0 ? targetIdx : lu.bench.findIndex((b) => Number(b.pos) !== 1 && Number(stP.pos) !== 1);
+        if (swapIdx >= 0) {
+          const tmp = lu.bench[swapIdx];
+          lu.bench[swapIdx] = stP;
+          lu.starters[stIdx] = tmp;
+        }
+      } else if (bnIdx >= 0) {
+        const bnP = lu.bench[bnIdx];
+        const targetIdx = lu.starters.findIndex((s) => Number(s.pos) === Number(bnP.pos));
+        const swapIdx = targetIdx >= 0 ? targetIdx : lu.starters.findIndex((s) => Number(s.pos) !== 1 && Number(bnP.pos) !== 1);
+        if (swapIdx >= 0) {
+          const tmp = lu.starters[swapIdx];
+          lu.starters[swapIdx] = bnP;
+          lu.bench[bnIdx] = tmp;
+        }
+      }
+      const base = lu.starters.reduce((sum, s) => sum + Number(s.xpts || 0), 0);
+      const cap = lu.starters.find((s) => s.is_captain);
+      lu.starting_xpts_with_captain = base + (cap ? Number(cap.xpts || 0) : 0);
+      modal.classList.add("hidden");
+      renderPitchTab(state.teamData);
+    });
     $("#applyXminModalBtn")?.addEventListener("click", () => {
       const newXm = Math.max(0, Math.min(90, Number($("#modalXminInput")?.value || 0)));
       const oldXm = Math.max(1, Number(p.xmins || 60));
@@ -2663,14 +2734,16 @@ function bindEvents() {
   });
 
   $("#liveLeagueBtn")?.addEventListener("click", async () => {
+    const tbody = $("#leagueTable tbody");
     const rows = $$("#leagueTable tbody tr").slice(0, 5);
-    if (!rows.length) return showError("กรุณาโหลดตารางลีกก่อนครับ");
+    if (!rows.length || !tbody) return showError("กรุณาโหลดตารางลีกก่อนครับ");
     await Promise.all(
       rows.map(async (tr) => {
         const entry = tr.querySelector(".scout-rival-btn")?.dataset.entry;
         if (!entry) return;
         try {
           const lv = await apiGet(`/api/live/${entry}`);
+          tr.dataset.livePts = String(lv.total_live_pts ?? 0);
           const gwCell = tr.children[2];
           if (gwCell) gwCell.innerHTML = `<strong style="color:#dc2626;">🔴 ${lv.total_live_pts}</strong>`;
         } catch {
@@ -2678,6 +2751,9 @@ function bindEvents() {
         }
       })
     );
+    const allRows = Array.from(tbody.querySelectorAll("tr"));
+    allRows.sort((a, b) => Number(b.dataset.livePts ?? -1) - Number(a.dataset.livePts ?? -1));
+    allRows.forEach((tr) => tbody.appendChild(tr));
   });
 
   $("#notifyDeadlineBtn")?.addEventListener("click", async () => {
@@ -2720,19 +2796,24 @@ function bindEvents() {
       if ($("#leagueTitle")) $("#leagueTitle").textContent = `🏅 ${res.league_name}`;
       const tbody = $("#leagueTable tbody");
       if (tbody) {
+        const leaderPts = Number((res.standings || [])[0]?.total || 0);
         tbody.innerHTML = (res.standings || [])
           .map(
-            (r) => `
+            (r) => {
+              const gap = Number(r.total || 0) - leaderPts;
+              const gapHtml = gap < 0 ? ` <span class="muted" style="font-size:11.5px;">(${gap})</span>` : "";
+              return `
           <tr>
             <td><strong>#${r.rank}</strong></td>
             <td><strong>${r.entry_name}</strong> <span class="muted">(${r.player_name})</span></td>
             <td>${r.event_total}</td>
-            <td><strong>${r.total}</strong></td>
+            <td><strong>${r.total}</strong>${gapHtml}</td>
             <td>
               <button class="btn btn-secondary btn-sm scout-rival-btn" data-entry="${r.entry}" type="button">👁️ ส่องทีม</button>
               <button class="btn btn-primary btn-sm diff-rival-btn" data-entry="${r.entry}" data-name="${(r.entry_name || "").replace(/"/g, "&quot;")}" type="button">⚔️ เทียบ Diff</button>
             </td>
-          </tr>`
+          </tr>`;
+            }
           )
           .join("");
         $$("#leagueTable .diff-rival-btn").forEach((b) => {
