@@ -493,6 +493,16 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
         const parsed = JSON.parse(raw);
         if (parsed?.data && parsed?.ts && Date.now() - parsed.ts < 30 * 60 * 1000) {
           const teamData = parsed.data;
+          try {
+            const savedRaw = localStorage.getItem(`fpl_saved_squad_${teamId}`);
+            if (savedRaw) {
+              const savedLu = JSON.parse(savedRaw);
+              if (savedLu?.starters?.length === 11) {
+                teamData.lineup = { ...teamData.lineup, ...savedLu };
+                $("#resetSavedSquadBtn")?.classList.remove("hidden");
+              }
+            }
+          } catch {}
           state.teamData = teamData;
           state.transferData = null;
           transfersLoadedForTeam = null;

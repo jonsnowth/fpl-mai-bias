@@ -1,4 +1,4 @@
-const CACHE_NAME = "fpl-pro-shell-v45";
+const CACHE_NAME = "fpl-pro-shell-v46";
 const SHELL_ASSETS = ["/", "/styles.css", "/app.js", "/manifest.json", "/icon.svg"];
 
 self.addEventListener("install", (event) => {
