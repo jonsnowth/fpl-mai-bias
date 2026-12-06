@@ -733,18 +733,26 @@ class FPLService:
                 "mult": mult,
                 "is_vice": bool(p.get("is_vice_captain")),
             })
-        # Live Auto-Sub (#1): sub in bench players for 0-min starters
+        # Live Auto-Sub (#1): sub in bench players for 0-min starters (respecting FPL formation minimums)
         auto_subs = []
         starters_lv = [p for p in players if p["mult"] > 0]
         bench_lv = [p for p in players if p["mult"] == 0]
+        pos_counts = {1: 0, 2: 0, 3: 0, 4: 0}
+        for st_p in starters_lv:
+            pos_counts[st_p["pos"]] = pos_counts.get(st_p["pos"], 0) + 1
         for st_p in starters_lv:
             if st_p["minutes"] == 0 and st_p["team_id"] not in unfinished_teams:
                 for b_p in bench_lv:
                     if b_p["minutes"] > 0 and not b_p.get("_subbed") and ((st_p["pos"] == 1) == (b_p["pos"] == 1)):
-                        b_p["_subbed"] = True
-                        total_live += b_p["pts"]
-                        auto_subs.append(f"{st_p['web_name']} ➔ {b_p['web_name']} (+{b_p['pts']})")
-                        break
+                        nc = dict(pos_counts)
+                        nc[st_p["pos"]] -= 1
+                        nc[b_p["pos"]] = nc.get(b_p["pos"], 0) + 1
+                        if nc[1] == 1 and nc[2] >= 3 and nc[3] >= 2 and nc[4] >= 1:
+                            pos_counts = nc
+                            b_p["_subbed"] = True
+                            total_live += b_p["pts"]
+                            auto_subs.append(f"{st_p['web_name']} ➔ {b_p['web_name']} (+{b_p['pts']})")
+                            break
         return {"gw": current_gw, "total_live_pts": total_live, "auto_subs": auto_subs, "players": players}
 
     def get_players_list(
