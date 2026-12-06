@@ -536,11 +536,25 @@ function renderManagerMeta(mgr) {
     )
     .join("");
 
+  const currRank = Number(mgr.overall_rank || 0);
+  const prevRank = Number(mgr.prev_overall_rank || 0);
+  const rankArrow =
+    prevRank > 0 && currRank > 0
+      ? currRank < prevRank
+        ? ` <span style="color:#16a34a;font-weight:900;" title="อันดับดีขึ้นจาก #${prevRank.toLocaleString()}">▼</span>`
+        : currRank > prevRank
+        ? ` <span style="color:#dc2626;font-weight:900;" title="อันดับลดลงจาก #${prevRank.toLocaleString()}">▲</span>`
+        : ""
+      : "";
+
+  const pill = "display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:#ffffff;border:1px solid #fed7aa;font-size:12.5px;";
   $("#managerMeta").innerHTML = `
-    <span class="meta-item">👤 <strong>${mgr.team_name}</strong></span>
-    <span class="meta-item">🏆 <strong>${Number(mgr.overall_points).toLocaleString()}</strong> แต้ม (#${Number(mgr.overall_rank || 0).toLocaleString()})</span>
-    <span class="meta-item">มูลค่าขายจริง <strong>${fmtCost(mgr.total_sellable_value)}</strong></span>
-    ${chipsHtml}
+    <span style="${pill}background:linear-gradient(135deg,#fff7ed,#ffedd5);border-color:#fdba74;">👤 <strong>${mgr.team_name}</strong></span>
+    <span style="${pill}">🏆 <strong>${Number(mgr.overall_points).toLocaleString()}</strong> แต้ม <span class="muted">(#${currRank.toLocaleString()}${rankArrow})</span></span>
+    <span style="${pill}">💎 มูลค่าทีม <strong>${fmtCost(mgr.total_market_value || mgr.total_sellable_value)}</strong></span>
+    <span style="${pill}">💰 ขายจริง <strong>${fmtCost(mgr.total_sellable_value)}</strong></span>
+    <span style="${pill}">💵 เงินสด <strong>${fmtCost(mgr.bank ?? mgr.entry_bank ?? 0)}</strong></span>
+    <span style="display:inline-flex;align-items:center;gap:4px;">${chipsHtml}</span>
   `;
 
   const wcBudget = $("#wcBudgetInput");

@@ -377,6 +377,7 @@ class FPLService:
                 "player_name": f"{entry.get('player_first_name', '')} {entry.get('player_last_name', '')}".strip(),
                 "overall_points": entry.get("summary_overall_points", 0),
                 "overall_rank": entry.get("summary_overall_rank", 0),
+                "prev_overall_rank": int(ctx.get("prev_overall_rank", 0) or 0),
                 "inferred_ft": ctx["inferred_ft"],
                 "available_ft": ctx["available_ft"],
                 "entry_bank": ctx["entry_bank"],
@@ -1015,6 +1016,7 @@ class FPLService:
                 "player_name": f"{entry.get('player_first_name', '')} {entry.get('player_last_name', '')}".strip(),
                 "overall_points": entry.get("summary_overall_points", 0),
                 "overall_rank": entry.get("summary_overall_rank", 0),
+                "prev_overall_rank": int(ctx.get("prev_overall_rank", 0) or 0),
             },
             "lineup": {
                 "gw": current_gw,
