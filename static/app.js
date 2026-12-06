@@ -2040,7 +2040,7 @@ function renderBiasGrid() {
   });
 }
 
-const VALID_TABS = new Set(["pitch", "transfers", "wildcard", "scout", "fixtures", "standings", "zonal", "league", "injuries", "creators", "model"]);
+const VALID_TABS = new Set(["pitch", "transfers", "scout", "fixtures", "standings", "league", "injuries", "creators", "model"]);
 
 let standingsData = null;
 let standingsLoadedOnce = false;
