@@ -809,7 +809,7 @@ def build_player_projections(
             "team_form_wdl": team_form_map.get(tid, ("mid", 7, "WDL"))[2],
             "penalties_order": el.get("penalties_order"),
             "direct_freekicks_order": el.get("direct_freekicks_order"),
-            "cs_prob": round(math.exp(-float(upcoming[0].get("exp_ga", 1.35))) * 100.0, 1) if upcoming and upcoming[0].get("exp_ga") is not None else 0.0,
+            "cs_prob": round(math.exp(-float(upcoming_fixtures[0].get("exp_ga", 1.35))) * 100.0, 1) if upcoming_fixtures and upcoming_fixtures[0].get("exp_ga") is not None else 0.0,
             "pos": pos,
             "pos_name": POS_NAMES[pos],
             "now_cost": int(el["now_cost"]),

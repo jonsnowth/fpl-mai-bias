@@ -554,6 +554,29 @@ function renderManagerMeta(mgr) {
     lgSel.innerHTML = `<option value="">-- เลือกลีกของทีมฉัน (${leagues.length}) --</option>` +
       leagues.map((l) => `<option value="${l.id}">${l.name} (#${l.rank || "-"})</option>`).join("");
   }
+  if (mgr.team_id) loadLivePoints(mgr.team_id);
+}
+
+async function loadLivePoints(tid) {
+  if (!tid) return;
+  const strip = $("#livePointsStrip");
+  if (!strip) return;
+  strip.classList.remove("hidden");
+  strip.innerHTML = `<span class="muted">🔴 กำลังดึงคะแนนสด GW ปัจจุบัน...</span>`;
+  try {
+    const res = await apiGet(`/api/live/${tid}`);
+    const starters = (res.players || []).filter((p) => p.mult > 0);
+    strip.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+        <strong>🔴 คะแนนสด GW${res.gw}: <span style="color:var(--emerald);font-size:16px;">${res.total_live_pts} แต้ม</span></strong>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('livePointsStrip').classList.add('hidden')">✕ ปิด</button>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+        ${starters.map((p) => `<span style="padding:2px 6px;border-radius:6px;background:var(--bg-soft);">${p.web_name}${p.mult >= 2 ? " (C)" : ""}: <strong>${p.pts * p.mult}</strong> <span class="muted">(${p.minutes}' • BPS ${p.bps})</span></span>`).join("")}
+      </div>`;
+  } catch (err) {
+    strip.innerHTML = `<span class="muted">❌ ${err.message}</span>`;
+  }
 }
 
 /* ==================== TAB 1: PITCH & SIDEBAR ==================== */
@@ -2264,27 +2287,10 @@ function bindEvents() {
     if (e.target === $("#guideModal")) $("#guideModal").classList.add("hidden");
   });
 
-  $("#livePointsBtn")?.addEventListener("click", async () => {
+  $("#livePointsBtn")?.addEventListener("click", () => {
     const tid = state.teamId || Number($("#teamIdInput")?.value);
     if (!tid) return showError("กรุณากรอกเลข FPL Team ID และโหลดทีมก่อนครับ");
-    const strip = $("#livePointsStrip");
-    if (!strip) return;
-    strip.classList.remove("hidden");
-    strip.innerHTML = `<span class="muted">🔴 กำลังดึงคะแนนสด GW ปัจจุบัน...</span>`;
-    try {
-      const res = await apiGet(`/api/live/${tid}`);
-      const starters = (res.players || []).filter((p) => p.mult > 0);
-      strip.innerHTML = `
-        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
-          <strong>🔴 คะแนนสด GW${res.gw}: <span style="color:var(--emerald);font-size:16px;">${res.total_live_pts} แต้ม</span></strong>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('livePointsStrip').classList.add('hidden')">✕ ปิด</button>
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
-          ${starters.map((p) => `<span style="padding:2px 6px;border-radius:6px;background:var(--bg-soft);">${p.web_name}${p.mult >= 2 ? " (C)" : ""}: <strong>${p.pts * p.mult}</strong> <span class="muted">(${p.minutes}' • BPS ${p.bps})</span></span>`).join("")}
-        </div>`;
-    } catch (err) {
-      strip.innerHTML = `<span class="muted">❌ ${err.message}</span>`;
-    }
+    loadLivePoints(tid);
   });
 
   $("#leagueSelect")?.addEventListener("change", () => {
