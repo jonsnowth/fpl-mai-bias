@@ -2950,8 +2950,8 @@ function bindEvents() {
       return `
         <div style="display:flex;flex-direction:column;align-items:center;min-width:68px;max-width:86px;">
           <div style="position:relative;transform:scale(0.95);">${renderKitSvg(p.team_short || "", p.pos)}${badge}</div>
-          <div style="width:100%;background:#1e1b4b;color:#fff;font-size:10.5px;font-weight:800;text-align:center;padding:2px 4px;border-radius:6px 6px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.web_name}</div>
-          <div style="width:100%;background:${isStar ? "#00ff87" : "#ecfdf5"};color:#0f172a;font-size:10.5px;font-weight:800;text-align:center;padding:2px 4px;border-radius:0 0 6px 6px;">${p.scoreVal} ${unit}${ev ? ` ${ev}` : ""}</div>
+          <div style="width:100%;background:#1e1b4b;color:#fff;font-size:12px;font-weight:800;text-align:center;padding:3px 4px;border-radius:6px 6px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.web_name}</div>
+          <div style="width:100%;background:${isStar ? "#00ff87" : "#ecfdf5"};color:#0f172a;font-size:12px;font-weight:800;text-align:center;padding:3px 4px;border-radius:0 0 6px 6px;">${p.scoreVal} ${unit}${ev ? ` ${ev}` : ""}</div>
         </div>`;
     };
 
@@ -2966,7 +2966,7 @@ function bindEvents() {
 
     cardEl.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;padding:0 2px;">
-        <div style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:#0f172a;">
+        <div style="display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:800;color:#0f172a;">
           <span style="background:#37003c;color:#00ff87;padding:2px 7px;border-radius:6px;font-size:11px;">FPL</span>
           <span>FPL ไร้อคติ <span style="font-weight:600;color:#64748b;">(NO BIAS)</span></span>
         </div>
@@ -3020,7 +3020,7 @@ function bindEvents() {
         </div>
       </div>
 
-      <div style="display:flex;align-items:center;justify-content:space-between;font-size:10px;color:#64748b;font-weight:700;padding:0 2px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:#64748b;font-weight:700;padding:0 2px;">
         <span>🌐 fplnba.web.app</span>
         <span>⚽ ยิง • 🅰️ แอสซิสต์ • 🧤 CS • 🛡️ DC</span>
       </div>
@@ -3028,7 +3028,7 @@ function bindEvents() {
 
     document.body.appendChild(cardEl);
     try {
-      const out = await window.html2canvas(cardEl, { scale: 2, useCORS: true, backgroundColor: null });
+      const out = await window.html2canvas(cardEl, { scale: 3, useCORS: true, backgroundColor: null });
       const dataUrl = out.toDataURL("image/png");
       const img = $("#sharePreviewImg");
       const dl = $("#downloadShareImgBtn");
