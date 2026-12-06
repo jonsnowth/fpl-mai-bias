@@ -185,6 +185,7 @@
           <div class="bench-dock">
             <div class="bench-label">ตัวสำรอง (เรียงตามโอกาสทำแต้ม)</div>
             <div class="bench-row" id="pitchBench"></div>
+            <div id="benchBoostScoreBox" class="mt-8" style="font-size:12px;padding:6px 10px;border-radius:8px;background:var(--bg-card);border:1px solid var(--border);"></div>
           </div>
 
           <!-- Copy / Compare with FPL Creator -->
@@ -269,6 +270,8 @@
         </div>
 
         <!-- Sub-navigation for Sandbox vs Alternatives (No more stacked giant tables) -->
+        <div id="multiGwTimeline" class="card mt-12"></div>
+
         <div class="sub-tabs-bar mt-20">
           <button class="sub-tab-btn" data-tr-sub="sandbox" type="button">🛠️ ลองจัดซื้อ-ขายเอง (Sandbox)</button>
           <button class="sub-tab-btn active" data-tr-sub="alts" type="button">📋 ทางเลือกอื่นเพิ่มเติม</button>
@@ -474,6 +477,11 @@
             </div>
           </div>
         </details>
+      </div>
+
+      <div id="chipStrategyBox" class="card mt-12">
+        <h3 style="margin:0 0 6px;">🎯 Chip Strategy Planner (แผนกด Chip ที่เหลืออยู่)</h3>
+        <div id="chipStrategyContent" class="muted">โหลดทีมของคุณก่อนเพื่อดูคำแนะนำ Chip ที่เหลืออยู่</div>
       </div>
 
       <div id="wcResultArea" class="pitch-layout mt-16 hidden">

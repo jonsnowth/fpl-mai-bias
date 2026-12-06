@@ -546,6 +546,25 @@ function renderManagerMeta(mgr) {
 
 /* ==================== TAB 1: PITCH & SIDEBAR ==================== */
 
+function renderChipStrategy(data) {
+  const el = $("#chipStrategyContent");
+  if (!el || !data?.chips) return;
+  const chips = data.chips || {};
+  const nextGw = Number(data.gw_ctx?.next_gw || 1);
+  const avail = [
+    { key: "wildcard", label: "Wildcard (WC)", tip: `แนะนำเก็บไว้ปรับโครงสร้างทีมช่วงโปรแกรมเปลี่ยน (GW${Math.min(38, nextGw + 3)}–GW${Math.min(38, nextGw + 6)})` },
+    { key: "freehit", label: "Free Hit (FH)", tip: "แนะนำเก็บไว้ใช้ช่วง Blank GW ที่มีทีมเตะน้อยกว่า 8 คู่" },
+    { key: "bboost", label: "Bench Boost (BB)", tip: "ใช้ช่วง Double GW หรือสัปดาห์ที่ตัวสำรอง 4 คนคาดหวัง ≥ 14 xPts" },
+    { key: "3xc", label: "Triple Captain (TC)", tip: "ใช้กับตัวท็อป (xPts ≥ 8.0) ในเกมเหย้าที่เจอทีมท้ายตารางหรือ Double GW" },
+  ];
+  el.innerHTML = avail
+    .map((c) => {
+      const used = chips[c.key] === true;
+      return `<div style="margin-top:4px;">${used ? "✅ <s>" + c.label + "</s> (ใช้แล้ว)" : `🟢 <strong>${c.label}</strong>: ${c.tip}`}</div>`;
+    })
+    .join("");
+}
+
 function renderPitchTab(data) {
   $("#pitchEmptyState").classList.add("hidden");
   $("#pitchContent").classList.remove("hidden");
@@ -573,6 +592,22 @@ function renderPitchTab(data) {
     gradeBanner.classList.remove("hidden");
   }
 
+  const bbBox = $("#benchBoostScoreBox");
+  if (bbBox) {
+    const bench = lu.bench || [];
+    const benchXpts = bench.reduce((s, p) => s + Number(p.xpts || 0), 0);
+    const benchPlaying = bench.filter((p) => Number(p.xmins || 0) >= 60).length;
+    const verdict =
+      benchXpts >= 15 && benchPlaying >= 4
+        ? "🔥 คุ้มกด Bench Boost มาก!"
+        : benchXpts >= 11 && benchPlaying >= 3
+        ? "👍 พอลุ้นกด BB ได้"
+        : "⏳ เก็บ BB ไว้รอ Double GW ดีกว่า";
+    bbBox.innerHTML = `<strong>🪑 Bench Boost Readiness:</strong> ตัวสำรองคาดหวัง <strong>${benchXpts.toFixed(1)} xPts</strong> (ตัวจริง ≥60 นาที: ${benchPlaying}/4 คน) • <span>${verdict}</span>`;
+  }
+
+  renderChipStrategy(data);
+
   renderPitchNodes(lu, "pitch");
   renderBiasGrid();
 
@@ -587,10 +622,12 @@ function renderPitchTab(data) {
     .filter((s) => cp[s.key])
     .map((s) => {
       const c = cp[s.key];
+      const eo = Number(c.selected_by_percent || 0);
+      const risk = eo >= 30 ? "🛡️ ความเสี่ยงต่ำ" : eo >= 12 ? "⚖️ สมดุล" : "🔥 เสี่ยงสูง/ตัวฉีก";
       return `
         <div class="cap-card">
           <div>
-            <span class="cap-tag-label">${s.badge}</span>
+            <span class="cap-tag-label">${s.badge} • <span class="muted" style="font-weight:600;">${risk}</span></span>
             <div><strong>${c.web_name}</strong> <span class="muted">${c.team_short} • ${c.fixture} • ถือ ${c.selected_by_percent}%</span></div>
           </div>
           <div class="node-xpts" style="font-size:15px">${c.xpts.toFixed(1)}</div>
@@ -753,6 +790,21 @@ function renderTransfersTab(tr = state.transferData) {
 
   $("#transferBaselineSummary").textContent =
     `ตั้งต้น (${tr.available_ft} FT • เงินเหลือ ${fmtCost(tr.bank)}) — ${nextGwLabel}: ${tr.baseline.next_gw_xpts.toFixed(1)} แต้ม | รวม ${tr.horizon} สัปดาห์: ${tr.baseline.horizon_xpts.toFixed(1)} แต้ม`;
+
+  const tl = $("#multiGwTimeline");
+  if (tl) {
+    const g0 = Number(nextGw || 1);
+    const ft0 = Number(tr.available_ft || 1);
+    const roll1 = Math.min(5, ft0 + 1);
+    const roll2 = Math.min(5, roll1 + 1);
+    tl.innerHTML = `
+      <div style="font-weight:700;margin-bottom:6px;">📅 Multi-GW Transfer Timeline (วางแผน 3 สัปดาห์ล่วงหน้า)</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;font-size:12.5px;">
+        <div style="padding:8px;border-radius:8px;background:var(--bg-soft);"><strong>GW${g0} (ถัดไป)</strong><div>FT มี: <strong>${ft0}</strong> • Base: ${tr.baseline.next_gw_xpts.toFixed(1)} xPts</div></div>
+        <div style="padding:8px;border-radius:8px;background:var(--bg-soft);"><strong>GW${g0 + 1}</strong><div>ถ้าเก็บ FT: <strong>${roll1} FT</strong> • ถ้าใช้ 1: <strong>${Math.max(1, ft0)} FT</strong></div></div>
+        <div style="padding:8px;border-radius:8px;background:var(--bg-soft);"><strong>GW${g0 + 2}</strong><div>ถ้าเก็บต่อ: <strong>${roll2} FT</strong> (พร้อมมินิ-ไวลด์การ์ด)</div></div>
+      </div>`;
+  }
 
   const hitPlans = tr.hit_plans || {};
   const allCards = [
