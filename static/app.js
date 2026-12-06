@@ -656,10 +656,14 @@ async function loadLivePoints(tid) {
         </div>`;
     };
 
+    const autoSubHtml = (res.auto_subs || []).length
+      ? `<div class="muted" style="font-size:12px;margin-bottom:8px;">🔄 Auto-Sub: ${res.auto_subs.join(" • ")}</div>`
+      : "";
     strip.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
         <strong>🔴 คะแนนสด GW${res.gw}: <span style="color:var(--emerald);font-size:18px;">${res.total_live_pts} แต้ม</span></strong>
       </div>
+      ${autoSubHtml}
       <div class="football-pitch">
         <div class="pitch-row">${rows[1].map(liveCard).join("")}</div>
         <div class="pitch-row">${rows[2].map(liveCard).join("")}</div>
@@ -928,13 +932,17 @@ function renderTransfersTab(tr = state.transferData) {
     const ft0 = Number(tr.available_ft || 1);
     const roll1 = Math.min(5, ft0 + 1);
     const roll2 = Math.min(5, roll1 + 1);
+    const thList = state.teamData?.manager?.transfer_history || [];
+    const thHtml = thList.length
+      ? `<div style="margin-top:8px;font-size:12px;"><strong>📜 ประวัติการเปลี่ยนตัวล่าสุด:</strong> ${thList.slice(0, 5).map((t) => `GW${t.gw}: ${t.out_name} ➔ ${t.in_name}`).join(" • ")}</div>`
+      : "";
     tl.innerHTML = `
       <div style="font-weight:700;margin-bottom:6px;">📅 Multi-GW Transfer Timeline (วางแผน 3 สัปดาห์ล่วงหน้า)</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;font-size:12.5px;">
         <div style="padding:8px;border-radius:8px;background:var(--bg-soft);"><strong>GW${g0} (ถัดไป)</strong><div>FT มี: <strong>${ft0}</strong> • Base: ${tr.baseline.next_gw_xpts.toFixed(1)} xPts</div></div>
         <div style="padding:8px;border-radius:8px;background:var(--bg-soft);"><strong>GW${g0 + 1}</strong><div>ถ้าเก็บ FT: <strong>${roll1} FT</strong> • ถ้าใช้ 1: <strong>${Math.max(1, ft0)} FT</strong></div></div>
         <div style="padding:8px;border-radius:8px;background:var(--bg-soft);"><strong>GW${g0 + 2}</strong><div>ถ้าเก็บต่อ: <strong>${roll2} FT</strong> (พร้อมมินิ-ไวลด์การ์ด)</div></div>
-      </div>`;
+      </div>${thHtml}`;
   }
 
   const hitPlans = tr.hit_plans || {};
@@ -2546,11 +2554,40 @@ function bindEvents() {
         <div>คลีนชีต (CS%): <strong>${p.cs_prob ? p.cs_prob + "%" : "-"}</strong></div>
         <div>xG (3 นัดหลัง): <strong>${Number(p.last3_xg ?? p.rolling?.last3_xg ?? 0).toFixed(2)}</strong></div>
         <div>xGI (3 นัดหลัง): <strong>${Number(p.last3_xgi ?? p.rolling?.last3_xgi ?? 0).toFixed(2)}</strong></div>
-      </div>`;
+      </div>
+      ${(state.teamData?.lineup?.starters || []).some((s) => Number(s.id) === pid) ? `<div style="margin-top:12px;"><button type="button" id="setCaptainModalBtn" class="btn btn-primary btn-sm" style="width:100%;">©️ ลองตั้ง ${p.web_name} เป็นกัปตัน</button></div>` : ""}`;
+    $("#setCaptainModalBtn")?.addEventListener("click", () => {
+      const lu = state.teamData?.lineup;
+      if (!lu?.starters) return;
+      lu.starters.forEach((s) => {
+        s.is_captain = Number(s.id) === pid;
+      });
+      const base = lu.starters.reduce((sum, s) => sum + Number(s.xpts || 0), 0);
+      const cap = lu.starters.find((s) => s.is_captain);
+      lu.starting_xpts_with_captain = base + (cap ? Number(cap.xpts || 0) : 0);
+      modal.classList.add("hidden");
+      renderPitchTab(state.teamData);
+    });
     modal.classList.remove("hidden");
   });
   $("#playerDetailModal")?.addEventListener("click", (e) => {
     if (e.target === $("#playerDetailModal")) $("#playerDetailModal").classList.add("hidden");
+  });
+
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    const pop = $("#settingsPopover");
+    if (pop && !$("#pwaInstallBtn")) {
+      const row = document.createElement("div");
+      row.className = "popover-row";
+      row.innerHTML = `<span class="popover-label">ติดตั้งแอป</span><button id="pwaInstallBtn" class="btn btn-primary btn-sm" type="button">📲 เพิ่มลงหน้าจอ</button>`;
+      pop.appendChild(row);
+      $("#pwaInstallBtn")?.addEventListener("click", async () => {
+        e.prompt();
+        await e.userChoice;
+        row.remove();
+      });
+    }
   });
 
   $("#guideBtn")?.addEventListener("click", () => $("#guideModal")?.classList.remove("hidden"));

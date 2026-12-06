@@ -379,6 +379,16 @@ class FPLService:
                 "overall_rank": entry.get("summary_overall_rank", 0),
                 "prev_overall_rank": int(ctx.get("prev_overall_rank", 0) or 0),
                 "rank_history": ctx.get("rank_history", []),
+                "transfer_history": [
+                    {
+                        "gw": int(t.get("event", 0)),
+                        "out_name": elements_by_id.get(int(t.get("element_out", 0)), {}).get("web_name", "?"),
+                        "in_name": elements_by_id.get(int(t.get("element_in", 0)), {}).get("web_name", "?"),
+                        "out_cost": int(t.get("element_out_cost", 0) or 0),
+                        "in_cost": int(t.get("element_in_cost", 0) or 0),
+                    }
+                    for t in reversed(ctx.get("transfers", [])[-10:])
+                ],
                 "inferred_ft": ctx["inferred_ft"],
                 "available_ft": ctx["available_ft"],
                 "entry_bank": ctx["entry_bank"],
@@ -710,7 +720,19 @@ class FPLService:
                 "mult": mult,
                 "is_vice": bool(p.get("is_vice_captain")),
             })
-        return {"gw": current_gw, "total_live_pts": total_live, "players": players}
+        # Live Auto-Sub (#1): sub in bench players for 0-min starters
+        auto_subs = []
+        starters_lv = [p for p in players if p["mult"] > 0]
+        bench_lv = [p for p in players if p["mult"] == 0]
+        for st_p in starters_lv:
+            if st_p["minutes"] == 0:
+                for b_p in bench_lv:
+                    if b_p["minutes"] > 0 and not b_p.get("_subbed") and ((st_p["pos"] == 1) == (b_p["pos"] == 1)):
+                        b_p["_subbed"] = True
+                        total_live += b_p["pts"]
+                        auto_subs.append(f"{st_p['web_name']} ➔ {b_p['web_name']} (+{b_p['pts']})")
+                        break
+        return {"gw": current_gw, "total_live_pts": total_live, "auto_subs": auto_subs, "players": players}
 
     def get_players_list(
         self,
@@ -1022,6 +1044,16 @@ class FPLService:
                 "overall_rank": entry.get("summary_overall_rank", 0),
                 "prev_overall_rank": int(ctx.get("prev_overall_rank", 0) or 0),
                 "rank_history": ctx.get("rank_history", []),
+                "transfer_history": [
+                    {
+                        "gw": int(t.get("event", 0)),
+                        "out_name": elements_by_id.get(int(t.get("element_out", 0)), {}).get("web_name", "?"),
+                        "in_name": elements_by_id.get(int(t.get("element_in", 0)), {}).get("web_name", "?"),
+                        "out_cost": int(t.get("element_out_cost", 0) or 0),
+                        "in_cost": int(t.get("element_in_cost", 0) or 0),
+                    }
+                    for t in reversed(ctx.get("transfers", [])[-10:])
+                ],
             },
             "lineup": {
                 "gw": current_gw,
