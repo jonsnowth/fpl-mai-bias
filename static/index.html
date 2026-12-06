@@ -422,11 +422,17 @@
               <tr>
                 <th>นักเตะ</th>
                 <th class="sortable" data-sort="now_cost" style="cursor:pointer;">ราคา ⇅</th>
+                <th class="sortable" data-sort="xmins" style="cursor:pointer;">xMin ⇅</th>
                 <th class="sortable" data-sort="next_gw_xpts" style="cursor:pointer;">GW ถัดไป ⇅</th>
                 <th class="sortable" data-sort="horizon_xpts" style="cursor:pointer;">รวม 6 GW ⇅</th>
+                <th class="sortable" data-sort="xg90" style="cursor:pointer;">xG/90 ⇅</th>
+                <th class="sortable" data-sort="xa90" style="cursor:pointer;">xA/90 ⇅</th>
                 <th class="sortable" data-sort="eff_xgi90" style="cursor:pointer;">xGI/90 ⇅</th>
-                <th class="sortable" data-sort="shots_pg" style="cursor:pointer;">ยิง/นัด ⇅</th>
-                <th class="sortable" data-sort="sot_p90" style="cursor:pointer;">ตรงกรอบ/90 ⇅</th>
+                <th class="sortable" data-sort="shots_p90" style="cursor:pointer;">ยิง/90 ⇅</th>
+                <th class="sortable" data-sort="bps90" style="cursor:pointer;">BPS/90 ⇅</th>
+                <th class="sortable" data-sort="pts_per_m" style="cursor:pointer;">Pts/£m ⇅</th>
+                <th class="sortable" data-sort="form" style="cursor:pointer;">Form ⇅</th>
+                <th class="sortable" data-sort="ga" style="cursor:pointer;">G/A ⇅</th>
                 <th class="sortable" data-sort="eff_defcon90" style="cursor:pointer;">DefCon/90 ⇅</th>
                 <th class="sortable" data-sort="selected_by_percent" style="cursor:pointer;">ถือครอง ⇅</th>
                 <th>3 นัดหน้า</th>
@@ -851,7 +857,7 @@
       <div style="display:grid;gap:10px;font-size:13px;line-height:1.6;">
         <div><strong>1. โหลดทีม &amp; คะแนนสด (Topbar):</strong> กรอกเลข FPL Team ID แล้วกด <strong>โหลดทีม</strong> (ครั้งต่อไปกด F5 จะเปิดจากแคชทันที) • กด <strong>🔴 คะแนนสด</strong> เพื่อดูแต้มสด GW ปัจจุบัน + BPS รายตัว</div>
         <div><strong>2. ⚽ จัดตัว 11 คน:</strong> ดูแผนการเล่น, เกรดทีม (A+ ถึง C), ป้าย <code>🛡️ Shield / ⚔️ Diff / 🎯 จุดโทษ / ⚡ ฟรีคิก / CS%</code>, ฟอร์ม 3 นัด (<code>W/D/L</code>), แยกเหย้า 🏠 / เยือน ✈️ • เลือกพรีเซ็ตฟอร์ม (สมดุล / 1 / 3 / 5 นัด) • กด <strong>📸 แชร์รูปทีม</strong> เป็น PNG • ปรับ <strong>🔥 โหมด BIAS</strong> ทายสกอร์ 10 คู่ • ดู <strong>🪑 Bench Boost Readiness</strong> และ <strong>©️ กัปตัน 3 สไตล์</strong></div>
-        <div><strong>3. 🔄 วางแผนเปลี่ยนตัว:</strong> กด <strong>⚡ คำนวณแผนเปลี่ยนตัวของทีมฉัน</strong> เพื่อดูดีลแนะนำ (พร้อมป้ายตำแหน่ง), <strong>Multi-GW Timeline</strong>, <strong>📋 ทางเลือกอื่นเพิ่มเติม</strong>, <strong>🛠️ Sandbox</strong> ทดลองซื้อขายเอง, <strong>⚔️ เทียบ 1 vs 1</strong> และ <strong>🔍 ค้นหานักเตะฟอร์มแรง</strong> (กด ⭐ Watchlist / กรอง Diff, ใกล้ขึ้นราคา, ต่ำกว่า xG / กดหัวตาราง Sort ได้)</div>
+        <div><strong>3. 🔄 วางแผนเปลี่ยนตัว:</strong> กด <strong>⚡ คำนวณแผนเปลี่ยนตัวของทีมฉัน</strong> เพื่อดูดีลแนะนำ (พร้อมป้ายตำแหน่ง), <strong>Multi-GW Timeline</strong>, <strong>📋 ทางเลือกอื่นเพิ่มเติม</strong>, <strong>🛠️ Sandbox</strong> ทดลองซื้อขายเอง, <strong>⚔️ เทียบ 1 vs 1</strong> และ <strong>🔍 ค้นหานักเตะฟอร์มแรง</strong> (ดู xMin, xG/90, xA/90, ยิง/90, BPS/90, Pts/£m, Form, G/A • กด ⭐ Watchlist / กรอง Diff, ใกล้ขึ้นราคา, ต่ำกว่า xG / กดหัวตาราง Sort ได้)</div>
         <div><strong>4. 🃏 Wildcard / FH:</strong> เลือกพรีเซ็ตฟอร์ม, ล็อก/ตัดนักเตะ, ดู <strong>🎯 Chip Strategy Planner</strong> (ดึงงบขายจริงและ Chip ที่เหลือของทีมอัตโนมัติ) และกดจัดทีม 15 คนที่ดีที่สุด</div>
         <div><strong>5. 📅 ตารางแข่ง &amp; สถิติ:</strong> ดูความยาก FDR 6 สัปดาห์ (ภาพรวม/รุก/รับ) พร้อม <strong>🔄 Fixture Swing</strong> หาทีมที่โปรแกรมกำลังเปลี่ยนจากยาก ➔ ง่าย</div>
         <div><strong>6. 🏆 ตารางคะแนน &amp; 📊 ZONAL TABLE:</strong> ดูตารางพรีเมียร์ลีกแยก <strong>ทั้งหมด / ในบ้าน / ทีมเยือน</strong> พร้อม xG, xGA, xGD (กดหัวตาราง Sort ได้) และ Zonal Matchups</div>

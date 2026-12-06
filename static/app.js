@@ -1345,6 +1345,7 @@ function toggleWatchlist(id) {
 function renderScoutRows() {
   const getVal = (p, k) => {
     if (k === "eff_xgi90" || k === "eff_defcon90") return Number(p.rolling?.[k] ?? 0);
+    if (k === "ga") return Number(p.goals ?? 0) + Number(p.assists ?? 0);
     return Number(p[k] ?? 0);
   };
   const watchSet = getWatchlistSet();
@@ -1368,11 +1369,17 @@ function renderScoutRows() {
       <tr>
         <td><button class="btn-ghost watch-star-btn" data-id="${p.id}" type="button" style="border:none;background:none;cursor:pointer;padding:0 4px 0 0;font-size:14px;" title="เก็บเข้า Watchlist">${starred ? "⭐" : "☆"}</button><span class="pos-pill pos-${p.pos}">${p.pos_name}</span> <strong>${p.web_name}</strong> <span class="muted">${p.team_short}</span>${priceIcon}${gxgTag}</td>
         <td>${fmtCost(p.now_cost)}</td>
+        <td>${Math.round(Number(p.xmins ?? 0))}'</td>
         <td><strong>${p.next_gw_xpts.toFixed(1)}</strong></td>
         <td><strong>${p.horizon_xpts.toFixed(1)}</strong></td>
+        <td>${Number(p.xg90 ?? 0).toFixed(2)}</td>
+        <td>${Number(p.xa90 ?? 0).toFixed(2)}</td>
         <td>${p.rolling.eff_xgi90.toFixed(2)}</td>
-        <td>${(p.shots_pg ?? 0).toFixed(2)}</td>
-        <td>${(p.sot_p90 ?? 0).toFixed(2)}</td>
+        <td>${Number(p.shots_p90 ?? 0).toFixed(2)}</td>
+        <td>${Number(p.bps90 ?? 0).toFixed(1)}</td>
+        <td>${Number(p.pts_per_m ?? 0).toFixed(2)}</td>
+        <td>${Number(p.form ?? 0).toFixed(1)}</td>
+        <td>${Number(p.goals ?? 0)}/${Number(p.assists ?? 0)}</td>
         <td>${p.rolling.eff_defcon90.toFixed(1)}</td>
         <td>${p.selected_by_percent}%</td>
         <td class="muted">${p.upcoming_fixtures.slice(0, 3).map((f) => f.label).join(", ")}</td>
