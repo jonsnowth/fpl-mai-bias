@@ -556,6 +556,23 @@ function renderPitchTab(data) {
   $("#pitchSub").textContent = `คาดว่าลงสนาม ${data.playable_starters}/11 คน • สำรองรวม ${lu.bench_xpts.toFixed(1)} แต้ม`;
   $("#totalXiXpts").textContent = lu.starting_xpts_with_captain.toFixed(1);
 
+  const gradeBanner = $("#teamGradeBanner");
+  if (gradeBanner) {
+    const xpts = Number(lu.starting_xpts_with_captain || 0);
+    const rd = Number(data.readiness?.score ?? 8);
+    const grade = xpts >= 65 && rd >= 9 ? "A+" : xpts >= 58 ? "A" : xpts >= 50 ? "B+" : xpts >= 43 ? "B" : "C";
+    const roast =
+      grade === "A+"
+        ? "🔥 ทีมโหดระดับท็อป 10k! พร้อมลุยเต็มสูบ"
+        : grade === "A"
+        ? "💪 ทีมสมดุลดีมาก มีลุ้นแต้มพุ่งสัปดาห์นี้"
+        : grade === "B+"
+        ? "👍 ทีมโอเคเลย แต่ลองเช็กกัปตันหรือตัวสำรองอีกนิด"
+        : "⚠️ ระวังตัวเจ็บ/โรเตชัน ลองเช็กแผนเปลี่ยนตัวด่วน!";
+    gradeBanner.innerHTML = `<span><strong>เกรดทีมสัปดาห์นี้: <span style="color:var(--emerald);font-size:15px;">${grade}</span></strong> • ${roast}</span><span class="muted">🛡️ Shield (EO≥30%) • ⚔️ Diff (<10%) • 🎯 จุดโทษ • ⚡ ฟรีคิก</span>`;
+    gradeBanner.classList.remove("hidden");
+  }
+
   renderPitchNodes(lu, "pitch");
   renderBiasGrid();
 
@@ -634,10 +651,15 @@ function renderPitchNodes(lu, prefix) {
       .slice(-3)
       .map((ch) => `<span class="wdl-pill wdl-${ch.toLowerCase()}">${ch}</span>`)
       .join("");
+    const eoVal = Number(p.selected_by_percent ?? 0);
+    const eoTag = eoVal >= 30 ? `<span title="Shield (EO ${eoVal}%)">🛡️</span>` : eoVal > 0 && eoVal < 10 ? `<span title="Differential (EO ${eoVal}%)">⚔️</span>` : "";
+    const spTag = `${p.penalties_order === 1 ? '<span title="Penalty Taker #1">🎯</span>' : ""}${p.direct_freekicks_order === 1 ? '<span title="Free Kick Taker #1">⚡</span>' : ""}`;
+    const csVal = Number(p.cs_prob ?? 0);
+    const csBadge = p.pos <= 2 && csVal > 0 ? `<span class="muted" style="font-size:9px;font-weight:700;color:#059669;" title="โอกาสคลีนชีต">CS ${Math.round(csVal)}%</span>` : "";
     return `
-      <div class="player-node ${venueCls}" data-team-id="${p.team_id}" title="${tooltip}">
+      <div class="player-node ${venueCls}" data-team-id="${p.team_id}" title="${tooltip} | EO ${eoVal}%">
         <div class="kit-row">
-          <span class="cap-spacer"></span>
+          <span class="cap-spacer" style="font-size:10px;display:flex;gap:1px;">${eoTag}${spTag}</span>
           <div class="kit-wrap">${renderKitSvg(p.team_short, p.pos)}</div>
           ${capBadge || '<span class="cap-spacer"></span>'}
         </div>
@@ -646,7 +668,7 @@ function renderPitchNodes(lu, prefix) {
           <span class="node-fx ${fdrCls}">${venueIcon}${fx.label || "-"}</span>
           <span class="node-xpts">${Number(p.xpts).toFixed(1)}</span>
         </div>
-        <div class="node-xmin ${xmCls}">xMin ${xm}'${statusSuffix}</div>
+        <div class="node-xmin ${xmCls}">xMin ${xm}'${statusSuffix} ${csBadge}</div>
         <div class="node-xg-row" title="สถิติรวม 3 นัดล่าสุด">xG ${last3Xg} • xGI ${last3Xgi}</div>
         <div class="wdl-row" title="ฟอร์มทีม 3 นัดล่าสุด" style="align-items:center;gap:4px;">
           <span class="club-tag form-${formTier}" style="font-size:9px;padding:1px 5px;">${p.team_short}</span>
@@ -2091,6 +2113,22 @@ function bindEvents() {
   $$(".standings-mode-btn").forEach((btn) => {
     btn.addEventListener("click", () => renderStandingsTable(btn.dataset.mode));
   });
+  $("#exportPitchBtn")?.addEventListener("click", async () => {
+    const target = $("#tab-pitch .pitch-column");
+    if (!target || typeof window.html2canvas !== "function") {
+      return showError("กำลังโหลดเครื่องมือแชร์รูป กรุณารอสักครู่แล้วลองใหม่ครับ");
+    }
+    try {
+      const canvas = await window.html2canvas(target, { backgroundColor: "#fffaf5", scale: 2, useCORS: true });
+      const link = document.createElement("a");
+      link.download = `fpl-mai-bias-gw${state.overview?.gw_ctx?.next_gw || "team"}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    } catch (err) {
+      showError("ไม่สามารถสร้างรูปภาพได้: " + err.message);
+    }
+  });
+
   $("#scoutLoadBtn")?.addEventListener("click", loadScoutTable);
   $$("#scoutTable th[data-sort]").forEach((th) => {
     th.addEventListener("click", () => {
