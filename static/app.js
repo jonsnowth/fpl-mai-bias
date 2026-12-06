@@ -871,7 +871,7 @@ function renderPitchNodes(lu, prefix) {
         </div>
         <div class="node-name">${nameCounts[p.web_name] > 1 ? `${p.web_name} (${p.team_short})` : p.web_name}</div>
         ${benchRole ? `<div class="muted" style="font-size:11px;font-weight:700;color:#ea580c;text-align:center;">${benchRole}</div>` : ""}
-        <div class="node-footer">
+        <div class="node-footer" style="flex-direction:column;align-items:center;gap:3px;">
           <span class="node-fx ${fdrCls}">${venueIcon}${fx.label || "-"}</span>
           ${statMode === "xpts" ? `<span class="node-xpts">${Number(p.xpts).toFixed(1)}</span>` : statMode === "xg" ? `<span class="node-xpts" style="font-size:11px;">${last3Xg}/${last3Xgi}</span>` : statMode === "xmin" ? `<span class="node-xpts ${xmCls}" style="font-size:11px;">${xm}'</span>` : `<span class="wdl-row" style="gap:2px;">${wdlHtml}</span>`}
         </div>
