@@ -1793,7 +1793,7 @@ body.dev-mode-on [data-dev-key]:hover {
   gap: 4px;
 }
 @media (hover: hover) {
-  .tab-group:hover > .tab-dropdown {
+  .tab-group:hover:not(.just-clicked) > .tab-dropdown {
     display: flex !important;
   }
 }

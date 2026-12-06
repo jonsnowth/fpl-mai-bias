@@ -2421,6 +2421,15 @@ $("#pitchStatSelect")?.addEventListener("change", () => {
   if (state.teamData?.lineup) renderPitchNodes(state.teamData.lineup, "pitch");
 });
 if (window.matchMedia && window.matchMedia("(hover: hover)").matches) {
+  $$(".tab-group").forEach((grp) => {
+    grp.addEventListener("mouseleave", () => grp.classList.remove("just-clicked"));
+  });
+  $$(".tab-dropdown .tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      btn.closest(".tab-group")?.classList.add("just-clicked");
+      btn.closest(".tab-dropdown")?.classList.add("hidden");
+    });
+  });
   $$("select").forEach((sel) => {
     sel.addEventListener("mouseenter", () => {
       try {
