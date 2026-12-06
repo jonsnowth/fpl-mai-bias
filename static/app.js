@@ -2031,7 +2031,7 @@ function renderBiasGrid() {
   });
 }
 
-const VALID_TABS = new Set(["pitch", "transfers", "wildcard", "fixtures", "standings", "zonal", "league", "injuries", "creators", "model"]);
+const VALID_TABS = new Set(["pitch", "transfers", "wildcard", "scout", "fixtures", "standings", "zonal", "league", "injuries", "creators", "model"]);
 
 let standingsData = null;
 let standingsLoadedOnce = false;
@@ -2158,6 +2158,10 @@ function switchToTab(tabName, updateUrl = true) {
   }
   if (target === "transfers") {
     // Do not auto-load on tab switch; user can click to calculate transfers or scout
+  }
+  if (target === "scout" && !scoutLoadedOnce) {
+    scoutLoadedOnce = true;
+    loadScoutTable();
   }
   if (target === "standings" && !standingsLoadedOnce) {
     loadStandings();
