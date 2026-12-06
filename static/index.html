@@ -41,7 +41,7 @@
         </div>
       </div>
 
-      <div class="topbar-search">
+      <div id="topbarSearchBox" class="topbar-search">
         <input id="teamIdInput" type="number" min="1" placeholder="ใส่เลข Team ID..." aria-label="FPL Team ID" />
         <button id="loadTeamBtn" class="btn btn-primary" type="button">โหลดทีม</button>
       </div>
@@ -77,6 +77,7 @@
             ⚙️ <span class="hide-sm">ตั้งค่า</span>
           </button>
           <div id="settingsPopover" class="settings-popover hidden">
+            <div id="settingsTeamSlot" class="hidden" style="display:flex;flex-direction:column;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--border);margin-bottom:8px;"></div>
             <div class="popover-row">
               <span class="popover-label">โหมดสี</span>
               <button id="themeToggleBtn" class="btn btn-secondary btn-sm" type="button">☀️ โหมดสว่าง</button>

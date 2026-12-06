@@ -555,6 +555,15 @@ function renderManagerMeta(mgr) {
       leagues.map((l) => `<option value="${l.id}">${l.name} (#${l.rank || "-"})</option>`).join("");
   }
   if (mgr.team_id) loadLivePoints(mgr.team_id);
+
+  const slot = $("#settingsTeamSlot");
+  const searchBox = $("#topbarSearchBox");
+  const overridesBox = $("#overridesBox");
+  if (slot) {
+    if (searchBox && searchBox.parentElement !== slot) slot.appendChild(searchBox);
+    if (overridesBox && overridesBox.parentElement !== slot) slot.appendChild(overridesBox);
+    slot.classList.remove("hidden");
+  }
 }
 
 async function loadLivePoints(tid) {
