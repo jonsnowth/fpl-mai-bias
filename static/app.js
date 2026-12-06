@@ -528,6 +528,20 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
       $("#ftOverrideInput").value = teamData.manager.available_ft;
       $("#bankOverrideInput").value = (teamData.manager.bank / 10).toFixed(1);
     }
+    try {
+      const savedRaw = localStorage.getItem(`fpl_saved_squad_${teamId}`);
+      if (savedRaw && !forceRefresh) {
+        const savedLu = JSON.parse(savedRaw);
+        if (savedLu?.starters?.length === 11) {
+          teamData.lineup = { ...teamData.lineup, ...savedLu };
+          $("#resetSavedSquadBtn")?.classList.remove("hidden");
+        }
+      } else {
+        $("#resetSavedSquadBtn")?.classList.add("hidden");
+      }
+    } catch {
+      // ignore
+    }
     $("#wcBudgetInput").value = (teamData.manager.total_sellable_value / 10).toFixed(1);
 
     if (saveCloud) {
@@ -2470,6 +2484,37 @@ $("#autoBenchBtn")?.addEventListener("click", () => {
   const out = lu.bench.filter((p) => Number(p.pos) !== 1).sort((a, b) => Number(b.xpts || 0) - Number(a.xpts || 0));
   lu.bench = [...gks, ...out];
   renderPitchNodes(lu, "pitch");
+});
+$("#saveSquadBtn")?.addEventListener("click", () => {
+  const tid = state.teamId || Number($("#teamIdInput")?.value);
+  const lu = state.teamData?.lineup;
+  if (!tid || !lu?.starters?.length) return showError("กรุณาโหลดทีมก่อนเซฟครับ");
+  try {
+    localStorage.setItem(
+      `fpl_saved_squad_${tid}`,
+      JSON.stringify({
+        starters: lu.starters,
+        bench: lu.bench,
+        starting_xpts_with_captain: lu.starting_xpts_with_captain,
+        savedAt: Date.now(),
+      })
+    );
+    $("#resetSavedSquadBtn")?.classList.remove("hidden");
+    const btn = $("#saveSquadBtn");
+    if (btn) {
+      const orig = btn.textContent;
+      btn.textContent = "✅ เซฟทีมแล้ว!";
+      setTimeout(() => (btn.textContent = orig), 2000);
+    }
+  } catch (err) {
+    showError("เซฟทีมไม่สำเร็จ: " + err.message);
+  }
+});
+$("#resetSavedSquadBtn")?.addEventListener("click", () => {
+  const tid = state.teamId || Number($("#teamIdInput")?.value);
+  if (tid) localStorage.removeItem(`fpl_saved_squad_${tid}`);
+  $("#resetSavedSquadBtn")?.classList.add("hidden");
+  if (tid) loadTeam(tid, false, false, true);
 });
 $$(".fmt-switch-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
