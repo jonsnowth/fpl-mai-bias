@@ -144,7 +144,6 @@
           <button class="tab-btn" data-tab="pitch">⚽ จัดตัว 11 คน</button>
           <button class="tab-btn active" data-tab="live">🔴 คะแนนสด</button>
           <button class="tab-btn" data-tab="transfers">🔄 แผนเปลี่ยนตัว / WC / FH</button>
-          <button class="tab-btn" data-tab="sandbox">🛠️ ลองจัดซื้อ-ขายเอง</button>
         </div>
       </div>
       <div class="tab-group">
@@ -295,7 +294,31 @@
 
     <!-- ==================== TAB: LIVE POINTS ==================== -->
     <main id="tab-live" class="tab-panel active">
-      <div class="card">
+      <div id="welcomeCard" class="card" style="margin-bottom:14px;">
+        <h2 style="margin-top:0;">👋 ยินดีต้อนรับสู่ FPL ไร้อคติ (NO BIAS)</h2>
+        <p class="muted" style="font-size:13.5px;margin-bottom:14px;">เริ่มต้นใช้งานใน 3 ขั้นตอนง่ายๆ เพื่อดูคะแนนสด จัดตัว 11 คน และวางแผนเปลี่ยนตัวด้วยข้อมูลสถิติ:</p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:16px;">
+          <div style="padding:12px;border-radius:12px;background:var(--bg-soft);border:1px solid var(--border);">
+            <strong>1. หาเลข Team ID</strong>
+            <div class="muted" style="font-size:12.5px;margin-top:4px;">เข้าเว็บ FPL ทางการ ➔ หน้า <strong>Points</strong> ➔ ดูตัวเลขใน URL เช่น <code>/entry/<strong>199219</strong>/event/...</code></div>
+          </div>
+          <div style="padding:12px;border-radius:12px;background:var(--bg-soft);border:1px solid var(--border);">
+            <strong>2. กรอกเลข Team ID</strong>
+            <div class="muted" style="font-size:12.5px;margin-top:4px;">นำตัวเลขมาใส่ในช่อง <strong>ใส่เลข Team ID...</strong> ที่แถบด้านบน</div>
+          </div>
+          <div style="padding:12px;border-radius:12px;background:var(--bg-soft);border:1px solid var(--border);">
+            <strong>3. กดปุ่ม "โหลดทีม"</strong>
+            <div class="muted" style="font-size:12.5px;margin-top:4px;">ระบบจะดึงคะแนนสด, 11 ตัวจริง, ราคาขายจริง และแผนเปลี่ยนตัวให้ทันที</div>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
+          <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);"><strong>⚽ ทีมของฉัน</strong><div class="muted" style="font-size:12px;">คะแนนสด, จัดตัว 11 คน, แผนเปลี่ยนตัว &amp; Sandbox</div></div>
+          <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);"><strong>📊 ข้อมูล</strong><div class="muted" style="font-size:12px;">ค้นหานักเตะ, ตารางแข่ง FDR, ตารางคะแนน, คนยิงจุดโทษ/ฟรีคิก</div></div>
+          <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);"><strong>👥 โซเชียล</strong><div class="muted" style="font-size:12px;">ลีกเพื่อน, แต้มสด Top 5, เทียบ Diff และ FPL คนดัง</div></div>
+          <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);"><strong>🛠️ เครื่องมือ</strong><div class="muted" style="font-size:12px;">เช็กตัวเจ็บแปลไทย, เทียบนักเตะ 1v1, โมเดล xPts &amp; Backtest</div></div>
+        </div>
+      </div>
+      <div id="livePointsCard" class="card hidden">
         <div class="section-toolbar">
           <h2>🔴 คะแนนสด GW ปัจจุบัน</h2>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">

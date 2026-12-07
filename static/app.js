@@ -623,11 +623,16 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
 
 function renderManagerMeta(mgr) {
   $("#managerBar")?.classList.remove("hidden");
+  const chipFullNames = { WC: "Wildcard", FH: "Free Hit", BB: "Bench Boost", TC: "Triple Captain" };
   const chipsHtml = (mgr.available_chips || [])
-    .map(
-      (c) =>
-        `<span class="chip-badge ${c.available ? "avail" : "used"}" title="${c.label}">${c.short}</span>`
-    )
+    .map((c) => {
+      const fullName = chipFullNames[c.short] || c.label || c.short;
+      const statusText = c.available ? "ยังไม่ได้ใช้ (พร้อมใช้)" : "ใช้แล้ว";
+      const bg = c.available ? "rgba(16, 185, 129, 0.16)" : "rgba(100, 116, 139, 0.18)";
+      const fg = c.available ? "#10b981" : "var(--muted)";
+      const brd = c.available ? "rgba(16, 185, 129, 0.45)" : "var(--border)";
+      return `<button type="button" class="chip-badge ${c.available ? "avail" : "used"}" title="${fullName} — ${statusText}" onclick="window.showFplToast && window.showFplToast('${fullName}: ${statusText}')" style="font-size:12px;font-weight:800;padding:4px 10px;border-radius:8px;background:${bg};color:${fg};border:1px solid ${brd};cursor:pointer;text-decoration:none;">${c.short}</button>`;
+    })
     .join("");
 
   const currRank = Number(mgr.overall_rank || 0);
@@ -641,14 +646,14 @@ function renderManagerMeta(mgr) {
         : ""
       : "";
 
-  const kpiCard = "display:inline-flex;flex-direction:column;justify-content:center;padding:4px 10px;border-radius:10px;background:#ffffff;border:1px solid #fed7aa;line-height:1.2;";
+  const kpiCard = "display:inline-flex;flex-direction:column;justify-content:center;padding:5px 11px;border-radius:10px;background:var(--bg-card);color:var(--text);border:1px solid var(--border);line-height:1.25;";
   $("#managerMeta").innerHTML = `
     <span style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:12px;background:linear-gradient(135deg,#ea580c,#f97316);color:#ffffff;font-weight:800;font-size:13.5px;box-shadow:0 2px 8px rgba(234,88,12,0.25);">👤 ${mgr.team_name}</span>
-    <div style="${kpiCard}"><span class="muted" style="font-size:10px;">แต้มรวม • อันดับโลก</span><span style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;"><strong>${Number(mgr.overall_points).toLocaleString()}</strong> <span class="muted">(#${currRank.toLocaleString()})</span> ${rankBadge}</span></div>
-    <div style="${kpiCard}"><span class="muted" style="font-size:10px;">💎 มูลค่าทีม</span><strong style="font-size:12.5px;color:#c2410c;">${fmtCost(mgr.total_market_value || mgr.total_sellable_value)}</strong></div>
-    <div style="${kpiCard}"><span class="muted" style="font-size:10px;">💰 ขายจริง</span><strong style="font-size:12.5px;">${fmtCost(mgr.total_sellable_value)}</strong></div>
-    <div style="${kpiCard}"><span class="muted" style="font-size:10px;">💵 เงินสด</span><strong style="font-size:12.5px;color:#059669;">${fmtCost(mgr.bank ?? mgr.entry_bank ?? 0)}</strong></div>
-    <span style="display:inline-flex;align-items:center;gap:4px;">${chipsHtml}</span>
+    <div style="${kpiCard}"><span class="muted" style="font-size:11px;">แต้มรวม • อันดับโลก</span><span style="display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--text);"><strong>${Number(mgr.overall_points).toLocaleString()}</strong> <span class="muted">(#${currRank.toLocaleString()})</span> ${rankBadge}</span></div>
+    <div style="${kpiCard}"><span class="muted" style="font-size:11px;">💎 มูลค่าทีม</span><strong style="font-size:13px;color:var(--emerald-bright);">${fmtCost(mgr.total_market_value || mgr.total_sellable_value)}</strong></div>
+    <div style="${kpiCard}"><span class="muted" style="font-size:11px;">💰 ขายจริง</span><strong style="font-size:13px;color:var(--text);">${fmtCost(mgr.total_sellable_value)}</strong></div>
+    <div style="${kpiCard}"><span class="muted" style="font-size:11px;">💵 เงินสด</span><strong style="font-size:13px;color:#10b981;">${fmtCost(mgr.bank ?? mgr.entry_bank ?? 0)}</strong></div>
+    <span style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">${chipsHtml}</span>
   `;
 
   const wcBudget = $("#wcBudgetInput");
@@ -710,6 +715,8 @@ function renderSavedTeamsPills() {
 
 async function loadLivePoints(tid) {
   if (!tid) return;
+  $("#welcomeCard")?.classList.add("hidden");
+  $("#livePointsCard")?.classList.remove("hidden");
   const strip = $("#livePointsStrip");
   if (!strip) return;
   strip.classList.remove("hidden");
@@ -746,10 +753,10 @@ async function loadLivePoints(tid) {
           </div>
           <div class="node-name">${nameCounts[p.web_name] > 1 ? `${p.web_name} (${p.team_short})` : p.web_name}</div>
           <div class="node-footer">
-            <span class="muted" style="font-size:10.5px;">${p.minutes}'</span>
+            <span style="font-size:11.5px;font-weight:700;color:var(--text);">${p.minutes}'</span>
             <span class="node-xpts" style="font-size:14px;">${ptsShown}</span>
           </div>
-          <div class="node-xg-row">BPS ${p.bps}${bonusBadge}</div>
+          <div class="node-xg-row" style="font-size:11.5px;font-weight:700;color:var(--text);">BPS ${p.bps}${bonusBadge}</div>
         </div>`;
     };
 
@@ -2429,7 +2436,7 @@ function renderBiasGrid() {
   });
 }
 
-const VALID_TABS = new Set(["pitch", "live", "transfers", "sandbox", "scout", "fixtures", "standings", "setpieces", "league", "injuries", "creators", "model"]);
+const VALID_TABS = new Set(["pitch", "live", "transfers", "scout", "fixtures", "standings", "setpieces", "league", "injuries", "creators", "model"]);
 
 let standingsData = null;
 let standingsLoadedOnce = false;
@@ -2752,9 +2759,7 @@ async function loadSetPieceMatrix() {
 }
 
 function switchToTab(tabName, updateUrl = true) {
-  const rawTarget = VALID_TABS.has(tabName) ? tabName : "live";
-  const isSandbox = rawTarget === "sandbox";
-  const target = isSandbox ? "transfers" : rawTarget;
+  const target = VALID_TABS.has(tabName) ? tabName : "live";
   $$(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === target));
   $$(".tab-cat-btn").forEach((c) => c.classList.remove("active"));
   const activeBtn = document.querySelector(`.tab-btn[data-tab="${target}"]`);
