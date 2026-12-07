@@ -844,6 +844,8 @@ function formationOf(lu) {
   return `${count(2)}-${count(3)}-${count(4)}`;
 }
 
+let captainMatrixFixturesRequested = false;
+
 function renderPitchTab(data) {
   $("#pitchEmptyState").classList.add("hidden");
   $("#pitchContent").classList.remove("hidden");
@@ -916,6 +918,12 @@ function renderPitchTab(data) {
 
   const cmBox = $("#captainMatrixBox");
   if (cmBox) {
+    if (!state.fixturesData && !captainMatrixFixturesRequested) {
+      captainMatrixFixturesRequested = true;
+      ensureFixturesLoaded().then(() => {
+        if (state.teamData?.lineup) renderPitchTab(state.teamData);
+      });
+    }
     const capCandidates = [...(lu.starters || [])]
       .sort((a, b) => Number(b.xpts || 0) - Number(a.xpts || 0))
       .slice(0, 5);
@@ -930,11 +938,15 @@ function renderPitchTab(data) {
             .map((p) => {
               const eo = Number(p.selected_by_percent || 0);
               const eoRisk = (eo * 0.06).toFixed(1);
+              const teamCells =
+                (state.fixturesData?.teams?.find((t) => t.short_name === p.team_short || Number(t.team_id ?? t.id) === Number(p.team))?.cells || []).map(
+                  (c) => ({ fdr: c.overall_fdr, label: c.label, is_blank: c.is_blank })
+                );
               const upcoming = p.upcoming_fixtures?.length
                 ? p.upcoming_fixtures
                 : state.playersIndex?.find((x) => Number(x.id) === Number(p.id))?.upcoming_fixtures ||
                   state.overview?.fdr_rows?.find((r) => r.team === p.team_short || r.team_id === p.team)?.fixtures ||
-                  [];
+                  teamCells;
               const fxs = upcoming.slice(0, 5);
               const cells = [0, 1, 2, 3, 4]
                 .map((i) => {
