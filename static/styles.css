@@ -64,6 +64,9 @@ body {
 .mt-12 { margin-top: 12px; }
 .mt-16 { margin-top: 16px; }
 .mt-20 { margin-top: 20px; }
+.mt-sm { margin-top: 8px; }
+.text-xs { font-size: 11px; }
+.text-sm { font-size: 12.5px; }
 
 .muted {
   color: var(--muted);

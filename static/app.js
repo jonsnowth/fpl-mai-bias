@@ -3308,7 +3308,8 @@ function renderPriceWatch() {
   if (priceSquadOnly && !hasSquad) {
     const sumEl = $("#priceSeasonSummary");
     if (sumEl) sumEl.innerHTML = "";
-    body.innerHTML = `<span class="muted">โหลดทีมของคุณก่อน (กรอก Team ID ในแท็บทีมของฉัน) เพื่อใช้ตัวกรอง "เฉพาะทีมของฉัน"</span>`;
+    body.innerHTML = `<span class="muted">โหลดทีมของคุณก่อน (กรอก Team ID ในแท็บทีมของฉัน) เพื่อใช้ตัวกรอง "เฉพาะทีมของฉัน"</span>
+    <div class="mt-sm"><button class="btn btn-secondary btn-sm" type="button" data-reset-filters="price">🔄 ล้างตัวกรอง</button></div>`;
     return;
   }
   const scoped = priceWatchCache.filter((p) => !priceSquadOnly || squadIds.has(Number(p.id)));
@@ -3359,7 +3360,12 @@ function renderPriceWatch() {
     <div class="price-col">
       <div class="price-head down">📉 ใกล้ลงราคา (${falling.length})</div>
       ${falling.map((r) => itemHtml(r, "down")).join("") || `<span class="muted">ไม่มียอดย้ายออกที่สูงพอ</span>`}
-    </div>`;
+    </div>
+    ${
+      priceSquadOnly && !rising.length && !falling.length
+        ? `<div style="grid-column:1/-1;"><button class="btn btn-secondary btn-sm" type="button" data-reset-filters="price">🔄 ล้างตัวกรอง</button></div>`
+        : ""
+    }`;
 }
 
 // Phase 3 item 14: quick 1v1 — 1st pick fills slot 1; 2nd pick fills slot 2 and runs the comparison
@@ -3807,7 +3813,7 @@ function renderScoutRows() {
     scoutSortDesc ? getVal(b, scoutSortKey) - getVal(a, scoutSortKey) : getVal(a, scoutSortKey) - getVal(b, scoutSortKey)
   );
   if (!rows.length) {
-    $("#scoutTable tbody").innerHTML = `<tr><td colspan="16" class="muted" style="text-align:center;padding:18px;">ไม่พบนักเตะในเงื่อนไขนี้ (หากเลือก ⭐ Watchlist ให้กดดาว ☆ หน้าชื่อนักเตะเพื่อเพิ่มก่อนครับ)</td></tr>`;
+    $("#scoutTable tbody").innerHTML = `<tr><td colspan="16" class="muted" style="text-align:center;padding:18px;">ไม่พบนักเตะในเงื่อนไขนี้ (หากเลือก ⭐ Watchlist ให้กดดาว ☆ หน้าชื่อนักเตะเพื่อเพิ่มก่อนครับ)<div class="mt-sm"><button class="btn btn-secondary btn-sm" type="button" data-reset-filters="scout">🔄 ล้างตัวกรอง</button></div></td></tr>`;
     return;
   }
   $("#scoutTable tbody").innerHTML = rows
@@ -4022,13 +4028,15 @@ function renderInjuriesRows() {
   }
   const injuryRows = rows.filter((p) => !isSuspensionInjuryRow(p));
   const suspensionRows = rows.filter(isSuspensionInjuryRow);
-  const emptyRow = (msg) =>
-    `<tr><td colspan="6" class="muted" style="text-align:center;padding:18px;">${msg}</td></tr>`;
+  const emptyRow = (msg, resetScope = "") =>
+    `<tr><td colspan="6" class="muted" style="text-align:center;padding:18px;">${msg}${
+      resetScope ? `<div class="mt-sm"><button class="btn btn-secondary btn-sm" type="button" data-reset-filters="${resetScope}">🔄 ล้างตัวกรอง</button></div>` : ""
+    }</td></tr>`;
 
   if (injTbody) {
     injTbody.innerHTML = injuryRows.length
       ? injuryRows.map(renderInjuryRow).join("")
-      : emptyRow("ไม่พบนักเตะบาดเจ็บในเงื่อนไขที่เลือก");
+      : emptyRow("ไม่พบนักเตะบาดเจ็บในเงื่อนไขที่เลือก", "injuries");
   }
   if (suspTbody) {
     suspTbody.innerHTML = suspensionRows.length
@@ -4413,7 +4421,7 @@ function renderCreatorConsensus() {
   const ranked = [...agg.values()]
     .map((r) => ({ ...r, eo: ((r.owners + r.caps) / n) * 100 }))
     .sort((a, b) => b.eo - a.eo || b.owners - a.owners || a.p.pos - b.p.pos)
-    .slice(0, 20);
+    .slice(0, 25);
   const topEo = ranked[0]?.eo || 1;
   const templateCount = [...agg.values()].filter((r) => r.owners === n).length;
 
@@ -5344,6 +5352,46 @@ async function loadSetPieceMatrix() {
   }
 }
 
+// Empty-state "ล้างตัวกรอง" buttons: reset filter controls, then re-render the table
+function resetScoutFilters() {
+  clearTimeout(scoutTimer);
+  const q = $("#scoutQuery");
+  if (q) q.value = "";
+  const pos = $("#scoutPos");
+  if (pos) pos.value = "";
+  const maxPrice = $("#scoutMaxPrice");
+  if (maxPrice) maxPrice.value = "";
+  const maxEo = $("#scoutMaxEo");
+  if (maxEo) maxEo.value = "";
+  scoutQuickFilter = "all";
+  $$(".scout-qf-btn").forEach((b) => {
+    const active = b.dataset.qf === "all";
+    b.classList.toggle("btn-primary", active);
+    b.classList.toggle("btn-secondary", !active);
+  });
+  loadScoutTable(); // max price is a server-side filter, so reload (this also re-renders)
+}
+
+function resetPriceFilters() {
+  priceSquadOnly = false;
+  renderPriceWatch();
+}
+
+function resetInjuryFilters() {
+  const search = $("#injSearchInput");
+  if (search) search.value = "";
+  const mine = $("#injMyTeamOnly");
+  if (mine) mine.checked = false;
+  const eo = $("#injMinEoSelect");
+  const status = $("#injStatusSelect");
+  const serverChanged = (eo && eo.value !== "5") || (status && status.value !== "all");
+  if (eo) eo.value = "5";
+  if (status) status.value = "all";
+  // min EO and status are server-side filters, so reload when they changed; otherwise re-render locally
+  if (serverChanged) loadInjuriesReport();
+  else renderInjuriesRows();
+}
+
 function switchToTab(tabName, updateUrl = true) {
   const target = VALID_TABS.has(tabName) ? tabName : "live";
   $$(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === target));
@@ -5863,6 +5911,17 @@ function bindEvents() {
       });
       renderScoutRows();
     });
+  });
+
+  document.addEventListener("click", (e) => {
+    const resetBtn = e.target.closest("[data-reset-filters]");
+    if (resetBtn) {
+      const scope = resetBtn.dataset.resetFilters;
+      if (scope === "scout") resetScoutFilters();
+      else if (scope === "price") resetPriceFilters();
+      else if (scope === "injuries") resetInjuryFilters();
+      return;
+    }
   });
 
   document.addEventListener("click", (e) => {
