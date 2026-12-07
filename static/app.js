@@ -844,11 +844,485 @@ function formationOf(lu) {
   return `${count(2)}-${count(3)}-${count(4)}`;
 }
 
+/* ==================== SHARED PLANNING HELPERS (Chip Advisor / Bench Boost / Transfer Planner) ==================== */
+
+const BB_THRESHOLD_XPTS = 14; // bench xPts needed before a Bench Boost is considered worth it
+
+// Multiplier for one fixture relative to a neutral 1.0 fixture. Blank = 0, double ≈ 1.8x (two games).
+function gwFixtureMult(fx) {
+  if (!fx) return 1;
+  if (fx.is_blank || fx.label === "BLANK") return 0;
+  const fdr = Number(fx.fdr ?? fx.overall_fdr ?? 3);
+  const fdrMult = Math.max(0.6, 1 + (3 - fdr) * 0.12);
+  const isHome = fx.is_home ?? String(fx.label || "").includes("(H)");
+  const mult = fdrMult * (isHome ? 1.06 : 0.94);
+  return fx.is_double ? mult * 1.8 : mult;
+}
+
+// Fixture of a player at GW offset k (0 = next GW). Falls back to the FDR matrix when the player has no fixture list.
+function playerFixtureAt(p, k) {
+  if (Array.isArray(p.upcoming_fixtures) && p.upcoming_fixtures.length) return p.upcoming_fixtures[k] || null;
+  const team = state.fixturesData?.teams?.find((t) => t.short_name === p.team_short);
+  const cell = team?.cells?.[k];
+  if (!cell) return null;
+  return {
+    fdr: cell.overall_fdr,
+    is_blank: cell.is_blank,
+    is_double: cell.is_double,
+    is_home: cell.fixtures?.[0]?.is_home,
+    label: cell.label,
+  };
+}
+
+const isBlankAt = (p, k) => {
+  const fx = playerFixtureAt(p, k);
+  return !!fx && (!!fx.is_blank || fx.label === "BLANK");
+};
+const isDoubleAt = (p, k) => !!playerFixtureAt(p, k)?.is_double;
+
+// Average xPts per GW across the current horizon (used when the next GW itself is a blank)
+function avgGwXpts(p) {
+  return Number(p.horizon_xpts || 0) / Math.max(1, Number(state.horizon || 5));
+}
+
+// Estimated xPts for a player in GW offset k: normalise the backend next-GW value by its own fixture, then rescale by fixture k
+function estGwXpts(p, k) {
+  const ptsNext = Number(p.xpts ?? p.next_gw_xpts ?? 0);
+  const refMult = gwFixtureMult(playerFixtureAt(p, 0));
+  const unit = refMult > 0 ? ptsNext / refMult : avgGwXpts(p);
+  return Math.max(0, unit * gwFixtureMult(playerFixtureAt(p, k)));
+}
+
+// Average FDR over n GWs starting at offset k (blank counts as 5)
+function avgFdrRun(p, k, n) {
+  const vals = [];
+  for (let j = k; j < k + n; j++) {
+    const fx = playerFixtureAt(p, j);
+    if (!fx) continue;
+    vals.push(fx.is_blank ? 5 : Number(fx.fdr ?? fx.overall_fdr ?? 3));
+  }
+  return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 3;
+}
+
+// Best XI from [{pos, pts}] under FPL formation limits; captain counted twice
+function bestXiPoints(items) {
+  const byPos = { 1: [], 2: [], 3: [], 4: [] };
+  items.forEach((i) => byPos[i.pos] && byPos[i.pos].push(i.pts));
+  Object.values(byPos).forEach((arr) => arr.sort((a, b) => b - a));
+  const mins = { 2: 3, 3: 2, 4: 1 };
+  const maxs = { 2: 5, 3: 5, 4: 3 };
+  const core = [2, 3, 4].flatMap((pos) => byPos[pos].slice(0, mins[pos]));
+  const extras = [2, 3, 4].flatMap((pos) => byPos[pos].slice(mins[pos], maxs[pos])).sort((a, b) => b - a);
+  const remaining = 10 - core.length;
+  const starters = [...byPos[1].slice(0, 1), ...core, ...extras.slice(0, Math.max(0, remaining))];
+  if (!starters.length) return 0;
+  return starters.reduce((s, v) => s + v, 0) + Math.max(...starters);
+}
+
+/* ---------- Bench Boost value (badge + box next to the bench) ---------- */
+
+function renderBenchBoost(lu, getGwXpts, gwOffset) {
+  const box = $("#benchBoostScoreBox");
+  const badge = $("#bbBadge");
+  if (!lu || !box) return;
+  const bench = lu.bench || [];
+  const benchXpts = bench.reduce((s, p) => s + getGwXpts(p), 0);
+  const playing = bench.filter((p) => Number(p.xmins || 0) >= 60).length;
+  const doubles = bench.filter((p) => isDoubleAt(p, gwOffset)).length;
+  const worth = benchXpts >= BB_THRESHOLD_XPTS && playing >= 3;
+  const gwNo = Number(lu.gw || 1) + gwOffset;
+
+  if (badge) {
+    badge.className = `verdict-pill ${worth ? "worth" : "avoid"}`;
+    badge.textContent = worth ? "✅ คุ้ม BB" : "❌ ไม่คุ้ม BB";
+    badge.title = `เกณฑ์: สำรองรวม ≥ ${BB_THRESHOLD_XPTS} xPts และลงเล่น ≥60 นาที อย่างน้อย 3 คน`;
+  }
+  box.innerHTML = `<strong>🪑 Bench Boost:</strong> สำรองรวม <strong>${benchXpts.toFixed(1)} xPts</strong> (ค่า BB ≈ +${benchXpts.toFixed(1)}) • ลงเล่น ≥60' ${playing}/${bench.length} คน • DGW ในสำรอง ${doubles} คน • <span>${
+    worth
+      ? `🔥 คุ้มกด BB ใน GW${gwNo}`
+      : `⏳ ยังไม่คุ้มใน GW${gwNo} (เกณฑ์ ${BB_THRESHOLD_XPTS}+ xPts)${doubles ? "" : " — รอ Double GW"}`
+  }</span>`;
+}
+
+/* ---------- Chip Strategy Advisor (WC / FH / BB / TC over 5 GWs) ---------- */
+
+const CHIP_NAMES = { WC: "Wildcard", FH: "Free Hit", BB: "Bench Boost", TC: "Triple Captain" };
+const CHIP_ORDER = ["WC", "FH", "BB", "TC"];
+
+function renderChipAdvisor(data) {
+  const box = $("#chipAdvisorCard");
+  if (!box) return;
+  const lu = data?.lineup;
+  const chips = data?.manager?.available_chips || [];
+  if (!lu?.starters?.length || !chips.length) {
+    box.classList.add("hidden");
+    return;
+  }
+  box.classList.remove("hidden");
+
+  const starters = lu.starters || [];
+  const bench = lu.bench || [];
+  const squad = [...starters, ...bench];
+  const startGw = Number(data.gw_ctx?.next_gw || lu.gw || 1);
+  const pct = (v) => Math.max(0, Math.min(100, Math.round(v)));
+
+  const weeks = Array.from({ length: 5 }, (_, k) => {
+    const benchXpts = bench.reduce((s, p) => s + estGwXpts(p, k), 0);
+    const doubleBench = bench.filter((p) => isDoubleAt(p, k)).length;
+    const top = starters
+      .map((p) => ({ name: p.web_name, v: estGwXpts(p, k) }))
+      .sort((a, b) => b.v - a.v)[0] || { name: "-", v: 0 };
+    const blanked = squad.filter((p) => isBlankAt(p, k));
+    const fhLost = blanked.reduce((s, p) => s + avgGwXpts(p), 0);
+    const poorRun = squad.filter((p) => avgFdrRun(p, k, 3) >= 3.5).length;
+    return {
+      gw: startGw + k,
+      blanks: blanked.length,
+      doubles: squad.filter((p) => isDoubleAt(p, k)).length,
+      benchXpts,
+      doubleBench,
+      top,
+      fhLost,
+      poorRun,
+      scores: {
+        BB: pct((benchXpts / BB_THRESHOLD_XPTS) * 100),
+        TC: pct((top.v / 9) * 100),
+        FH: pct((fhLost / 16) * 100),
+        WC: pct((poorRun / 10) * 100),
+      },
+    };
+  });
+
+  const reasonOf = (code, w) => {
+    if (code === "BB") return `สำรองรวม ${w.benchXpts.toFixed(1)} xPts • DGW ในสำรอง ${w.doubleBench} คน`;
+    if (code === "TC") return `ตัวท็อป ${w.top.name} ${w.top.v.toFixed(1)} xPts`;
+    if (code === "FH") return `Blank ${w.blanks} คนในทีม • เสียประมาณ ${w.fhLost.toFixed(1)} แต้ม`;
+    return `โปรแกรมยาก ${w.poorRun} คน (3 นัดข้างหน้า)`;
+  };
+  const verdictOf = (s) =>
+    s >= 70 ? { cls: "free", txt: "🟢 แนะนำ" } : s >= 45 ? { cls: "worth", txt: "🟡 พอใช้" } : { cls: "roll", txt: "⚪ ยังไม่ควร" };
+
+  const rows = CHIP_ORDER.map((code) => {
+    const chip = chips.find((c) => c.short === code);
+    if (!chip) return "";
+    if (!chip.available) {
+      return `<div class="adv-row used"><span class="adv-chip">${code}</span><span class="muted">${CHIP_NAMES[code]} • ใช้แล้ว</span></div>`;
+    }
+    const best = weeks.reduce((a, b) => (b.scores[code] > a.scores[code] ? b : a));
+    const s = best.scores[code];
+    const v = verdictOf(s);
+    return `
+      <div class="adv-row">
+        <span class="adv-chip">${code}</span>
+        <div class="adv-main">
+          <div class="adv-top"><strong>GW${best.gw}</strong> <span class="verdict-pill ${v.cls}">${v.txt}</span> <span class="muted" style="font-size:11px;">${CHIP_NAMES[code]}</span></div>
+          <div class="adv-bar"><span style="width:${s}%"></span></div>
+          <div class="muted adv-reason">${reasonOf(code, best)}</div>
+        </div>
+        <span class="adv-score">${s}</span>
+      </div>`;
+  }).join("");
+
+  const strip = weeks.map((w) => `GW${w.gw} B${w.blanks}/D${w.doubles}`).join(" · ");
+  box.innerHTML = `
+    <div class="eo-head"><h3>🧠 Chip Strategy Advisor</h3></div>
+    <p class="muted" style="font-size:11px;margin:4px 0 8px;">คะแนน 0–100 จาก xPts ประมาณการ + Blank/Double ใน 5 GW (B = ตัวที่ Blank, D = ตัวที่ Double)</p>
+    <div class="adv-list">${rows}</div>
+    <div class="muted adv-foot">${strip}</div>`;
+}
+
+/* ---------- EO vs Template Safety (sidebar) ---------- */
+
+function renderEoSafety(data) {
+  const box = $("#eoSafetyCard");
+  if (!box) return;
+  const xi = data?.lineup?.starters || [];
+  if (!xi.length) {
+    box.classList.add("hidden");
+    return;
+  }
+  box.classList.remove("hidden");
+
+  const eoOf = (p) => Number(p.selected_by_percent || 0);
+  const squadEo = xi.reduce((s, p) => s + eoOf(p), 0) / xi.length;
+  // Safety: each XI slot contributes up to 40% EO → 100 = every starter is a mainstream pick
+  const safety = Math.round((xi.reduce((s, p) => s + Math.min(eoOf(p), 40), 0) / (xi.length * 40)) * 100);
+  const template = [...(state.playersIndex || [])].sort((a, b) => eoOf(b) - eoOf(a)).slice(0, 11);
+  const templateIds = new Set(template.map((p) => Number(p.id)));
+  const templateEo = template.length ? template.reduce((s, p) => s + eoOf(p), 0) / template.length : 0;
+  const overlap = xi.filter((p) => templateIds.has(Number(p.id))).length;
+  const diffs = xi.filter((p) => eoOf(p) < 10).length;
+  const shields = xi.filter((p) => eoOf(p) >= 30).length;
+  const tone =
+    safety >= 70
+      ? { cls: "free", txt: "🛡️ ตามฝูงใหญ่" }
+      : safety >= 45
+      ? { cls: "worth", txt: "⚖️ สมดุล" }
+      : { cls: "avoid", txt: "⚔️ Differential สูง" };
+
+  box.innerHTML = `
+    <div class="eo-head"><h3>🛡️ EO &amp; Template Safety</h3><span class="verdict-pill ${tone.cls}">${tone.txt}</span></div>
+    <div class="eo-score-row">
+      <div><div class="muted" style="font-size:11px;">Safety Score</div><strong class="eo-big">${safety}</strong><span class="muted">/100</span></div>
+      <div><div class="muted" style="font-size:11px;">ตรงกับ Template</div><strong>${overlap}/11</strong> <span class="muted" style="font-size:11px;">คน</span></div>
+    </div>
+    <div class="eo-meter-row"><span>EO เฉลี่ย XI</span><div class="eo-bar"><span style="width:${Math.min(100, squadEo)}%"></span></div><strong>${squadEo.toFixed(1)}%</strong></div>
+    <div class="eo-meter-row"><span>Template (11 ยอดนิยม)</span><div class="eo-bar eo-bar-ref"><span style="width:${Math.min(100, templateEo)}%"></span></div><strong>${templateEo.toFixed(1)}%</strong></div>
+    <div class="muted eo-foot">🛡️ EO≥30%: ${shields} คน • ⚔️ EO&lt;10%: ${diffs} คน • Safety = EO ของ XI (cap 40% ต่อคน)</div>`;
+}
+
+/* ==================== WIDGETS: ROTATION / SUSPENSION / CAPTAINCY / CLUB xG / BDGW / FORM-FIXTURE ==================== */
+
+const ROTATION_XMIN_THRESHOLD = 75; // xMin below this flags a rotation risk
+const OUT_STATUSES = new Set(["i", "s", "u", "n"]);
+const FORM_MATRIX_HORIZON = 5; // GWs used to compute fixture ease
+const FORM_MATRIX_TOP_N = 30; // players plotted on the 4-quadrant matrix
+
+// Per-player availability (chance_of_playing, yellow_cards) from /api/injuries, loaded once
+let availabilityIndex = null; // Map<player id, row>
+let availabilityLoading = false;
+
+async function ensureAvailabilityIndex() {
+  if (availabilityIndex || availabilityLoading) return;
+  availabilityLoading = true;
+  try {
+    const res = await apiGet("/api/injuries?min_eo=0&status=all");
+    availabilityIndex = new Map((res.players || []).map((p) => [Number(p.id), p]));
+  } catch {
+    availabilityIndex = new Map(); // fall back to xMin-only signals; avoids retry loops
+  } finally {
+    availabilityLoading = false;
+  }
+  if (state.teamData?.lineup) renderPitchTab(state.teamData);
+}
+
+function rotationRiskOf(p) {
+  const xm = Number(p.xmins || 0);
+  const avail = availabilityIndex?.get(Number(p.id));
+  const chance = avail ? Number(avail.chance_of_playing ?? 100) : 100;
+  return { risky: xm < ROTATION_XMIN_THRESHOLD || chance < 100, xm, chance };
+}
+
+// #12 Suspension & yellow-card tracker: squad players on 4 or 9 yellows (one card from a ban)
+function renderSuspensionStrip(data) {
+  const box = $("#suspensionStrip");
+  if (!box) return;
+  const squadIds = new Set((data?.squad || []).map((s) => Number(s.id)));
+  const rows = [...(availabilityIndex?.values() || [])]
+    .filter((p) => squadIds.has(Number(p.id)) && [4, 9].includes(Number(p.yellow_cards)))
+    .sort((a, b) => Number(b.yellow_cards) - Number(a.yellow_cards) || String(a.web_name).localeCompare(String(b.web_name)));
+  if (!rows.length) {
+    box.classList.add("hidden");
+    box.innerHTML = "";
+    return;
+  }
+  box.classList.remove("hidden");
+  box.innerHTML =
+    `<span class="susp-title">🟨 Suspension Watch</span>` +
+    rows
+      .map((p) => `<span class="susp-chip"><strong>${p.web_name}</strong> <span class="muted">${p.team_short}</span> • ${p.yellow_cards} เหลือง • อีก 1 ใบโดนแบน</span>`)
+      .join("");
+}
+
+// #16 Captaincy poll: community favourite (highest EO) vs model pick (highest xPts)
+function renderCaptaincyPoll() {
+  const box = $("#captaincyPollBox");
+  if (!box) return;
+  const pool = (state.playersIndex || []).filter((p) => !OUT_STATUSES.has(String(p.status)));
+  if (!pool.length) {
+    box.classList.add("hidden");
+    return;
+  }
+  const eoOf = (p) => Number(p.selected_by_percent || 0);
+  const xpOf = (p) => Number(p.next_gw_xpts || 0);
+  const favourite = pool.reduce((best, p) => (eoOf(p) > eoOf(best) ? p : best));
+  const modelPick = pool.reduce((best, p) => (xpOf(p) > xpOf(best) ? p : best));
+  const maxX = Math.max(xpOf(favourite), xpOf(modelPick), 0.1);
+  const barRow = (label, p, cls) => `
+      <div class="cap-poll-row">
+        <span class="cap-poll-label">${label}</span>
+        <div class="cap-poll-main">
+          <div><strong>${p.web_name}</strong> <span class="muted">${p.team_short} • EO ${eoOf(p).toFixed(1)}% • ${xpOf(p).toFixed(1)} xPts</span></div>
+          <div class="cap-poll-bar"><span class="${cls}" style="width:${((xpOf(p) / maxX) * 100).toFixed(1)}%"></span></div>
+        </div>
+      </div>`;
+
+  box.classList.remove("hidden");
+  box.innerHTML = `
+    <div class="cap-poll-head"><strong>🗳️ Captaincy Poll: ชุมชน vs โมเดล</strong><span class="muted">GW ถัดไป</span></div>
+    ${
+      favourite.id === modelPick.id
+        ? `<div class="cap-poll-same">✅ ชุมชนและโมเดลเลือกตรงกัน: <strong>${modelPick.web_name}</strong> (EO ${eoOf(modelPick).toFixed(1)}% • ${xpOf(modelPick).toFixed(1)} xPts)</div>`
+        : barRow("👥 ชุมชน", favourite, "is-community") + barRow("🧠 โมเดล", modelPick, "is-model")
+    }
+    <div class="muted cap-poll-foot">แถบ = xPts GW ถัดไป (สเกลเดียวกัน) • ชุมชน = EO สูงสุด • โมเดล = xPts สูงสุด</div>`;
+}
+
+// #10 Club xG / xGA summary (team totals from /api/standings)
+async function renderClubXgCard() {
+  const box = $("#clubXgCard");
+  if (!box) return;
+  if (!standingsData) {
+    try {
+      standingsData = await apiGet("/api/standings");
+    } catch {
+      box.classList.remove("hidden");
+      box.innerHTML = `<p class="muted">โหลด xG / xGA รายสโมสรไม่สำเร็จ</p>`;
+      return;
+    }
+  }
+  const rows = [...(standingsData.all || [])].sort((a, b) => Number(b.xg || 0) - Number(a.xg || 0));
+  if (!rows.length) {
+    box.classList.add("hidden");
+    return;
+  }
+  const maxXg = Math.max(...rows.map((r) => Number(r.xg || 0)), 0.01);
+  const maxXga = Math.max(...rows.map((r) => Number(r.xga || 0)), 0.01);
+  box.classList.remove("hidden");
+  box.innerHTML = `
+    <div class="section-toolbar">
+      <h3 style="margin:0;">📊 xG / xGA รายสโมสร</h3>
+      <span class="muted" style="font-size:11px;">xG = เกมรุกสะสม (สูง = ดี) • xGA = เกมรับสะสม (ต่ำ = ดี)</span>
+    </div>
+    <div class="xg-club-grid mt-12">
+      ${rows
+        .map(
+          (r) => `
+        <div class="xg-club-row">
+          <strong class="xg-club-name">${r.team_short}</strong>
+          <div class="xg-club-bars">
+            <div class="xg-bar-line"><span class="xg-bar is-att" style="width:${((Number(r.xg || 0) / maxXg) * 100).toFixed(1)}%"></span><em>xG ${Number(r.xg || 0).toFixed(1)}</em></div>
+            <div class="xg-bar-line"><span class="xg-bar is-def" style="width:${((Number(r.xga || 0) / maxXga) * 100).toFixed(1)}%"></span><em>xGA ${Number(r.xga || 0).toFixed(1)}</em></div>
+          </div>
+        </div>`
+        )
+        .join("")}
+    </div>`;
+}
+
+// #14 Blank / Double GW strip across every GW in the loaded fixture window
+function renderBdgwSeasonStrip(data) {
+  const box = $("#bdgwSeasonStrip");
+  if (!box || !data?.gws?.length) return;
+  const teams = data.teams || [];
+  let blankGws = 0;
+  let doubleGws = 0;
+  const chips = data.gws.map((gw, idx) => {
+    const blanks = teams.filter((t) => t.cells?.[idx]?.is_blank).length;
+    const doubles = teams.filter((t) => t.cells?.[idx]?.is_double).length;
+    if (blanks) blankGws++;
+    if (doubles) doubleGws++;
+    const kind = blanks && doubles ? "mixed" : blanks ? "blank" : doubles ? "double" : "normal";
+    return `<div class="bdgw-chip is-${kind}" title="GW${gw}: Blank ${blanks} ทีม • Double ${doubles} ทีม">
+      <span>GW${gw}</span><b>${blanks ? `B${blanks}` : "–"}</b><b>${doubles ? `D${doubles}` : "–"}</b></div>`;
+  });
+  box.classList.remove("hidden");
+  box.innerHTML = `
+    <div class="bdgw-head"><strong>📆 Blank / Double GW</strong>
+      <span class="muted">GW${data.gws[0]}–GW${data.gws[data.gws.length - 1]} • Blank ${blankGws} GW • Double ${doubleGws} GW</span></div>
+    <div class="bdgw-chips">${chips.join("")}</div>`;
+}
+
+// #13 Form vs Fixture: 4-quadrant SVG. X = fixture ease (5 = easiest), Y = xPts (GW ถัดไป)
+function fixtureEaseByTeam(fixturesData, horizon) {
+  const ease = new Map();
+  (fixturesData?.teams || []).forEach((t) => {
+    const cells = (t.cells || []).slice(0, horizon);
+    if (!cells.length) return;
+    const avgFdr = cells.reduce((s, c) => s + (c.is_blank ? 5 : Number(c.overall_fdr ?? 3)), 0) / cells.length;
+    ease.set(Number(t.team_id ?? t.id), 6 - avgFdr);
+  });
+  return ease;
+}
+
+function renderFormFixtureMatrix() {
+  const card = $("#formFixtureCard");
+  if (!card) return;
+  const ease = fixtureEaseByTeam(state.fixturesData, FORM_MATRIX_HORIZON);
+  const points = (state.playersIndex || [])
+    .filter((p) => !OUT_STATUSES.has(String(p.status)) && ease.has(Number(p.team_id)))
+    .sort((a, b) => Number(b.next_gw_xpts || 0) - Number(a.next_gw_xpts || 0))
+    .slice(0, FORM_MATRIX_TOP_N)
+    .map((p) => ({ p, x: ease.get(Number(p.team_id)), y: Number(p.next_gw_xpts || 0) }));
+
+  if (!points.length) {
+    card.innerHTML = `<h2 style="margin-top:0;">🧭 Form vs Fixture</h2><p class="muted">กำลังโหลดตารางแข่งเพื่อคำนวณ Fixture Ease...</p>`;
+    return;
+  }
+
+  const W = 380;
+  const H = 280;
+  const pad = { l: 46, r: 14, t: 14, b: 38 };
+  const plotW = W - pad.l - pad.r;
+  const plotH = H - pad.t - pad.b;
+  const xMin = 1;
+  const xMax = 5;
+  const xMid = 3;
+  const yMax = Math.max(1, Math.ceil(Math.max(...points.map((pt) => pt.y))));
+  const ysSorted = points.map((pt) => pt.y).sort((a, b) => a - b);
+  const yMid = ysSorted[Math.floor(ysSorted.length / 2)];
+  const sx = (v) => pad.l + ((v - xMin) / (xMax - xMin)) * plotW;
+  const sy = (v) => pad.t + (1 - v / yMax) * plotH;
+  const quadOf = (pt) => (pt.x >= xMid ? (pt.y >= yMid ? "q-target" : "q-watch") : pt.y >= yMid ? "q-tough" : "q-avoid");
+  const colors = { "q-target": "#059669", "q-watch": "#0ea5e9", "q-tough": "#d97706", "q-avoid": "#e11d48" };
+  const counts = { "q-target": 0, "q-watch": 0, "q-tough": 0, "q-avoid": 0 };
+  points.forEach((pt) => counts[quadOf(pt)]++);
+
+  const labelIds = new Set(
+    [...points].sort((a, b) => b.y - a.y).slice(0, 10).map((pt) => Number(pt.p.id))
+  );
+  const xMidPx = sx(xMid);
+  const yMidPx = sy(yMid);
+  const circles = points
+    .map((pt) => {
+      const q = quadOf(pt);
+      const cx = sx(pt.x).toFixed(1);
+      const cy = sy(pt.y).toFixed(1);
+      const label = labelIds.has(Number(pt.p.id))
+        ? `<text x="${(Number(cx) + 6).toFixed(1)}" y="${(Number(cy) + 3).toFixed(1)}" class="fxm-label">${pt.p.web_name}</text>`
+        : "";
+      return `<g><title>${pt.p.web_name} (${pt.p.team_short}) • Ease ${pt.x.toFixed(2)} • ${pt.y.toFixed(1)} xPts • EO ${Number(pt.p.selected_by_percent || 0).toFixed(1)}%</title>
+        <circle cx="${cx}" cy="${cy}" r="4.5" fill="${colors[q]}" fill-opacity="0.85" stroke="#fff" stroke-width="1"/>${label}</g>`;
+    })
+    .join("");
+
+  card.innerHTML = `
+    <div class="section-toolbar">
+      <div>
+        <h2 style="margin:0;">🧭 Form vs Fixture (4 Quadrant)</h2>
+        <p class="muted" style="font-size:11.5px;margin:2px 0 0;">X = Fixture Ease ${FORM_MATRIX_HORIZON} GW ข้างหน้า (ขวา = ง่าย) • Y = xPts GW ถัดไป (บน = สูง) • Top ${points.length} นักเตะ</p>
+      </div>
+    </div>
+    <div class="fxm-wrap mt-12">
+      <svg class="fxm-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Form vs Fixture matrix">
+        <rect x="${pad.l}" y="${pad.t}" width="${xMidPx - pad.l}" height="${yMidPx - pad.t}" class="fxm-q q-tough"/>
+        <rect x="${xMidPx}" y="${pad.t}" width="${pad.l + plotW - xMidPx}" height="${yMidPx - pad.t}" class="fxm-q q-target"/>
+        <rect x="${pad.l}" y="${yMidPx}" width="${xMidPx - pad.l}" height="${pad.t + plotH - yMidPx}" class="fxm-q q-avoid"/>
+        <rect x="${xMidPx}" y="${yMidPx}" width="${pad.l + plotW - xMidPx}" height="${pad.t + plotH - yMidPx}" class="fxm-q q-watch"/>
+        <line x1="${xMidPx}" y1="${pad.t}" x2="${xMidPx}" y2="${pad.t + plotH}" class="fxm-axis"/>
+        <line x1="${pad.l}" y1="${yMidPx}" x2="${pad.l + plotW}" y2="${yMidPx}" class="fxm-axis"/>
+        <text x="${pad.l + 6}" y="${pad.t + 14}" class="fxm-quad-label" fill="#b45309">ของดีแต่คู่ยาก (${counts["q-tough"]})</text>
+        <text x="${pad.l + plotW - 6}" y="${pad.t + 14}" text-anchor="end" class="fxm-quad-label" fill="#047857">🎯 ลุยได้ (${counts["q-target"]})</text>
+        <text x="${pad.l + 6}" y="${pad.t + plotH - 6}" class="fxm-quad-label" fill="#be123c">หลีกเลี่ยง (${counts["q-avoid"]})</text>
+        <text x="${pad.l + plotW - 6}" y="${pad.t + plotH - 6}" text-anchor="end" class="fxm-quad-label" fill="#0369a1">คู่ง่ายแต่ฟอร์มต่ำ (${counts["q-watch"]})</text>
+        <text x="${pad.l - 6}" y="${sy(yMax) + 4}" text-anchor="end" class="fxm-tick">${yMax}</text>
+        <text x="${pad.l - 6}" y="${sy(0) + 4}" text-anchor="end" class="fxm-tick">0</text>
+        <text x="${pad.l}" y="${H - 14}" class="fxm-tick">ยาก (1)</text>
+        <text x="${pad.l + plotW}" y="${H - 14}" text-anchor="end" class="fxm-tick">ง่าย (5)</text>
+        <text x="${pad.l + plotW / 2}" y="${H - 2}" text-anchor="middle" class="fxm-tick">Fixture Ease →</text>
+        <text transform="translate(12 ${pad.t + plotH / 2}) rotate(-90)" text-anchor="middle" class="fxm-tick">xPts GW ถัดไป ↑</text>
+        ${circles}
+      </svg>
+    </div>
+    <div class="muted fxm-foot">เส้นแบ่ง: Ease ${xMid} (FDR กลาง) และ xPts มัธยฐาน ${yMid.toFixed(1)} • ป้ายชื่อ = xPts สูงสุด 10 คน</div>`;
+}
+
 let captainMatrixFixturesRequested = false;
 
 function renderPitchTab(data) {
   $("#pitchEmptyState").classList.add("hidden");
   $("#pitchContent").classList.remove("hidden");
+  ensureAvailabilityIndex(); // one-time /api/injuries load; re-renders this tab when ready
 
   const lu = data.lineup;
   $("#pitchTitle").textContent = `แผน ${formationOf(lu)}`;
@@ -873,24 +1347,15 @@ function renderPitchTab(data) {
     gradeBanner.classList.remove("hidden");
   }
 
-  const bbBox = $("#benchBoostScoreBox");
-  if (bbBox) {
-    const bench = lu.bench || [];
-    const benchXpts = bench.reduce((s, p) => s + Number(p.xpts || 0), 0);
-    const benchPlaying = bench.filter((p) => Number(p.xmins || 0) >= 60).length;
-    const verdict =
-      benchXpts >= 15 && benchPlaying >= 4
-        ? "🔥 คุ้มกด Bench Boost มาก!"
-        : benchXpts >= 11 && benchPlaying >= 3
-        ? "👍 พอลุ้นกด BB ได้"
-        : "⏳ เก็บ BB ไว้รอ Double GW ดีกว่า";
-    bbBox.innerHTML = `<strong>🪑 Bench Boost Readiness:</strong> ตัวสำรองคาดหวัง <strong>${benchXpts.toFixed(1)} xPts</strong> (ตัวจริง ≥60 นาที: ${benchPlaying}/4 คน) • <span>${verdict}</span>`;
-  }
-
   renderChipStrategy(data);
+  renderChipAdvisor(data);
+  renderEoSafety(data);
+  renderSuspensionStrip(data);
 
+  // Bench Boost badge + value is rendered inside renderPitchNodes (follows the GW selector)
   renderPitchNodes(lu, "pitch");
   renderBiasGrid();
+  renderPriceWatch();
 
   // Captain Picks (clean & concise)
   const cp = lu.captain_picks || {};
@@ -962,6 +1427,7 @@ function renderPitchTab(data) {
         </tbody>
       </table>`;
   }
+  renderCaptaincyPoll();
 
   const tgList = $("#templateGapList");
   if (tgList && state.overview?.top_players) {
@@ -1009,17 +1475,7 @@ function renderPitchNodes(lu, prefix) {
   }
 
   const statMode = $("#pitchStatSelect")?.value || "xpts";
-  const getGwXpts = (p) => {
-    const base = Number(p.xpts || 0);
-    if (gwOffset === 0) return base;
-    const fx = p.upcoming_fixtures?.[gwOffset];
-    if (!fx) return base;
-    if (fx.is_blank) return 0;
-    const fdr = Number(fx.fdr || 3);
-    const fdrMult = fdr === 1 ? 1.25 : fdr === 2 ? 1.12 : fdr === 3 ? 1.0 : fdr === 4 ? 0.88 : 0.76;
-    const homeMult = fx.is_home ? 1.06 : 0.94;
-    return Number((base * fdrMult * homeMult).toFixed(1));
-  };
+  const getGwXpts = (p) => (gwOffset === 0 ? Number(p.xpts || 0) : estGwXpts(p, gwOffset));
   if ($("#totalXiXpts") && gwOffset > 0) {
     const xiSum = (lu.starters || []).reduce((s, p) => s + getGwXpts(p) * (p.is_captain ? 2 : 1), 0);
     $("#totalXiXpts").textContent = xiSum.toFixed(1);
@@ -1050,6 +1506,10 @@ function renderPitchNodes(lu, prefix) {
         ? "xmin-mid"
         : "xmin-low";
     const statusSuffix = p.status && p.status !== "a" ? (xm === 0 ? " • เจ็บ/แบน" : " • เช็กฟิต") : "";
+    const rot = rotationRiskOf(p);
+    const rotBadge = rot.risky
+      ? `<span class="rot-badge" title="xMin ${rot.xm}' • โอกาสลงเล่น ${rot.chance}%">⚠️ โรเตชั่น</span>`
+      : "";
     const last3Xg = Number(p.last3_xg ?? p.rolling?.last3_xg ?? 0).toFixed(2);
     const last3Xgi = Number(p.last3_xgi ?? p.rolling?.last3_xgi ?? 0).toFixed(2);
     const tooltip =
@@ -1075,7 +1535,7 @@ function renderPitchNodes(lu, prefix) {
     return `
       <div class="player-node ${venueCls}" data-team-id="${p.team_id}" data-pid="${p.id}" style="cursor:pointer;" title="${tooltip} | EO ${eoVal}%">
         <span class="card-tags card-tags-left">${eoTag}${spTag}</span>
-        ${capBadge ? `<span class="card-tags card-tags-right">${capBadge}</span>` : ""}
+        ${capBadge || rotBadge ? `<span class="card-tags card-tags-right">${rotBadge}${capBadge}</span>` : ""}
         <div class="kit-row">
           <div class="kit-wrap">${renderKitSvg(p.team_short, p.pos)}</div>
         </div>
@@ -1099,6 +1559,8 @@ function renderPitchNodes(lu, prefix) {
       return cardHtml(p, role);
     })
     .join("");
+
+  if (prefix === "pitch") renderBenchBoost(lu, getGwXpts, gwOffset);
 }
 
 /* ==================== TAB 2: TRANSFERS & SANDBOX ==================== */
@@ -1269,6 +1731,7 @@ function renderTransfersTab(tr = state.transferData) {
   });
 
   renderSandbox();
+  renderMultiGwPlanner();
 }
 
 function activateSubTab(attrName, targetVal, panelPrefix) {
@@ -1489,6 +1952,242 @@ async function runSandboxSimulation() {
   }
 }
 
+/* ==================== MULTI-GW TRANSFER PLANNER (next 3 GWs) ==================== */
+
+const MGW_WEEKS = 3;
+const MGW_POS_LABEL = { 1: "GK", 2: "DEF", 3: "MID", 4: "FWD" };
+const mgwPlan = { teamId: null, deals: [[], [], []], draft: [{}, {}, {}] };
+
+function mgwStartingFt() {
+  const v = $("#ftOverrideInput")?.value;
+  const raw = v !== undefined && v !== "" ? parseInt(v, 10) : Number(state.teamData?.manager?.available_ft ?? 1);
+  return Math.max(0, Math.min(5, Number.isFinite(raw) ? raw : 1));
+}
+
+function mgwStartingBank() {
+  const v = $("#bankOverrideInput")?.value;
+  if (v !== undefined && v !== "") return Math.round(parseFloat(v) * 10);
+  return Number(state.teamData?.manager?.bank ?? 0);
+}
+
+function mgwSources() {
+  const idx = new Map((state.playersIndex || []).map((p) => [Number(p.id), p]));
+  const pool = new Map(Object.values(state.transferData?.candidate_pool || {}).flat().map((c) => [Number(c.id), c]));
+  return { idx, pool };
+}
+
+function mgwCandidate(id, src) {
+  const meta = src.idx.get(id);
+  if (!meta) return null;
+  return {
+    id,
+    pos: Number(meta.pos),
+    team_id: Number(meta.team_id),
+    team_short: meta.team_short,
+    web_name: meta.web_name,
+    now_cost: Number(meta.now_cost || 0),
+    ref: src.pool.get(id) || meta,
+  };
+}
+
+function mgwBaseSquad() {
+  const lu = state.teamData?.lineup;
+  return [...(lu?.starters || []), ...(lu?.bench || [])].map((p) => ({
+    id: Number(p.id),
+    pos: Number(p.pos),
+    team_id: Number(p.team_id),
+    team_short: p.team_short,
+    web_name: p.web_name,
+    now_cost: Number(p.now_cost || 0),
+    sell: Number(p.selling_cost ?? p.now_cost ?? 0),
+    ref: p,
+  }));
+}
+
+// Simulate deals week by week: FT accrual (max 5), -4 per extra transfer, bank tracking, club/position rules
+function simulateMgwPlan(deals, src) {
+  let squad = mgwBaseSquad();
+  let ft = mgwStartingFt();
+  let bank = mgwStartingBank();
+  const steps = [];
+  for (let g = 0; g < MGW_WEEKS; g++) {
+    const squadBefore = squad.map((s) => ({ ...s }));
+    const bankStart = bank;
+    const ftStart = ft;
+    const errors = [];
+    let sells = 0;
+    let buys = 0;
+    (deals[g] || []).forEach((d) => {
+      const idx = squad.findIndex((s) => s.id === d.outId);
+      const inP = mgwCandidate(d.inId, src);
+      if (idx < 0 || !inP) {
+        errors.push("นักเตะที่เลือกไม่อยู่ในทีมแล้ว (ลบดีลก่อนหน้า?)");
+        return;
+      }
+      const out = squad[idx];
+      if (out.pos !== inP.pos) {
+        errors.push(`ตำแหน่งไม่ตรงกัน (${out.web_name} ➔ ${inP.web_name})`);
+        return;
+      }
+      sells += out.sell;
+      buys += inP.now_cost;
+      squad[idx] = { ...inP, sell: inP.now_cost };
+    });
+
+    bank = bankStart + sells - buys;
+    const ids = squad.map((s) => s.id);
+    if (new Set(ids).size !== ids.length) errors.push("มีนักเตะซ้ำในทีม");
+    const clubs = {};
+    squad.forEach((s) => (clubs[s.team_id] = (clubs[s.team_id] || 0) + 1));
+    if (Object.values(clubs).some((c) => c > 3)) errors.push("มีนักเตะจากสโมสรเดียวกันเกิน 3 คน");
+    if (bank < 0) errors.push(`งบไม่พอ (ขาด ${fmtCost(-bank)})`);
+
+    const transfers = (deals[g] || []).length;
+    const hits = Math.max(0, transfers - ftStart) * 4;
+    const ftEnd = ftStart - Math.min(transfers, ftStart);
+    const xi = bestXiPoints(squad.map((s) => ({ pos: s.pos, pts: estGwXpts(s.ref, g) })));
+    steps.push({ g, squadBefore, bankStart, bankEnd: bank, ftStart, ftEnd, transfers, hits, xi, net: xi - hits, errors });
+    ft = Math.min(5, ftEnd + 1);
+  }
+  return steps;
+}
+
+function renderMultiGwPlanner() {
+  const box = $("#mgwPlanner");
+  if (!box) return;
+  const lu = state.teamData?.lineup;
+  if (!lu?.starters?.length) {
+    box.classList.add("hidden");
+    box.innerHTML = "";
+    return;
+  }
+  box.classList.remove("hidden");
+  if (mgwPlan.teamId !== state.teamId) {
+    mgwPlan.teamId = state.teamId;
+    mgwPlan.deals = [[], [], []];
+    mgwPlan.draft = [{}, {}, {}];
+  }
+
+  const src = mgwSources();
+  const steps = simulateMgwPlan(mgwPlan.deals, src);
+  const baseSteps = simulateMgwPlan([[], [], []], src);
+  const totalNet = steps.reduce((s, x) => s + x.net, 0);
+  const diff = totalNet - baseSteps.reduce((s, x) => s + x.net, 0);
+  const startGw = Number(lu.gw || state.teamData.gw_ctx?.next_gw || 1);
+  const hasDeals = mgwPlan.deals.some((d) => d.length > 0);
+
+  const cols = steps
+    .map((st, g) => {
+      const gw = startGw + g;
+      const draft = mgwPlan.draft[g];
+      if (draft.outId && !st.squadBefore.some((s) => s.id === draft.outId)) draft.outId = undefined;
+      const outSel = st.squadBefore.find((s) => s.id === draft.outId);
+      const inList = outSel
+        ? (state.playersIndex || [])
+            .filter(
+              (p) =>
+                Number(p.pos) === outSel.pos &&
+                p.status !== "u" &&
+                !st.squadBefore.some((s) => s.id === Number(p.id)) &&
+                Number(p.now_cost) <= st.bankStart + outSel.sell
+            )
+            .sort((a, b) => Number(b.horizon_xpts || 0) - Number(a.horizon_xpts || 0))
+            .slice(0, 30)
+        : [];
+      if (draft.inId && !inList.some((p) => Number(p.id) === draft.inId)) draft.inId = undefined;
+
+      const outOpts = st.squadBefore
+        .map(
+          (s) =>
+            `<option value="${s.id}" ${draft.outId === s.id ? "selected" : ""}>${MGW_POS_LABEL[s.pos]} ${s.web_name} (${s.team_short}) ${fmtCost(s.sell)}</option>`
+        )
+        .join("");
+      const inOpts = inList
+        .map(
+          (p) =>
+            `<option value="${p.id}" ${draft.inId === Number(p.id) ? "selected" : ""}>${p.web_name} (${p.team_short}) ${fmtCost(p.now_cost)} • ${Number(p.horizon_xpts || 0).toFixed(1)}</option>`
+        )
+        .join("");
+
+      const dealsHtml =
+        mgwPlan.deals[g]
+          .map((d, i) => {
+            const o = st.squadBefore.find((s) => s.id === d.outId);
+            const inM = src.idx.get(d.inId);
+            return `<div class="mgw-deal"><span>❌ ${o?.web_name || "?"} ➔ ✅ <strong>${inM?.web_name || "?"}</strong> <span class="muted">${fmtCost(o?.sell ?? 0)} → ${fmtCost(inM?.now_cost ?? 0)}</span></span><button type="button" class="mgw-rm" data-g="${g}" data-i="${i}" title="ลบดีลนี้">×</button></div>`;
+          })
+          .join("") || `<div class="muted" style="font-size:11.5px;">ยังไม่มีดีล</div>`;
+      const errHtml = st.errors.map((e) => `<div class="gain-neg" style="font-size:11px;">⚠️ ${e}</div>`).join("");
+
+      return `
+        <div class="mgw-col">
+          <div class="mgw-col-head"><strong>GW${gw}</strong><span class="muted">FT ${st.ftStart} • ITB ${fmtCost(st.bankStart)}</span></div>
+          <div class="mgw-deals">${dealsHtml}</div>
+          <div class="mgw-add">
+            <select class="mgw-out" data-g="${g}"><option value="">— ขายออก —</option>${outOpts}</select>
+            <select class="mgw-in" data-g="${g}" ${outSel ? "" : "disabled"}><option value="">— ซื้อเข้า —</option>${inOpts}</select>
+            <button type="button" class="btn btn-secondary btn-sm mgw-add-btn" data-g="${g}" ${draft.outId && draft.inId ? "" : "disabled"}>+ เพิ่ม</button>
+          </div>
+          ${errHtml}
+          <div class="mgw-result">
+            <div>XI ≈ <strong>${st.xi.toFixed(1)}</strong> ${st.hits ? `<span class="gain-neg">-${st.hits}</span>` : `<span class="muted">ฟรี</span>`}</div>
+            <div>สุทธิ <strong style="color:var(--emerald);">${st.net.toFixed(1)}</strong></div>
+            <div class="muted" style="font-size:11px;">FT เหลือ ${st.ftEnd} • ITB เหลือ ${fmtCost(st.bankEnd)}</div>
+          </div>
+        </div>`;
+    })
+    .join("");
+
+  box.innerHTML = `
+    <div class="section-toolbar" style="margin-bottom:8px;">
+      <div>
+        <h3 style="margin:0;">🗓️ Multi-GW Transfer Planner (${MGW_WEEKS} GW)</h3>
+        <p class="muted" style="font-size:11.5px;margin:2px 0 0;">GW${startGw}–GW${startGw + MGW_WEEKS - 1} • FT สะสมสูงสุด 5 • เกิน FT หัก -4 • ประมาณการ xPts ต่อ GW (ไม่รวมการเปลี่ยนราคา)</p>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        <span class="verdict-pill ${diff >= 0 ? "free" : "avoid"}">รวม ${totalNet.toFixed(1)} • ${diff >= 0 ? "+" : ""}${diff.toFixed(1)} vs ไม่เปลี่ยน</span>
+        <button type="button" id="mgwResetBtn" class="btn btn-ghost btn-sm" ${hasDeals ? "" : "disabled"}>ล้างแผน</button>
+      </div>
+    </div>
+    <div class="mgw-grid">${cols}</div>`;
+
+  box.querySelectorAll(".mgw-out").forEach((sel) =>
+    sel.addEventListener("change", (e) => {
+      const g = Number(e.target.dataset.g);
+      mgwPlan.draft[g] = { outId: e.target.value ? Number(e.target.value) : undefined };
+      renderMultiGwPlanner();
+    })
+  );
+  box.querySelectorAll(".mgw-in").forEach((sel) =>
+    sel.addEventListener("change", (e) => {
+      const g = Number(e.target.dataset.g);
+      mgwPlan.draft[g] = { ...mgwPlan.draft[g], inId: e.target.value ? Number(e.target.value) : undefined };
+      renderMultiGwPlanner();
+    })
+  );
+  box.querySelectorAll(".mgw-add-btn").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      const g = Number(btn.dataset.g);
+      const d = mgwPlan.draft[g];
+      if (!d?.outId || !d?.inId) return;
+      mgwPlan.deals[g].push({ outId: d.outId, inId: d.inId });
+      mgwPlan.draft[g] = {};
+      renderMultiGwPlanner();
+    })
+  );
+  box.querySelectorAll(".mgw-rm").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      mgwPlan.deals[Number(btn.dataset.g)].splice(Number(btn.dataset.i), 1);
+      renderMultiGwPlanner();
+    })
+  );
+  $("#mgwResetBtn")?.addEventListener("click", () => {
+    mgwPlan.deals = [[], [], []];
+    mgwPlan.draft = [{}, {}, {}];
+    renderMultiGwPlanner();
+  });
+}
+
 /* ==================== TAB 3: WILDCARD / FREE HIT ==================== */
 
 function renderWcTags() {
@@ -1584,6 +2283,106 @@ async function runWildcardOptimizer() {
   } finally {
     hideLoading();
   }
+}
+
+/* ==================== FREE HIT MODE (1 GW) ==================== */
+
+// Free Hit = optimize the single next GW. The engine's freehit mode already scores only gws[0].
+// Budget = squad sell value + bank (current team value); falls back to 100.0m without a loaded team.
+async function runFreeHitOptimizer() {
+  const mgr = state.teamData?.manager;
+  const budgetTenths = mgr ? Number(mgr.total_sellable_value || 0) + Number(mgr.bank || 0) : 1000;
+  $("#wcModeSelect").value = "freehit";
+  $("#wcBudgetInput").value = (budgetTenths > 0 ? budgetTenths / 10 : 100).toFixed(1);
+  const gwSel = $("#wcTargetGwSelect");
+  if (gwSel?.options.length) gwSel.value = gwSel.options[0].value;
+  await runWildcardOptimizer();
+}
+
+/* ==================== PRICE CHANGE PREDICTOR (Scout tab) ==================== */
+
+let priceWatchCache = [];
+let priceWatchLoadedAt = 0;
+let priceWatchInFlight = false;
+const PRICE_WATCH_TTL_MS = 10 * 60 * 1000;
+
+// Same heuristic as the backend price alert: |net| vs ownership (EO% × 100k managers)
+function priceRiskLevel(net, eoPct) {
+  const abs = Math.abs(net);
+  const ratio = Number(eoPct) > 0 ? abs / (Number(eoPct) * 100000) : 0;
+  if (abs >= 120000 || (abs >= 50000 && ratio >= 0.08)) return "สูง";
+  if (abs >= 50000) return "กลาง";
+  return "ต่ำ";
+}
+
+async function loadPriceWatch(force = false) {
+  const body = $("#priceWatchBody");
+  if (!body || priceWatchInFlight) return;
+  if (!force && priceWatchCache.length && Date.now() - priceWatchLoadedAt < PRICE_WATCH_TTL_MS) {
+    renderPriceWatch();
+    return;
+  }
+  priceWatchInFlight = true;
+  body.innerHTML = `<span class="muted">⏳ กำลังดึงยอดย้ายเข้า-ออกของนักเตะทั้งหมด...</span>`;
+  try {
+    const res = await apiGet("/api/players?sort=horizon&limit=800");
+    priceWatchCache = res.players || [];
+    priceWatchLoadedAt = Date.now();
+    renderPriceWatch();
+  } catch (err) {
+    body.innerHTML = `<span class="muted">❌ โหลดไม่สำเร็จ: ${err.message}</span>`;
+  } finally {
+    priceWatchInFlight = false;
+  }
+}
+
+function renderPriceWatch() {
+  const body = $("#priceWatchBody");
+  if (!body || !priceWatchCache.length) return;
+  const lu = state.teamData?.lineup;
+  const squadIds = new Set([...(lu?.starters || []), ...(lu?.bench || [])].map((p) => Number(p.id)));
+  const rows = priceWatchCache
+    .map((p) => {
+      const net = Number(p.net_transfers ?? 0);
+      const eo = Number(p.selected_by_percent || 0);
+      return {
+        id: Number(p.id),
+        web_name: p.web_name,
+        team_short: p.team_short,
+        pos: Number(p.pos),
+        pos_name: p.pos_name,
+        now_cost: Number(p.now_cost || 0),
+        eo,
+        net,
+        level: priceRiskLevel(net, eo),
+      };
+    })
+    .filter((r) => Math.abs(r.net) >= 10000);
+  const rising = rows.filter((r) => r.net > 0).sort((a, b) => b.net - a.net).slice(0, 8);
+  const falling = rows.filter((r) => r.net < 0).sort((a, b) => a.net - b.net).slice(0, 8);
+  const meterPct = (net) => Math.min(100, Math.round((Math.abs(net) / 120000) * 100));
+
+  const itemHtml = (r, dir) => `
+    <div class="price-row">
+      <div class="price-main">
+        <div><span class="pos-pill pos-${r.pos}">${r.pos_name}</span> <strong>${r.web_name}</strong> <span class="muted">${r.team_short} • ${fmtCost(r.now_cost)}${squadIds.has(r.id) ? " • ⭐ ในทีม" : ""}</span></div>
+        <div class="price-bar ${dir}"><span style="width:${meterPct(r.net)}%"></span></div>
+      </div>
+      <div class="price-side">
+        <strong class="${dir === "up" ? "gain-pos" : "gain-neg"}">${r.net > 0 ? "+" : ""}${(r.net / 1000).toFixed(1)}k</strong>
+        <span class="muted" style="font-size:10.5px;">EO ${r.eo.toFixed(1)}% • เสี่ยง${r.level}</span>
+      </div>
+    </div>`;
+
+  body.innerHTML = `
+    <div class="price-col">
+      <div class="price-head up">📈 ใกล้ขึ้นราคา (${rising.length})</div>
+      ${rising.map((r) => itemHtml(r, "up")).join("") || `<span class="muted">ไม่มียอดย้ายเข้าที่สูงพอ</span>`}
+    </div>
+    <div class="price-col">
+      <div class="price-head down">📉 ใกล้ลงราคา (${falling.length})</div>
+      ${falling.map((r) => itemHtml(r, "down")).join("") || `<span class="muted">ไม่มียอดย้ายออกที่สูงพอ</span>`}
+    </div>`;
 }
 
 /* ==================== TAB 4: FIXTURES, COMPARE & SCOUT ==================== */
@@ -2855,6 +3654,8 @@ async function ensureFixturesLoaded() {
     state.fixturesData = await apiGet(`/api/fixtures?horizon=${horizon}`);
     populateFdrGwSelects(state.fixturesData);
     renderFdrTable();
+    renderBdgwSeasonStrip(state.fixturesData);
+    renderFormFixtureMatrix();
     renderBiasGrid();
     loadSetPieceMatrix();
   } catch (err) {
@@ -2927,6 +3728,7 @@ function switchToTab(tabName, updateUrl = true) {
   }
   if (target === "fixtures") {
     ensureFixturesLoaded();
+    renderClubXgCard();
     if (!scoutLoadedOnce) {
       scoutLoadedOnce = true;
       loadScoutTable();
@@ -2942,6 +3744,11 @@ function switchToTab(tabName, updateUrl = true) {
   if (target === "scout" && (!scoutLoadedOnce || !scoutPlayersCache.length)) {
     scoutLoadedOnce = true;
     loadScoutTable();
+  }
+  if (target === "scout") {
+    loadPriceWatch();
+    renderFormFixtureMatrix();
+    ensureFixturesLoaded();
   }
   if (target === "standings" && !standingsLoadedOnce) {
     loadStandings();
@@ -3061,6 +3868,8 @@ function bindEvents() {
     syncProfileToCloud({ wcBudget: parseFloat(e.target.value || "100") })
   );
   $("#runWcBtn")?.addEventListener("click", runWildcardOptimizer);
+  $("#freeHitOptBtn")?.addEventListener("click", runFreeHitOptimizer);
+  $("#priceWatchRefreshBtn")?.addEventListener("click", () => loadPriceWatch(true));
 
   // FDR mode pills
   $$("#fdrModePills .pill-btn").forEach((btn) => {

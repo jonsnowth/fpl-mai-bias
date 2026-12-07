@@ -187,6 +187,9 @@
         </div>
       </div>
 
+      <!-- Suspension & Yellow Card Tracker (squad players on 4 or 9 yellows) -->
+      <div id="suspensionStrip" class="susp-strip hidden"></div>
+
       <div id="pitchContent" class="pitch-layout hidden">
         <section class="pitch-column">
           <!-- Row 1: GW + formation title + readiness (left), EP box (right) -->
@@ -257,7 +260,7 @@
           </div>
 
           <div class="bench-dock">
-            <div class="bench-label">ตัวสำรอง (เรียงตามโอกาสทำแต้ม)</div>
+            <div class="bench-label">ตัวสำรอง (เรียงตามโอกาสทำแต้ม) <span id="bbBadge" class="verdict-pill hidden"></span></div>
             <div class="bench-row" id="pitchBench"></div>
             <div id="benchBoostScoreBox" class="mt-8" style="font-size:12px;padding:6px 10px;border-radius:8px;background:var(--bg-card);border:1px solid var(--border);"></div>
           </div>
@@ -296,7 +299,14 @@
             <h3>©️ กัปตันแนะนำ 3 สไตล์</h3>
             <div id="captainCards" class="captain-list"></div>
             <div id="captainMatrixBox" class="mt-12" style="overflow-x:auto;"></div>
+            <div id="captaincyPollBox" class="cap-poll mt-12 hidden"></div>
           </div>
+
+          <!-- 2. Chip Strategy Advisor (WC / FH / BB / TC over 5 GWs) -->
+          <div id="chipAdvisorCard" class="card mt-12 hidden"></div>
+
+          <!-- 4. EO vs Template Safety -->
+          <div id="eoSafetyCard" class="card mt-12 hidden"></div>
 
           <div id="rankHistoryCard" class="card mt-12 hidden"></div>
 
@@ -402,6 +412,9 @@
 
         <!-- Sub-navigation for Sandbox vs Alternatives (No more stacked giant tables) -->
         <div id="multiGwTimeline" class="card mt-12"></div>
+
+        <!-- 1. Multi-GW Transfer Planner (3 GW, FT max 5, bank tracking) -->
+        <div id="mgwPlanner" class="card mt-12 hidden"></div>
 
         <div class="sub-tabs-bar mt-20">
           <button class="sub-tab-btn" data-tr-sub="sandbox" type="button">🛠️ ลองจัดซื้อ-ขายเอง (Sandbox)</button>
@@ -541,6 +554,7 @@
             </div>
           </div>
           <button id="runWcBtn" class="btn btn-primary btn-lg" type="button">⚡ จัดทีมที่ดีที่สุด</button>
+          <button id="freeHitOptBtn" class="btn btn-secondary btn-lg" type="button" title="ตั้งโหมด Free Hit: optimize เฉพาะ GW ถัดไป (1 นัด) ด้วยงบ = มูลค่าทีมปัจจุบัน + เงินเหลือ">🎯 Free Hit (1 นัด)</button>
         </div>
 
         <details class="optional-drawer mt-12">
@@ -606,6 +620,21 @@
 </main>
 
     <main id="tab-scout" class="tab-panel">
+      <!-- 3. Price Change Predictor -->
+      <div id="priceWatchCard" class="card" style="margin-bottom:14px;">
+        <div class="section-toolbar">
+          <div>
+            <h2>📈 ราคาใกล้ขึ้น / 📉 ใกล้ลง</h2>
+            <p class="muted" style="font-size:11.5px;margin:2px 0 0;">จากยอดย้ายเข้า − ย้ายออกในรอบนี้ (transfers_in_event − transfers_out_event) • ประมาณการเท่านั้น</p>
+          </div>
+          <button id="priceWatchRefreshBtn" class="btn btn-secondary btn-sm" type="button">🔄 รีเฟรช</button>
+        </div>
+        <div id="priceWatchBody" class="price-watch-grid mt-12"><span class="muted">กำลังโหลด...</span></div>
+      </div>
+
+      <!-- Form vs Fixture 4-quadrant matrix -->
+      <div id="formFixtureCard" class="card" style="margin-bottom:14px;"></div>
+
       <div id="fx-sub-scout" class="card">
         <div class="section-toolbar">
           <h2>🔍 ค้นหานักเตะฟอร์มแรง</h2>
@@ -684,6 +713,7 @@
           </div>
         </div>
         <div id="fixtureSwingBox" class="mt-12" style="padding:10px 12px;border-radius:10px;background:var(--bg-soft);border:1px solid var(--border);font-size:12.5px;"></div>
+        <div id="bdgwSeasonStrip" class="bdgw-strip mt-12 hidden"></div>
         <div class="table-wrap mt-12">
           <table class="data-table fdr-table" id="fdrTable">
             <thead></thead>
@@ -691,6 +721,9 @@
           </table>
         </div>
       </div>
+
+      <!-- Club xG / xGA summary -->
+      <div id="clubXgCard" class="card mt-12 hidden"></div>
     </main>
 
     <!-- ==================== TAB: SET PIECES ==================== -->
