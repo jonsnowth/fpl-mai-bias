@@ -40,6 +40,48 @@ function setSyncStatus(text, stateClass = "") {
   el.className = `sync-status ${stateClass}`.trim();
 }
 
+const OFFLINE_STATUS = "⚠️ ออฟไลน์";
+const OFFLINE_HINT = "ไม่มีการเชื่อมต่ออินเทอร์เน็ต — การเปลี่ยนแปลงจะซิงก์เมื่อกลับมาออนไลน์";
+
+function isOffline() {
+  return typeof navigator !== "undefined" && navigator.onLine === false;
+}
+
+// Firestore writes/reads never reject while offline (they wait for the backend), so cap the wait.
+function withTimeout(promise, ms) {
+  let timer = null;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const err = new Error("timeout");
+      err.code = "timeout";
+      reject(err);
+    }, ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+// Thai message for Firestore/network failures; offline is checked first because the SDK error is generic.
+function friendlyCloudError(err) {
+  if (isOffline()) return OFFLINE_HINT;
+  const code = err?.code || "";
+  if (code === "timeout" || code === "unavailable") {
+    return "เชื่อมต่อ Firebase ไม่ได้ (เครือข่ายช้าหรือออฟไลน์) — ระบบจะซิงก์อัตโนมัติเมื่อเชื่อมต่อได้";
+  }
+  if (code === "permission-denied") return "ไม่มีสิทธิ์เข้าถึงข้อมูล (ต้องล็อกอินด้วยสิทธิ์แอดมิน)";
+  return err?.message || "เกิดข้อผิดพลาดที่ไม่ทราบสาเหตุ";
+}
+
+function friendlyAuthError(err) {
+  switch (err?.code) {
+    case "auth/network-request-failed":
+      return "ไม่มีการเชื่อมต่ออินเทอร์เน็ต หรือเชื่อมต่อ Google ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่";
+    case "auth/too-many-requests":
+      return "พยายามเข้าสู่ระบบบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่";
+    default:
+      return `เข้าสู่ระบบไม่สำเร็จ: ${err?.message || err?.code}`;
+  }
+}
+
 function renderAuthUI(user) {
   const loginBtn = document.getElementById("googleLoginBtn");
   const userBox = document.getElementById("userProfileBox");
@@ -65,6 +107,11 @@ function renderAuthUI(user) {
 }
 
 async function signInWithGoogle() {
+  if (isOffline()) {
+    setSyncStatus(OFFLINE_STATUS, "error");
+    window.showFplToast?.("ไม่มีการเชื่อมต่ออินเทอร์เน็ต — ยังเข้าสู่ระบบ Google ไม่ได้ กรุณาเชื่อมต่อแล้วลองใหม่");
+    return;
+  }
   try {
     setSyncStatus("กำลังเข้าสู่ระบบ...");
     await signInWithPopup(auth, googleProvider);
@@ -77,11 +124,10 @@ async function signInWithGoogle() {
       window.showFplToast?.(
         `โดเมน ${window.location.hostname} ยังไม่ได้เพิ่มใน Firebase Authorized Domains (เพิ่มได้ที่ Firebase Console > Authentication > Settings > Authorized domains)`
       );
-      return;
+    } else if (err?.code !== "auth/popup-closed-by-user") {
+      window.showFplToast?.(friendlyAuthError(err));
     }
-    if (err?.code !== "auth/popup-closed-by-user") {
-      window.showFplToast?.(`เข้าสู่ระบบไม่สำเร็จ: ${err.message || err.code}`);
-    }
+    if (!currentUser) setSyncStatus("");
   }
 }
 
@@ -153,19 +199,25 @@ function saveUserProfile(partialData) {
   const clean = sanitizeProfile(partialData);
   if (Object.keys(clean).length === 0) return;
 
-  setSyncStatus("กำลังบันทึก...", "saving");
+  setSyncStatus(isOffline() ? `${OFFLINE_STATUS} — รอเชื่อมต่อเพื่อบันทึก` : "กำลังบันทึก...", isOffline() ? "error" : "saving");
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
+    // If the backend has not acknowledged after 10s (typical while offline), tell the user it is pending.
+    const pendingNote = setTimeout(() => {
+      setSyncStatus(`${OFFLINE_STATUS} — ยังบันทึกไม่เสร็จ รอการเชื่อมต่อ`, "error");
+    }, 10000);
     try {
-      await setDoc(
-        doc(db, "users", uid),
-        { ...clean, updatedAt: serverTimestamp() },
-        { merge: true }
+      await withTimeout(
+        setDoc(doc(db, "users", uid), { ...clean, updatedAt: serverTimestamp() }, { merge: true }),
+        15000
       );
       setSyncStatus("☁️ บันทึกแล้ว", "saved");
     } catch (err) {
-      setSyncStatus("⚠️ บันทึกไม่สำเร็จ", "error");
+      setSyncStatus(err?.code === "timeout" || isOffline() ? `${OFFLINE_STATUS} — บันทึกไม่สำเร็จ` : "⚠️ บันทึกไม่สำเร็จ", "error");
+      window.showFplToast?.(`บันทึกการตั้งค่าขึ้นคลาวด์ไม่สำเร็จ: ${friendlyCloudError(err)}`);
       console.error("Firestore save error:", err);
+    } finally {
+      clearTimeout(pendingNote);
     }
   }, 500);
 }
@@ -180,16 +232,29 @@ onAuthStateChanged(auth, async (user) => {
   }
 
   try {
-    setSyncStatus("กำลังโหลดข้อมูลของคุณ...", "saving");
-    const snap = await getDoc(doc(db, "users", user.uid));
+    setSyncStatus(isOffline() ? `${OFFLINE_STATUS} — กำลังรอการเชื่อมต่อ` : "กำลังโหลดข้อมูลของคุณ...", "saving");
+    const snap = await withTimeout(getDoc(doc(db, "users", user.uid)), 15000);
     const saved = snap.exists() ? snap.data() : null;
     setSyncStatus(saved ? "☁️ ซิงก์แล้ว" : "☁️ พร้อมบันทึก", "saved");
     window.onFplCloudAuthChange?.(user, saved);
   } catch (err) {
-    setSyncStatus("⚠️ โหลดข้อมูลคลาวด์ไม่ได้", "error");
+    const offline = err?.code === "timeout" || isOffline();
+    setSyncStatus(offline ? `${OFFLINE_STATUS} — โหลดข้อมูลคลาวด์ไม่ได้` : "⚠️ โหลดข้อมูลคลาวด์ไม่ได้", "error");
+    if (offline) {
+      window.showFplToast?.("ออฟไลน์ — โหลดข้อมูลคลาวด์ไม่ได้ ระบบจะใช้ข้อมูลที่บันทึกในเครื่องแทน");
+    }
     console.error("Firestore load error:", err);
     window.onFplCloudAuthChange?.(user, null);
   }
+});
+
+// Firestore's SDK only logs "Could not reach Cloud Firestore backend ... offline mode" to the console;
+// surface the same state in the UI.
+window.addEventListener("offline", () => {
+  if (currentUser) setSyncStatus(`${OFFLINE_STATUS} — ${OFFLINE_HINT}`, "error");
+});
+window.addEventListener("online", () => {
+  if (currentUser) setSyncStatus("☁️ กลับมาออนไลน์แล้ว", "saved");
 });
 
 async function loadSharedCreators() {
@@ -207,18 +272,21 @@ async function loadSharedCreators() {
 async function saveSharedCreators(custom, hidden) {
   if (!currentUser) return false;
   try {
-    await setDoc(
-      doc(db, "app_config", "creators"),
-      {
-        custom: Array.isArray(custom) ? custom : [],
-        hidden: Array.isArray(hidden) ? hidden : [],
-        updatedAt: serverTimestamp(),
-      },
-      { merge: true }
+    await withTimeout(
+      setDoc(
+        doc(db, "app_config", "creators"),
+        {
+          custom: Array.isArray(custom) ? custom : [],
+          hidden: Array.isArray(hidden) ? hidden : [],
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true }
+      ),
+      15000
     );
     return true;
   } catch (err) {
-    window.showFplToast?.("บันทึกข้อมูลคนดังขึ้นคลาวด์ไม่สำเร็จ (ต้องล็อกอินสิทธิ์แอดมิน)");
+    window.showFplToast?.(`บันทึกข้อมูลคนดังขึ้นคลาวด์ไม่สำเร็จ: ${friendlyCloudError(err)}`);
     console.error("Failed to save shared creators:", err);
     return false;
   }
@@ -237,14 +305,17 @@ async function loadUiTexts() {
 async function saveUiTexts(textsMap) {
   if (!currentUser) return false;
   try {
-    await setDoc(
-      doc(db, "app_config", "ui_texts"),
-      { texts: textsMap, updatedAt: serverTimestamp() },
-      { merge: true }
+    await withTimeout(
+      setDoc(
+        doc(db, "app_config", "ui_texts"),
+        { texts: textsMap, updatedAt: serverTimestamp() },
+        { merge: true }
+      ),
+      15000
     );
     return true;
   } catch (err) {
-    window.showFplToast?.("บันทึกข้อความไม่สำเร็จ (ต้องล็อกอินสิทธิ์แอดมิน)");
+    window.showFplToast?.(`บันทึกข้อความไม่สำเร็จ: ${friendlyCloudError(err)}`);
     console.error("Failed to save UI texts:", err);
     return false;
   }
@@ -263,14 +334,17 @@ async function loadModelWeights() {
 async function saveModelWeights(weights) {
   if (!currentUser) return false;
   try {
-    await setDoc(
-      doc(db, "app_config", "model_weights"),
-      { ...weights, updatedAt: serverTimestamp() },
-      { merge: true }
+    await withTimeout(
+      setDoc(
+        doc(db, "app_config", "model_weights"),
+        { ...weights, updatedAt: serverTimestamp() },
+        { merge: true }
+      ),
+      15000
     );
     return true;
   } catch (err) {
-    window.showFplToast?.("บันทึกค่าโมเดลไม่สำเร็จ (ต้องล็อกอินสิทธิ์แอดมิน)");
+    window.showFplToast?.(`บันทึกค่าโมเดลไม่สำเร็จ: ${friendlyCloudError(err)}`);
     console.error("Failed to save model weights:", err);
     return false;
   }

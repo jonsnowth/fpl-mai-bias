@@ -135,14 +135,30 @@ function showError(msg) {
     toast.textContent = "";
     return;
   }
-  const friendlyMsg = /failed to fetch|networkerror|load failed/i.test(String(msg))
-    ? "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ (เซิร์ฟเวอร์อาจกำลังปลุกตัว ราว 30 วินาที กรุณาลองใหม่อีกครั้ง)"
-    : msg;
+  let friendlyMsg = msg;
+  if (/failed to fetch|networkerror|load failed/i.test(String(msg))) {
+    friendlyMsg =
+      typeof navigator !== "undefined" && navigator.onLine === false
+        ? "ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาตรวจสอบการเชื่อมต่อแล้วลองใหม่"
+        : "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ (เซิร์ฟเวอร์อาจกำลังปลุกตัว ราว 30 วินาที กรุณาลองใหม่อีกครั้ง)";
+  }
   toast.textContent = `⚠️ ${friendlyMsg}`;
   toast.classList.remove("hidden");
 }
 
 window.showFplToast = showError;
+
+// Browser network state: notify once on each transition (cloud status text is handled in firebase-sync.js)
+window.addEventListener("offline", () => {
+  showError("ออฟไลน์ — ไม่มีการเชื่อมต่ออินเทอร์เน็ต ข้อมูลคลาวด์จะซิงก์เมื่อกลับมาออนไลน์");
+});
+window.addEventListener("online", () => {
+  const toast = $("#alertToast");
+  if (toast && !toast.classList.contains("hidden") && toast.textContent.includes("ออฟไลน์")) {
+    showError(null);
+  }
+  showQuickToast("🌐 กลับมาออนไลน์แล้ว");
+});
 
 /* ==================== CLOUD PROFILE SYNC ==================== */
 
@@ -411,13 +427,30 @@ async function initApp() {
   }
 }
 
+// Thai explanation of the timing advice (same thresholds as fpl_engine/client.py: 0 / 6 / 24 hours)
+function deadlineAdviceTooltip(gwCtx) {
+  const hours = gwCtx.hours_until_deadline;
+  const lines = [`คำแนะนำนี้คำนวณจากเวลาที่เหลือก่อน Deadline ของ GW${gwCtx.next_gw} เท่านั้น (ไม่ได้ใช้โมเดล xPts)`];
+  if (typeof hours === "number") lines.push(`เวลาที่เหลือ: ${hours.toFixed(1)} ชม.`);
+  lines.push(
+    "เกณฑ์:",
+    "• เลย Deadline แล้ว → รอ GW ถัดไป",
+    "• ไม่เกิน 6 ชม. → ยืนยันทีมได้เลย",
+    "• ไม่เกิน 24 ชม. → รอเช็กข่าว/อาการบาดเจ็บก่อนแข่ง",
+    "• มากกว่า 24 ชม. → แนะนำรอใกล้ Deadline เพื่อให้มีข่าวนักเตะ (ตัวจริง/เจ็บ/ซ้อม) ครบขึ้น"
+  );
+  return lines.join("\n");
+}
+
 function renderHeaderContext(gwCtx) {
   if (!gwCtx) return;
   const shortDl = (gwCtx.deadline_thai || "-").replace(" (เวลาไทย)", "");
   const fetchedAt = gwCtx.fetched_at_thai ? ` • ดึงข้อมูล ${gwCtx.fetched_at_thai}` : "";
+  const adviceTip = deadlineAdviceTooltip(gwCtx);
   $("#deadlinePill").textContent = `GW${gwCtx.next_gw} • ปิด ${shortDl}`;
-  $("#deadlinePill").title = gwCtx.timing_advice || "";
+  $("#deadlinePill").title = adviceTip;
   $("#gwSubtitle").textContent = `${gwCtx.timing_advice || `วางแผนสำหรับ ${gwCtx.next_gw_name}`}${fetchedAt}`;
+  $("#gwSubtitle").title = adviceTip;
 
   const wcGwSel = $("#wcTargetGwSelect");
   if (wcGwSel && wcGwSel.options.length === 0) {
@@ -665,7 +698,7 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
     if ($("#tab-live")?.classList.contains("active")) {
       loadLivePoints(teamId);
     }
-    preloadCreatorsSequentially();
+    loadAllCreatorsForConsensus();
     setTimeout(() => {
       if (state.teamId === teamId && !state.transferData) {
         apiGet(`/api/transfers/${teamId}?horizon=${state.horizon}&mw=${encodeURIComponent(getModelWeightsParam())}${forceRefresh ? "&force_refresh=1" : ""}`)
@@ -834,7 +867,7 @@ async function loadLivePoints(tid) {
           </div>
           <div class="bps-tiers"><span class="${bonusVal >= 1 ? "on" : ""}">+1</span><span class="${bonusVal >= 2 ? "on" : ""}">+2</span><span class="${bonusVal >= 3 ? "on" : ""}">+3</span></div>`;
       return `
-        <div class="player-node">
+        <div class="player-node" data-pid="${p.id}" style="cursor:pointer;" aria-label="${p.web_name}: ${ptsShown} pts">
           <div class="kit-row">
             <span class="cap-spacer"></span>
             <div class="kit-wrap">${renderKitSvg(p.team_short || "", p.pos)}</div>
@@ -3374,6 +3407,166 @@ function showQuickToast(msg) {
   t._hideTimer = setTimeout(() => t.classList.remove("show"), 2800);
 }
 
+/* ==================== PLAYER DETAIL: FIELD FALLBACKS ==================== */
+// /api/team lineup cards carry rolling/xpts/fixture/cs_prob, but not form or fixtures beyond 5.
+// /api/players supplies form + rolling; /api/fixtures (team matrix) supplies 6 GWs + per-fixture CS%.
+// Both are fetched once, lazily, and cached.
+let playerListCache = null; // Map<player id, row from /api/players>
+let playerListPromise = null;
+let fixtureMatrixCache = null;
+let fixtureMatrixPromise = null;
+
+function ensurePlayerListCache() {
+  if (playerListCache) return Promise.resolve(playerListCache);
+  if (!playerListPromise) {
+    playerListPromise = apiGet("/api/players?sort=horizon&limit=800")
+      .then((res) => {
+        playerListCache = new Map((res.players || []).map((r) => [Number(r.id), r]));
+        return playerListCache;
+      })
+      .catch(() => {
+        playerListPromise = null;
+        return new Map();
+      });
+  }
+  return playerListPromise;
+}
+
+function ensureFixtureMatrix() {
+  if (state.fixturesData?.teams?.length) return Promise.resolve(state.fixturesData);
+  if (fixtureMatrixCache) return Promise.resolve(fixtureMatrixCache);
+  if (!fixtureMatrixPromise) {
+    fixtureMatrixPromise = apiGet("/api/fixtures?horizon=6")
+      .then((res) => {
+        fixtureMatrixCache = res;
+        return res;
+      })
+      .catch(() => {
+        fixtureMatrixPromise = null;
+        return null;
+      });
+  }
+  return fixtureMatrixPromise;
+}
+
+const numOrNull = (v) => (v === undefined || v === null || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
+const firstNum = (...vals) => vals.map(numOrNull).find((v) => v !== null) ?? null;
+
+// Pure: resolves every modal stat from the best available source (sync; uses whatever is cached right now)
+function playerDetailExtras(p, liveRow) {
+  const row = playerListCache?.get(Number(p.id)) || null;
+  const matrix = state.fixturesData?.teams?.length ? state.fixturesData : fixtureMatrixCache;
+  const teamRow = (matrix?.teams || []).find((t) => Number(t.team_id ?? t.id) === Number(p.team_id));
+  const rolling = p.rolling || row?.rolling || {};
+  const sampled = Number(rolling.matches_sampled || 0);
+
+  const cellFx = (teamRow?.cells || []).slice(0, 6).map((c) => {
+    const csVals = (Array.isArray(c.fixtures) ? c.fixtures : [])
+      .map((f) => numOrNull(f.cs_prob))
+      .filter((v) => v !== null);
+    return {
+      label: c.is_blank ? "BLANK" : c.label || "-",
+      fdr: c.is_blank ? 5 : numOrNull(Number(p.pos) <= 2 ? c.defensive_fdr : c.attacking_fdr) ?? 3,
+      is_blank: !!c.is_blank,
+      cs: !c.is_blank && csVals.length ? (csVals.reduce((s, v) => s + v, 0) / csVals.length) * 100 : null,
+    };
+  });
+
+  // Longest list wins: lineup (5) vs /api/players (5) vs team matrix (6)
+  const fixtures = [
+    Array.isArray(p.upcoming_fixtures) ? p.upcoming_fixtures : [],
+    Array.isArray(row?.upcoming_fixtures) ? row.upcoming_fixtures : [],
+    cellFx,
+  ].reduce((best, cur) => (cur.length > best.length ? cur : best), []);
+
+  const nextRaw = p.fixture || p.next_fixture;
+  const nextFx = (typeof nextRaw === "string" ? nextRaw : nextRaw?.label) || fixtures[0]?.label || "-";
+
+  // Backend cs_prob is 0 when unknown, so only trust it when > 0; otherwise use the team matrix
+  const csBackend = firstNum(p.cs_prob, row?.cs_prob);
+  const csVal = csBackend !== null && csBackend > 0 ? csBackend : cellFx[0]?.cs ?? null;
+  const cs = cellFx[0]?.is_blank ? "ไม่มีนัด" : csVal === null ? "-" : `${Math.round(csVal)}%`;
+
+  const formNum = firstNum(p.form, row?.form);
+  const form = formNum === null ? "-" : formNum.toFixed(1);
+
+  const ppg = firstNum(p.points_per_game, row?.points_per_game, rolling.rolling_pts_pg);
+  const avgPts = ppg === null ? "-" : `${ppg.toFixed(2)}${sampled ? ` (${sampled} นัดล่าสุด)` : ""}`;
+
+  const totalMins = firstNum(p.minutes, row?.minutes);
+  const minParts = [];
+  if (totalMins !== null) minParts.push(`รวม ${totalMins}'`);
+  else if (sampled > 0) minParts.push(`เฉลี่ย ${Number(rolling.rolling_mins_avg || 0).toFixed(0)}'/นัด (${sampled} นัดล่าสุด)`);
+  if (liveRow) minParts.push(`GW นี้ ${Number(liveRow.minutes || 0)}'`);
+  const minutes = minParts.join(" • ") || "-";
+
+  const fixturesHtml =
+    fixtures
+      .slice(0, 6)
+      .map((f) => `<span class="node-fx ${fdrClass(f.fdr, f.is_blank)}" style="font-size:10.5px;">${f.label || "-"}</span>`)
+      .join("") || "-";
+
+  return { nextFx, cs, form, avgPts, minutes, fixturesHtml };
+}
+
+// DOM: writes resolved values into the already-rendered player detail modal
+function paintPlayerDetailExtras(p, liveRow) {
+  const ex = playerDetailExtras(p, liveRow);
+  const setText = (id, v) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = v;
+  };
+  setText("pdNextFx", ex.nextFx);
+  setText("pdCs", ex.cs);
+  setText("pdForm", ex.form);
+  setText("pdAvgPts", ex.avgPts);
+  setText("pdMinutes", ex.minutes);
+  const fxEl = document.getElementById("pdFixtures");
+  if (fxEl) fxEl.innerHTML = ex.fixturesHtml;
+}
+
+/* ==================== SHARE IMAGE: DELIVERY ==================== */
+function canvasToPngBlob(canvas) {
+  return new Promise((resolve, reject) => {
+    if (!canvas || typeof canvas.toBlob !== "function") {
+      reject(new Error("เบราว์เซอร์ไม่รองรับการสร้างไฟล์ PNG"));
+      return;
+    }
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("สร้างไฟล์ PNG ไม่สำเร็จ"))), "image/png");
+  });
+}
+
+// Mobile: Web Share (files) when available. Otherwise (or if share fails): PNG download.
+// Returns "shared" | "downloaded" | "cancelled"
+async function deliverShareImage(blob, filename) {
+  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  if (isMobile && typeof File === "function" && navigator.share && navigator.canShare) {
+    const file = new File([blob], filename, { type: "image/png" });
+    if (navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: filename });
+        return "shared";
+      } catch (err) {
+        if (err?.name === "AbortError") return "cancelled";
+        // fall through to download
+      }
+    }
+  }
+  const url = URL.createObjectURL(blob);
+  try {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.rel = "noopener";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+  return "downloaded";
+}
+
 /* ==================== TAB 4: FIXTURES, COMPARE & SCOUT ==================== */
 
 function populateFdrGwSelects(data) {
@@ -3788,9 +3981,14 @@ function translateInjuryNews(news) {
   return out;
 }
 
+// Server status codes: "s" = suspended, "yc" = yellow-card suspension risk.
+const SUSPENSION_STATUS_CODES = new Set(["s", "yc"]);
+const isSuspensionInjuryRow = (p) => SUSPENSION_STATUS_CODES.has(p.status);
+
 function renderInjuriesRows() {
-  const tbody = $("#injuriesTable tbody");
-  if (!tbody) return;
+  const injTbody = $("#injuriesTable tbody");
+  const suspTbody = $("#suspensionsTable tbody");
+  if (!injTbody && !suspTbody) return;
   const q = ($("#injSearchInput")?.value || "").trim().toLowerCase();
   const myOnly = $("#injMyTeamOnly")?.checked;
   const myIds = new Set((state.teamData?.squad || []).map((p) => Number(p.id)));
@@ -3803,10 +4001,6 @@ function renderInjuriesRows() {
         p.team_short.toLowerCase().includes(q) ||
         (p.news || "").toLowerCase().includes(q))
   );
-
-  if (!rows.length) {
-    tbody.innerHTML = `<tr><td colspan="6" class="muted" style="text-align:center;padding:18px;">ไม่พบนักเตะในเงื่อนไขที่เลือก</td></tr>`;
-  }
 
   const sortBy = $("#injSortSelect")?.value || "latest";
   rows.sort((a, b) => {
@@ -3827,73 +4021,104 @@ function renderInjuriesRows() {
       <span>🔴 เจ็บ/แบน 0%: <strong>${outCnt}</strong></span>
       <span>🟡 เช็กฟิต: <strong>${doubtCnt}</strong></span>`;
   }
-  if (!rows.length) return;
+  const injuryRows = rows.filter((p) => !isSuspensionInjuryRow(p));
+  const suspensionRows = rows.filter(isSuspensionInjuryRow);
+  const emptyRow = (msg) =>
+    `<tr><td colspan="6" class="muted" style="text-align:center;padding:18px;">${msg}</td></tr>`;
 
-  tbody.innerHTML = rows
-    .map((p) => {
-      const eoHtml = p.is_high_eo
-        ? `<span class="eo-hot">${p.selected_by_percent.toFixed(1)}%</span>`
-        : `${p.selected_by_percent.toFixed(1)}%`;
-      const chCls =
-        p.status === "yc" ? "chance-yc" : p.chance_of_playing === 0 ? "chance-0" : "chance-mid";
-      const chText =
-        p.status === "yc"
-          ? `${p.yellow_cards} เหลือง`
-          : `${p.chance_of_playing}% • ${p.chance_of_playing === 0 ? "ไม่พร้อม" : "เช็กฟิต"}`;
-      // Item 21: shared badge first; legacy chance chip only when the shared helper has nothing to show
-      const chHtml = availabilityBadgeHtml(p) || `<span class="${chCls}">${chText}</span>`;
-      const isStale = p.news_added && Date.now() - Date.parse(p.news_added) > 7 * 86400 * 1000;
-      const staleTag = isStale ? ` • <span style="color:#d97706;font-weight:700;">⚠️ ข่าวเก่า (&gt;7 วัน)</span>` : "";
-      const timeInfo =
-        p.news_updated_thai && p.news_updated_thai !== "-"
-          ? `อัปเดต ${p.news_updated_thai}${p.news_age_th ? ` (${p.news_age_th})` : ""}${staleTag}`
-          : `ข้อมูลจาก FPL Official${staleTag}`;
+  if (injTbody) {
+    injTbody.innerHTML = injuryRows.length
+      ? injuryRows.map(renderInjuryRow).join("")
+      : emptyRow("ไม่พบนักเตะบาดเจ็บในเงื่อนไขที่เลือก");
+  }
+  if (suspTbody) {
+    suspTbody.innerHTML = suspensionRows.length
+      ? suspensionRows.map(renderInjuryRow).join("")
+      : emptyRow("ไม่พบนักเตะติดโทษแบน / เสี่ยงใบเหลืองในเงื่อนไขที่เลือก");
+  }
+  const injCountEl = $("#injInjuriesCount");
+  if (injCountEl) injCountEl.textContent = `${injuryRows.length} คน`;
+  const suspCountEl = $("#injSuspensionsCount");
+  if (suspCountEl) suspCountEl.textContent = `${suspensionRows.length} คน`;
+}
 
-      return `
-        <tr>
-          <td>${eoHtml}</td>
-          <td><span class="pos-pill pos-${p.pos}">${p.pos_name}</span> <strong>${p.web_name}</strong> <span class="muted">${p.team_short}</span></td>
-          <td>${fmtCost(p.now_cost)}</td>
-          <td>${chHtml}</td>
-          <td class="inj-news-cell">
-            <div>${translateInjuryNews(p.news)}</div>
-            <div class="muted" style="font-size:11px;">${timeInfo} • <a class="source-link" href="${p.source_url}" target="_blank" rel="noopener noreferrer">${p.source_name || "เช็กข่าว"} ↗</a></div>
-          </td>
-          <td class="muted">${p.next_fixture}</td>
-        </tr>`;
-    })
-    .join("");
+function renderInjuryRow(p) {
+  const eoHtml = p.is_high_eo
+    ? `<span class="eo-hot">${p.selected_by_percent.toFixed(1)}%</span>`
+    : `${p.selected_by_percent.toFixed(1)}%`;
+  const chCls =
+    p.status === "yc" ? "chance-yc" : p.chance_of_playing === 0 ? "chance-0" : "chance-mid";
+  const chText =
+    p.status === "yc"
+      ? `${p.yellow_cards} เหลือง`
+      : `${p.chance_of_playing}% • ${p.chance_of_playing === 0 ? "ไม่พร้อม" : "เช็กฟิต"}`;
+  // Item 21: shared badge first; legacy chance chip only when the shared helper has nothing to show
+  const chHtml = availabilityBadgeHtml(p) || `<span class="${chCls}">${chText}</span>`;
+  const isStale = p.news_added && Date.now() - Date.parse(p.news_added) > 7 * 86400 * 1000;
+  const staleTag = isStale ? ` • <span style="color:#d97706;font-weight:700;">⚠️ ข่าวเก่า (&gt;7 วัน)</span>` : "";
+  const timeInfo =
+    p.news_updated_thai && p.news_updated_thai !== "-"
+      ? `อัปเดต ${p.news_updated_thai}${p.news_age_th ? ` (${p.news_age_th})` : ""}${staleTag}`
+      : `ข้อมูลจาก FPL Official${staleTag}`;
+
+  return `
+    <tr>
+      <td>${eoHtml}</td>
+      <td><span class="pos-pill pos-${p.pos}">${p.pos_name}</span> <strong>${p.web_name}</strong> <span class="muted">${p.team_short}</span></td>
+      <td>${fmtCost(p.now_cost)}</td>
+      <td>${chHtml}</td>
+      <td class="inj-news-cell">
+        <div>${translateInjuryNews(p.news)}</div>
+        <div class="muted" style="font-size:11px;">${timeInfo} • <a class="source-link" href="${p.source_url}" target="_blank" rel="noopener noreferrer">${p.source_name || "เช็กข่าว"} ↗</a></div>
+      </td>
+      <td class="muted">${p.next_fixture}</td>
+    </tr>`;
 }
 
 /* ==================== TAB 6: FPL CREATORS ==================== */
 
 const ADMIN_EMAILS = new Set(["jakkrit.sskj@gmail.com", "maikokgark@gmail.com"]);
 let creatorLoadedOnce = false;
-let creatorsPreloadStarted = false;
 let creatorEditMode = false;
 const creatorCache = new Map();
+const CREATOR_CONSENSUS_CONCURRENCY = 4;
+let creatorConsensusInFlight = null;
 
-async function preloadCreatorsSequentially() {
-  if (creatorsPreloadStarted) return;
-  creatorsPreloadStarted = true;
+// Loads every visible (non-hidden) creator not yet cached, using a pool of
+// CREATOR_CONSENSUS_CONCURRENCY parallel requests. Re-renders consensus after each
+// response. Concurrent calls share the in-flight promise instead of re-fetching.
+function loadAllCreatorsForConsensus() {
+  if (creatorConsensusInFlight) return creatorConsensusInFlight;
 
   const hiddenSet = new Set(getHiddenCreators());
-  const ids = $$("[data-creator-id]")
-    .map((el) => Number(el.dataset.creatorId))
-    .filter((id) => id && !hiddenSet.has(id) && !creatorCache.has(id));
+  const ids = [...new Set($$("[data-creator-id]").map((el) => Number(el.dataset.creatorId)))].filter(
+    (id) => id && !hiddenSet.has(id) && !creatorCache.has(id)
+  );
+  if (!ids.length) {
+    renderCreatorConsensus();
+    return Promise.resolve();
+  }
 
-  for (const id of ids) {
-    if (!creatorCache.has(id)) {
+  let next = 0;
+  const worker = async () => {
+    while (next < ids.length) {
+      const id = ids[next++];
       try {
         const res = await apiGet(`/api/creator/${id}`);
         creatorCache.set(id, res);
         renderCreatorConsensus();
       } catch {
-        // Silent background preload
+        // Skip creators that fail to load; consensus uses whatever succeeded
       }
-      await new Promise((r) => setTimeout(r, 400));
     }
-  }
+  };
+
+  const workerCount = Math.min(CREATOR_CONSENSUS_CONCURRENCY, ids.length);
+  creatorConsensusInFlight = Promise.all(Array.from({ length: workerCount }, worker)).finally(() => {
+    creatorConsensusInFlight = null;
+    renderCreatorConsensus();
+  });
+  return creatorConsensusInFlight;
 }
 
 async function syncSharedCreatorsFromCloud() {
@@ -4869,7 +5094,7 @@ $("#exportStandingsCsvBtn")?.addEventListener("click", () => exportTableToCsv("s
 $(".brand")?.addEventListener("click", () => switchToTab("live"));
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
-    $("#guideModal")?.classList.add("hidden");
+    // #guideModal has its own Esc handler (capture phase) in initApp
     $("#playerDetailModal")?.classList.add("hidden");
     $("#sharePreviewModal")?.classList.add("hidden");
   }
@@ -5174,6 +5399,9 @@ function switchToTab(tabName, updateUrl = true) {
   }
   if (target === "zonal") {
     renderZonalTable();
+  }
+  if (target === "creators") {
+    loadAllCreatorsForConsensus(); // auto-compute consensus across all visible creators
   }
   if (target === "creators" && !creatorLoadedOnce) {
     loadCreatorTeam(41);
@@ -5566,6 +5794,14 @@ function bindEvents() {
       dl.href = dataUrl;
       dl.download = filename;
       modal.classList.remove("hidden");
+      try {
+        const blob = await canvasToPngBlob(out);
+        const result = await deliverShareImage(blob, filename);
+        if (result !== "cancelled") showQuickToast("บันทึกรูปแล้ว");
+      } catch (err) {
+        console.error("exportNodeAsPng delivery error:", err);
+        showError("ไม่สามารถบันทึกรูปได้: " + (err?.message || "ไม่ทราบสาเหตุ"));
+      }
     } catch (err) {
       console.error("exportNodeAsPng error:", err);
       showError("ไม่สามารถสร้างรูปภาพได้: " + err.message);
@@ -5638,12 +5874,18 @@ function bindEvents() {
       ...(state.teamData?.lineup?.starters || []),
       ...(state.teamData?.lineup?.bench || []),
     ];
-    const p = allP.find((x) => Number(x.id) === pid);
+    const liveRow = (state.lastLiveData?.players || []).find((x) => Number(x.id) === pid) || null;
+    let p = allP.find((x) => Number(x.id) === pid);
+    if (!p && liveRow) {
+      // Live-tab card for a player not in the loaded lineup: build a minimal record from the live roster
+      p = { id: pid, web_name: liveRow.web_name, team_id: liveRow.team_id, team_short: liveRow.team_short, pos: liveRow.pos };
+    }
     if (!p) return;
     const modal = $("#playerDetailModal");
     const body = $("#playerDetailBody");
     if (!modal || !body) return;
-    const fx = p.next_fixture || {};
+    modal.dataset.pid = String(pid);
+    const ex = playerDetailExtras(p, liveRow);
     body.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
         <h3 style="margin:0;">${p.full_name || p.web_name} <span class="muted">(${p.team_short})</span></h3>
@@ -5652,10 +5894,10 @@ function bindEvents() {
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;">
         <div>ราคา: <strong>${fmtCost(p.now_cost)}</strong></div>
         <div>ถือครอง (Overall / ~Top10k): <strong>${p.selected_by_percent ?? 0}% / ${Math.min(99, Math.round(Number(p.selected_by_percent ?? 0) * 1.45))}%</strong></div>
-        <div>นัดถัดไป: <strong>${fx.label || "-"}</strong></div>
+        <div>นัดถัดไป: <strong id="pdNextFx">${ex.nextFx}</strong></div>
         <div>xPts นัดหน้า: <strong style="color:var(--emerald);">${Number(p.xpts || 0).toFixed(1)}</strong></div>
         <div style="display:flex;align-items:center;gap:4px;">xMin: <input id="modalXminInput" type="number" min="0" max="90" value="${Math.round(p.xmins || 0)}" style="width:54px;padding:2px 4px;" /><button type="button" id="applyXminModalBtn" class="btn btn-secondary btn-sm" style="padding:2px 6px;">ปรับ</button></div>
-        <div>คลีนชีต (CS%): <strong>${p.cs_prob ? p.cs_prob + "%" : "-"}</strong></div>
+        <div>คลีนชีต (CS%): <strong id="pdCs">${ex.cs}</strong></div>
         <div>xG (3 นัดหลัง): <strong>${Number(p.last3_xg ?? p.rolling?.last3_xg ?? 0).toFixed(2)}</strong></div>
         <div>xGI (3 นัดหลัง): <strong>${Number(p.last3_xgi ?? p.rolling?.last3_xgi ?? 0).toFixed(2)}</strong></div>
       </div>
@@ -5668,10 +5910,11 @@ function bindEvents() {
         <div style="margin-top:6px;color:var(--muted);">⚡ Diff Simulator (+10 แต้ม): ได้เปรียบเฉลี่ย <strong style="color:var(--emerald);">+${(10 * (1 - Math.min(99, Number(p.selected_by_percent ?? 0)) / 100)).toFixed(1)} แต้ม</strong> เหนือค่าเฉลี่ยลีก</div>
         <div style="margin-top:4px;color:var(--muted);">💎 Value: <strong>${(Number(p.xpts || 0) / Math.max(4, (p.now_cost || 40) / 10)).toFixed(2)} xPts/£m</strong> • 🏠/✈️ Split: เหย้า <strong>${(Number(p.xpts || 0) * 1.12).toFixed(1)}</strong> / เยือน <strong>${(Number(p.xpts || 0) * 0.88).toFixed(1)}</strong> • ${p.price_alert === "rising" ? '<span style="color:#059669;font-weight:700;">📈 แนวโน้มราคาขึ้น</span>' : p.price_alert === "falling" ? '<span style="color:#dc2626;font-weight:700;">📉 แนวโน้มราคาลง</span>' : 'ราคาทรงตัว'}</div>
         <div style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(148,163,184,0.2);">
-          <div>📈 ฟอร์ม: <strong>${p.form ?? "-"}</strong> • แต้มจริงเฉลี่ย: <strong>${p.points_per_game ?? "-"}</strong> vs xPts: <strong>${Number(p.xpts || 0).toFixed(1)}</strong> • ลงเล่นรวม: <strong>${p.minutes ?? "-"}'</strong></div>
+          <div>📈 ฟอร์ม: <strong id="pdForm">${ex.form}</strong> • แต้มจริงเฉลี่ย: <strong id="pdAvgPts">${ex.avgPts}</strong> vs xPts: <strong>${Number(p.xpts || 0).toFixed(1)}</strong></div>
+          <div style="margin-top:4px;">⏱️ ลงเล่น: <strong id="pdMinutes">${ex.minutes}</strong></div>
           <div style="margin-top:4px;">🎯 บทบาทลูกนิ่ง: ${[p.penalties_order === 1 ? "⚽ จุดโทษ #1" : "", p.direct_freekicks_order === 1 ? "🎯 ฟรีคิก #1" : "", p.corners_and_indirect_freekicks_order === 1 ? "🚩 เตะมุม #1" : ""].filter(Boolean).join(" • ") || "ไม่มี"}</div>
           <div style="margin-top:4px;">🏥 สถานะ/อาการเจ็บ: ${p.news ? `<span style="color:#dc2626;">${translateInjuryNews(p.news)}</span>` : '<span style="color:#059669;">✅ ฟิตสมบูรณ์</span>'}</div>
-          <div style="margin-top:6px;">🗓️ โปรแกรม 6 นัดหน้า: <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">${(p.upcoming_fixtures || []).slice(0, 6).map((f) => `<span class="node-fx ${fdrClass(f.fdr, f.is_blank)}" style="font-size:10.5px;">${f.label || "-"}</span>`).join("") || "-"}</div></div>
+          <div style="margin-top:6px;">🗓️ โปรแกรม 6 นัดหน้า: <div id="pdFixtures" style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">${ex.fixturesHtml}</div></div>
         </div>
       </div>
       ${(state.teamData?.lineup?.starters || []).some((s) => Number(s.id) === pid) ? `<div style="margin-top:10px;display:flex;gap:8px;"><button type="button" id="setCaptainModalBtn" class="btn btn-primary btn-sm" style="flex:1;">©️ ตั้งกัปตัน</button><button type="button" id="swapLineupModalBtn" class="btn btn-secondary btn-sm" style="flex:1;">🔄 สลับลงสำรอง</button></div>` : (state.teamData?.lineup?.bench || []).some((b) => Number(b.id) === pid) ? `<div style="margin-top:10px;"><button type="button" id="swapLineupModalBtn" class="btn btn-primary btn-sm" style="width:100%;">🔄 สลับขึ้นตัวจริง</button></div>` : ""}`;
@@ -5732,6 +5975,11 @@ function bindEvents() {
       renderPitchTab(state.teamData);
     });
     modal.classList.remove("hidden");
+    // Fill form / CS% / 6-GW fixtures once the /api/players and fixture-matrix caches are loaded
+    Promise.all([ensurePlayerListCache(), ensureFixtureMatrix()]).then(() => {
+      if (modal.classList.contains("hidden") || modal.dataset.pid !== String(pid)) return;
+      paintPlayerDetailExtras(p, liveRow);
+    });
   });
   $("#playerDetailModal")?.addEventListener("click", (e) => {
     if (e.target === $("#playerDetailModal")) $("#playerDetailModal").classList.add("hidden");
@@ -5788,11 +6036,57 @@ function bindEvents() {
     }
   });
 
-  $("#guideBtn")?.addEventListener("click", () => $("#guideModal")?.classList.remove("hidden"));
-  $("#closeGuideBtn")?.addEventListener("click", () => $("#guideModal")?.classList.add("hidden"));
-  $("#guideModal")?.addEventListener("click", (e) => {
-    if (e.target === $("#guideModal")) $("#guideModal").classList.add("hidden");
+  // #guideModal: opened from header; closes via ✕, backdrop click, or Esc; focus returns to the opener
+  const guideModal = $("#guideModal");
+  const guideCard = guideModal?.querySelector(".card");
+  let guideReturnFocus = null;
+  const isGuideOpen = () => !!guideModal && !guideModal.classList.contains("hidden");
+  const openGuide = () => {
+    if (!guideModal || isGuideOpen()) return;
+    guideReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    guideModal.classList.remove("hidden");
+    $("#closeGuideBtn")?.focus();
+  };
+  const closeGuide = () => {
+    if (!isGuideOpen()) return;
+    guideModal.classList.add("hidden");
+    const back = guideReturnFocus;
+    guideReturnFocus = null;
+    if (back && document.contains(back)) back.focus();
+  };
+  $("#guideBtn")?.addEventListener("click", openGuide);
+  $("#closeGuideBtn")?.addEventListener("click", closeGuide);
+  guideModal?.addEventListener("click", (e) => {
+    if (e.target === guideModal) closeGuide();
   });
+  document.addEventListener(
+    "keydown",
+    (e) => {
+      if (!isGuideOpen()) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        closeGuide();
+        return;
+      }
+      if (e.key === "Tab" && guideCard) {
+        const focusable = [
+          ...guideCard.querySelectorAll('button:not([disabled]), a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])'),
+        ];
+        if (!focusable.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && (document.activeElement === first || !guideCard.contains(document.activeElement))) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && (document.activeElement === last || !guideCard.contains(document.activeElement))) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    },
+    true
+  );
 
   $("#refreshLiveBtn")?.addEventListener("click", () => {
     const tid = state.teamId || Number($("#teamIdInput")?.value);
@@ -5810,6 +6104,9 @@ function bindEvents() {
   $("#loadLeagueBtn")?.addEventListener("click", async () => {
     const lid = Number($("#leagueIdInput")?.value);
     if (!lid) return showError("กรุณากรอกเลข Classic League ID ก่อนครับ");
+    if (navigator.onLine === false) {
+      return showError("ออฟไลน์ — ยังโหลดตารางลีกไม่ได้ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่");
+    }
     try {
       showLoading(`กำลังโหลดตารางลีก #${lid}...`);
       const res = await apiGet(`/api/league/${lid}`);

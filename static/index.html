@@ -126,9 +126,9 @@
       <div class="manager-meta" id="managerMeta"></div>
       <div class="inline-overrides" id="overridesBox">
         <label for="ftOverrideInput">FT</label>
-        <input id="ftOverrideInput" type="number" min="0" max="5" step="1" title="จำนวน Free Transfers" />
+        <input id="ftOverrideInput" type="number" min="0" max="5" step="1" title="จำนวน Free Transfers" aria-label="จำนวน Free Transfers ที่กำหนดเอง (0-5)" />
         <label for="bankOverrideInput">เงินเหลือ (£m)</label>
-        <input id="bankOverrideInput" type="number" min="0" max="150" step="0.1" title="งบคงเหลือในธนาคาร" />
+        <input id="bankOverrideInput" type="number" min="0" max="150" step="0.1" title="งบคงเหลือในธนาคาร" aria-label="งบคงเหลือในธนาคาร (£m)" />
         <button id="applyOverridesBtn" class="btn btn-secondary btn-sm" type="button">ปรับค่า</button>
       </div>
     </section>
@@ -345,9 +345,9 @@
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
           <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);"><strong>⚽ ทีมของฉัน</strong><div class="muted" style="font-size:12px;">คะแนนสด, จัดตัว 11 คน, แผนเปลี่ยนตัว &amp; Sandbox</div></div>
-          <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);"><strong>📊 ข้อมูล</strong><div class="muted" style="font-size:12px;">ค้นหานักเตะ, ตารางแข่ง FDR, ตารางคะแนน, คนยิงจุดโทษ/ฟรีคิก</div></div>
+          <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);"><strong>📊 ข้อมูล</strong><div class="muted" style="font-size:12px;">ค้นหานักเตะ (รวม ⚔️ เทียบ 1v1), ตารางแข่ง FDR, ตารางคะแนน, คนยิงจุดโทษ/ฟรีคิก</div></div>
           <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);"><strong>👥 โซเชียล</strong><div class="muted" style="font-size:12px;">ลีกเพื่อน, แต้มสด Top 5, เทียบ Diff และ FPL คนดัง</div></div>
-          <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);"><strong>🛠️ เครื่องมือ</strong><div class="muted" style="font-size:12px;">เช็กตัวเจ็บแปลไทย, เทียบนักเตะ 1v1, โมเดล xPts &amp; Backtest</div></div>
+          <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);"><strong>🛠️ เครื่องมือ</strong><div class="muted" style="font-size:12px;">เช็กตัวเจ็บแปลไทย, โมเดล xPts &amp; Backtest</div></div>
         </div>
       </div>
       <div id="livePointsCard" class="card hidden">
@@ -367,8 +367,8 @@
       <div class="card transfer-utility-bar">
         <div class="tu-item tu-hit">
           <strong class="tu-title">🧮 Hit (-4) Break-even</strong>
-          <span>ใหม่ xPts/นัด:</span><input id="hitNewXpts" type="number" step="0.1" value="6.5" class="tu-input" />
-          <span>เก่า:</span><input id="hitOldXpts" type="number" step="0.1" value="4.0" class="tu-input" />
+          <span>ใหม่ xPts/นัด:</span><input id="hitNewXpts" type="number" step="0.1" value="6.5" class="tu-input" aria-label="xPts ต่อนัดของนักเตะใหม่ (Hit break-even)" />
+          <span>เก่า:</span><input id="hitOldXpts" type="number" step="0.1" value="4.0" class="tu-input" aria-label="xPts ต่อนัดของนักเตะเก่า (Hit break-even)" />
           <span id="hitBreakEvenOut" class="tu-result">คุ้มทุนใน 2 นัด</span>
         </div>
         <div id="templateGapBox" class="tu-item tu-radar">
@@ -554,7 +554,7 @@
           </div>
           <div class="field">
             <label for="wcBudgetInput">งบรวม (£m)</label>
-            <input id="wcBudgetInput" type="number" min="70" max="130" step="0.1" value="100.0" />
+            <input id="wcBudgetInput" type="number" min="70" max="130" step="0.1" value="100.0" aria-label="งบทีมสำหรับ Wildcard/Free Hit (£m)" />
           </div>
           <div class="field">
             <label>น้ำหนักฟอร์มที่ใช้จัดทีม</label>
@@ -686,8 +686,8 @@
               <option value="defcon">เรียง DefCon/90</option>
               <option value="value">เรียงความคุ้มค่า</option>
             </select>
-            <input id="scoutMaxPrice" type="number" step="0.1" min="3.5" max="15" placeholder="ราคาไม่เกิน £m" title="ราคาสูงสุด (£m) — กรองฝั่งเซิร์ฟเวอร์" style="width:130px;" />
-            <input id="scoutMaxEo" type="number" step="0.1" min="0" max="100" placeholder="EO ไม่เกิน %" title="ถือครองสูงสุด (%)" style="width:120px;" />
+            <input id="scoutMaxPrice" type="number" step="0.1" min="3.5" max="15" placeholder="ราคาไม่เกิน £m" title="ราคาสูงสุด (£m) — กรองฝั่งเซิร์ฟเวอร์" aria-label="ราคาสูงสุดของนักเตะ (£m)" style="width:130px;" />
+            <input id="scoutMaxEo" type="number" step="0.1" min="0" max="100" placeholder="EO ไม่เกิน %" title="ถือครองสูงสุด (%)" aria-label="EO สูงสุดของนักเตะ (% การถือครอง)" style="width:120px;" />
             <button id="scoutLoadBtn" class="btn btn-primary btn-sm" type="button">🔍 โหลดรายชื่อ</button>
           </div>
         </div>
@@ -842,7 +842,7 @@
             <select id="leagueSelect" style="max-width:240px;">
               <option value="">-- เลือกลีกของทีมฉัน --</option>
             </select>
-            <input id="leagueIdInput" type="number" placeholder="League ID เช่น 314..." style="width:150px;" />
+            <input id="leagueIdInput" type="number" placeholder="League ID เช่น 314..." aria-label="Classic League ID" style="width:150px;" />
             <button id="loadLeagueBtn" class="btn btn-primary btn-sm" type="button">โหลดลีก</button>
             <button id="liveLeagueBtn" class="btn btn-secondary btn-sm" type="button">🔴 แต้มสด Top 5</button>
           </div>
@@ -899,21 +899,43 @@
           <div id="injSourcesBar" class="inj-sources-inline"></div>
         </div>
 
-        <div class="table-wrap mt-12">
-          <table class="data-table compact" id="injuriesTable">
-            <thead>
-              <tr>
-                <th>ถือครอง</th>
-                <th>นักเตะ</th>
-                <th>ราคา</th>
-                <th>โอกาสลง</th>
-                <th>อาการ &amp; เวลาอัปเดต</th>
-                <th>นัดหน้า</th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
-        </div>
+        <section class="mt-12" id="injuriesSection">
+          <h3 style="margin:0 0 8px;font-size:15px;">🏥 นักเตะบาดเจ็บ (Injuries) <span class="muted" id="injInjuriesCount" style="font-size:12px;font-weight:600;"></span></h3>
+          <div class="table-wrap">
+            <table class="data-table compact" id="injuriesTable">
+              <thead>
+                <tr>
+                  <th>ถือครอง</th>
+                  <th>นักเตะ</th>
+                  <th>ราคา</th>
+                  <th>โอกาสลง</th>
+                  <th>อาการ &amp; เวลาอัปเดต</th>
+                  <th>นัดหน้า</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="mt-20" id="suspensionsSection">
+          <h3 style="margin:0 0 8px;font-size:15px;">🟨🟥 ติดโทษแบน / เสี่ยงใบเหลือง (Suspensions &amp; Yellow Cards) <span class="muted" id="injSuspensionsCount" style="font-size:12px;font-weight:600;"></span></h3>
+          <div class="table-wrap">
+            <table class="data-table compact" id="suspensionsTable">
+              <thead>
+                <tr>
+                  <th>ถือครอง</th>
+                  <th>นักเตะ</th>
+                  <th>ราคา</th>
+                  <th>สถานะ</th>
+                  <th>อาการ &amp; เวลาอัปเดต</th>
+                  <th>นัดหน้า</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
 
         <div class="mt-20">
           <h3 style="margin:0 0 8px;font-size:15px;">📰 ข่าวตัวเจ็บ &amp; อัปเดตพรีเมียร์ลีกเรียลไทม์ (BBC Sport RSS)</h3>
@@ -931,7 +953,7 @@
             <p class="muted" id="creatorFetchMeta">เลือกกุนซือคนดัง หรือใส่เลข Team ID เพื่อดู 15 ตัวล่าสุด (GW ที่เปิดเผยแล้ว)</p>
           </div>
           <div class="filter-row">
-            <input id="creatorIdInput" type="number" min="1" placeholder="ใส่ Team ID คนดัง..." style="width:155px;" />
+            <input id="creatorIdInput" type="number" min="1" placeholder="ใส่ Team ID คนดัง..." aria-label="FPL Team ID ของคนดัง" style="width:155px;" />
             <select id="creatorGroupSelect" title="เลือกหมวดหมู่">
               <option value="thai">🇹🇭 คนไทย</option>
               <option value="global">🌍 ระดับโลก</option>
@@ -1043,31 +1065,31 @@
               <div class="mw-horizon-grid">
                 <div class="mw-card">
                   <label for="mwL1">นัดล่าสุด (1 นัด)</label>
-                  <input id="mwL1" type="number" min="0" max="100" step="1" value="10" disabled />
+                  <input id="mwL1" type="number" min="0" max="100" step="1" value="10" disabled aria-label="น้ำหนักฟอร์มนัดล่าสุด 1 นัด (ส่วน)" />
                   <span class="mw-hint">น้ำหนักนัดล่าสุดเพียวๆ</span>
                   <span class="mw-pct">คิดเป็น <strong data-mw-pct="mwL1">0%</strong> ของน้ำหนักฟอร์ม</span>
                 </div>
                 <div class="mw-card">
                   <label for="mwL3">3 นัดล่าสุด</label>
-                  <input id="mwL3" type="number" min="0" max="100" step="1" value="15" disabled />
+                  <input id="mwL3" type="number" min="0" max="100" step="1" value="15" disabled aria-label="น้ำหนักฟอร์ม 3 นัดล่าสุด (ส่วน)" />
                   <span class="mw-hint">เน้นฟอร์มสด 3 นัด</span>
                   <span class="mw-pct">คิดเป็น <strong data-mw-pct="mwL3">0%</strong> ของน้ำหนักฟอร์ม</span>
                 </div>
                 <div class="mw-card">
                   <label for="mwL5">5 นัดล่าสุด</label>
-                  <input id="mwL5" type="number" min="0" max="100" step="1" value="35" disabled />
+                  <input id="mwL5" type="number" min="0" max="100" step="1" value="35" disabled aria-label="น้ำหนักฟอร์ม 5 นัดล่าสุด (ส่วน)" />
                   <span class="mw-hint">เน้นฟอร์มระยะสั้น 5 นัด</span>
                   <span class="mw-pct">คิดเป็น <strong data-mw-pct="mwL5">0%</strong> ของน้ำหนักฟอร์ม</span>
                 </div>
                 <div class="mw-card">
                   <label for="mwL10">10 นัดล่าสุด</label>
-                  <input id="mwL10" type="number" min="0" max="100" step="1" value="5" disabled />
+                  <input id="mwL10" type="number" min="0" max="100" step="1" value="5" disabled aria-label="น้ำหนักฟอร์ม 10 นัดล่าสุด (ส่วน)" />
                   <span class="mw-hint">ฟอร์มระยะกลาง 10 นัด</span>
                   <span class="mw-pct">คิดเป็น <strong data-mw-pct="mwL10">0%</strong> ของน้ำหนักฟอร์ม</span>
                 </div>
                 <div class="mw-card">
                   <label for="mwSeason">ทั้งฤดูกาล</label>
-                  <input id="mwSeason" type="number" min="0" max="100" step="1" value="25" disabled />
+                  <input id="mwSeason" type="number" min="0" max="100" step="1" value="25" disabled aria-label="น้ำหนักฟอร์มทั้งฤดูกาล (ส่วน)" />
                   <span class="mw-hint">อิงค่าเฉลี่ยทั้งฤดูกาล</span>
                   <span class="mw-pct">คิดเป็น <strong data-mw-pct="mwSeason">0%</strong> ของน้ำหนักฟอร์ม</span>
                 </div>
@@ -1081,12 +1103,12 @@
               <div class="mw-sub-grid">
                 <div class="mw-card">
                   <label for="mwPrevMax">ฟอร์มฤดูกาลก่อนสูงสุด (%)</label>
-                  <input id="mwPrevMax" type="number" min="0" max="40" step="1" value="10" disabled />
+                  <input id="mwPrevMax" type="number" min="0" max="40" step="1" value="10" disabled aria-label="ฟอร์มฤดูกาลก่อนสูงสุด (%)" />
                   <span class="mw-hint">ลดลงเรื่อยๆ จนเหลือ 0% เมื่อเล่นครบ 1,800 นาที</span>
                 </div>
                 <div class="mw-card">
                   <label for="mwVenue">น้ำหนักเหย้า/เยือนรายตัว (%)</label>
-                  <input id="mwVenue" type="number" min="0" max="60" step="5" value="30" disabled />
+                  <input id="mwVenue" type="number" min="0" max="60" step="5" value="30" disabled aria-label="น้ำหนักเหย้า/เยือนรายตัว (%)" />
                   <span class="mw-hint">ผสมฟอร์มเฉพาะเกมเหย้าหรือเยือน 5 นัดหลัง</span>
                 </div>
               </div>
@@ -1188,11 +1210,11 @@
     <div class="card" id="playerDetailBody" style="max-width:440px;width:100%;padding:18px 20px;"></div>
   </div>
 
-  <div id="guideModal" class="hidden" style="position:fixed;inset:0;z-index:9998;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;padding:16px;">
+  <div id="guideModal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="guideTitle" style="position:fixed;inset:0;z-index:9998;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;padding:16px;">
     <div class="card" style="max-width:760px;width:100%;max-height:85vh;overflow-y:auto;padding:20px 22px;">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">
-        <h2 style="margin:0;">📖 คู่มือการใช้งาน FPL ไร้อคติ (NO BIAS)</h2>
-        <button id="closeGuideBtn" class="btn btn-secondary btn-sm" type="button">✕ ปิด</button>
+        <h2 id="guideTitle" style="margin:0;">📖 คู่มือการใช้งาน FPL ไร้อคติ (NO BIAS)</h2>
+        <button id="closeGuideBtn" class="btn btn-secondary btn-sm" type="button" aria-label="ปิดคู่มือการใช้งาน">✕ ปิด</button>
       </div>
       <div style="display:grid;gap:10px;font-size:13px;line-height:1.6;">
         <div><strong>1. 🔴 คะแนนสด &amp; โหลดทีม (หน้าแรก):</strong> กรอกเลข FPL Team ID แล้วกด <strong>โหลดทีม</strong> เพื่อดูคะแนนสด GW ปัจจุบัน, โบนัสคาดการณ์ <code>(+3B/+2B/+1B)</code>, Auto-Sub และปุ่ม <strong>📸 แชร์รูป</strong> การ์ดทีมพร้อมไอคอน ⚽/🅰️/🧤/🛡️</div>
@@ -1206,7 +1228,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=13"></script>
+  <script src="/app.js?v=15"></script>
   <script type="module" src="/firebase-sync.js"></script>
 </body>
 </html>
