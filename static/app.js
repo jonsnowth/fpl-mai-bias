@@ -3819,7 +3819,7 @@ function renderScoutRows() {
       const gxgTag = Math.abs(gxg) >= 0.5 ? ` <span class="muted" style="font-size:10px;color:${gxg < 0 ? "#059669" : "#d97706"};" title="Goals - xG">${gxg >= 0 ? `+${gxg}` : gxg} G-xG</span>` : "";
       return `
       <tr>
-        <td><button class="btn-ghost watch-star-btn" data-id="${p.id}" type="button" style="border:none;background:none;cursor:pointer;padding:0 4px 0 0;font-size:14px;" title="เก็บเข้า Watchlist">${starred ? "⭐" : "☆"}</button><span class="pos-pill pos-${p.pos}">${p.pos_name}</span> <strong>${p.web_name}</strong> <span class="muted">${p.team_short}</span>${availabilityBadgeHtml(availabilityIndex?.get(Number(p.id)))}${priceIcon}${gxgTag} <button class="btn-ghost quick-cmp-btn" data-id="${p.id}" type="button" title="เทียบ 1v1" style="border:1px solid var(--border);background:none;cursor:pointer;padding:0 6px;font-size:11px;border-radius:6px;">⚔️ 1v1</button></td>
+        <td><button class="btn-ghost watch-star-btn" data-id="${p.id}" type="button" style="border:none;background:none;cursor:pointer;padding:0 4px 0 0;font-size:14px;" title="เก็บเข้า Watchlist">${starred ? "⭐" : "☆"}</button><span class="pos-pill pos-${p.pos}">${p.pos_name}</span> <strong class="scout-player-name" data-pid="${p.id}" style="cursor:pointer;" title="ดูรายละเอียดนักเตะ">${p.web_name}</strong> <span class="muted">${p.team_short}</span>${availabilityBadgeHtml(availabilityIndex?.get(Number(p.id)))}${priceIcon}${gxgTag} <button class="btn-ghost quick-cmp-btn" data-id="${p.id}" type="button" title="เทียบ 1v1" style="border:1px solid var(--border);background:none;cursor:pointer;padding:0 6px;font-size:11px;border-radius:6px;">⚔️ 1v1</button></td>
         <td>${fmtCost(p.now_cost)}</td>
         <td>${Math.round(Number(p.xmins ?? 0))}'</td>
         <td><strong>${p.next_gw_xpts.toFixed(1)}</strong></td>
@@ -5866,7 +5866,7 @@ function bindEvents() {
   });
 
   document.addEventListener("click", (e) => {
-    const node = e.target.closest(".player-node[data-pid]");
+    const node = e.target.closest(".player-node[data-pid], .scout-player-name[data-pid]");
     if (!node || devModeActive) return;
     const pid = Number(node.dataset.pid);
     const allP = [
@@ -5878,6 +5878,11 @@ function bindEvents() {
     if (!p && liveRow) {
       // Live-tab card for a player not in the loaded lineup: build a minimal record from the live roster
       p = { id: pid, web_name: liveRow.web_name, team_id: liveRow.team_id, team_short: liveRow.team_short, pos: liveRow.pos };
+    }
+    if (!p && node.classList.contains("scout-player-name")) {
+      // Scout-table row: use the scout record, mapping next-GW xPts onto the field the modal reads
+      const sr = scoutPlayersCache.find((x) => Number(x.id) === pid);
+      if (sr) p = { ...sr, xpts: Number(sr.next_gw_xpts ?? 0) };
     }
     if (!p) return;
     const modal = $("#playerDetailModal");
