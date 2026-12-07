@@ -760,10 +760,10 @@ async function loadLivePoints(tid) {
           </div>
           <div class="node-name">${nameCounts[p.web_name] > 1 ? `${p.web_name} (${p.team_short})` : p.web_name}</div>
           <div class="node-footer">
-            <span style="font-size:11.5px;font-weight:700;color:var(--text);">${p.minutes}'</span>
             <span class="node-xpts" style="font-size:16px;font-weight:900;">${ptsShown}</span>
           </div>
-          <div class="node-xg-row" style="font-size:10px;font-weight:700;opacity:0.75;color:var(--text);">BPS ${p.bps}${ev ? ` ${ev}` : ""}${bonusBadge}</div>
+          <div class="node-xg-row" style="font-size:10px;font-weight:700;opacity:0.75;color:var(--text);">${p.minutes}' &bull; BPS ${p.bps}</div>${ev || bonusBadge ? `
+          <div class="node-ev-row" style="font-size:11px;line-height:1.2;margin-top:2px;">${ev || ""}${bonusBadge || ""}</div>` : ""}
         </div>`;
     };
 
