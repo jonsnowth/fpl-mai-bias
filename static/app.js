@@ -3008,71 +3008,99 @@ function bindEvents() {
       return icons.join("");
     };
 
-    const pitchCard = (p) => {
+    const pitchCard = (p, compact) => {
       const ev = eventIcons(p);
+      const isGk = p.pos === 1;
+      const badgeStyle =
+        "position:absolute;top:-4px;right:-4px;width:28px;height:28px;border-radius:50%;background:#37003c;color:#fff;font-size:15px;font-weight:900;display:flex;align-items:center;justify-content:center;border:1.5px solid #fff;box-sizing:border-box;";
       const badge = p.isCap
-        ? `<span style="position:absolute;top:-4px;right:-4px;width:18px;height:18px;border-radius:50%;background:#37003c;color:#fff;font-size:15px;font-weight:900;display:flex;align-items:center;justify-content:center;border:1.5px solid #fff;">C</span>`
+        ? `<span style="${badgeStyle}">C</span>`
         : p.isVc
-        ? `<span style="position:absolute;top:-4px;right:-4px;width:18px;height:18px;border-radius:50%;background:#37003c;color:#fff;font-size:15px;font-weight:900;display:flex;align-items:center;justify-content:center;border:1.5px solid #fff;">V</span>`
+        ? `<span style="${badgeStyle}">V</span>`
         : "";
       const isStar = Number(p.id) === Number(topP.id);
+      const pts = Number(p.scoreVal);
+      const scoreBg = isStar ? "#00ff87" : pts >= 6 ? "#d1fae5" : pts >= 1 ? "#ffffff" : "#e2e8f0";
+      const scoreColor = !isStar && pts >= 6 ? "#065f46" : "#0f172a";
+      const nameSize = compact ? "18px" : "16px";
+      const nameLs = compact ? "" : "letter-spacing:-0.02em;";
+      const scoreSize = compact ? "19px" : "17px";
+      const cardWidth = isGk ? "width:174px;" : "width:100%;";
+      const kitShadow = isGk ? "filter:drop-shadow(0 1px 2px rgba(255,255,255,0.45));" : "";
       return `
-        <div style="display:flex;flex-direction:column;align-items:center;min-width:74px;max-width:94px;">
-          <div style="position:relative;transform:scale(1.5);margin-bottom:8px;">${renderKitSvg(p.team_short || "", p.pos)}${badge}</div>
-          <div style="width:100%;background:#1e1b4b;color:#fff;font-size:20.25px;font-weight:800;text-align:center;padding:3px 4px;border-radius:6px 6px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.web_name}</div>
-          <div style="width:100%;background:${isStar ? "#00ff87" : "#ecfdf5"};color:#0f172a;font-size:27px;font-weight:900;text-align:center;padding:3px 4px;border-radius:0 0 6px 6px;">${p.scoreVal} ${unit}${ev ? ` ${ev}` : ""}</div>
+        <div style="display:flex;flex-direction:column;align-items:center;${cardWidth}min-width:0;">
+          <div style="position:relative;width:72px;height:72px;display:flex;align-items:center;justify-content:center;margin-bottom:6px;${kitShadow}">
+            <div style="transform:scale(1.5);display:flex;align-items:center;justify-content:center;">${renderKitSvg(p.team_short || "", p.pos)}</div>
+            ${badge}
+          </div>
+          <div style="width:100%;height:32px;box-sizing:border-box;background:#1e1b4b;color:#fff;font-size:${nameSize};font-weight:800;line-height:32px;text-align:center;padding:0 4px;border-radius:6px 6px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${nameLs}">${p.web_name}</div>
+          <div style="width:100%;height:34px;box-sizing:border-box;background:${scoreBg};color:${scoreColor};font-size:${scoreSize};font-weight:900;line-height:34px;text-align:center;padding:0 4px;border-radius:0 0 6px 6px;white-space:nowrap;overflow:hidden;">${p.scoreVal} ${unit}${ev ? ` ${ev}` : ""}</div>
         </div>`;
+    };
+
+    const pitchRow = (row) => {
+      if (!row || !row.length) return "";
+      const n = row.length;
+      if (row.every((p) => p.pos === 1)) {
+        return `<div style="display:flex;justify-content:center;position:relative;">${row.map((p) => pitchCard(p, true)).join("")}</div>`;
+      }
+      const cols = n <= 3 ? 3 : n === 4 ? 4 : 5;
+      const gap = n <= 3 ? 8 : 6;
+      return `<div style="display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));gap:${gap}px;position:relative;">${row
+        .map((p) => pitchCard(p, n <= 3))
+        .join("")}</div>`;
     };
 
     const cardEl = document.createElement("div");
     cardEl.style.cssText =
-      "position:absolute;left:-9999px;top:0;width:480px;padding:14px;box-sizing:border-box;" +
-      "background:#f1f5f9;font-family:'Noto Sans Thai',system-ui,-apple-system,sans-serif;color:#0f172a;";
+      "position:absolute;left:-9999px;top:0;width:500px;padding:12px;box-sizing:border-box;border-radius:26px;" +
+      "background:linear-gradient(180deg,#ffffff 0%,#f8fafc 50%,#f1f5f9 100%);" +
+      "font-family:'Noto Sans Thai',system-ui,-apple-system,sans-serif;color:#0f172a;";
 
     const benchTotal = bench.slice(0, 4).reduce((s, b) => s + Number(b.pts ?? b.xpts ?? 0), 0);
     const totalNumDisplay = scoreHeadline.split(" ")[0];
     const topEv = eventIcons(topP);
 
     cardEl.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;padding:0 2px;">
-        <div style="display:inline-flex;align-items:center;gap:6px;font-size:20.25px;font-weight:800;color:#0f172a;">
-          <span style="background:#37003c;color:#00ff87;padding:2px 7px;border-radius:6px;font-size:16.5px;">FPL</span>
-          <span>FPL ไร้อคติ <span style="font-weight:600;color:#64748b;">(NO BIAS)</span></span>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;padding:0 2px;white-space:nowrap;">
+        <div style="display:inline-flex;align-items:center;gap:6px;color:#0f172a;">
+          <span style="background:#37003c;color:#00ff87;padding:2px 7px;border-radius:6px;font-size:15px;font-weight:800;">FPL</span>
+          <span style="font-size:19px;font-weight:900;">FPL ไร้อคติ</span>
         </div>
-        <div style="background:#fff;border:1px solid #e2e8f0;border-radius:99px;padding:2px 10px;font-size:16.5px;font-weight:700;color:#0f172a;">
+        <div style="background:#fff;border:1px solid #e2e8f0;border-radius:99px;padding:2px 10px;font-size:15px;font-weight:700;color:#0f172a;">
           <span style="color:#059669;">●</span> GW ${gwNum} • ${formation}
         </div>
       </div>
 
-      <div style="display:grid;grid-template-columns:1.15fr 1fr;gap:10px;margin-bottom:10px;">
-        <div style="background:#ffffff;border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 4px 12px rgba(15,23,42,0.06);">
-          <div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:stretch;margin-bottom:10px;">
+        <div style="background:#ffffff;border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between;min-width:0;box-shadow:0 4px 12px rgba(15,23,42,0.06);">
+          <div style="min-width:0;">
             <div style="font-size:15px;font-weight:700;color:#64748b;letter-spacing:0.6px;">TEAM</div>
-            <div style="font-size:30px;font-weight:900;color:#0f172a;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${mgrName}</div>
+            <div style="font-size:43px;font-weight:900;color:#0f172a;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${mgrName}</div>
           </div>
-          <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-top:10px;">
-            <div style="line-height:1;"><span style="font-size:51px;font-weight:900;color:#37003c;">${totalNumDisplay}</span> <span style="font-size:18px;font-weight:800;color:#059669;">${unit.toUpperCase()}</span></div>
-            <span style="background:#ecfdf5;color:#059669;font-size:15.75px;font-weight:800;padding:2px 8px;border-radius:6px;">GW${gwNum}</span>
-          </div>
+          <div style="border-top:1px solid #e2e8f0;margin:6px 0;"></div>
+          <div style="line-height:1;white-space:nowrap;"><span style="font-size:72px;font-weight:900;color:#37003c;">${totalNumDisplay}</span> <span style="font-size:20px;font-weight:800;color:#059669;">${unit.toUpperCase()}</span></div>
         </div>
 
-        <div style="background:linear-gradient(135deg,#37003c 0%,#1e1b4b 100%);border-radius:16px;padding:12px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;position:relative;border:2px solid #00ff87;box-shadow:0 0 0 1px rgba(0,255,135,0.35),0 0 22px rgba(0,255,135,0.55);">
-          <div><span style="background:#00ff87;color:#0f172a;font-size:13.5px;font-weight:900;padding:2px 7px;border-radius:99px;">🏆 TOP PERFORMER</span></div>
-          <div style="display:flex;align-items:center;justify-content:space-between;margin:6px 0;">
-            <div>
-              <div style="font-size:36px;font-weight:900;line-height:1;">${topP.scoreVal} <span style="font-size:16.5px;font-weight:700;opacity:0.85;">${unit.toUpperCase()}</span></div>
+        <div style="background:linear-gradient(135deg,#37003c 0%,#240046 50%,#1e1b4b 100%);border-radius:16px;padding:12px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;min-width:0;">
+          <div><span style="background:#00ff87;color:#140024;font-size:13px;font-weight:900;padding:2px 8px;border-radius:99px;white-space:nowrap;">🏆 TOP PERFORMER</span></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin:6px 0;">
+            <div style="min-width:0;">
+              <div style="line-height:1;white-space:nowrap;"><span style="font-size:55px;font-weight:900;">${topP.scoreVal}</span> <span style="font-size:15px;font-weight:700;opacity:0.85;">${unit.toUpperCase()}</span></div>
               ${topEv ? `<div style="font-size:18px;margin-top:3px;">${topEv}</div>` : ""}
             </div>
-            <div style="transform:scale(1.15);transform-origin:center right;">${renderKitSvg(topP.team_short || "", topP.pos)}</div>
+            <div style="width:72px;height:72px;flex-shrink:0;display:flex;align-items:center;justify-content:center;">
+              <div style="transform:scale(1.5);display:flex;align-items:center;justify-content:center;">${renderKitSvg(topP.team_short || "", topP.pos)}</div>
+            </div>
           </div>
-          <div style="display:flex;align-items:center;justify-content:space-between;font-size:18px;font-weight:800;">
-            <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${topP.web_name}</span>
-            <span style="background:rgba(255,255,255,0.16);padding:1px 6px;border-radius:5px;font-size:14.25px;">${posLabel[topP.pos] || "MID"}</span>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <span style="font-size:19px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;">${topP.web_name}</span>
+            <span style="background:rgba(255,255,255,0.16);padding:1px 6px;border-radius:5px;font-size:14px;white-space:nowrap;">${posLabel[topP.pos] || "MID"}</span>
           </div>
         </div>
       </div>
 
-      <div style="background:linear-gradient(180deg,#059669 0%,#047857 100%);border-radius:16px;padding:14px 8px;display:flex;flex-direction:column;gap:12px;margin-bottom:10px;position:relative;overflow:hidden;">
+      <div style="background:repeating-linear-gradient(180deg,#059669 0,#059669 48px,#047857 48px,#047857 96px);border-radius:16px;padding:14px 8px;display:flex;flex-direction:column;gap:12px;margin-bottom:10px;position:relative;overflow:hidden;">
         <svg style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;" viewBox="0 0 400 320" preserveAspectRatio="none" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1.5">
           <rect x="6" y="6" width="388" height="308" rx="2"/>
           <line x1="6" y1="160" x2="394" y2="160"/>
@@ -3085,25 +3113,28 @@ function bindEvents() {
           <path d="M164 52 A36 36 0 0 0 236 52"/>
           <path d="M164 268 A36 36 0 0 1 236 268"/>
         </svg>
-        <div style="display:flex;justify-content:center;gap:6px;position:relative;">${rows[1].map(pitchCard).join("")}</div>
-        <div style="display:flex;justify-content:center;gap:6px;position:relative;">${rows[2].map(pitchCard).join("")}</div>
-        <div style="display:flex;justify-content:center;gap:6px;position:relative;">${rows[3].map(pitchCard).join("")}</div>
-        <div style="display:flex;justify-content:center;gap:6px;position:relative;">${rows[4].map(pitchCard).join("")}</div>
+        ${pitchRow(rows[1])}
+        ${pitchRow(rows[2])}
+        ${pitchRow(rows[3])}
+        ${pitchRow(rows[4])}
       </div>
 
-      <div style="background:#fff;border-radius:12px;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+      <div style="background:#fff;border-radius:12px;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;white-space:nowrap;">
         <div style="display:flex;align-items:center;gap:6px;">
-          <span style="font-size:15.75px;font-weight:800;color:#475569;">ตัวสำรอง (BENCH)</span>
-          <span style="background:#37003c;color:#00ff87;font-size:15.75px;font-weight:900;padding:2px 8px;border-radius:6px;">${benchTotal.toFixed(isLive ? 0 : 1)} ${unit.toUpperCase()}</span>
+          <span style="font-size:16px;font-weight:800;color:#475569;">ตัวสำรอง (BENCH)</span>
+          <span style="background:#37003c;color:#00ff87;font-size:17.5px;font-weight:900;padding:2px 8px;border-radius:6px;">${benchTotal.toFixed(isLive ? 0 : 1)} ${unit.toUpperCase()}</span>
         </div>
         <div style="display:flex;gap:4px;">
-          ${bench.slice(0, 4).map((b) => `<span style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:2px 7px;font-size:15.75px;font-weight:800;color:#0f172a;">${Number(b.pts ?? b.xpts ?? 0).toFixed(isLive ? 0 : 1)}p</span>`).join("")}
+          ${bench.slice(0, 4).map((b) => `<span style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:2px 7px;font-size:17.5px;font-weight:800;color:#0f172a;">${Number(b.pts ?? b.xpts ?? 0).toFixed(isLive ? 0 : 1)}p</span>`).join("")}
         </div>
       </div>
 
-      <div style="display:flex;align-items:center;justify-content:space-between;font-size:17.25px;color:#64748b;font-weight:700;padding:0 2px;">
-        <span>🌐 fplnba.web.app</span>
-        <span>⚽ ยิง • 🅰️ แอสซิสต์ • 🧤 CS • 🛡️ DC</span>
+      <div style="display:flex;flex-direction:column;gap:4px;font-weight:700;color:#64748b;padding:0 2px;white-space:nowrap;">
+        <div style="text-align:center;font-size:15.5px;">⚽ ยิง • 🅰️ แอสซิสต์ • 🧤 CS • 🛡️ DC</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:16px;">
+          <span>🌐 fplnba.web.app</span>
+          <span>NO BIAS • GW${gwNum}</span>
+        </div>
       </div>
     `;
 
