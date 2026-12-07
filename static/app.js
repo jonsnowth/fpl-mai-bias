@@ -4414,7 +4414,7 @@ function renderCreatorConsensus() {
   const ranked = [...agg.values()]
     .map((r) => ({ ...r, eo: ((r.owners + r.caps) / n) * 100 }))
     .sort((a, b) => b.eo - a.eo || b.owners - a.owners || a.p.pos - b.p.pos)
-    .slice(0, 10);
+    .slice(0, 20);
   const topEo = ranked[0]?.eo || 1;
   const templateCount = [...agg.values()].filter((r) => r.owners === n).length;
 
