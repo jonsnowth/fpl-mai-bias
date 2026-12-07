@@ -3018,9 +3018,9 @@ function bindEvents() {
       const isStar = Number(p.id) === Number(topP.id);
       return `
         <div style="display:flex;flex-direction:column;align-items:center;min-width:74px;max-width:94px;">
-          <div style="position:relative;transform:scale(1.18);margin-bottom:4px;">${renderKitSvg(p.team_short || "", p.pos)}${badge}</div>
+          <div style="position:relative;transform:scale(1.5);margin-bottom:8px;">${renderKitSvg(p.team_short || "", p.pos)}${badge}</div>
           <div style="width:100%;background:#1e1b4b;color:#fff;font-size:13.5px;font-weight:800;text-align:center;padding:3px 4px;border-radius:6px 6px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.web_name}</div>
-          <div style="width:100%;background:${isStar ? "#00ff87" : "#ecfdf5"};color:#0f172a;font-size:14px;font-weight:900;text-align:center;padding:3px 4px;border-radius:0 0 6px 6px;">${p.scoreVal} ${unit}${ev ? ` ${ev}` : ""}</div>
+          <div style="width:100%;background:${isStar ? "#00ff87" : "#ecfdf5"};color:#0f172a;font-size:18px;font-weight:900;text-align:center;padding:3px 4px;border-radius:0 0 6px 6px;">${p.scoreVal} ${unit}${ev ? ` ${ev}` : ""}</div>
         </div>`;
     };
 
