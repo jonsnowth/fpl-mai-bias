@@ -698,7 +698,6 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
     if ($("#tab-live")?.classList.contains("active")) {
       loadLivePoints(teamId);
     }
-    loadAllCreatorsForConsensus();
     setTimeout(() => {
       if (state.teamId === teamId && !state.transferData) {
         apiGet(`/api/transfers/${teamId}?horizon=${state.horizon}&mw=${encodeURIComponent(getModelWeightsParam())}${forceRefresh ? "&force_refresh=1" : ""}`)

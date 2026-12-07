@@ -716,6 +716,21 @@ class FPLService:
         raw = resp.json()
         league = raw.get("league", {})
         results = raw.get("standings", {}).get("results", [])[:25]
+
+        def fetch_chips(entry_id: int) -> list[dict[str, Any]]:
+            try:
+                hist = self.client.get_entry_history(entry_id)
+            except Exception:
+                return []
+            return [
+                {"name": c.get("name", ""), "event": int(c.get("event", 0) or 0)}
+                for c in (hist or {}).get("chips", []) or []
+            ]
+
+        entry_ids = [int(r.get("entry", 0) or 0) for r in results]
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            chips_by_entry = dict(zip(entry_ids, pool.map(fetch_chips, entry_ids)))
+
         return {
             "league_id": league_id,
             "league_name": league.get("name", f"League #{league_id}"),
@@ -728,6 +743,7 @@ class FPLService:
                     "player_name": r.get("player_name", ""),
                     "event_total": r.get("event_total", 0),
                     "total": r.get("total", 0),
+                    "chips_history": chips_by_entry.get(int(r.get("entry", 0) or 0), []),
                 }
                 for r in results
             ],
@@ -973,6 +989,7 @@ class FPLService:
                 "pos": p["pos"],
                 "pos_name": p["pos_name"],
                 "now_cost": p["now_cost"],
+                "cost_change_start": p.get("cost_change_start", 0),
                 "status": p["status"],
                 "news": p["news"],
                 "selected_by_percent": p["selected_by_percent"],
@@ -1328,6 +1345,8 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
                 return None
             return None
 
+        force_refresh = q_int("force_refresh", 0) == 1
+
         try:
             if path == "/api/overview":
                 return self._send_json(SERVICE._cached("overview", 300, SERVICE.get_overview))
@@ -1340,7 +1359,7 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
                 horizon = q_int("horizon", 5) or 5
                 bias = q_bias()
                 mw = q_mw()
-                if ft_ov is None and bank_ov is None and not bias:
+                if ft_ov is None and bank_ov is None and not bias and not force_refresh:
                     mw_key = json.dumps(mw or {}, sort_keys=True)
                     data = SERVICE._cached(
                         f"team_analysis:{team_id}:{horizon}:{mw_key}",
@@ -1395,20 +1414,19 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
                 return self._send_json(SERVICE._cached(f"live:{lid}", 30, lambda: SERVICE.get_live_team_points(lid)))
 
             if path == "/api/players":
-                return self._send_json(
-                    SERVICE._cached(
-                        f"players:{parsed.query}",
-                        300,
-                        lambda: SERVICE.get_players_list(
-                            pos=q_int("pos"),
-                            team_id=q_int("team"),
-                            max_cost=q_int("max_cost"),
-                            query=qs.get("q", [""])[0],
-                            sort_by=qs.get("sort", ["horizon"])[0],
-                            limit=q_int("limit", 60) or 60,
-                        ),
+                def build_players() -> dict[str, Any]:
+                    return SERVICE.get_players_list(
+                        pos=q_int("pos"),
+                        team_id=q_int("team"),
+                        max_cost=q_int("max_cost"),
+                        query=qs.get("q", [""])[0],
+                        sort_by=qs.get("sort", ["horizon"])[0],
+                        limit=q_int("limit", 60) or 60,
                     )
-                )
+
+                if force_refresh:
+                    return self._send_json(build_players())
+                return self._send_json(SERVICE._cached(f"players:{parsed.query}", 300, build_players))
 
             if path == "/api/compare":
                 id1 = q_int("id1")

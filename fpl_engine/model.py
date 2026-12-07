@@ -878,6 +878,7 @@ def build_player_projections(
             "pos": pos,
             "pos_name": POS_NAMES[pos],
             "now_cost": int(el["now_cost"]),
+            "cost_change_start": int(el.get("cost_change_start", 0) or 0),
             "status": el.get("status", "a"),
             "chance_of_playing": el.get("chance_of_playing_next_round"),
             "news": el.get("news", ""),
