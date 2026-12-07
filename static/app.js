@@ -305,6 +305,9 @@ async function initApp() {
     renderHeaderContext(overview.gw_ctx);
     renderSpotlight(overview.top_spotlight || []);
     populateDatalist(state.playersIndex);
+    if (state.teamData?.lineup && $("#captainMatrixBox")) {
+      renderPitchTab(state.teamData);
+    }
   };
 
   let usedCache = false;
@@ -905,7 +908,9 @@ function renderPitchTab(data) {
               const eoRisk = (eo * 0.06).toFixed(1);
               const upcoming = p.upcoming_fixtures?.length
                 ? p.upcoming_fixtures
-                : state.playersIndex?.find((x) => Number(x.id) === Number(p.id))?.upcoming_fixtures || [];
+                : state.playersIndex?.find((x) => Number(x.id) === Number(p.id))?.upcoming_fixtures ||
+                  state.overview?.fdr_rows?.find((r) => r.team === p.team_short || r.team_id === p.team)?.fixtures ||
+                  [];
               const fxs = upcoming.slice(0, 5);
               const cells = [0, 1, 2, 3, 4]
                 .map((i) => {
