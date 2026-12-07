@@ -3395,7 +3395,7 @@ function quickComparePick(id) {
     return;
   }
   s2.value = label;
-  switchToTab("transfers");
+  switchToTab("scout");
   runCompare();
   $("#fx-sub-compare")?.scrollIntoView({ behavior: "smooth", block: "start" });
 }

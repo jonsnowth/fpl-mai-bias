@@ -535,18 +535,6 @@
         </div>
       </div>
 
-      <!-- Head-to-Head Compare -->
-      <div id="fx-sub-compare" class="card mt-16">
-        <h2>⚔️ เปรียบเทียบนักเตะตัวต่อตัว (1 vs 1)</h2>
-        <div class="compare-controls">
-          <input id="cmpSearch1" type="text" list="playersDatalist" placeholder="เลือกนักเตะคนที่ 1..." />
-          <span class="vs-badge">VS</span>
-          <input id="cmpSearch2" type="text" list="playersDatalist" placeholder="เลือกนักเตะคนที่ 2..." />
-          <button id="runCompareBtn" class="btn btn-primary" type="button">เปรียบเทียบ</button>
-        </div>
-        <div id="compareResult" class="compare-result hidden"></div>
-      </div>
-
       <!-- Scout Table -->
       
     <!-- ==================== TAB 3: WILDCARD / FREE HIT ==================== -->
@@ -742,6 +730,18 @@
             <tbody></tbody>
           </table>
         </div>
+      </div>
+
+      <!-- Head-to-Head Compare -->
+      <div id="fx-sub-compare" class="card mt-16">
+        <h2>⚔️ เปรียบเทียบนักเตะตัวต่อตัว (1 vs 1)</h2>
+        <div class="compare-controls">
+          <input id="cmpSearch1" type="text" list="playersDatalist" placeholder="เลือกนักเตะคนที่ 1..." />
+          <span class="vs-badge">VS</span>
+          <input id="cmpSearch2" type="text" list="playersDatalist" placeholder="เลือกนักเตะคนที่ 2..." />
+          <button id="runCompareBtn" class="btn btn-primary" type="button">เปรียบเทียบ</button>
+        </div>
+        <div id="compareResult" class="compare-result hidden"></div>
       </div>
     </main>
 
@@ -1253,7 +1253,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=17"></script>
+  <script src="/app.js?v=18"></script>
   <script type="module" src="/firebase-sync.js"></script>
 </body>
 </html>
