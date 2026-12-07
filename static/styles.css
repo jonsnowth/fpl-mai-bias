@@ -26,7 +26,7 @@
   --bg-input: #ffffff;
   --border: #cfe4f7;
   --text: #0f2447;
-  --muted: #4b6484;
+  --muted: #334155;
   --emerald: #f26d16;
   --emerald-bright: #fb8532;
   --emerald-dim: rgba(242, 109, 22, 0.12);
@@ -44,6 +44,7 @@
 body {
   margin: 0;
   font-family: var(--font-family);
+  font-size: calc(13px * var(--ui-scale, 1));
   background: var(--bg);
   color: var(--text);
   line-height: 1.5;
@@ -1866,12 +1867,12 @@ html, body {
 }
 @media (max-width: 600px) {
   button, .btn, button.btn-sm, .bias-step-btn, input, select, .tab-btn, .pill-btn, .star-btn {
-    min-height: 40px;
-    min-width: 40px;
+    min-height: 44px;
+    min-width: 44px;
   }
   .node-xg-row, .club-tag, .muted, .data-table th, .data-table td,
   .node-name, .node-xpts, .node-fx, .node-top, .cap-tag, .wdl-pill, .badge, .pill-btn {
-    font-size: max(11px, 0.72rem) !important;
+    font-size: max(12px, 0.75rem) !important;
   }
 }
 

@@ -129,7 +129,10 @@ function showError(msg) {
     toast.textContent = "";
     return;
   }
-  toast.textContent = `⚠️ ${msg}`;
+  const friendlyMsg = /failed to fetch|networkerror|load failed/i.test(String(msg))
+    ? "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ (เซิร์ฟเวอร์อาจกำลังปลุกตัว ราว 30 วินาที กรุณาลองใหม่อีกครั้ง)"
+    : msg;
+  toast.textContent = `⚠️ ${friendlyMsg}`;
   toast.classList.remove("hidden");
 }
 
@@ -1577,6 +1580,10 @@ async function runCompare() {
     showError("กรุณาเลือกนักเตะทั้ง 2 คนจากรายการค้นหาก่อนครับ");
     return;
   }
+  if (id1 === id2) {
+    showError("กรุณาเลือกนักเตะคนละ 2 คน (ห้ามเลือกคนเดียวกันครับ)");
+    return;
+  }
   showError("");
   try {
     showLoading("กำลังเปรียบเทียบสถิติ...");
@@ -2538,6 +2545,13 @@ function exportTableToCsv(tableId, filename) {
 $("#injMyTeamOnly")?.addEventListener("change", renderInjuriesRows);
 $("#exportStandingsCsvBtn")?.addEventListener("click", () => exportTableToCsv("standingsTable", "fpl-standings.csv"));
 $(".brand")?.addEventListener("click", () => switchToTab("live"));
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    $("#guideModal")?.classList.add("hidden");
+    $("#playerDetailModal")?.classList.add("hidden");
+    $("#sharePreviewModal")?.classList.add("hidden");
+  }
+});
 $("#prevGwPitchBtn")?.addEventListener("click", () => {
   state.pitchGwOffset = Math.max(0, Number(state.pitchGwOffset || 0) - 1);
   if (state.teamData?.lineup) renderPitchNodes(state.teamData.lineup, "pitch");
