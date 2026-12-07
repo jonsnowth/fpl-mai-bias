@@ -344,6 +344,10 @@ function initDisplayAndPwa() {
           });
         });
         reg.update().catch(() => {});
+        setInterval(() => reg.update().catch(() => {}), 5 * 60 * 1000);
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "visible") reg.update().catch(() => {});
+        });
       })
       .catch(() => {});
   }
