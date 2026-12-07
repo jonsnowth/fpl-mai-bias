@@ -3017,16 +3017,16 @@ function bindEvents() {
         : "";
       const isStar = Number(p.id) === Number(topP.id);
       return `
-        <div style="display:flex;flex-direction:column;align-items:center;min-width:68px;max-width:86px;">
-          <div style="position:relative;transform:scale(0.95);">${renderKitSvg(p.team_short || "", p.pos)}${badge}</div>
-          <div style="width:100%;background:#1e1b4b;color:#fff;font-size:12px;font-weight:800;text-align:center;padding:3px 4px;border-radius:6px 6px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.web_name}</div>
-          <div style="width:100%;background:${isStar ? "#00ff87" : "#ecfdf5"};color:#0f172a;font-size:12px;font-weight:800;text-align:center;padding:3px 4px;border-radius:0 0 6px 6px;">${p.scoreVal} ${unit}${ev ? ` ${ev}` : ""}</div>
+        <div style="display:flex;flex-direction:column;align-items:center;min-width:74px;max-width:94px;">
+          <div style="position:relative;transform:scale(1.18);margin-bottom:4px;">${renderKitSvg(p.team_short || "", p.pos)}${badge}</div>
+          <div style="width:100%;background:#1e1b4b;color:#fff;font-size:13.5px;font-weight:800;text-align:center;padding:3px 4px;border-radius:6px 6px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.web_name}</div>
+          <div style="width:100%;background:${isStar ? "#00ff87" : "#ecfdf5"};color:#0f172a;font-size:14px;font-weight:900;text-align:center;padding:3px 4px;border-radius:0 0 6px 6px;">${p.scoreVal} ${unit}${ev ? ` ${ev}` : ""}</div>
         </div>`;
     };
 
     const cardEl = document.createElement("div");
     cardEl.style.cssText =
-      "position:absolute;left:-9999px;top:0;width:440px;padding:14px;box-sizing:border-box;" +
+      "position:absolute;left:-9999px;top:0;width:480px;padding:14px;box-sizing:border-box;" +
       "background:#f1f5f9;font-family:'Noto Sans Thai',system-ui,-apple-system,sans-serif;color:#0f172a;";
 
     const benchTotal = bench.slice(0, 4).reduce((s, b) => s + Number(b.pts ?? b.xpts ?? 0), 0);
