@@ -892,7 +892,7 @@ function renderPitchTab(data) {
     const capCandidates = [...(lu.starters || [])]
       .sort((a, b) => Number(b.xpts || 0) - Number(a.xpts || 0))
       .slice(0, 5);
-    const nextGw = Number(state.overview?.gw_ctx?.next_gw || 1);
+    const nextGw = Number(lu.gw || state.overview?.gw_ctx?.next_gw || 1);
     const gws = [0, 1, 2, 3, 4].map((i) => `GW${nextGw + i}`);
     cmBox.innerHTML = `
       <div style="font-size:12.5px;font-weight:800;margin-bottom:6px;">🎯 Captain Matrix (5 นัด) &amp; ความเสี่ยง EO</div>
@@ -903,7 +903,10 @@ function renderPitchTab(data) {
             .map((p) => {
               const eo = Number(p.selected_by_percent || 0);
               const eoRisk = (eo * 0.06).toFixed(1);
-              const fxs = (p.upcoming_fixtures || []).slice(0, 5);
+              const upcoming = p.upcoming_fixtures?.length
+                ? p.upcoming_fixtures
+                : state.playersIndex?.find((x) => Number(x.id) === Number(p.id))?.upcoming_fixtures || [];
+              const fxs = upcoming.slice(0, 5);
               const cells = [0, 1, 2, 3, 4]
                 .map((i) => {
                   const fx = fxs[i] || (i === 0 ? p.fixture : null);
@@ -2831,15 +2834,6 @@ function switchToTab(tabName, updateUrl = true) {
   }
   if (target === "model") {
     loadModelBacktest();
-  }
-  if (isSandbox) {
-    $("#transfersContent")?.classList.remove("hidden");
-    $("#tr-sub-sandbox")?.classList.remove("hidden");
-    $("#tr-sub-alts")?.classList.add("hidden");
-    document.querySelector('.sub-tab-btn[data-tr-sub="sandbox"]')?.click();
-    if (state.teamData) {
-      try { renderSandbox(); } catch {}
-    }
   }
   if (target === "zonal") {
     renderZonalTable();
