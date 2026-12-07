@@ -743,7 +743,14 @@ async function loadLivePoints(tid) {
           ? `<span class="cap-badge badge-vc">VC</span>`
           : `<span class="cap-spacer"></span>`;
       const ptsShown = p.pts * Math.max(1, p.mult);
-      const bonusBadge = p.est_bonus > 0 ? ` <span style="color:#d97706;font-weight:700;">(+${p.est_bonus}B)</span>` : "";
+      const bonusVal = Number(p.bonus ?? p.est_bonus ?? 0);
+      const bonusBadge = bonusVal > 0 ? ` <span style="color:#d97706;font-weight:700;">(+${bonusVal}B)</span>` : "";
+      const evIcons = [];
+      if (Number(p.goals_scored || 0) > 0) evIcons.push("⚽".repeat(Math.min(3, Number(p.goals_scored))));
+      if (Number(p.assists || 0) > 0) evIcons.push("🅰️".repeat(Math.min(3, Number(p.assists))));
+      if (Number(p.clean_sheets || 0) > 0 && Number(p.pos) <= 3) evIcons.push("🧤");
+      if (Number(p.defensive_contribution || 0) >= 10) evIcons.push("🛡️");
+      const ev = evIcons.join("");
       return `
         <div class="player-node">
           <div class="kit-row">
@@ -754,9 +761,9 @@ async function loadLivePoints(tid) {
           <div class="node-name">${nameCounts[p.web_name] > 1 ? `${p.web_name} (${p.team_short})` : p.web_name}</div>
           <div class="node-footer">
             <span style="font-size:11.5px;font-weight:700;color:var(--text);">${p.minutes}'</span>
-            <span class="node-xpts" style="font-size:14px;">${ptsShown}</span>
+            <span class="node-xpts" style="font-size:16px;font-weight:900;">${ptsShown}</span>
           </div>
-          <div class="node-xg-row" style="font-size:11.5px;font-weight:700;color:var(--text);">BPS ${p.bps}${bonusBadge}</div>
+          <div class="node-xg-row" style="font-size:10px;font-weight:700;opacity:0.75;color:var(--text);">BPS ${p.bps}${ev ? ` ${ev}` : ""}${bonusBadge}</div>
         </div>`;
     };
 
@@ -3100,19 +3107,28 @@ function bindEvents() {
       </div>
     `;
 
+    const img = $("#sharePreviewImg");
+    const dl = $("#downloadShareImgBtn");
+    const modal = $("#sharePreviewModal");
+    if (!img || !dl || !modal) {
+      return showError("ไม่พบหน้าต่างพรีวิวรูป กรุณารีเฟรชหน้าแล้วลองใหม่ครับ");
+    }
+
     document.body.appendChild(cardEl);
     try {
+      if (document.fonts?.ready) {
+        try {
+          await document.fonts.ready;
+        } catch {
+          // ignore font readiness errors
+        }
+      }
       const out = await window.html2canvas(cardEl, { scale: 3, useCORS: true, backgroundColor: null });
       const dataUrl = out.toDataURL("image/png");
-      const img = $("#sharePreviewImg");
-      const dl = $("#downloadShareImgBtn");
-      const modal = $("#sharePreviewModal");
-      if (img && dl && modal) {
-        img.src = dataUrl;
-        dl.href = dataUrl;
-        dl.download = filename;
-        modal.classList.remove("hidden");
-      }
+      img.src = dataUrl;
+      dl.href = dataUrl;
+      dl.download = filename;
+      modal.classList.remove("hidden");
     } catch (err) {
       showError("ไม่สามารถสร้างรูปภาพได้: " + err.message);
     } finally {
