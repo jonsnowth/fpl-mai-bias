@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Kanit:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=15" />
+  <link rel="stylesheet" href="/styles.css?v=16" />
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
   <script>
     (function () {
@@ -245,7 +245,10 @@
           </div>
 
           <!-- Formation switcher (1-click re-layout with projected xPts) -->
-          <div id="pitchFormationBar" class="formation-switcher"></div>
+          <details class="tr-accordion">
+            <summary>📐 สลับแผนการเล่น</summary>
+            <div id="pitchFormationBar" class="formation-switcher"></div>
+          </details>
 
           <div class="football-pitch" id="pitchGraphic">
             <!-- Legend (i) popover: top-right inside pitch -->
@@ -511,6 +514,8 @@
             <summary>🔁 ตัวแทนเพิ่มเติม (Replacement)</summary>
             <div id="replacementBox" class="repl-box mt-8"></div>
           </details>
+          <details class="tr-accordion mt-8">
+            <summary>📊 ตารางทางเลือกอื่น</summary>
           <div class="table-wrap mt-8">
             <table class="data-table" id="altPlansTable">
               <thead>
@@ -526,6 +531,7 @@
               <tbody></tbody>
             </table>
           </div>
+          </details>
         </div>
       </div>
 
@@ -674,18 +680,26 @@
       <div id="best11FormCard" class="card" style="margin-bottom:14px;"></div>
 
       <div id="fx-sub-scout" class="card">
-        <div class="section-toolbar">
-          <h2>🔍 ค้นหานักเตะฟอร์มแรง</h2>
-          <div class="filter-row">
-            <input id="scoutQuery" type="text" placeholder="ค้นหาชื่อ / ทีม..." />
-            <select id="scoutPos">
+        <div class="hero-card scout-hero">
+          <div class="section-toolbar">
+            <h2>🔍 ค้นหานักเตะฟอร์มแรง</h2>
+          </div>
+          <div class="scout-top-row">
+            <input id="scoutQuery" type="text" placeholder="ค้นหาชื่อ / ทีม..." aria-label="ค้นหาชื่อหรือทีม" />
+            <button id="scoutLoadBtn" class="btn btn-primary btn-sm" type="button">🔍 โหลดรายชื่อ</button>
+          </div>
+        </div>
+        <details class="tr-accordion scout-accordion mt-12">
+          <summary>🎛️ ตัวกรองเพิ่มเติม</summary>
+          <div class="filter-row mt-8">
+            <select id="scoutPos" aria-label="ตำแหน่ง">
               <option value="">ทุกตำแหน่ง</option>
               <option value="1">GK</option>
               <option value="2">DEF</option>
               <option value="3">MID</option>
               <option value="4">FWD</option>
             </select>
-            <select id="scoutSort">
+            <select id="scoutSort" aria-label="เรียงตาม">
               <option value="horizon">เรียง 6-GW xPts</option>
               <option value="next">เรียง GW ถัดไป</option>
               <option value="xgi">เรียง xGI/90</option>
@@ -694,16 +708,15 @@
             </select>
             <input id="scoutMaxPrice" type="number" step="0.1" min="3.5" max="15" placeholder="ราคาไม่เกิน £m" title="ราคาสูงสุด (£m) — กรองฝั่งเซิร์ฟเวอร์" aria-label="ราคาสูงสุดของนักเตะ (£m)" style="width:130px;" />
             <input id="scoutMaxEo" type="number" step="0.1" min="0" max="100" placeholder="EO ไม่เกิน %" title="ถือครองสูงสุด (%)" aria-label="EO สูงสุดของนักเตะ (% การถือครอง)" style="width:120px;" />
-            <button id="scoutLoadBtn" class="btn btn-primary btn-sm" type="button">🔍 โหลดรายชื่อ</button>
           </div>
-        </div>
-        <div class="scout-quick-filters" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">
-          <button class="btn btn-primary btn-sm scout-qf-btn" data-qf="all" type="button">ทั้งหมด</button>
-          <button class="btn btn-secondary btn-sm scout-qf-btn" data-qf="diff" type="button">⚔️ Diff (&lt;10% EO)</button>
-          <button class="btn btn-secondary btn-sm scout-qf-btn" data-qf="rise" type="button">📈 ใกล้ขึ้นราคา</button>
-          <button class="btn btn-secondary btn-sm scout-qf-btn" data-qf="under" type="button">💎 น่าช้อน (ต่ำกว่า xG)</button>
-          <button class="btn btn-secondary btn-sm scout-qf-btn" data-qf="watch" type="button">⭐ Watchlist</button>
-        </div>
+          <div class="scout-quick-filters mt-8">
+            <button class="btn btn-primary btn-sm minimal-pill scout-qf-btn" data-qf="all" type="button">ทั้งหมด</button>
+            <button class="btn btn-secondary btn-sm minimal-pill scout-qf-btn" data-qf="diff" type="button">⚔️ Diff (&lt;10% EO)</button>
+            <button class="btn btn-secondary btn-sm minimal-pill scout-qf-btn" data-qf="rise" type="button">📈 ใกล้ขึ้นราคา</button>
+            <button class="btn btn-secondary btn-sm minimal-pill scout-qf-btn" data-qf="under" type="button">💎 น่าช้อน (ต่ำกว่า xG)</button>
+            <button class="btn btn-secondary btn-sm minimal-pill scout-qf-btn" data-qf="watch" type="button">⭐ Watchlist</button>
+          </div>
+        </details>
         <div class="table-wrap mt-12">
           <table class="data-table compact" id="scoutTable">
             <thead>
@@ -1044,7 +1057,10 @@
             <p class="muted" id="modelAdminBadge">🔒 ดูได้อย่างเดียว (เฉพาะแอดมินที่สามารถแก้ไขจูนสดได้)</p>
           </div>
           <div id="modelAdminActions" class="mw-header-actions hidden">
-            <button id="modelResetBtn" class="btn btn-ghost btn-sm" type="button">คืนค่าเริ่มต้น</button>
+            <details class="tr-accordion">
+              <summary>⚙️ เครื่องมือเพิ่มเติม</summary>
+              <button id="modelResetBtn" class="btn btn-ghost btn-sm" type="button">คืนค่าเริ่มต้น</button>
+            </details>
             <button id="modelSaveBtn" class="btn btn-primary btn-sm" type="button">💾 บันทึกค่าโมเดล</button>
           </div>
         </header>
@@ -1058,7 +1074,10 @@
             <button id="mwPresetDeleteBtn" class="btn btn-ghost btn-sm" type="button">🗑️ ลบ</button>
             <span id="mwPresetStatus" class="muted mw-preset-status" aria-live="polite"></span>
           </div>
-          <button id="modelBypassBtn" class="btn btn-primary btn-sm" type="button" title="ข้ามแคชและคำนวณทีม/สกาวท์ใหม่จากข้อมูลล่าสุด">♻️ Bypass Cache &amp; Recalculate</button>
+          <details class="tr-accordion">
+            <summary>⚙️ เครื่องมือเพิ่มเติม</summary>
+            <button id="modelBypassBtn" class="btn btn-ghost btn-sm" type="button" title="ข้ามแคชและคำนวณทีม/สกาวท์ใหม่จากข้อมูลล่าสุด">♻️ Bypass Cache &amp; Recalculate</button>
+          </details>
         </div>
 
         <div class="mw-layout mt-12">

@@ -3001,6 +3001,78 @@ details.tr-accordion[open] > summary::after {
   content: "▴";
 }
 
+/* Scout: primary row + collapsible secondary filters */
+.scout-top-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.scout-top-row input#scoutQuery {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.scout-accordion {
+  border-top: 1px dashed var(--border);
+  padding-top: 6px;
+}
+.scout-accordion > summary {
+  font-size: 13px;
+  color: var(--muted);
+}
+.scout-accordion > summary:hover {
+  color: var(--text);
+}
+
+/* Subtle hero container for section headers */
+.hero-card {
+  background: linear-gradient(135deg, var(--bg-soft) 0%, var(--bg-card) 100%);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  box-shadow: none;
+}
+.hero-card .section-toolbar {
+  margin-bottom: 0;
+}
+
+/* Minimal, low-contrast pill buttons */
+.minimal-pill {
+  border-radius: var(--rad-full, 9999px);
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  box-shadow: none;
+  border-width: 1px;
+}
+.minimal-pill.btn-secondary {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--muted);
+}
+.minimal-pill.btn-secondary:hover {
+  color: var(--text);
+  border-color: var(--emerald);
+}
+.minimal-pill.btn-primary {
+  background: var(--emerald-dim);
+  border-color: var(--emerald);
+  color: var(--emerald);
+}
+
+/* Simplified UX: flatten nested cards inside transfers/model main cards */
+#tab-transfers .card .card,
+#tab-transfers .card .mw-card,
+#tab-transfers .card .repl-box,
+#tab-model .card .card,
+#tab-model .card .mw-card,
+#tab-model .card .repl-box {
+  background: var(--bg-soft);
+  border: none;
+}
+
 /* 4-Quadrant SVG hover tooltip */
 .fxm-dot {
   cursor: pointer;
