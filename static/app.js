@@ -592,6 +592,18 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
       loadLivePoints(teamId);
     }
     preloadCreatorsSequentially();
+    setTimeout(() => {
+      if (state.teamId === teamId && !state.transferData) {
+        apiGet(`/api/transfers/${teamId}?horizon=${state.horizon}&mw=${encodeURIComponent(getModelWeightsParam())}`)
+          .then((tr) => {
+            if (state.teamId === teamId && tr) {
+              state.transferData = tr;
+              transfersLoadedForTeam = teamId;
+            }
+          })
+          .catch(() => {});
+      }
+    }, 1500);
   } catch (err) {
     const eb = $("#errorBanner");
     if (eb) {
