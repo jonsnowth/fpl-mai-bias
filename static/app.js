@@ -2945,7 +2945,7 @@ function bindEvents() {
   $$(".standings-mode-btn").forEach((btn) => {
     btn.addEventListener("click", () => renderStandingsTable(btn.dataset.mode));
   });
-  const exportNodeAsPng = async (selector, filename, isLive = false) => {
+  const exportNodeAsPng = async (selector, filename, isLive = false, triggerBtn = null) => {
     if (typeof window.html2canvas !== "function") {
       return showError("กำลังโหลดเครื่องมือแชร์รูป กรุณารอสักครู่แล้วลองใหม่ครับ");
     }
@@ -3026,7 +3026,7 @@ function bindEvents() {
 
     const cardEl = document.createElement("div");
     cardEl.style.cssText =
-      "position:fixed;left:-9999px;top:0;width:440px;padding:14px;box-sizing:border-box;" +
+      "position:absolute;left:-9999px;top:0;width:440px;padding:14px;box-sizing:border-box;" +
       "background:#f1f5f9;font-family:'Noto Sans Thai',system-ui,-apple-system,sans-serif;color:#0f172a;";
 
     const benchTotal = bench.slice(0, 4).reduce((s, b) => s + Number(b.pts ?? b.xpts ?? 0), 0);
@@ -3114,11 +3114,16 @@ function bindEvents() {
       return showError("ไม่พบหน้าต่างพรีวิวรูป กรุณารีเฟรชหน้าแล้วลองใหม่ครับ");
     }
 
+    const prevBtnText = triggerBtn ? triggerBtn.textContent : "";
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.textContent = "⏳ กำลังสร้างรูป...";
+    }
     document.body.appendChild(cardEl);
     try {
       if (document.fonts?.ready) {
         try {
-          await document.fonts.ready;
+          await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]);
         } catch {
           // ignore font readiness errors
         }
@@ -3130,9 +3135,14 @@ function bindEvents() {
       dl.download = filename;
       modal.classList.remove("hidden");
     } catch (err) {
+      console.error("exportNodeAsPng error:", err);
       showError("ไม่สามารถสร้างรูปภาพได้: " + err.message);
     } finally {
       cardEl.remove();
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.textContent = prevBtnText;
+      }
     }
   };
   $("#closeSharePreviewBtn")?.addEventListener("click", () => $("#sharePreviewModal")?.classList.add("hidden"));
@@ -3140,11 +3150,11 @@ function bindEvents() {
     if (e.target === $("#sharePreviewModal")) $("#sharePreviewModal").classList.add("hidden");
   });
 
-  $("#exportPitchBtn")?.addEventListener("click", () =>
-    exportNodeAsPng("#pitchGraphic", `fpl-mai-bias-gw${state.overview?.gw_ctx?.next_gw || "team"}.png`, false)
+  $("#exportPitchBtn")?.addEventListener("click", (e) =>
+    exportNodeAsPng("#pitchGraphic", `fpl-mai-bias-gw${state.overview?.gw_ctx?.next_gw || "team"}.png`, false, e.currentTarget)
   );
-  $("#exportLiveBtn")?.addEventListener("click", () =>
-    exportNodeAsPng("#tab-live .football-pitch", `fpl-mai-bias-live.png`, true)
+  $("#exportLiveBtn")?.addEventListener("click", (e) =>
+    exportNodeAsPng("#tab-live .football-pitch", `fpl-mai-bias-live.png`, true, e.currentTarget)
   );
 
   $("#shareTeamBtn")?.addEventListener("click", async () => {
