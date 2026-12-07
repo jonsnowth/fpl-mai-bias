@@ -6392,3 +6392,15 @@ function bindEvents() {
 }
 
 document.addEventListener("DOMContentLoaded", initApp);
+
+// Global Escape handler for sharePreviewModal & playerDetailModal
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  const shareM = document.getElementById("sharePreviewModal");
+  const playerM = document.getElementById("playerDetailModal");
+  if (shareM && !shareM.classList.contains("hidden")) {
+    shareM.classList.add("hidden");
+  } else if (playerM && !playerM.classList.contains("hidden")) {
+    playerM.classList.add("hidden");
+  }
+});

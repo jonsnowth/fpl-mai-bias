@@ -2938,3 +2938,71 @@ html, body {
 [data-theme="dark"] .table-wrap .data-table tbody tr:hover td:first-child {
   background: rgba(249, 115, 22, 0.14);
 }
+
+/* ==================== UX/UI AUDIT IMPROVEMENTS ==================== */
+
+/* Mobile tap targets >= 40px & prevent text overflow on narrow viewports */
+@media (max-width: 640px) {
+  .btn-sm,
+  .formation-switcher .fs-btn,
+  .watch-star-btn,
+  .quick-cmp-btn {
+    min-height: 40px;
+    padding: 6px 10px;
+  }
+  .player-node .node-name {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 420px) {
+  .player-node .node-badge,
+  .player-node .avail-badge {
+    font-size: 9px;
+    padding: 1px 4px;
+  }
+}
+
+/* Skeleton loading placeholder */
+.skeleton-box {
+  height: 16px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, rgba(148,163,184,0.16) 25%, rgba(148,163,184,0.28) 50%, rgba(148,163,184,0.16) 75%);
+  background-size: 200% 100%;
+  animation: skShimmer 1.3s infinite linear;
+}
+@keyframes skShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* Collapsible details/accordion in transfers */
+details.tr-accordion > summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding: 6px 0;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+details.tr-accordion > summary::after {
+  content: "▾";
+  font-size: 12px;
+  color: var(--muted);
+}
+details.tr-accordion[open] > summary::after {
+  content: "▴";
+}
+
+/* 4-Quadrant SVG hover tooltip */
+.fxm-dot {
+  cursor: pointer;
+  transition: r 0.15s ease;
+}
+.fxm-dot:hover {
+  r: 7;
+}
