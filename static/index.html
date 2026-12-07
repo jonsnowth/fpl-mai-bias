@@ -359,20 +359,16 @@
 
     <!-- ==================== TAB 2: TRANSFER PLANNER ==================== -->
     <main id="tab-transfers" class="tab-panel">
-      <div class="card" style="margin-bottom:14px;">
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;">
-          <div style="padding:10px 12px;border-radius:10px;background:var(--bg-soft);border:1px solid var(--border);">
-            <strong style="font-size:13px;">🧮 Hit (-4) Break-even Calculator</strong>
-            <div style="display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap;font-size:12px;">
-              <span>ตัวใหม่ xPts/นัด:</span><input id="hitNewXpts" type="number" step="0.1" value="6.5" style="width:62px;padding:4px 6px;" />
-              <span>ตัวเก่า:</span><input id="hitOldXpts" type="number" step="0.1" value="4.0" style="width:62px;padding:4px 6px;" />
-              <span id="hitBreakEvenOut" style="font-weight:800;color:var(--emerald);">คุ้มทุนใน 2 นัด</span>
-            </div>
-          </div>
-          <div id="templateGapBox" style="padding:10px 12px;border-radius:10px;background:var(--bg-soft);border:1px solid var(--border);font-size:12px;">
-            <strong>📡 Template &amp; EO Gap Radar (&gt;30% EO)</strong>
-            <div id="templateGapList" class="muted" style="margin-top:6px;">โหลดทีมเพื่อดูนักเตะยอดนิยมที่ยังไม่มีในทีม</div>
-          </div>
+      <div class="card transfer-utility-bar">
+        <div class="tu-item tu-hit">
+          <strong class="tu-title">🧮 Hit (-4) Break-even</strong>
+          <span>ใหม่ xPts/นัด:</span><input id="hitNewXpts" type="number" step="0.1" value="6.5" class="tu-input" />
+          <span>เก่า:</span><input id="hitOldXpts" type="number" step="0.1" value="4.0" class="tu-input" />
+          <span id="hitBreakEvenOut" class="tu-result">คุ้มทุนใน 2 นัด</span>
+        </div>
+        <div id="templateGapBox" class="tu-item tu-radar">
+          <strong class="tu-title">📡 Template &amp; EO Gap Radar (&gt;30% EO)</strong>
+          <div id="templateGapList" class="muted tu-radar-list">โหลดทีมเพื่อดูนักเตะยอดนิยมที่ยังไม่มีในทีม</div>
         </div>
       </div>
       <div id="transfersEmptyState" class="hero-empty">

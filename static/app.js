@@ -1589,33 +1589,25 @@ function renderPlanCardHtml(item, idx, nextGwLabel, horizon) {
     p.locked_value_lost > 0 ? ` • เสียกำไรล็อก ${fmtCost(p.locked_value_lost)}` : "";
   const simBtn =
     p.swaps && p.swaps.length
-      ? `<button class="btn btn-secondary btn-sm apply-plan-btn" data-plan-idx="${idx}">ลองดีลนี้ในกระดาน</button>`
+      ? `<button class="btn btn-secondary btn-sm apply-plan-btn" data-plan-idx="${idx}">ลองดีลนี้</button>`
       : "";
+  const hitNote = p.hit_cost > 0 ? ` (หัก -${p.hit_cost})` : "";
 
   return `
     <div class="plan-card ${item.cls || ""}">
-      <div>
-        <div class="plan-card-head">
-          <h3>${item.title}</h3>
-          <span class="verdict-pill ${item.pillCls}">${item.shortBadge || p.hit_verdict_label}</span>
-        </div>
-        <div class="swap-list">${swapsHtml}</div>
+      <div class="plan-card-head">
+        <h3>${item.title}</h3>
+        <span class="verdict-pill ${item.pillCls}">${item.shortBadge || p.hit_verdict_label}</span>
       </div>
+      <div class="swap-list">${swapsHtml}</div>
 
-      <div>
-        <div class="plan-stats-split">
-          <div class="stat-box pts">
-            <span class="stat-box-label">📊 แต้มสุทธิ (${horizon} GW)</span>
-            <div class="stat-box-main">${fmtGain(p.net_horizon_gain)} <small>xPts</small></div>
-            <div class="stat-box-sub">${nextGwLabel}: ${fmtGain(p.next_gw_gain)} xPts${p.hit_cost > 0 ? ` (หัก -${p.hit_cost} แล้ว)` : ""}</div>
-          </div>
-          <div class="stat-box money">
-            <span class="stat-box-label">💰 เงินเหลือ (ITB)</span>
-            <div class="stat-box-main" style="color:var(--cyan)">${fmtCost(p.bank_after)}</div>
-            <div class="stat-box-sub">เหลือ ${p.remaining_ft_next_gw} FT${lockedNote}</div>
-          </div>
+      <div class="plan-footer">
+        <div class="plan-summary" title="${horizon} GW${lockedNote ? lockedNote : ""}">
+          ${fmtGain(p.net_horizon_gain)} xPts (${nextGwLabel}: ${fmtGain(p.next_gw_gain)}${hitNote}) •
+          ITB <span style="color:var(--cyan)">${fmtCost(p.bank_after)}</span> •
+          ${p.remaining_ft_next_gw} FT
         </div>
-        ${simBtn ? `<div style="margin-top:8px;display:flex;justify-content:flex-end;">${simBtn}</div>` : ""}
+        ${simBtn}
       </div>
     </div>`;
 }
