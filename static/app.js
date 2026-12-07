@@ -1223,6 +1223,139 @@ function renderBdgwSeasonStrip(data) {
     <div class="bdgw-chips">${chips.join("")}</div>`;
 }
 
+// ⭐ Best 11 (this GW): exact max-xPts XI under FPL rules via min-cost flow.
+// Graph: source -> position (need = k) -> player (cap 1, cost -xPts) -> club (cap 1) -> sink (cap 3 per club).
+const BEST11_POS_NAMES = { 1: "GK", 2: "DEF", 3: "MID", 4: "FWD" };
+const BEST11_FORMATIONS = [];
+for (let d = 3; d <= 5; d++)
+  for (let m = 2; m <= 5; m++)
+    for (let f = 1; f <= 3; f++)
+      if (d + m + f === 10) BEST11_FORMATIONS.push({ 1: 1, 2: d, 3: m, 4: f });
+
+function solveBest11ForFormation(players, need) {
+  const n = players.length;
+  const clubIds = [...new Set(players.map((p) => Number(p.team_id)))];
+  const clubNode = new Map(clubIds.map((c, i) => [c, 6 + n + i]));
+  const N = 6 + n + clubIds.length;
+  const S = 0;
+  const T = 1;
+  const g = Array.from({ length: N }, () => []);
+  const addEdge = (u, v, cap, cost) => {
+    g[u].push({ to: v, cap, cost, rev: g[v].length });
+    g[v].push({ to: u, cap: 0, cost: -cost, rev: g[u].length - 1 });
+  };
+  const needTotal = Object.values(need).reduce((s, v) => s + v, 0);
+  for (let k = 1; k <= 4; k++) addEdge(S, 1 + k, need[k], 0);
+  players.forEach((p, i) => {
+    const k = Number(p.pos);
+    addEdge(1 + k, 6 + i, 1, -Number(p.next_gw_xpts || 0));
+    addEdge(6 + i, clubNode.get(Number(p.team_id)), 1, 0);
+  });
+  clubIds.forEach((c) => addEdge(clubNode.get(c), T, 3, 0));
+
+  // Successive shortest paths (SPFA handles negative costs; residual graph has no negative cycles)
+  let flow = 0;
+  while (flow < needTotal) {
+    const dist = new Array(N).fill(Infinity);
+    const prevNode = new Array(N).fill(-1);
+    const prevEdge = new Array(N).fill(-1);
+    const inQ = new Array(N).fill(false);
+    const queue = [S];
+    dist[S] = 0;
+    inQ[S] = true;
+    for (let qi = 0; qi < queue.length; qi++) {
+      const u = queue[qi];
+      inQ[u] = false;
+      g[u].forEach((e, ei) => {
+        if (e.cap > 0 && dist[u] + e.cost < dist[e.to]) {
+          dist[e.to] = dist[u] + e.cost;
+          prevNode[e.to] = u;
+          prevEdge[e.to] = ei;
+          if (!inQ[e.to]) {
+            inQ[e.to] = true;
+            queue.push(e.to);
+          }
+        }
+      });
+    }
+    if (dist[T] === Infinity) break;
+    let f = needTotal - flow;
+    for (let v = T; v !== S; v = prevNode[v]) f = Math.min(f, g[prevNode[v]][prevEdge[v]].cap);
+    for (let v = T; v !== S; v = prevNode[v]) {
+      const e = g[prevNode[v]][prevEdge[v]];
+      e.cap -= f;
+      g[v][e.rev].cap += f;
+    }
+    flow += f;
+  }
+  if (flow < needTotal) return null;
+
+  // A player is selected when its player->club edge is saturated
+  const picked = players.filter((p, i) => g[6 + i].some((e) => e.to >= 6 + n && e.cap === 0));
+  if (picked.length !== needTotal) return null;
+  const total = picked.reduce((s, p) => s + Number(p.next_gw_xpts || 0), 0);
+  return { picked, total, need };
+}
+
+function computeBest11Lineup(allPlayers) {
+  const pool = (allPlayers || []).filter(
+    (p) => !OUT_STATUSES.has(String(p.status)) && BEST11_POS_NAMES[Number(p.pos)] && Number.isFinite(Number(p.next_gw_xpts))
+  );
+  let best = null;
+  BEST11_FORMATIONS.forEach((need) => {
+    const res = solveBest11ForFormation(pool, need);
+    if (res && (!best || res.total > best.total)) best = res;
+  });
+  if (!best) return null;
+  const order = { 1: 0, 2: 1, 3: 2, 4: 3 };
+  best.picked.sort((a, b) => order[Number(a.pos)] - order[Number(b.pos)] || Number(b.next_gw_xpts) - Number(a.next_gw_xpts));
+  return best;
+}
+
+function renderBest11FormCard() {
+  const card = $("#best11FormCard");
+  if (!card) return;
+  if (!state.playersIndex?.length) {
+    card.innerHTML = `<h2 style="margin-top:0;">⭐ แนะนำ 11 ตัวที่ดีที่สุดในวีคนี้</h2><p class="muted">กำลังโหลดข้อมูลนักเตะ...</p>`;
+    return;
+  }
+  const best = computeBest11Lineup(state.playersIndex);
+  if (!best) {
+    card.innerHTML = `<h2 style="margin-top:0;">⭐ แนะนำ 11 ตัวที่ดีที่สุดในวีคนี้</h2><p class="muted">ไม่สามารถจัดทีมที่ถูกกฎได้จากนักเตะที่มีอยู่</p>`;
+    return;
+  }
+  const formation = `${best.need[2]}-${best.need[3]}-${best.need[4]}`;
+  const rows = best.picked
+    .map(
+      (p) => `
+        <tr>
+          <td><span class="pos-pill pos-${p.pos}">${BEST11_POS_NAMES[Number(p.pos)]}</span></td>
+          <td><strong>${p.web_name}</strong>${p.status === "d" ? ' <span title="Doubtful" style="color:#d97706;">⚠️</span>' : ""}</td>
+          <td class="muted">${p.team_short}</td>
+          <td>${fmtCost(p.now_cost)}</td>
+          <td><strong>${Number(p.next_gw_xpts).toFixed(1)}</strong></td>
+        </tr>`
+    )
+    .join("");
+  const totalCost = best.picked.reduce((s, p) => s + Number(p.now_cost || 0), 0);
+
+  card.innerHTML = `
+    <div class="section-toolbar">
+      <div>
+        <h2 style="margin:0;">⭐ แนะนำ 11 ตัวที่ดีที่สุดในวีคนี้</h2>
+        <p class="muted" style="font-size:11.5px;margin:2px 0 0;">Formation ${formation} • เลือกจาก xPts GW ถัดไป • ไม่เกิน 3 คนต่อทีม • ไม่รวมนักเตะที่ไม่พร้อมลงสนาม</p>
+      </div>
+      <div><strong>รวม ${best.total.toFixed(1)} xPts</strong> <span class="muted">• ${fmtCost(totalCost)}</span></div>
+    </div>
+    <div class="mt-12" style="overflow-x:auto;">
+      <table>
+        <thead><tr><th>ตำแหน่ง</th><th>ชื่อ</th><th>ทีม</th><th>ราคา</th><th>xPts GW ถัดไป</th></tr></thead>
+        <tbody>${rows}</tbody>
+        <tfoot><tr><td colspan="4"><strong>Total projected xPts (GW ถัดไป)</strong></td><td><strong>${best.total.toFixed(1)}</strong></td></tr></tfoot>
+      </table>
+    </div>`;
+}
+
 // #13 Form vs Fixture: 4-quadrant SVG. X = fixture ease (5 = easiest), Y = xPts (GW ถัดไป)
 function fixtureEaseByTeam(fixturesData, horizon) {
   const ease = new Map();
@@ -3351,7 +3484,7 @@ function renderBiasGrid() {
   });
 }
 
-const VALID_TABS = new Set(["pitch", "live", "transfers", "scout", "market", "fixtures", "standings", "setpieces", "league", "injuries", "creators", "model"]);
+const VALID_TABS = new Set(["pitch", "live", "transfers", "scout", "price", "form", "fixtures", "standings", "setpieces", "league", "injuries", "creators", "model"]);
 
 let standingsData = null;
 let standingsLoadedOnce = false;
@@ -3737,8 +3870,11 @@ function switchToTab(tabName, updateUrl = true) {
     scoutLoadedOnce = true;
     loadScoutTable();
   }
-  if (target === "market") {
+  if (target === "price") {
     loadPriceWatch();
+  }
+  if (target === "form") {
+    renderBest11FormCard();
     renderFormFixtureMatrix();
     ensureFixturesLoaded();
   }
