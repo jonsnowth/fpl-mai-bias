@@ -2656,7 +2656,7 @@ html, body {
 .lc-row { display: grid; grid-template-columns: 130px 1fr 80px; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; }
 .lc-row strong { text-align: right; font-variant-numeric: tabular-nums; }
 .lc-track { height: 10px; border-radius: 99px; background: rgba(148, 163, 184, 0.25); overflow: hidden; }
-.lc-fill { display: block; height: 100%; border-radius: 99px; transition: width 0.3s; }
+.lc-fill { display: block; height: 100%; border-radius: 99px; transition: transform 0.25s ease; }
 .lc-foot { font-size: 10.5px; }
 
 @media (max-width: 600px) {
@@ -2917,7 +2917,8 @@ html, body {
     left: 0;
     z-index: 2;
     background: var(--bg-card, #ffffff);
-    box-shadow: 2px 0 6px rgba(15, 23, 42, 0.08);
+    border-right: 1px solid var(--border);
+    box-shadow: none;
   }
   .table-wrap .data-table tbody tr:hover td:first-child {
     background: #e0f2fe;
@@ -3117,6 +3118,7 @@ body {
   border: 1px solid var(--border);
   border-radius: var(--rad-lg, 14px);
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+  contain: layout style;
 }
 
 .tab-btn {
