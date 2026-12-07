@@ -3049,7 +3049,7 @@ function bindEvents() {
           </div>
         </div>
 
-        <div style="background:linear-gradient(135deg,#37003c 0%,#1e1b4b 100%);border-radius:16px;padding:12px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;position:relative;">
+        <div style="background:linear-gradient(135deg,#37003c 0%,#1e1b4b 100%);border-radius:16px;padding:12px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;position:relative;border:2px solid #00ff87;box-shadow:0 0 0 1px rgba(0,255,135,0.35),0 0 22px rgba(0,255,135,0.55);">
           <div><span style="background:#00ff87;color:#0f172a;font-size:9px;font-weight:900;padding:2px 7px;border-radius:99px;">🏆 TOP PERFORMER</span></div>
           <div style="display:flex;align-items:center;justify-content:space-between;margin:6px 0;">
             <div>
@@ -3065,11 +3065,23 @@ function bindEvents() {
         </div>
       </div>
 
-      <div style="background:linear-gradient(180deg,#059669 0%,#047857 100%);border-radius:16px;padding:14px 8px;display:flex;flex-direction:column;gap:12px;margin-bottom:10px;">
-        <div style="display:flex;justify-content:center;gap:6px;">${rows[1].map(pitchCard).join("")}</div>
-        <div style="display:flex;justify-content:center;gap:6px;">${rows[2].map(pitchCard).join("")}</div>
-        <div style="display:flex;justify-content:center;gap:6px;">${rows[3].map(pitchCard).join("")}</div>
-        <div style="display:flex;justify-content:center;gap:6px;">${rows[4].map(pitchCard).join("")}</div>
+      <div style="background:linear-gradient(180deg,#059669 0%,#047857 100%);border-radius:16px;padding:14px 8px;display:flex;flex-direction:column;gap:12px;margin-bottom:10px;position:relative;overflow:hidden;">
+        <svg style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;" viewBox="0 0 400 320" preserveAspectRatio="none" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1.5">
+          <rect x="6" y="6" width="388" height="308" rx="2"/>
+          <line x1="6" y1="160" x2="394" y2="160"/>
+          <circle cx="200" cy="160" r="44"/>
+          <circle cx="200" cy="160" r="2.5" fill="#ffffff" fill-opacity="0.16"/>
+          <rect x="110" y="6" width="180" height="46"/>
+          <rect x="110" y="268" width="180" height="46"/>
+          <rect x="150" y="6" width="100" height="20"/>
+          <rect x="150" y="294" width="100" height="20"/>
+          <path d="M164 52 A36 36 0 0 0 236 52"/>
+          <path d="M164 268 A36 36 0 0 1 236 268"/>
+        </svg>
+        <div style="display:flex;justify-content:center;gap:6px;position:relative;">${rows[1].map(pitchCard).join("")}</div>
+        <div style="display:flex;justify-content:center;gap:6px;position:relative;">${rows[2].map(pitchCard).join("")}</div>
+        <div style="display:flex;justify-content:center;gap:6px;position:relative;">${rows[3].map(pitchCard).join("")}</div>
+        <div style="display:flex;justify-content:center;gap:6px;position:relative;">${rows[4].map(pitchCard).join("")}</div>
       </div>
 
       <div style="background:#fff;border-radius:12px;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
