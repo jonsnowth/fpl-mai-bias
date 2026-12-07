@@ -654,7 +654,7 @@ def player_single_fixture_xpts(
     assist_pts = xa90 * min_ratio * atk_mult * 3.0
 
     # Clean Sheet & Goals Conceded
-    cs_prob = math.exp(-exp_ga)
+    cs_prob = math.exp(-exp_ga) * 0.85
     cs_pts = cs_prob * p_60 * CS_PTS[pos]
 
     gc_pen = 0.0
