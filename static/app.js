@@ -3866,6 +3866,9 @@ function switchToTab(tabName, updateUrl = true) {
     const tid = state.teamId || Number($("#teamIdInput")?.value);
     if (tid) loadLivePoints(tid);
   }
+  if (target === "scout") {
+    renderBest11FormCard();
+  }
   if (target === "scout" && (!scoutLoadedOnce || !scoutPlayersCache.length)) {
     scoutLoadedOnce = true;
     loadScoutTable();
@@ -3874,7 +3877,6 @@ function switchToTab(tabName, updateUrl = true) {
     loadPriceWatch();
   }
   if (target === "form") {
-    renderBest11FormCard();
     renderFormFixtureMatrix();
     ensureFixturesLoaded();
   }
