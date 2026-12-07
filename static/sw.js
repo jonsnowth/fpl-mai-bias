@@ -1,10 +1,16 @@
-const CACHE_NAME = "fpl-pro-shell-v80";
+const CACHE_NAME = "fpl-pro-shell-v81";
 const SHELL_ASSETS = ["/", "/styles.css", "/app.js", "/manifest.json", "/icon.svg"];
 
+// Do not skipWaiting on install: a new worker should wait until the user accepts
+// the in-page "New version available" banner, which posts SKIP_WAITING.
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS)).then(() => self.skipWaiting())
-  );
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS)));
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener("activate", (event) => {

@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Kanit:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=9" />
+  <link rel="stylesheet" href="/styles.css?v=13" />
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
   <script>
     (function () {
@@ -244,6 +244,9 @@
             <button id="shareTeamBtn" class="btn btn-tertiary btn-sm" type="button" title="คัดลอกลิงก์แชร์ทีม">🔗 แชร์ลิงก์</button>
           </div>
 
+          <!-- Formation switcher (1-click re-layout with projected xPts) -->
+          <div id="pitchFormationBar" class="formation-switcher"></div>
+
           <div class="football-pitch" id="pitchGraphic">
             <!-- Legend (i) popover: top-right inside pitch -->
             <div class="legend-wrap" id="pitchLegendWrap">
@@ -399,6 +402,15 @@
           </div>
         </div>
 
+        <!-- Phase 2 (item 8): active lock/ban chips -->
+        <div id="trLockBar" class="tr-lockbar hidden"></div>
+
+        <!-- Phase 2 (item 7): 1-Transfer vs 2-Transfer (-4) vs Roll FT net gain -->
+        <div id="trCompareBox" class="card mt-12"></div>
+
+        <!-- Phase 2 (item 12): Roll FT simulation if saving FT for next GW -->
+        <div id="rollSimBox" class="card mt-12"></div>
+
         <!-- Primary Decision: Free Transfer vs Roll FT -->
         <div class="primary-plans-grid mt-12" id="primaryPlansGrid"></div>
 
@@ -491,6 +503,8 @@
         <!-- Sub-panel B: Top Alternatives -->
         <div id="tr-sub-alts" class="card mt-12">
           <h3>ทางเลือกอื่นที่น่าสนใจ</h3>
+          <!-- Phase 2 (item 9): replacement candidates with Affordable only filter -->
+          <div id="replacementBox" class="repl-box mt-8"></div>
           <div class="table-wrap mt-8">
             <table class="data-table" id="altPlansTable">
               <thead>
@@ -550,6 +564,15 @@
               <button class="btn btn-secondary btn-sm form-preset-btn" data-preset="l3" type="button">เน้น 3 นัด</button>
               <button class="btn btn-secondary btn-sm form-preset-btn" data-preset="l5" type="button">เน้น 5 นัด</button>
             </div>
+          </div>
+          <div class="field">
+            <label>ธีมทีม (Preset: Wildcard / Free Hit)</label>
+            <div class="wc-preset-row">
+              <button class="btn btn-secondary btn-sm wc-preset-btn" data-wc-preset="differential" type="button">🎯 Differential</button>
+              <button class="btn btn-secondary btn-sm wc-preset-btn" data-wc-preset="template" type="button">🛡️ Template</button>
+              <button class="btn btn-secondary btn-sm wc-preset-btn" data-wc-preset="easy5" type="button">📅 Easy 5-GW</button>
+            </div>
+            <div id="wcPresetStatus" class="muted wc-preset-status"></div>
           </div>
           <button id="runWcBtn" class="btn btn-primary btn-lg" type="button">⚡ จัดทีมที่ดีที่สุด</button>
           <button id="freeHitOptBtn" class="btn btn-secondary btn-lg" type="button" title="ตั้งโหมด Free Hit: optimize เฉพาะ GW ถัดไป (1 นัด) ด้วยงบ = มูลค่าทีมปัจจุบัน + เงินเหลือ">🎯 Free Hit (1 นัด)</button>
@@ -625,8 +648,12 @@
             <h2>📈 ราคาใกล้ขึ้น / 📉 ใกล้ลง</h2>
             <p class="muted" style="font-size:11.5px;margin:2px 0 0;">จากยอดย้ายเข้า − ย้ายออกในรอบนี้ (transfers_in_event − transfers_out_event) • ประมาณการเท่านั้น</p>
           </div>
-          <button id="priceWatchRefreshBtn" class="btn btn-secondary btn-sm" type="button">🔄 รีเฟรช</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <button id="priceSquadOnlyBtn" class="btn btn-secondary btn-sm" type="button" aria-pressed="false" title="แสดงเฉพาะนักเตะในทีมของคุณ">👥 เฉพาะทีมของฉัน</button>
+            <button id="priceWatchRefreshBtn" class="btn btn-secondary btn-sm" type="button">🔄 รีเฟรช</button>
+          </div>
         </div>
+        <div id="priceSeasonSummary" class="price-season-summary mt-8"></div>
         <div id="priceWatchBody" class="price-watch-grid mt-12"><span class="muted">กำลังโหลด...</span></div>
       </div>
     </main>
@@ -659,6 +686,8 @@
               <option value="defcon">เรียง DefCon/90</option>
               <option value="value">เรียงความคุ้มค่า</option>
             </select>
+            <input id="scoutMaxPrice" type="number" step="0.1" min="3.5" max="15" placeholder="ราคาไม่เกิน £m" title="ราคาสูงสุด (£m) — กรองฝั่งเซิร์ฟเวอร์" style="width:130px;" />
+            <input id="scoutMaxEo" type="number" step="0.1" min="0" max="100" placeholder="EO ไม่เกิน %" title="ถือครองสูงสุด (%)" style="width:120px;" />
             <button id="scoutLoadBtn" class="btn btn-primary btn-sm" type="button">🔍 โหลดรายชื่อ</button>
           </div>
         </div>
@@ -710,10 +739,13 @@
               <span class="muted">ถึง</span>
               <select id="fdrEndGwSelect" style="width:auto;"></select>
             </div>
-            <div class="mode-pills" id="fdrModePills">
-            <button class="pill-btn active" data-fdr="overall" type="button">ภาพรวม</button>
-            <button class="pill-btn" data-fdr="attacking" type="button">เกมรุก (ยิงง่าย)</button>
-            <button class="pill-btn" data-fdr="defensive" type="button">เกมรับ (คลีนชีต)</button>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span class="muted" style="font-size:12px;">โหมด FDR</span>
+              <div class="mode-pills" id="fdrModePills" role="group" aria-label="โหมด FDR">
+              <button class="pill-btn active" data-fdr="overall" type="button">ภาพรวม</button>
+              <button class="pill-btn" data-fdr="attacking" type="button" title="Attack FDR: ความยากในการยิงประตูของทีมเรา">⚔️ Attack FDR (เกมรุก)</button>
+              <button class="pill-btn" data-fdr="defensive" type="button" title="Defense FDR: ความยากในการคลีนชีต">🛡️ Defense FDR (เกมรับ)</button>
+              </div>
             </div>
           </div>
         </div>
@@ -737,6 +769,7 @@
         <div class="section-toolbar">
           <h2>🎯 ตารางคนยิงจุดโทษ / ฟรีคิก / เตะมุม (Set-Piece Matrix)</h2>
         </div>
+        <p class="muted" style="font-size:11.5px;">ลำดับจาก FPL: <span class="sp-pri sp-pri-1">1st ตัวหลัก</span> = ตัวเตะหลัก • <span class="sp-pri sp-pri-2">2nd สำรอง</span> / <span class="sp-pri sp-pri-3">3rd</span> = ตัวสำรองตามลำดับ • 🟨 / 🔴 / 🟡 = สถานะวินัย/ความฟิต</p>
         <div class="table-wrap mt-12">
           <table class="data-table compact" id="setPieceTable">
             <thead>
@@ -783,12 +816,17 @@
                 <th class="sortable" data-sort="xg" style="cursor:pointer;">xG ⇅</th>
                 <th class="sortable" data-sort="xga" style="cursor:pointer;">xGA ⇅</th>
                 <th class="sortable" data-sort="xgd" style="cursor:pointer;">xGD ⇅</th>
+                <th class="sortable standings-split" data-sort="xgH" style="cursor:pointer;" title="xG ในบ้าน (ประมาณการ)">xG เหย้า ⇅</th>
+                <th class="sortable standings-split" data-sort="xgaH" style="cursor:pointer;" title="xGA ในบ้าน (ประมาณการ)">xGA เหย้า ⇅</th>
+                <th class="sortable standings-split" data-sort="xgA" style="cursor:pointer;" title="xG เยือน (ประมาณการ)">xG เยือน ⇅</th>
+                <th class="sortable standings-split" data-sort="xgaA" style="cursor:pointer;" title="xGA เยือน (ประมาณการ)">xGA เยือน ⇅</th>
                 <th class="sortable" data-sort="pts" style="cursor:pointer;">แต้ม ⇅</th>
               </tr>
             </thead>
             <tbody></tbody>
           </table>
         </div>
+        <p class="muted mt-12" style="font-size:11px;">* xG / xGA เหย้า-เยือน เป็นค่าประมาณ: xG/xGA รวมของทีม × สัดส่วนจำนวนนัดเหย้า (หรือเยือน) ที่ลงแล้ว</p>
       </div>
     </main>
 
@@ -818,6 +856,7 @@
                 <th>ชื่อทีม / ผู้จัดการ</th>
                 <th>GW ล่าสุด</th>
                 <th>แต้มรวม</th>
+                <th title="Chip งวดปัจจุบัน (WC/FH/BB/TC)">Chips</th>
                 <th>ส่องทีม</th>
               </tr>
             </thead>
@@ -933,6 +972,11 @@
         </div>
       </div>
 
+      <!-- Phase 5 (item 26): creator consensus / effective ownership across loaded creators -->
+      <div id="creatorConsensusCard" class="card mt-12">
+        <p class="muted" style="margin:0;">กำลังรอโหลดทีมคนดัง... (ระบบจะรวมข้อมูลอัตโนมัติเมื่อมีทีมที่โหลดแล้ว)</p>
+      </div>
+
       <div id="creatorResultArea" class="pitch-column mt-12 hidden">
         <div class="panel-header">
           <div>
@@ -976,6 +1020,18 @@
             <button id="modelSaveBtn" class="btn btn-primary btn-sm" type="button">💾 บันทึกค่าโมเดล</button>
           </div>
         </header>
+
+        <div class="mw-tools mt-12">
+          <div class="mw-preset-bar">
+            <label for="mwPresetSelect">พรีเซ็ตน้ำหนัก (เก็บในเครื่อง)</label>
+            <select id="mwPresetSelect" aria-label="เลือกพรีเซ็ตน้ำหนัก"></select>
+            <button id="mwPresetLoadBtn" class="btn btn-secondary btn-sm" type="button">📥 โหลด</button>
+            <button id="mwPresetSaveBtn" class="btn btn-secondary btn-sm" type="button">💾 บันทึกเป็นพรีเซ็ต</button>
+            <button id="mwPresetDeleteBtn" class="btn btn-ghost btn-sm" type="button">🗑️ ลบ</button>
+            <span id="mwPresetStatus" class="muted mw-preset-status" aria-live="polite"></span>
+          </div>
+          <button id="modelBypassBtn" class="btn btn-primary btn-sm" type="button" title="ข้ามแคชและคำนวณทีม/สกาวท์ใหม่จากข้อมูลล่าสุด">♻️ Bypass Cache &amp; Recalculate</button>
+        </div>
 
         <div class="mw-layout mt-12">
           <div class="mw-col-main">
@@ -1092,6 +1148,13 @@
     </main>
   </div>
 
+  <!-- Service Worker update banner (non-blocking) -->
+  <div id="swUpdateBanner" class="sw-update-banner hidden" role="status" aria-live="polite">
+    <span>🆕 New version available —</span>
+    <button id="swUpdateRefreshBtn" class="btn btn-primary btn-sm" type="button">Refresh</button>
+    <button id="swUpdateDismissBtn" class="btn btn-ghost btn-sm" type="button" aria-label="ปิดแบนเนอร์">✕</button>
+  </div>
+
   <!-- Loading Overlay -->
   <div id="loadingOverlay" class="loading-overlay hidden">
     <div class="skeleton-card-box">
@@ -1143,7 +1206,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=9"></script>
+  <script src="/app.js?v=13"></script>
   <script type="module" src="/firebase-sync.js"></script>
 </body>
 </html>
