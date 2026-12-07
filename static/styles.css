@@ -1931,52 +1931,62 @@ html, body {
   min-width: 0;
 }
 .pitch-summary-row {
-  align-items: flex-start;
-  padding-bottom: 10px;
-  margin-bottom: 10px;
+  align-items: center;
+  padding-bottom: 8px;
+  margin-bottom: 6px;
   border-bottom: 1px solid var(--border);
 }
 .pitch-summary-left {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
   flex: 1 1 320px;
   min-width: 0;
 }
 .gw-switcher { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .gw-select { font-weight: 800; min-width: 76px; }
-.pitch-title-block { min-width: 0; }
 #pitchTitle { margin: 0; font-size: 17px; }
-#pitchSub { margin: 2px 0 0; font-size: 12px; }
 
-.summary-block {
+/* Row 1 right side: EP box sized to content, never stretched */
+.pitch-summary-row > .xpts-total-box {
+  width: fit-content;
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+/* Summary line below Row 1 */
+.pitch-summary-line {
   display: flex;
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  padding: 6px 8px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--bg-soft);
-  margin-left: auto;
+  margin-bottom: 10px;
 }
-.summary-block .xpts-total-box { flex-shrink: 0; }
-.team-grade-banner { font-size: 12.5px; line-height: 1.4; max-width: 320px; min-width: 0; }
+#pitchSub { margin: 0; font-size: 12px; }
+.team-grade-banner { font-size: 12.5px; line-height: 1.4; max-width: 420px; min-width: 0; }
 
-.pitch-controls-row { margin-bottom: 10px; }
-.pitch-controls-left,
-.pitch-controls-right {
+/* Row 2: filters */
+.pitch-filter-row {
   display: flex;
+  justify-content: space-between;
   align-items: center;
-  gap: 6px;
   flex-wrap: wrap;
-  min-width: 0;
+  gap: 8px;
+  margin-bottom: 8px;
 }
-.pitch-controls-right { justify-content: flex-end; margin-left: auto; }
 .metric-select { font-weight: 700; }
 
-/* Mode tabs: neutral segmented style; the active tab is tinted, not solid orange */
+/* Row 3: actions */
+.pitch-action-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+/* Mode tabs: neutral segmented style; the active tab is solid orange */
 .mode-tabs { display: flex; gap: 4px; flex-wrap: wrap; }
 .mode-tab {
   background: var(--bg-card);
@@ -1986,20 +1996,28 @@ html, body {
 }
 .mode-tab:hover { background: var(--bg-soft); opacity: 1; }
 .mode-tab.is-active {
-  background: var(--emerald-dim);
-  color: var(--emerald);
-  border-color: var(--emerald);
+  background: #ea580c;
+  color: #ffffff;
+  border-color: #ea580c;
   font-weight: 800;
+  box-shadow: 0 1px 4px rgba(234, 88, 12, 0.35);
 }
 
-/* Button hierarchy: Primary (solid) = เซฟทีม only; Secondary = จัดสำรอง; Tertiary/Ghost = the rest */
-.btn-outline-accent {
-  background: var(--bg-card);
-  color: var(--emerald);
-  border: 1.5px solid var(--emerald);
+/* Button hierarchy: Solid orange = เซฟทีม; white/orange outline = จัดสำรอง; light gray = the rest */
+#saveSquadBtn {
+  background: #ea580c;
+  color: #ffffff;
+  border: 1px solid #ea580c;
   font-weight: 700;
 }
-.btn-outline-accent:hover { background: var(--emerald-dim); opacity: 1; }
+#saveSquadBtn:hover { background: #c2410c; opacity: 1; }
+.btn-outline-accent {
+  background: #ffffff;
+  color: #ea580c;
+  border: 1.5px solid #ea580c;
+  font-weight: 700;
+}
+.btn-outline-accent:hover { background: #fff7ed; opacity: 1; }
 
 .btn-tertiary {
   background: #f1f3f6;
@@ -2012,8 +2030,8 @@ html, body {
 [data-theme="dark"] .btn-tertiary { background: #1f2430; color: #d1d5db; border-color: #2e3445; }
 [data-theme="dark"] .btn-tertiary:hover { background: #272d3b; }
 
-/* Legend (i) popover, top-right of pitch */
-.legend-wrap { position: absolute; top: 6px; right: 6px; z-index: 30; }
+/* Legend (i) badge, top-right inside the pitch */
+.legend-wrap { position: absolute; top: 12px; right: 12px; z-index: 30; }
 .legend-trigger {
   width: 22px;
   height: 22px;
@@ -2035,18 +2053,18 @@ html, body {
   justify-content: center;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
 }
+/* Hidden by default; shown only on hover/click of (i) as a floating white card */
 .legend-pop {
   display: none;
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 8px);
   right: 0;
   min-width: 190px;
   background: #ffffff;
-  color: #0f172a;
-  border: 1px solid #fed7aa;
-  border-radius: 10px;
-  box-shadow: 0 8px 22px rgba(15, 36, 71, 0.18);
-  padding: 8px 10px;
+  color: #1f2937;
+  padding: 10px 12px;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
   font-size: 12px;
   font-weight: 600;
   line-height: 1.3;
@@ -2115,7 +2133,5 @@ html, body {
     max-width: calc((100% - 8px) / 5);
   }
   .pitch-header-row { gap: 8px; }
-  .summary-block { margin-left: 0; width: 100%; justify-content: space-between; }
-  .pitch-controls-right { margin-left: 0; width: 100%; justify-content: flex-start; }
   .mode-tab { padding: 4px 7px; }
 }

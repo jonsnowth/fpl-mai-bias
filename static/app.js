@@ -822,7 +822,7 @@ function renderPitchTab(data) {
   $("#pitchContent").classList.remove("hidden");
 
   const lu = data.lineup;
-  $("#pitchTitle").textContent = `แผน ${formationOf(lu)} • GW${lu.gw}`;
+  $("#pitchTitle").textContent = `แผน ${formationOf(lu)}`;
   $("#readinessScore").textContent = `พร้อม ${data.readiness_score}/10`;
   $("#pitchSub").textContent = `คาดว่าลงสนาม ${data.playable_starters}/11 คน • สำรองรวม ${lu.bench_xpts.toFixed(1)} แต้ม`;
   $("#totalXiXpts").textContent = lu.starting_xpts_with_captain.toFixed(1);
@@ -984,7 +984,7 @@ function renderPitchNodes(lu, prefix) {
   }
   if (prefix === "pitch") {
     const titleEl = $("#pitchTitle");
-    if (titleEl && lu.gw) titleEl.textContent = `แผน ${formationOf(lu)} • GW${lu.gw}`;
+    if (titleEl && lu.gw) titleEl.textContent = `แผน ${formationOf(lu)}`;
   }
 
   const cardHtml = (p, benchRole = "") => {

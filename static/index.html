@@ -189,7 +189,7 @@
 
       <div id="pitchContent" class="pitch-layout hidden">
         <section class="pitch-column">
-          <!-- Row 1: Summary -->
+          <!-- Row 1: GW + formation title + readiness (left), EP box (right) -->
           <div class="pitch-header-row pitch-summary-row">
             <div class="pitch-summary-left">
               <div class="gw-switcher">
@@ -197,50 +197,50 @@
                 <select id="pitchGwSelect" class="btn btn-secondary btn-sm gw-select" aria-label="เลือก Gameweek"></select>
                 <button type="button" id="nextGwPitchBtn" class="btn btn-secondary btn-sm" title="GW ถัดไป">▶</button>
               </div>
-              <div class="pitch-title-block">
-                <div class="title-with-badge">
-                  <h2 id="pitchTitle">แผน 3-4-3</h2>
-                  <span class="readiness-pill" id="readinessScore">พร้อม -/10</span>
-                </div>
-                <p id="pitchSub" class="muted"></p>
+              <div class="title-with-badge">
+                <h2 id="pitchTitle">แผน 3-4-3</h2>
+                <span class="readiness-pill" id="readinessScore">พร้อม -/10</span>
               </div>
             </div>
-            <div class="summary-block">
-              <div class="xpts-total-box">
-                <span>แต้มคาดหวัง (+กัปตัน)</span>
-                <strong id="totalXiXpts">0.0</strong>
-              </div>
-              <div id="teamGradeBanner" class="team-grade-banner hidden"></div>
+            <div class="xpts-total-box">
+              <span>แต้มคาดหวัง (+กัปตัน)</span>
+              <strong id="totalXiXpts">0.0</strong>
             </div>
           </div>
 
-          <!-- Row 2: Filters & Actions -->
-          <div class="pitch-header-row pitch-controls-row">
-            <div class="pitch-controls-left">
-              <div class="form-preset-group mode-tabs" role="group" aria-label="โหมดน้ำหนักฟอร์ม" title="เลือกน้ำหนักฟอร์มที่ใช้คำนวณ xPts">
-                <button class="btn btn-sm form-preset-btn mode-tab is-active" data-preset="balanced" type="button">สมดุล</button>
-                <button class="btn btn-sm form-preset-btn mode-tab" data-preset="l1" type="button">เน้น 1 นัด</button>
-                <button class="btn btn-sm form-preset-btn mode-tab" data-preset="l3" type="button">เน้น 3 นัด</button>
-                <button class="btn btn-sm form-preset-btn mode-tab" data-preset="l5" type="button">เน้น 5 นัด</button>
-              </div>
-              <select id="pitchStatSelect" class="btn btn-secondary btn-sm metric-select" aria-label="เลือกค่าที่แสดงบนการ์ด">
-                <option value="xpts">📊 แสดง: xPts</option>
-                <option value="xg">⚽ แสดง: xG / xGI</option>
-                <option value="xmin">⏱️ แสดง: xMin</option>
-                <option value="form">🔥 แสดง: ฟอร์มการเล่น</option>
-              </select>
+          <!-- Summary line: pitchSub + grade banner -->
+          <div class="pitch-summary-line">
+            <p id="pitchSub" class="muted"></p>
+            <div id="teamGradeBanner" class="team-grade-banner hidden"></div>
+          </div>
+
+          <!-- Row 2: Filters (mode tabs left, metric right) -->
+          <div class="pitch-filter-row">
+            <div class="form-preset-group mode-tabs" role="group" aria-label="โหมดน้ำหนักฟอร์ม" title="เลือกน้ำหนักฟอร์มที่ใช้คำนวณ xPts">
+              <button class="btn btn-sm form-preset-btn mode-tab is-active" data-preset="balanced" type="button">สมดุล</button>
+              <button class="btn btn-sm form-preset-btn mode-tab" data-preset="l1" type="button">เน้น 1 นัด</button>
+              <button class="btn btn-sm form-preset-btn mode-tab" data-preset="l3" type="button">เน้น 3 นัด</button>
+              <button class="btn btn-sm form-preset-btn mode-tab" data-preset="l5" type="button">เน้น 5 นัด</button>
             </div>
-            <div class="pitch-controls-right">
-              <button type="button" id="autoBenchBtn" class="btn btn-outline-accent btn-sm">🪑 จัดสำรองอัตโนมัติ</button>
-              <button type="button" id="saveSquadBtn" class="btn btn-primary btn-sm">💾 เซฟทีม</button>
-              <button type="button" id="resetSavedSquadBtn" class="btn btn-tertiary btn-sm hidden">↩️ คืนค่าทีมจริง</button>
-              <button id="exportPitchBtn" class="btn btn-tertiary btn-sm" type="button" title="แชร์รูปทีมเป็น PNG">📸 แชร์รูปทีม</button>
-              <button id="shareTeamBtn" class="btn btn-tertiary btn-sm" type="button" title="คัดลอกลิงก์แชร์ทีม">🔗 แชร์ลิงก์</button>
-            </div>
+            <select id="pitchStatSelect" class="btn btn-secondary btn-sm metric-select" aria-label="เลือกค่าที่แสดงบนการ์ด">
+              <option value="xpts">📊 แสดง: xPts</option>
+              <option value="xg">⚽ แสดง: xG / xGI</option>
+              <option value="xmin">⏱️ แสดง: xMin</option>
+              <option value="form">🔥 แสดง: ฟอร์มการเล่น</option>
+            </select>
+          </div>
+
+          <!-- Row 3: Actions -->
+          <div class="pitch-action-row">
+            <button type="button" id="autoBenchBtn" class="btn btn-outline-accent btn-sm">🪑 จัดสำรองอัตโนมัติ</button>
+            <button type="button" id="saveSquadBtn" class="btn btn-primary btn-sm">💾 เซฟทีม</button>
+            <button type="button" id="resetSavedSquadBtn" class="btn btn-tertiary btn-sm hidden">↩️ คืนค่าทีมจริง</button>
+            <button id="exportPitchBtn" class="btn btn-tertiary btn-sm" type="button" title="แชร์รูปทีมเป็น PNG">📸 แชร์รูปทีม</button>
+            <button id="shareTeamBtn" class="btn btn-tertiary btn-sm" type="button" title="คัดลอกลิงก์แชร์ทีม">🔗 แชร์ลิงก์</button>
           </div>
 
           <div class="football-pitch" id="pitchGraphic">
-            <!-- Legend (i) popover: top-right of pitch -->
+            <!-- Legend (i) popover: top-right inside pitch -->
             <div class="legend-wrap" id="pitchLegendWrap">
               <button type="button" id="pitchLegendBtn" class="legend-trigger" aria-label="คำอธิบายสัญลักษณ์บนการ์ด" aria-expanded="false" aria-controls="pitchLegendPop" title="คำอธิบายสัญลักษณ์">i</button>
               <div id="pitchLegendPop" class="legend-pop" role="tooltip">
