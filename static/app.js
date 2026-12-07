@@ -823,6 +823,97 @@ function renderSavedTeamsPills() {
   });
 }
 
+// Per-starter comparison: projected xPts (lineup, fallback /api/players cache) vs live points x multiplier.
+// Diff = Actual - xPts. Totals/MAE only use starters that have an xPts value.
+async function renderLiveXptsVsActual(res) {
+  const card = $("#liveXptsActualCard");
+  const body = $("#liveXptsActualBody");
+  if (!card || !body) return;
+  try {
+    const starters = (res.players || []).filter((p) => Number(p.mult) > 0);
+    if (!starters.length) {
+      card.classList.add("hidden");
+      return;
+    }
+    const lu = state.teamData?.lineup;
+    const luMap = new Map([...(lu?.starters || []), ...(lu?.bench || [])].map((p) => [Number(p.id), p]));
+    const missing = starters.some((p) => numOrNull(luMap.get(Number(p.id))?.xpts) === null);
+    if (missing) await ensurePlayerListCache();
+
+    const rows = starters.map((p) => {
+      const lp = luMap.get(Number(p.id));
+      const cached = playerListCache?.get(Number(p.id));
+      const xp = firstNum(lp?.xpts, cached?.xpts, cached?.next_gw_xpts);
+      const mult = Math.max(1, Number(p.mult) || 1);
+      const actual = Number(p.pts || 0) * mult;
+      const xpts = xp === null ? null : xp * mult;
+      const diff = xpts === null ? null : actual - xpts;
+      const capTag = mult >= 3 ? " (TC)" : mult === 2 ? " (C)" : "";
+      return { name: `${p.web_name || "-"}${capTag}`, pos: Number(p.pos) || 0, actual, xpts, diff };
+    });
+
+    const matched = rows.filter((r) => r.xpts !== null);
+    const noXp = rows.length - matched.length;
+    const totalActual = matched.reduce((s, r) => s + r.actual, 0);
+    const totalXp = matched.reduce((s, r) => s + r.xpts, 0);
+    const totalDiff = totalActual - totalXp;
+    const mae = matched.length ? matched.reduce((s, r) => s + Math.abs(r.diff), 0) / matched.length : null;
+
+    const tone = (v) => (v >= 0 ? "#16a34a" : "#dc2626");
+    const signed = (v) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}`;
+    const cell = "padding:6px 8px;border-bottom:1px solid var(--border);";
+    const bodyRows = rows
+      .map((r) => {
+        const diffHtml =
+          r.diff === null
+            ? `<span class="muted">-</span>`
+            : `<strong style="color:${tone(r.diff)};">${signed(r.diff)}</strong>`;
+        return `<tr>
+          <td style="${cell}">${r.name}</td>
+          <td style="${cell}text-align:right;">${r.actual}</td>
+          <td style="${cell}text-align:right;">${r.xpts === null ? "-" : r.xpts.toFixed(1)}</td>
+          <td style="${cell}text-align:right;">${diffHtml}</td>
+        </tr>`;
+      })
+      .join("");
+
+    body.innerHTML = `
+      <div class="muted" style="font-size:12.5px;margin-bottom:8px;">
+        รวม Actual <strong style="color:var(--text);">${totalActual}</strong> vs xPts
+        <strong style="color:var(--text);">${totalXp.toFixed(1)}</strong>
+        (Diff <strong style="color:${tone(totalDiff)};">${signed(totalDiff)}</strong>)
+        • MAE <strong style="color:var(--text);">${mae === null ? "-" : mae.toFixed(2)}</strong>
+        ${noXp ? `• ไม่มี xPts ${noXp} คน` : ""}
+      </div>
+      <div style="overflow-x:auto;">
+        <table style="width:100%;border-collapse:collapse;font-size:13px;">
+          <thead>
+            <tr style="color:var(--muted);font-size:12px;">
+              <th style="padding:6px 8px;text-align:left;border-bottom:1px solid var(--border);">ผู้เล่น (ตัวจริง)</th>
+              <th style="padding:6px 8px;text-align:right;border-bottom:1px solid var(--border);">Actual</th>
+              <th style="padding:6px 8px;text-align:right;border-bottom:1px solid var(--border);">xPts</th>
+              <th style="padding:6px 8px;text-align:right;border-bottom:1px solid var(--border);">Diff</th>
+            </tr>
+          </thead>
+          <tbody>${bodyRows}</tbody>
+          <tfoot>
+            <tr style="font-weight:800;">
+              <td style="padding:6px 8px;">รวม</td>
+              <td style="padding:6px 8px;text-align:right;">${totalActual}</td>
+              <td style="padding:6px 8px;text-align:right;">${totalXp.toFixed(1)}</td>
+              <td style="padding:6px 8px;text-align:right;color:${tone(totalDiff)};">${signed(totalDiff)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <div class="muted" style="font-size:11.5px;margin-top:8px;">xPts = ค่าคาดการณ์นัดถัดไป (โดยประมาณ) เทียบกับแต้มสด GW ปัจจุบัน • Actual รวมตัวคูณกัปตัน • ไม่รวมตัวสำรองที่ขึ้นแทนอัตโนมัติ</div>`;
+    card.classList.remove("hidden");
+  } catch (err) {
+    card.classList.add("hidden");
+    console.warn("renderLiveXptsVsActual failed", err);
+  }
+}
+
 async function loadLivePoints(tid) {
   if (!tid) return;
   $("#welcomeCard")?.classList.add("hidden");
@@ -928,7 +1019,9 @@ async function loadLivePoints(tid) {
         <div class="bench-label">ตัวสำรอง</div>
         <div class="bench-row">${bench.map(liveCard).join("")}</div>
       </div>`;
+    await renderLiveXptsVsActual(res);
   } catch (err) {
+    $("#liveXptsActualCard")?.classList.add("hidden");
     strip.innerHTML = `<span class="muted">❌ ${err.message}</span>`;
   }
 }
