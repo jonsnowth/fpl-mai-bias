@@ -3071,7 +3071,9 @@ function bindEvents() {
       return icons.join("");
     };
 
-    const pitchCard = (p, compact) => {
+    const pitchCard = (p, rowLen = 4) => {
+      const compact = rowLen <= 3;
+      const cardPct = rowLen >= 5 ? "18.8%" : "22.5%";
       const ev = eventIcons(p);
       const isGk = p.pos === 1;
       const badgeStyle =
@@ -3088,10 +3090,10 @@ function bindEvents() {
       const nameSize = compact ? "18px" : "16px";
       const nameLs = compact ? "" : "letter-spacing:-0.02em;";
       const scoreSize = compact ? "19px" : "17px";
-      const cardWidth = isGk ? "width:174px;" : "width:100%;";
+      const cardWidth = `flex:0 0 ${cardPct};max-width:${cardPct};min-width:0;`;
       const kitShadow = isGk ? "filter:drop-shadow(0 1px 2px rgba(255,255,255,0.45));" : "";
       return `
-        <div style="display:flex;flex-direction:column;align-items:center;${cardWidth}min-width:0;">
+        <div style="display:flex;flex-direction:column;align-items:center;${cardWidth}">
           <div style="position:relative;width:72px;height:72px;display:flex;align-items:center;justify-content:center;margin-bottom:6px;${kitShadow}">
             <div style="transform:scale(1.5);display:flex;align-items:center;justify-content:center;">${renderKitSvg(p.team_short || "", p.pos)}</div>
             ${badge}
@@ -3104,13 +3106,9 @@ function bindEvents() {
     const pitchRow = (row) => {
       if (!row || !row.length) return "";
       const n = row.length;
-      if (row.every((p) => p.pos === 1)) {
-        return `<div style="display:flex;justify-content:center;position:relative;">${row.map((p) => pitchCard(p, true)).join("")}</div>`;
-      }
-      const cols = n <= 3 ? 3 : n === 4 ? 4 : 5;
-      const gap = n <= 3 ? 8 : 6;
-      return `<div style="display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));gap:${gap}px;position:relative;">${row
-        .map((p) => pitchCard(p, n <= 3))
+      const gap = n >= 5 ? 6 : 8;
+      return `<div style="display:flex;justify-content:center;align-items:flex-start;gap:${gap}px;position:relative;">${row
+        .map((p) => pitchCard(p, n))
         .join("")}</div>`;
     };
 
