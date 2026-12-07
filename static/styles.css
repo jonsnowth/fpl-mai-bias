@@ -126,9 +126,9 @@ body {
 }
 
 .deadline-pill {
-  background: rgba(245, 158, 11, 0.14);
-  color: var(--amber);
-  border: 1px solid rgba(245, 158, 11, 0.32);
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
   padding: 2px 9px;
   border-radius: 999px;
   font-size: 11.5px;
@@ -1285,7 +1285,7 @@ body.dev-mode-on [data-dev-key] {
 }
 
 body.dev-mode-on [data-dev-key]:hover {
-  background: rgba(245, 158, 11, 0.14);
+  background: rgba(14, 165, 233, 0.12);
 }
 
 /* Loading Overlay */
@@ -1570,7 +1570,7 @@ body.dev-mode-on [data-dev-key]:hover {
 /* ==================== PLAYER CARD ENHANCEMENTS ==================== */
 .player-node.is-home-card {
   border-top: 2px solid #ea580c;
-  background: linear-gradient(180deg, #fff7ed 0%, #ffffff 35%);
+  background: linear-gradient(180deg, #f0f7ff 0%, #ffffff 35%);
 }
 .player-node.is-away-card {
   border-top: 2px solid #64748b;
@@ -1667,14 +1667,14 @@ body.dev-mode-on [data-dev-key]:hover {
   padding: 5px 8px;
   border-radius: 12px;
   background: #ffffff;
-  border: 1.5px solid #fed7aa;
-  box-shadow: 0 2px 8px rgba(234, 88, 12, 0.06);
+  border: 1.5px solid #cfe4f7;
+  box-shadow: 0 2px 8px rgba(14, 165, 233, 0.06);
 }
 .tab-group-label {
   font-size: 11px;
   font-weight: 800;
-  color: #c2410c;
-  background: #ffedd5;
+  color: #0369a1;
+  background: #e0f2fe;
   padding: 3px 8px;
   border-radius: 999px;
   margin-right: 2px;
@@ -1715,20 +1715,20 @@ body.dev-mode-on [data-dev-key]:hover {
   box-shadow: 0 3px 10px rgba(234, 88, 12, 0.28) !important;
 }
 .card {
-  border: 1px solid #f1dfd0;
+  border: 1px solid #cfe4f7;
   box-shadow: 0 4px 18px rgba(28, 25, 23, 0.045);
   border-radius: 16px;
 }
 .manager-bar {
-  background: linear-gradient(90deg, #ffffff, #fff7ed);
-  border: 1px solid #fed7aa;
-  box-shadow: 0 2px 12px rgba(234, 88, 12, 0.06);
+  background: linear-gradient(90deg, #ffffff, #f0f7ff);
+  border: 1px solid #cfe4f7;
+  box-shadow: 0 2px 12px rgba(14, 165, 233, 0.08);
   border-radius: 14px;
 }
 .xpts-total-box {
-  background: linear-gradient(135deg, #fff7ed, #ffedd5);
-  border: 1.5px solid #fdba74;
-  box-shadow: 0 2px 10px rgba(234, 88, 12, 0.1);
+  background: linear-gradient(135deg, #f0f7ff, #e0f2fe);
+  border: 1.5px solid #bae6fd;
+  box-shadow: 0 2px 10px rgba(14, 165, 233, 0.12);
 }
 .xpts-total-box strong {
   color: #c2410c;
@@ -1741,16 +1741,16 @@ body.dev-mode-on [data-dev-key]:hover {
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.13);
 }
 .data-table thead th {
-  background: #fff7ed;
-  color: #9a3412;
+  background: #f0f7ff;
+  color: #075985;
   font-weight: 800;
-  border-bottom: 2px solid #fed7aa;
+  border-bottom: 2px solid #bae6fd;
 }
 .data-table tbody tr:nth-child(even) {
-  background: rgba(255, 247, 237, 0.45);
+  background: rgba(240, 247, 255, 0.6);
 }
 .data-table tbody tr:hover {
-  background: #ffedd5;
+  background: #e0f2fe;
 }
 
 /* ==================== COMPACT CATEGORY DROPDOWN NAV ==================== */
@@ -1764,7 +1764,7 @@ body.dev-mode-on [data-dev-key]:hover {
 .tab-cat-btn {
   background: #ffffff;
   color: var(--text);
-  border: 1.5px solid #fed7aa;
+  border: 1.5px solid #cfe4f7;
   border-radius: 10px;
   padding: 8px 14px;
   font-family: inherit;
@@ -1775,7 +1775,7 @@ body.dev-mode-on [data-dev-key]:hover {
   white-space: nowrap;
 }
 .tab-cat-btn:hover {
-  background: #fff7ed;
+  background: #f0f7ff;
 }
 .tab-cat-btn.active {
   background: linear-gradient(135deg, #ea580c, #f97316);
@@ -2017,7 +2017,7 @@ html, body {
   border: 1.5px solid #ea580c;
   font-weight: 700;
 }
-.btn-outline-accent:hover { background: #fff7ed; opacity: 1; }
+.btn-outline-accent:hover { background: #f0f7ff; opacity: 1; }
 
 .btn-tertiary {
   background: #f1f3f6;
