@@ -880,7 +880,7 @@ async function loadLivePoints(tid) {
           <div class="node-footer">
             <span class="node-xpts" style="font-size:16px;font-weight:900;">${ptsShown}</span>
           </div>
-          <div class="node-xg-row" style="font-size:10px;font-weight:700;opacity:0.75;color:var(--text);">${p.minutes}' &bull; BPS ${p.bps}</div>${bpsBar}${ev || bonusBadge ? `
+          <div class="node-xg-row" style="font-size:10px;font-weight:700;opacity:0.75;color:var(--text);">${p.minutes}' &bull; BPS ${p.bps}</div>${ev || bonusBadge ? `
           <div class="node-ev-row" style="font-size:11px;line-height:1.2;margin-top:2px;">${ev || ""}${bonusBadge || ""}</div>` : ""}
         </div>`;
     };
