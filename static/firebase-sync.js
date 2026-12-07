@@ -123,7 +123,28 @@ function sanitizeProfile(raw) {
   if (Array.isArray(raw.wcExcluded)) {
     clean.wcExcluded = raw.wcExcluded.slice(0, 30).map((x) => ({ id: Number(x.id), label: String(x.label || "") }));
   }
+  if (raw.savedSquads !== undefined) {
+    clean.savedSquads = sanitizeSavedMap(raw.savedSquads);
+  }
+  if (raw.savedOverrides !== undefined) {
+    clean.savedOverrides = sanitizeSavedMap(raw.savedOverrides);
+  }
   return clean;
+}
+
+// Map of teamId -> plain JSON object (saved squads / overrides). Strips undefined, caps size.
+function sanitizeSavedMap(raw) {
+  const out = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  Object.keys(raw)
+    .filter((k) => /^\d+$/.test(k))
+    .slice(0, 50)
+    .forEach((k) => {
+      if (raw[k] && typeof raw[k] === "object") {
+        out[k] = JSON.parse(JSON.stringify(raw[k]));
+      }
+    });
+  return out;
 }
 
 function saveUserProfile(partialData) {

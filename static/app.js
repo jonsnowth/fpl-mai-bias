@@ -1,6 +1,7 @@
 /* FPL MAI BIAS — Clean UX/UI Frontend Controller */
 
 const state = {
+  cloudProfile: null,
   overview: null,
   playersIndex: [],
   teamId: null,
@@ -147,10 +148,32 @@ function syncProfileToCloud(partial) {
   window.FPLCloud?.saveUserProfile(partial);
 }
 
+// Restore saved squad/overrides for a team from cloud into localStorage when missing locally.
+function restoreSavedFromCloud(tid) {
+  const cloudSquad = state.cloudProfile?.savedSquads?.[tid];
+  const cloudOv = state.cloudProfile?.savedOverrides?.[tid];
+  try {
+    if (cloudSquad && !localStorage.getItem(`fpl_saved_squad_${tid}`)) {
+      localStorage.setItem(`fpl_saved_squad_${tid}`, JSON.stringify(cloudSquad));
+    }
+  } catch {}
+  try {
+    if (cloudOv && !localStorage.getItem(`fpl_saved_overrides_${tid}`)) {
+      localStorage.setItem(`fpl_saved_overrides_${tid}`, JSON.stringify(cloudOv));
+    }
+  } catch {}
+}
+
 window.onFplCloudAuthChange = function (user, saved) {
   renderCreatorAdminControls(user);
   updateDevModeAdminUI(user);
+  state.cloudProfile = user && saved ? saved : null;
   if (!user || !saved) return;
+  const cloudTids = new Set([
+    ...Object.keys(saved.savedSquads || {}),
+    ...Object.keys(saved.savedOverrides || {}),
+  ]);
+  cloudTids.forEach((tid) => restoreSavedFromCloud(Number(tid)));
   isApplyingCloudData = true;
   try {
     if (saved.theme === "light" || saved.theme === "dark") {
@@ -474,6 +497,7 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
   state.teamId = Number(teamId);
   $("#teamIdInput").value = state.teamId;
   $$(".demo-trigger-btn").forEach((b) => b.classList.add("hidden"));
+  restoreSavedFromCloud(state.teamId);
 
   const params = new URLSearchParams({ horizon: String(state.horizon) });
   if (useOverrides) {
@@ -2624,22 +2648,24 @@ $("#saveSquadBtn")?.addEventListener("click", () => {
   const lu = state.teamData?.lineup;
   if (!tid || !lu?.starters?.length) return showError("กรุณาโหลดทีมก่อนเซฟครับ");
   try {
-    localStorage.setItem(
-      `fpl_saved_squad_${tid}`,
-      JSON.stringify({
-        starters: lu.starters,
-        bench: lu.bench,
-        starting_xpts_with_captain: lu.starting_xpts_with_captain,
-        savedAt: Date.now(),
-      })
-    );
-    localStorage.setItem(
-      `fpl_saved_overrides_${tid}`,
-      JSON.stringify({
-        ft: $("#ftOverrideInput")?.value ?? "",
-        bank: $("#bankOverrideInput")?.value ?? "",
-      })
-    );
+    const payload = {
+      starters: lu.starters,
+      bench: lu.bench,
+      starting_xpts_with_captain: lu.starting_xpts_with_captain,
+      savedAt: Date.now(),
+    };
+    const overrides = {
+      ft: $("#ftOverrideInput")?.value ?? "",
+      bank: $("#bankOverrideInput")?.value ?? "",
+    };
+    localStorage.setItem(`fpl_saved_squad_${tid}`, JSON.stringify(payload));
+    localStorage.setItem(`fpl_saved_overrides_${tid}`, JSON.stringify(overrides));
+
+    const savedSquads = { ...(state.cloudProfile?.savedSquads || {}), [tid]: payload };
+    const savedOverrides = { ...(state.cloudProfile?.savedOverrides || {}), [tid]: overrides };
+    state.cloudProfile = { ...(state.cloudProfile || {}), savedSquads, savedOverrides };
+    syncProfileToCloud({ savedSquads, savedOverrides });
+
     $("#resetSavedSquadBtn")?.classList.remove("hidden");
     const btn = $("#saveSquadBtn");
     if (btn) {
@@ -2653,7 +2679,17 @@ $("#saveSquadBtn")?.addEventListener("click", () => {
 });
 $("#resetSavedSquadBtn")?.addEventListener("click", () => {
   const tid = state.teamId || Number($("#teamIdInput")?.value);
-  if (tid) localStorage.removeItem(`fpl_saved_squad_${tid}`);
+  if (tid) {
+    localStorage.removeItem(`fpl_saved_squad_${tid}`);
+    localStorage.removeItem(`fpl_saved_overrides_${tid}`);
+
+    const savedSquads = { ...(state.cloudProfile?.savedSquads || {}) };
+    const savedOverrides = { ...(state.cloudProfile?.savedOverrides || {}) };
+    delete savedSquads[tid];
+    delete savedOverrides[tid];
+    state.cloudProfile = { ...(state.cloudProfile || {}), savedSquads, savedOverrides };
+    syncProfileToCloud({ savedSquads, savedOverrides });
+  }
   $("#resetSavedSquadBtn")?.classList.add("hidden");
   if (tid) loadTeam(tid, false, false, true);
 });
