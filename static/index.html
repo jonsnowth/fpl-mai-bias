@@ -942,8 +942,23 @@
         </div>
 
         <div class="model-formula-box mt-12">
-          <strong>สมการหลักต่อ 1 นัด:</strong>
-          <code>xPts = App (1-2) + Goal (xG/90 × xMins × atk_mult × [6/5/4]) + Assist (xA/90 × xMins × atk_mult × 3) + CS (e^-xGA × [4/4/1/0]) - GC (Poisson) + Save (GK) + DefCon (+2) + Bonus - Yellow (-0.08)</code>
+          <strong>สูตร xPts ต่อ 1 นัด:</strong>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;">
+            <span style="padding:4px 10px;border-radius:999px;background:rgba(16,185,129,0.12);font-size:12.5px;font-weight:600;">⏱️ ลงสนาม (1-2)</span>
+            <span style="font-weight:700;color:var(--muted);">+</span>
+            <span style="padding:4px 10px;border-radius:999px;background:rgba(16,185,129,0.12);font-size:12.5px;font-weight:600;">⚽ ยิงประตู</span>
+            <span style="font-weight:700;color:var(--muted);">+</span>
+            <span style="padding:4px 10px;border-radius:999px;background:rgba(16,185,129,0.12);font-size:12.5px;font-weight:600;">🅰️ แอสซิสต์</span>
+            <span style="font-weight:700;color:var(--muted);">+</span>
+            <span style="padding:4px 10px;border-radius:999px;background:rgba(16,185,129,0.12);font-size:12.5px;font-weight:600;">🧤 คลีนชีท</span>
+            <span style="font-weight:700;color:var(--muted);">+</span>
+            <span style="padding:4px 10px;border-radius:999px;background:rgba(16,185,129,0.12);font-size:12.5px;font-weight:600;">🛡️ เกมรับ (+2)</span>
+            <span style="font-weight:700;color:var(--muted);">+</span>
+            <span style="padding:4px 10px;border-radius:999px;background:rgba(16,185,129,0.12);font-size:12.5px;font-weight:600;">⭐ โบนัส</span>
+            <span style="font-weight:700;color:var(--muted);">-</span>
+            <span style="padding:4px 10px;border-radius:999px;background:rgba(239,68,68,0.12);font-size:12.5px;font-weight:600;">🟨 ใบเหลือง/เสียประตู</span>
+          </div>
+          <div class="muted" style="font-size:12px;margin-top:8px;">รวมคะแนนที่คาดว่าจะได้จากการลงสนาม ทำประตู แอสซิสต์ คลีนชีท และการเสียประตู/ใบเหลือง ต่อ 1 นัด</div>
         </div>
 
         <div class="model-weights-grid mt-12" id="modelWeightsGrid">
@@ -955,22 +970,27 @@
           <div class="mw-card">
             <label for="mwL5">น้ำหนัก 5 นัดล่าสุด (ส่วน)</label>
             <input id="mwL5" type="number" min="0" max="100" step="1" value="35" disabled />
+            <span class="muted" style="font-size:11.5px;">เน้นฟอร์มระยะสั้น 5 นัด</span>
           </div>
           <div class="mw-card">
             <label for="mwSeason">น้ำหนักทั้งฤดูกาล (ส่วน)</label>
             <input id="mwSeason" type="number" min="0" max="100" step="1" value="25" disabled />
+            <span class="muted" style="font-size:11.5px;">อิงค่าเฉลี่ยทั้งฤดูกาล</span>
           </div>
           <div class="mw-card">
             <label for="mwL3">น้ำหนัก 3 นัดล่าสุด (ส่วน)</label>
             <input id="mwL3" type="number" min="0" max="100" step="1" value="15" disabled />
+            <span class="muted" style="font-size:11.5px;">เน้นฟอร์มสด 3 นัด</span>
           </div>
           <div class="mw-card">
             <label for="mwL1">น้ำหนักนัดล่าสุด (ส่วน)</label>
             <input id="mwL1" type="number" min="0" max="100" step="1" value="10" disabled />
+            <span class="muted" style="font-size:11.5px;">น้ำหนักนัดล่าสุดเพียวๆ</span>
           </div>
           <div class="mw-card">
             <label for="mwL10">น้ำหนัก 10 นัดล่าสุด (ส่วน)</label>
             <input id="mwL10" type="number" min="0" max="100" step="1" value="5" disabled />
+            <span class="muted" style="font-size:11.5px;">ฟอร์มระยะกลาง 10 นัด</span>
           </div>
           <div class="mw-card">
             <label for="mwVenue">น้ำหนักเหย้า/เยือนรายตัว (%)</label>
