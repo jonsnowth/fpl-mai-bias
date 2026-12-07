@@ -3351,7 +3351,7 @@ function renderBiasGrid() {
   });
 }
 
-const VALID_TABS = new Set(["pitch", "live", "transfers", "scout", "fixtures", "standings", "setpieces", "league", "injuries", "creators", "model"]);
+const VALID_TABS = new Set(["pitch", "live", "transfers", "scout", "market", "fixtures", "standings", "setpieces", "league", "injuries", "creators", "model"]);
 
 let standingsData = null;
 let standingsLoadedOnce = false;
@@ -3737,7 +3737,7 @@ function switchToTab(tabName, updateUrl = true) {
     scoutLoadedOnce = true;
     loadScoutTable();
   }
-  if (target === "scout") {
+  if (target === "market") {
     loadPriceWatch();
     renderFormFixtureMatrix();
     ensureFixturesLoaded();

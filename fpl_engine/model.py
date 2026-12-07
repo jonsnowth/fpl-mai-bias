@@ -692,6 +692,59 @@ def player_single_fixture_xpts(
     return max(0.0, total)
 
 
+# Default model weights (mirrors the "balanced" preset in static/app.js).
+# Form weights (prev_max, l5, season, l3, l1, l10) sum to 100; venue is a 0-100 blend strength.
+MODEL_WEIGHT_DEFAULTS: dict[str, float] = {
+    "prev_max": 10.0,
+    "l5": 35.0,
+    "season": 25.0,
+    "l3": 15.0,
+    "l1": 10.0,
+    "l10": 5.0,
+    "venue": 30.0,
+}
+# Recency index per form window: more recent windows carry a higher expected signal.
+_FORM_RECENCY: dict[str, float] = {
+    "l1": 1.30,
+    "l3": 1.18,
+    "l5": 1.05,
+    "l10": 0.95,
+    "season": 0.82,
+    "prev_max": 0.70,
+}
+MW_MULT_MIN = 0.65
+MW_MULT_MAX = 1.45
+
+
+def _resolve_model_weights(raw: dict[str, Any]) -> dict[str, float]:
+    """Fill missing/invalid model weights with defaults and clamp to non-negative values."""
+    out = dict(MODEL_WEIGHT_DEFAULTS)
+    for key in out:
+        try:
+            if raw.get(key) is not None:
+                out[key] = max(0.0, float(raw[key]))
+        except (TypeError, ValueError):
+            pass
+    return out
+
+
+def _form_recency_score(weights: dict[str, float]) -> float | None:
+    """Weighted average recency index over the six form windows (None if no weight)."""
+    total = sum(weights.get(k, 0.0) for k in _FORM_RECENCY)
+    if total <= 0:
+        return None
+    return sum(weights.get(k, 0.0) * f for k, f in _FORM_RECENCY.items()) / total
+
+
+def _venue_ratio(rates: tuple[float, ...] | None, has_rates: bool, base_xgi90: float) -> float | None:
+    """Venue-specific xGI/90 relative to the player's blended xGI/90, clamped to +/-60%."""
+    if not has_rates or not rates:
+        return None
+    venue_xgi = float(rates[0]) + float(rates[1])
+    base = max(0.10, base_xgi90)
+    return _clamp(venue_xgi / base - 1.0, -0.6, 0.6)
+
+
 def build_player_projections(
     bootstrap: dict[str, Any],
     fixtures: list[dict[str, Any]],
@@ -767,33 +820,41 @@ def build_player_projections(
             gw_xpts[gw] = round(pts, 2)
             gw_xmins[gw] = xmins
 
+        # Model-weight adjustment (skipped entirely for None / default weights)
+        if model_weights:
+            mw = _resolve_model_weights(model_weights)
+            if mw != MODEL_WEIGHT_DEFAULTS:
+                default_score = _form_recency_score(MODEL_WEIGHT_DEFAULTS) or 1.0
+                cur_score = _form_recency_score(mw) or default_score
+                # Relative change in form-recency vs. the default blend (roughly -20% .. +25%)
+                form_delta = (cur_score - default_score) / default_score
+
+                # Hot/cold signal: last-3 xGI vs. season pace, scales how strongly form shifts xPts
+                l3_xgi = float(rolling.get("last3_xgi", 0.0) or 0.0)
+                season_xgi90 = float(rolling.get("eff_xgi90", 0.0) or 0.0)
+                hot_ratio = _clamp((l3_xgi / max(0.15, season_xgi90 * 3.0)) - 1.0, -0.5, 0.8)
+                form_mult = 1.0 + form_delta * (1.0 + 0.5 * hot_ratio)
+
+                # Venue: the built-in 30% venue blend is the default (venue=30). Changing the
+                # venue weight adds/removes weight on venue-specific xGI/90 for that fixture.
+                venue_extra = mw["venue"] / 100.0 - MODEL_WEIGHT_DEFAULTS["venue"] / 100.0
+                home_ratio = _venue_ratio(rolling.get("home_rates"), bool(rolling.get("has_home_rates")), season_xgi90)
+                away_ratio = _venue_ratio(rolling.get("away_rates"), bool(rolling.get("has_away_rates")), season_xgi90)
+
+                for gw in gw_list:
+                    fxs_gw = by_team_gw[tid].get(gw, [])
+                    venue_mult = 1.0
+                    if fxs_gw and venue_extra != 0.0:
+                        deltas = []
+                        for fx in fxs_gw:
+                            ratio = home_ratio if fx.get("is_home") else away_ratio
+                            deltas.append(venue_extra * ratio if ratio is not None else 0.0)
+                        venue_mult = 1.0 + sum(deltas) / len(deltas)
+                    gw_mult = _clamp(form_mult * venue_mult, MW_MULT_MIN, MW_MULT_MAX)
+                    gw_xpts[gw] = round(gw_xpts[gw] * gw_mult, 2)
+
         # Weighted horizon sum (slight 4% decay per future GW to respect uncertainty)
         weighted_horizon = sum(gw_xpts[gw] * (0.96 ** idx) for idx, gw in enumerate(gw_list))
-        if model_weights:
-            w_sum = max(
-                1.0,
-                float(model_weights.get("l1", 10))
-                + float(model_weights.get("l3", 15))
-                + float(model_weights.get("l5", 35))
-                + float(model_weights.get("l10", 5))
-                + float(model_weights.get("season", 25)),
-            )
-            recency_score = (
-                float(model_weights.get("l1", 10)) * 1.30
-                + float(model_weights.get("l3", 15)) * 1.18
-                + float(model_weights.get("l5", 35)) * 1.05
-                + float(model_weights.get("l10", 5)) * 0.95
-                + float(model_weights.get("season", 25)) * 0.82
-            ) / w_sum
-            default_recency = (10 * 1.30 + 15 * 1.18 + 35 * 1.05 + 5 * 0.95 + 25 * 0.82) / 90.0
-            form_delta = recency_score - default_recency
-            l3_xg = float(rolling.get("last3_xgi", 0.0) or 0.0)
-            season_xgi90 = float(rolling.get("eff_xgi90", 0.0) or 0.0)
-            hot_ratio = _clamp((l3_xg / max(0.15, season_xgi90 * 3.0)) - 1.0, -0.5, 0.8)
-            mw_mult = _clamp(1.0 + form_delta * (1.2 + hot_ratio), 0.75, 1.35)
-            for gw in gw_list:
-                gw_xpts[gw] = round(gw_xpts[gw] * mw_mult, 2)
-
         raw_horizon = sum(gw_xpts[gw] for gw in gw_list)
         next_xpts = gw_xpts[gw_list[0]] if gw_list else 0.0
 
