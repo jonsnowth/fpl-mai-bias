@@ -564,6 +564,29 @@ async function loadTransfersForTeam(teamId) {
   }
 }
 
+// Snapshot per-player xPts for a gameweek so the live xPts-vs-actual view can still compare
+// after the lineup moves on to the next GW. Stored as { [playerId]: xpts } under fpl_xpts_snap_gw_<gw>.
+function saveTeamXptsSnapshot(lu) {
+  const gw = Number(lu?.gw);
+  if (!Number.isFinite(gw)) return;
+  const key = `fpl_xpts_snap_gw_${gw}`;
+  let snap = {};
+  try {
+    snap = JSON.parse(localStorage.getItem(key) || "{}") || {};
+  } catch {
+    snap = {};
+  }
+  [...(lu?.starters || []), ...(lu?.bench || [])].forEach((p) => {
+    const x = firstNum(p?.xpts, p?.next_gw_xpts);
+    if (p?.id !== undefined && p?.id !== null && x !== null) snap[Number(p.id)] = x;
+  });
+  try {
+    localStorage.setItem(key, JSON.stringify(snap));
+  } catch {
+    // ignore quota errors
+  }
+}
+
 async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRefresh = false) {
   if (!teamId) {
     showError("กรุณากรอกเลข FPL Team ID ก่อนครับ");
@@ -623,6 +646,7 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
               }
             }
           } catch {}
+          saveTeamXptsSnapshot(teamData.lineup);
           state.teamData = teamData;
           state.transferData = null;
           transfersLoadedForTeam = null;
@@ -682,6 +706,7 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
     } catch {
       // ignore
     }
+    saveTeamXptsSnapshot(teamData.lineup);
     $("#wcBudgetInput").value = (teamData.manager.total_sellable_value / 10).toFixed(1);
 
     if (saveCloud) {
@@ -845,13 +870,23 @@ async function renderLiveXptsVsActual(res) {
     const resGw = Number(res.gw);
     const lineupGw = Number(lu?.gw);
     const lineupIsSameGw = Number.isFinite(resGw) && lineupGw === resGw;
+    // Last resort: xPts snapshot saved by saveTeamXptsSnapshot() while the lineup was still on resGw.
+    let snap = null;
+    if (Number.isFinite(resGw)) {
+      try {
+        snap = JSON.parse(localStorage.getItem(`fpl_xpts_snap_gw_${resGw}`) || "null");
+      } catch {
+        snap = null;
+      }
+    }
     const rows = starters.map((p) => {
       const lp = luMap.get(Number(p.id));
       const cached = playerListCache?.get(Number(p.id));
       const xp = firstNum(
         lp?.gw_xpts?.[resGw],
         cached?.gw_xpts?.[resGw],
-        lineupIsSameGw ? firstNum(lp?.xpts, cached?.xpts, cached?.next_gw_xpts) : null
+        lineupIsSameGw ? firstNum(lp?.xpts, cached?.xpts, cached?.next_gw_xpts) : null,
+        snap?.[Number(p.id)]
       );
       const mult = Math.max(1, Number(p.mult) || 1);
       const actual = Number(p.pts || 0) * mult;
