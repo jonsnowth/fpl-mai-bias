@@ -1600,6 +1600,10 @@ function renderFdrTable() {
   // Slice gws and each team's cells to the selected [lo, hi] range
   const keepIdx = data.gws.map((_, i) => i).filter((i) => data.gws[i] >= lo && data.gws[i] <= hi);
   const gws = keepIdx.map((i) => data.gws[i]);
+  const fdrHeading = $("#fdrHeading");
+  if (fdrHeading) {
+    fdrHeading.textContent = `ตารางแข่ง GW${lo}${hi > lo ? `–GW${hi}` : ""} (${gws.length} นัด)`;
+  }
   const round2 = (x) => Math.round(x * 100) / 100;
   const avgOf = (cells, key) => (cells.length ? round2(cells.reduce((s, c) => s + Number(c[key] ?? 3), 0) / cells.length) : 0);
 
@@ -2344,16 +2348,38 @@ function updateModelTabAdminUI(isAdmin) {
   });
 }
 
+// Form horizon inputs, ordered shortest -> longest window
+const MW_FORM_HORIZON_IDS = ["mwL1", "mwL3", "mwL5", "mwL10", "mwSeason"];
+
+// Updates the live "รวมทั้งหมด" badge and each horizon's normalized % of form weight
+function updateModelWeightSummary() {
+  const values = MW_FORM_HORIZON_IDS.map((id) => {
+    const n = Number($(`#${id}`)?.value);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  });
+  const total = values.reduce((sum, n) => sum + n, 0);
+
+  const badge = $("#mwFormSumBadge");
+  if (badge) badge.textContent = `รวมทั้งหมด: ${Math.round(total * 100) / 100} ส่วน`;
+
+  MW_FORM_HORIZON_IDS.forEach((id, i) => {
+    const out = $(`[data-mw-pct="${id}"]`);
+    if (out) out.textContent = total > 0 ? `${Math.round((values[i] / total) * 1000) / 10}%` : "0%";
+  });
+}
+
 async function initModelWeights() {
   const saved = await window.FPLCloud?.loadModelWeights?.();
-  if (!saved) return;
-  if (saved.prev_max !== undefined) $("#mwPrevMax").value = saved.prev_max;
-  if (saved.l5 !== undefined) $("#mwL5").value = saved.l5;
-  if (saved.season !== undefined) $("#mwSeason").value = saved.season;
-  if (saved.l3 !== undefined) $("#mwL3").value = saved.l3;
-  if (saved.l1 !== undefined) $("#mwL1").value = saved.l1;
-  if (saved.l10 !== undefined) $("#mwL10").value = saved.l10;
-  if (saved.venue !== undefined) $("#mwVenue").value = saved.venue;
+  if (saved) {
+    if (saved.prev_max !== undefined) $("#mwPrevMax").value = saved.prev_max;
+    if (saved.l5 !== undefined) $("#mwL5").value = saved.l5;
+    if (saved.season !== undefined) $("#mwSeason").value = saved.season;
+    if (saved.l3 !== undefined) $("#mwL3").value = saved.l3;
+    if (saved.l1 !== undefined) $("#mwL1").value = saved.l1;
+    if (saved.l10 !== undefined) $("#mwL10").value = saved.l10;
+    if (saved.venue !== undefined) $("#mwVenue").value = saved.venue;
+  }
+  updateModelWeightSummary();
 }
 
 document.addEventListener("click", async (e) => {
@@ -3578,21 +3604,6 @@ function bindEvents() {
     }
   });
 
-  // Horizon select now just moves the end GW (data is already loaded with a wide horizon)
-  $("#fdrHorizonSelect")?.addEventListener("change", () => {
-    const h = Number($("#fdrHorizonSelect")?.value || 6);
-    if ($("#fdrHeading")) $("#fdrHeading").textContent = `ตารางแข่ง ${h} สัปดาห์หน้า`;
-    const data = state.fixturesData;
-    const startSel = $("#fdrStartGwSelect");
-    const endSel = $("#fdrEndGwSelect");
-    if (data?.gws?.length && startSel && endSel) {
-      const startGw = Number(startSel.value);
-      const lastGw = data.gws[data.gws.length - 1];
-      endSel.value = String(Math.min(startGw + h - 1, lastGw));
-    }
-    renderFdrTable();
-  });
-
   // FDR GW range selectors (keep start <= end)
   const onFdrGwRangeChange = (which) => () => {
     const s = $("#fdrStartGwSelect");
@@ -3661,6 +3672,7 @@ function bindEvents() {
       if ($("#mwL1")) $("#mwL1").value = p.l1;
       if ($("#mwL10")) $("#mwL10").value = p.l10;
       if ($("#mwVenue")) $("#mwVenue").value = p.venue;
+      updateModelWeightSummary();
       if (state.teamId) loadTeam(state.teamId);
     });
   });
@@ -3751,6 +3763,13 @@ function bindEvents() {
   // Copy / Compare with Creator (instant on select)
   $("#copyCreatorSelect")?.addEventListener("change", runCopyCreatorCompare);
 
+  // Model weights: live summary badge + normalized % on input/change
+  MW_FORM_HORIZON_IDS.forEach((id) => {
+    $(`#${id}`)?.addEventListener("input", updateModelWeightSummary);
+    $(`#${id}`)?.addEventListener("change", updateModelWeightSummary);
+  });
+  updateModelWeightSummary();
+
   // Model weights admin save/reset
   $("#modelSaveBtn")?.addEventListener("click", async () => {
     const readNum = (sel, def) => {
@@ -3802,6 +3821,7 @@ function bindEvents() {
     $("#mwL1").value = 10;
     $("#mwL10").value = 5;
     $("#mwVenue").value = 30;
+    updateModelWeightSummary();
     await window.FPLCloud?.saveModelWeights?.(defaults);
     $("#modelAdminBadge").textContent = "↺ คืนค่าเริ่มต้นแล้ว";
   });

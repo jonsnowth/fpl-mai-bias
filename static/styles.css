@@ -1521,29 +1521,97 @@ body.dev-mode-on [data-dev-key]:hover {
   line-height: 1;
 }
 
-/* Model xPts Tab */
-.model-formula-box {
-  background: var(--bg-soft);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 10px 12px;
-  font-size: 12.5px;
-  line-height: 1.6;
+/* Model xPts Tab — admin weights layout */
+.mw-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
-.model-formula-box code {
-  display: block;
-  margin-top: 4px;
-  color: var(--emerald);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
-  white-space: normal;
+.mw-header h2 { margin: 0; }
+.mw-header p { margin: 4px 0 0; font-size: 12.5px; }
+
+.mw-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
-.model-weights-grid {
+.mw-layout {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+@media (min-width: 900px) {
+  .mw-layout {
+    grid-template-columns: minmax(0, 65fr) minmax(0, 35fr);
+    align-items: start;
+  }
+}
+
+.mw-col-main,
+.mw-col-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.mw-panel,
+.mw-side-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
   gap: 10px;
+  min-width: 0;
+}
+
+.mw-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mw-panel-head h3,
+.mw-side-card h3 {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.mw-sum-badge {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--emerald-dim);
+  color: var(--emerald);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.mw-horizon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.mw-sub-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 420px) {
+  .mw-sub-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 .mw-card {
@@ -1554,6 +1622,7 @@ body.dev-mode-on [data-dev-key]:hover {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  min-width: 0;
 }
 
 .mw-card label {
@@ -1565,6 +1634,160 @@ body.dev-mode-on [data-dev-key]:hover {
 .mw-card input:disabled {
   opacity: 0.75;
   cursor: not-allowed;
+}
+
+.mw-hint {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.mw-pct {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.mw-pct strong {
+  color: var(--emerald);
+  font-size: 13px;
+}
+
+/* Formula card (light blue) */
+.mw-formula-card {
+  background: linear-gradient(180deg, #eef7ff 0%, #e0efff 100%);
+  border-color: #bfdbfe;
+  color: #1e3a5f;
+}
+
+.mw-formula-card h3 { color: #1e3a5f; }
+
+.mw-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.mw-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #bfdbfe;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1e3a5f;
+  white-space: nowrap;
+}
+
+.mw-pill-neg {
+  background: rgba(239, 68, 68, 0.1);
+  border-color: rgba(239, 68, 68, 0.3);
+  color: #b91c1c;
+}
+
+.mw-op {
+  font-weight: 800;
+  font-size: 13px;
+  color: #3b6ea5;
+}
+
+.mw-note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #3b6ea5;
+}
+
+/* Prediction source proportion bar */
+.mw-bar {
+  display: flex;
+  height: 14px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+}
+
+.mw-seg {
+  display: block;
+  height: 100%;
+  min-width: 0;
+}
+
+.mw-seg-fpl { background: #f26d16; }
+.mw-seg-elo { background: #0ea5e9; }
+.mw-seg-mkt { background: #7c3aed; }
+
+.mw-bar .mw-seg-fpl { flex: 50 1 0%; }
+.mw-bar .mw-seg-elo { flex: 25 1 0%; }
+.mw-bar .mw-seg-mkt { flex: 25 1 0%; }
+
+.mw-legend {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.mw-legend span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.mw-legend strong { color: var(--text); }
+
+.mw-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+
+/* Backtest KPI */
+.mw-kpi {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.mw-kpi strong {
+  font-size: 34px;
+  line-height: 1;
+  font-weight: 900;
+  color: var(--emerald);
+}
+
+.mw-kpi span {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.mw-kpi-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.mw-compare {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.mw-chip {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  font-weight: 600;
+  color: var(--text);
 }
 
 /* ==================== PLAYER CARD ENHANCEMENTS ==================== */
