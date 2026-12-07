@@ -646,8 +646,8 @@ def player_single_fixture_xpts(
         base_bps90 = 0.70 * base_bps90 + 0.30 * abps
 
     # Cap per-90 xG/xA slightly to avoid extreme low-minute outliers
-    xg90 = _clamp(base_xg90, 0.0, 1.25)
-    xa90 = _clamp(base_xa90, 0.0, 0.85)
+    xg90 = _clamp(base_xg90, 0.0, 1.45)
+    xa90 = _clamp(base_xa90, 0.0, 0.95)
 
     # Penalize attacking projections slightly for very low minutes
     goal_pts = xg90 * min_ratio * atk_mult * GOAL_PTS[pos]
@@ -685,7 +685,7 @@ def player_single_fixture_xpts(
     # Expected Bonus Points
     bps_norm = _clamp((base_bps90 - 10.0) / 26.0, 0.0, 1.0)
     raw_attack_share = (xg90 * atk_mult * 0.45) + (xa90 * atk_mult * 0.35)
-    bonus_pts = (0.35 * bps_norm + 0.45 * min(1.0, raw_attack_share) + (0.25 * cs_prob if pos in (1, 2) else 0.0)) * p_60
+    bonus_pts = (0.35 * bps_norm + 0.45 * min(1.0, raw_attack_share) + (0.15 * cs_prob if pos in (1, 2) else 0.0)) * p_60
 
     # Yellow card risk slight deduction
     yc_pen = 0.08 * min_ratio
@@ -717,7 +717,7 @@ _FORM_RECENCY: dict[str, float] = {
 MW_MULT_MIN = 0.75
 MW_MULT_MAX = 1.25
 # Scale applied to expected DefCon points (defenders' DefCon bonus was inflating DEF xPts)
-DEFCON_XPTS_SCALE = 0.75
+DEFCON_XPTS_SCALE = 0.55
 
 
 def _resolve_model_weights(raw: dict[str, Any]) -> dict[str, float]:
