@@ -811,12 +811,18 @@ function renderChipStrategy(data) {
     .join("");
 }
 
+// Formation derived from the active starting XI (DEF-MID-FWD), not the backend label
+function formationOf(lu) {
+  const count = (pos) => (lu?.starters || []).filter((p) => Number(p.pos) === pos).length;
+  return `${count(2)}-${count(3)}-${count(4)}`;
+}
+
 function renderPitchTab(data) {
   $("#pitchEmptyState").classList.add("hidden");
   $("#pitchContent").classList.remove("hidden");
 
   const lu = data.lineup;
-  $("#pitchTitle").textContent = `แผน ${lu.formation} • GW${lu.gw}`;
+  $("#pitchTitle").textContent = `แผน ${formationOf(lu)} • GW${lu.gw}`;
   $("#readinessScore").textContent = `พร้อม ${data.readiness_score}/10`;
   $("#pitchSub").textContent = `คาดว่าลงสนาม ${data.playable_starters}/11 คน • สำรองรวม ${lu.bench_xpts.toFixed(1)} แต้ม`;
   $("#totalXiXpts").textContent = lu.starting_xpts_with_captain.toFixed(1);
@@ -834,7 +840,7 @@ function renderPitchTab(data) {
         : grade === "B+"
         ? "👍 ทีมโอเคเลย แต่ลองเช็กกัปตันหรือตัวสำรองอีกนิด"
         : "⚠️ ระวังตัวเจ็บ/โรเตชัน ลองเช็กแผนเปลี่ยนตัวด่วน!";
-    gradeBanner.innerHTML = `<span><strong>เกรดทีมสัปดาห์นี้: <span style="color:var(--emerald);font-size:15px;">${grade}</span></strong> • ${roast}</span><span class="muted">🛡️ Shield (EO≥30%) • ⚔️ Diff (<10%) • 🎯 จุดโทษ • ⚡ ฟรีคิก</span>`;
+    gradeBanner.innerHTML = `<span><strong>เกรดทีมสัปดาห์นี้: <span style="color:var(--emerald);font-size:15px;">${grade}</span></strong> • ${roast}</span>`;
     gradeBanner.classList.remove("hidden");
   }
 
@@ -976,6 +982,11 @@ function renderPitchNodes(lu, prefix) {
   } else if ($("#totalXiXpts") && lu.starting_xpts_with_captain !== undefined) {
     $("#totalXiXpts").textContent = Number(lu.starting_xpts_with_captain).toFixed(1);
   }
+  if (prefix === "pitch") {
+    const titleEl = $("#pitchTitle");
+    if (titleEl && lu.gw) titleEl.textContent = `แผน ${formationOf(lu)} • GW${lu.gw}`;
+  }
+
   const cardHtml = (p, benchRole = "") => {
     const fx = (gwOffset > 0 && p.upcoming_fixtures?.[gwOffset]) ? p.upcoming_fixtures[gwOffset] : (p.fixture || {});
     const cardXpts = getGwXpts(p);
@@ -1019,10 +1030,10 @@ function renderPitchNodes(lu, prefix) {
     const csBadge = p.pos <= 2 && csVal > 0 ? `<span class="muted" style="font-size:9px;font-weight:700;color:#059669;" title="โอกาสคลีนชีต">CS ${Math.round(csVal)}%</span>` : "";
     return `
       <div class="player-node ${venueCls}" data-team-id="${p.team_id}" data-pid="${p.id}" style="cursor:pointer;" title="${tooltip} | EO ${eoVal}%">
+        <span class="card-tags card-tags-left">${eoTag}${spTag}</span>
+        ${capBadge ? `<span class="card-tags card-tags-right">${capBadge}</span>` : ""}
         <div class="kit-row">
-          <span class="cap-spacer" style="font-size:10px;display:flex;gap:1px;">${eoTag}${spTag}</span>
           <div class="kit-wrap">${renderKitSvg(p.team_short, p.pos)}</div>
-          ${capBadge || '<span class="cap-spacer"></span>'}
         </div>
         <div class="node-name">${nameCounts[p.web_name] > 1 ? `${p.web_name} (${p.team_short})` : p.web_name}</div>
         ${benchRole ? `<div class="muted" style="font-size:11px;font-weight:700;color:#ea580c;text-align:center;">${benchRole}</div>` : ""}
@@ -2669,6 +2680,23 @@ const updateHitCalc = () => {
 };
 $("#hitNewXpts")?.addEventListener("input", updateHitCalc);
 $("#hitOldXpts")?.addEventListener("input", updateHitCalc);
+// Pitch legend (i) popover: toggle on click, close on outside click
+{
+  const legendWrap = $("#pitchLegendWrap");
+  const legendBtn = $("#pitchLegendBtn");
+  legendBtn?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const open = legendWrap.classList.toggle("is-open");
+    legendBtn.setAttribute("aria-expanded", String(open));
+  });
+  document.addEventListener("click", (e) => {
+    if (legendWrap && !legendWrap.contains(e.target)) {
+      legendWrap.classList.remove("is-open");
+      legendBtn?.setAttribute("aria-expanded", "false");
+    }
+  });
+}
+
 $("#pitchStatSelect")?.addEventListener("change", () => {
   if (state.teamData?.lineup) renderPitchNodes(state.teamData.lineup, "pitch");
 });
@@ -3530,8 +3558,12 @@ function bindEvents() {
       const presetKey = btn.dataset.preset;
       $$(".form-preset-btn").forEach((b) => {
         const active = b.dataset.preset === presetKey;
-        b.classList.toggle("btn-primary", active);
-        b.classList.toggle("btn-secondary", !active);
+        b.classList.toggle("is-active", active);
+        // Team-tab mode tabs use the neutral .mode-tab style; solid primary is reserved for เซฟทีม
+        if (!b.closest(".mode-tabs")) {
+          b.classList.toggle("btn-primary", active);
+          b.classList.toggle("btn-secondary", !active);
+        }
       });
       if ($("#mwPrevMax")) $("#mwPrevMax").value = p.prev_max;
       if ($("#mwL5")) $("#mwL5").value = p.l5;
