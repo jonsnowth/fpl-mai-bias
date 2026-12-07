@@ -5011,7 +5011,7 @@ function renderBiasGrid() {
   const matches = state.teamData?.next_gw_matches || [];
   const noteEl = $("#biasSourcesNote");
   if (noteEl) {
-    noteEl.textContent = state.teamData?.goal_sources_note || "แหล่งข้อมูล: FPL Official 50% • ClubElo 25% • Poisson Prior 25%";
+    noteEl.textContent = state.teamData?.goal_sources_note || "แหล่งข้อมูล: FPL Official 40% • ClubElo 30% • Poisson Prior 30%";
   }
   if (!grid) return;
   if (!matches.length) {

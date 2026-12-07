@@ -178,7 +178,7 @@ def index_fixtures_by_team_gw(
     clubelo_map: dict[str, float] | None = None,
     market_odds: list[dict[str, Any]] | None = None,
 ) -> dict[int, dict[int, list[dict[str, Any]]]]:
-    """Map team_id -> gw -> list of enriched fixture dicts (blending FPL 50%, ClubElo 25%, Market/Poisson 25%)."""
+    """Map team_id -> gw -> list of enriched fixture dicts (blending FPL 40%, ClubElo 30%, Market/Poisson 30%)."""
     by_team_gw: dict[int, dict[int, list[dict[str, Any]]]] = defaultdict(lambda: defaultdict(list))
     bias_map = team_goal_bias or {}
     elo_data = clubelo_map or {}
@@ -215,11 +215,11 @@ def index_fixtures_by_team_gw(
             continue
 
         l_avg = rh["league_avg"]
-        # Source 1 (50%): FPL Official empirical goals + xG/xGC model
+        # Source 1 (40%): FPL Official empirical goals + xG/xGC model
         fpl_gh = _clamp((rh["atk_home"] * ra["def_away"]) / max(0.8, rh["league_h_avg"]), 0.40, 3.20)
         fpl_ga = _clamp((ra["atk_away"] * rh["def_home"]) / max(0.8, rh["league_a_avg"]), 0.35, 2.90)
 
-        # Source 2 (25%): ClubElo rating implied goals (fallback to FPL if unavailable)
+        # Source 2 (30%): ClubElo rating implied goals (fallback to FPL if unavailable)
         elo_h = _match_elo(rh["name"], rh["short_name"])
         elo_a = _match_elo(ra["name"], ra["short_name"])
         if elo_h is not None and elo_a is not None:
@@ -229,12 +229,12 @@ def index_fixtures_by_team_gw(
         else:
             elo_gh, elo_ga = fpl_gh, fpl_ga
 
-        # Source 3 (25%): Market Odds (if ODDS_API_KEY active) or League Poisson Prior
+        # Source 3 (30%): Market Odds (if ODDS_API_KEY active) or League Poisson Prior
         mkt_gh = 0.5 * fpl_gh + 0.5 * rh["league_h_avg"]
         mkt_ga = 0.5 * fpl_ga + 0.5 * rh["league_a_avg"]
 
-        base_gh = 0.50 * fpl_gh + 0.25 * elo_gh + 0.25 * mkt_gh
-        base_ga = 0.50 * fpl_ga + 0.25 * elo_ga + 0.25 * mkt_ga
+        base_gh = 0.40 * fpl_gh + 0.30 * elo_gh + 0.30 * mkt_gh
+        base_ga = 0.40 * fpl_ga + 0.30 * elo_ga + 0.30 * mkt_ga
         exp_gh = _clamp(base_gh + float(bias_map.get(th, 0.0)), 0.20, 4.80)
         exp_ga = _clamp(base_ga + float(bias_map.get(ta, 0.0)), 0.20, 4.80)
 

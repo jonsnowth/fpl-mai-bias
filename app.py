@@ -111,8 +111,8 @@ class FPLService:
                 model_weights=model_weights,
             )
             proj["goal_sources_note"] = (
-                f"แหล่งข้อมูลทำนายประตู: FPL Official 50% • ClubElo 25% • "
-                f"{'The Odds API 25%' if market_odds else 'Poisson Prior 25%'}"
+                f"แหล่งข้อมูลทำนายประตู: FPL Official 40% • ClubElo 30% • "
+                f"{'The Odds API 30%' if market_odds else 'Poisson Prior 30%'}"
             )
             return bootstrap, fixtures, gw_ctx, proj
 
