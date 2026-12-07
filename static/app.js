@@ -3163,7 +3163,7 @@ function bindEvents() {
         </div>
       </div>
 
-      <div style="background:repeating-linear-gradient(180deg,#059669 0,#059669 48px,#047857 48px,#047857 96px);border-radius:16px;padding:14px 8px;display:flex;flex-direction:column;gap:12px;margin-bottom:10px;position:relative;overflow:hidden;">
+      <div style="background:#059669;background-image:linear-gradient(180deg,#059669 0,#059669 48px,#047857 48px,#047857 96px);background-size:100% 96px;border-radius:16px;padding:14px 8px;display:flex;flex-direction:column;gap:12px;margin-bottom:10px;position:relative;overflow:hidden;">
         <svg style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;" viewBox="0 0 400 320" preserveAspectRatio="none" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1.5">
           <rect x="6" y="6" width="388" height="308" rx="2"/>
           <line x1="6" y1="160" x2="394" y2="160"/>
