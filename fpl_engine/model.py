@@ -679,6 +679,8 @@ def player_single_fixture_xpts(
     elif pos in (3, 4) and defcon90 > 0:
         prob_defcon = _clamp((defcon90 * min_ratio - 5.5) / 9.5, 0.0, 0.55)
         defcon_pts = prob_defcon * 2.0
+    # Dampen DefCon contribution so attacking defenders don't routinely outscore top forwards
+    defcon_pts *= DEFCON_XPTS_SCALE
 
     # Expected Bonus Points
     bps_norm = _clamp((base_bps90 - 10.0) / 26.0, 0.0, 1.0)
@@ -712,8 +714,10 @@ _FORM_RECENCY: dict[str, float] = {
     "season": 0.82,
     "prev_max": 0.70,
 }
-MW_MULT_MIN = 0.65
-MW_MULT_MAX = 1.45
+MW_MULT_MIN = 0.75
+MW_MULT_MAX = 1.25
+# Scale applied to expected DefCon points (defenders' DefCon bonus was inflating DEF xPts)
+DEFCON_XPTS_SCALE = 0.75
 
 
 def _resolve_model_weights(raw: dict[str, Any]) -> dict[str, float]:
