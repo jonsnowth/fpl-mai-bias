@@ -840,10 +840,19 @@ async function renderLiveXptsVsActual(res) {
     const missing = starters.some((p) => numOrNull(luMap.get(Number(p.id))?.xpts) === null);
     if (missing) await ensurePlayerListCache();
 
+    // xPts must match the SAME gameweek as the live data (res.gw).
+    // Per-GW projections first; the generic lineup/cache xpts is only used when the lineup is for res.gw.
+    const resGw = Number(res.gw);
+    const lineupGw = Number(lu?.gw);
+    const lineupIsSameGw = Number.isFinite(resGw) && lineupGw === resGw;
     const rows = starters.map((p) => {
       const lp = luMap.get(Number(p.id));
       const cached = playerListCache?.get(Number(p.id));
-      const xp = firstNum(lp?.xpts, cached?.xpts, cached?.next_gw_xpts);
+      const xp = firstNum(
+        lp?.gw_xpts?.[resGw],
+        cached?.gw_xpts?.[resGw],
+        lineupIsSameGw ? firstNum(lp?.xpts, cached?.xpts, cached?.next_gw_xpts) : null
+      );
       const mult = Math.max(1, Number(p.mult) || 1);
       const actual = Number(p.pts || 0) * mult;
       const xpts = xp === null ? null : xp * mult;
@@ -854,10 +863,16 @@ async function renderLiveXptsVsActual(res) {
 
     const matched = rows.filter((r) => r.xpts !== null);
     const noXp = rows.length - matched.length;
+    const hasXp = matched.length > 0;
     const totalActual = matched.reduce((s, r) => s + r.actual, 0);
     const totalXp = matched.reduce((s, r) => s + r.xpts, 0);
     const totalDiff = totalActual - totalXp;
-    const mae = matched.length ? matched.reduce((s, r) => s + Math.abs(r.diff), 0) / matched.length : null;
+    const mae = hasXp ? matched.reduce((s, r) => s + Math.abs(r.diff), 0) / matched.length : null;
+    const notice = hasXp
+      ? ""
+      : `<div style="padding:8px 10px;margin-bottom:8px;border-radius:8px;background:var(--bg-soft);font-size:12.5px;">
+          ⚠️ ไม่มี xPts สำหรับ GW${resGw} (การคาดการณ์เริ่มตั้งแต่ GW${lu?.gw ?? "-"}) จึงแสดง "-" ในคอลัมน์ xPts และ Diff
+        </div>`;
 
     const tone = (v) => (v >= 0 ? "#16a34a" : "#dc2626");
     const signed = (v) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}`;
@@ -877,13 +892,18 @@ async function renderLiveXptsVsActual(res) {
       })
       .join("");
 
-    body.innerHTML = `
-      <div class="muted" style="font-size:12.5px;margin-bottom:8px;">
-        รวม Actual <strong style="color:var(--text);">${totalActual}</strong> vs xPts
+    const summaryHtml = hasXp
+      ? `รวม Actual <strong style="color:var(--text);">${totalActual}</strong> vs xPts
         <strong style="color:var(--text);">${totalXp.toFixed(1)}</strong>
         (Diff <strong style="color:${tone(totalDiff)};">${signed(totalDiff)}</strong>)
         • MAE <strong style="color:var(--text);">${mae === null ? "-" : mae.toFixed(2)}</strong>
-        ${noXp ? `• ไม่มี xPts ${noXp} คน` : ""}
+        ${noXp ? `• ไม่มี xPts ${noXp} คน` : ""}`
+      : `รวม Actual <strong style="color:var(--text);">${totalActual}</strong> vs xPts <strong>-</strong> (Diff <strong>-</strong>)`;
+
+    body.innerHTML = `
+      ${notice}
+      <div class="muted" style="font-size:12.5px;margin-bottom:8px;">
+        ${summaryHtml}
       </div>
       <div style="overflow-x:auto;">
         <table style="width:100%;border-collapse:collapse;font-size:13px;">
@@ -900,8 +920,8 @@ async function renderLiveXptsVsActual(res) {
             <tr style="font-weight:800;">
               <td style="padding:6px 8px;">รวม</td>
               <td style="padding:6px 8px;text-align:right;">${totalActual}</td>
-              <td style="padding:6px 8px;text-align:right;">${totalXp.toFixed(1)}</td>
-              <td style="padding:6px 8px;text-align:right;color:${tone(totalDiff)};">${signed(totalDiff)}</td>
+              <td style="padding:6px 8px;text-align:right;">${hasXp ? totalXp.toFixed(1) : "-"}</td>
+              <td style="padding:6px 8px;text-align:right;${hasXp ? `color:${tone(totalDiff)};` : ""}">${hasXp ? signed(totalDiff) : "-"}</td>
             </tr>
           </tfoot>
         </table>
