@@ -725,7 +725,7 @@ async function loadLivePoints(tid) {
       return `
         <div class="player-node">
           <div class="kit-row">
-            <span class="club-tag form-mid" style="font-size:9px;padding:1px 5px;">${p.team_short || "-"}</span>
+            <span class="cap-spacer"></span>
             <div class="kit-wrap">${renderKitSvg(p.team_short || "", p.pos)}</div>
             ${badge}
           </div>
