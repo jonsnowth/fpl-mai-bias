@@ -1576,26 +1576,62 @@ async function runWildcardOptimizer() {
 
 /* ==================== TAB 4: FIXTURES, COMPARE & SCOUT ==================== */
 
+function populateFdrGwSelects(data) {
+  const startSel = $("#fdrStartGwSelect");
+  const endSel = $("#fdrEndGwSelect");
+  if (!startSel || !endSel || !data?.gws?.length) return;
+  const opts = data.gws.map((gw) => `<option value="${gw}">GW${gw}</option>`).join("");
+  startSel.innerHTML = opts;
+  endSel.innerHTML = opts;
+  startSel.value = String(data.gws[0]);
+  endSel.value = String(data.gws[Math.min(5, data.gws.length - 1)]);
+}
+
 function renderFdrTable() {
   const data = state.fixturesData;
   if (!data) return;
 
   const mode = state.fdrMode;
+  const startVal = Number($("#fdrStartGwSelect")?.value || data.gws[0]);
+  const endVal = Number($("#fdrEndGwSelect")?.value || data.gws[data.gws.length - 1]);
+  const lo = Math.min(startVal, endVal);
+  const hi = Math.max(startVal, endVal);
+
+  // Slice gws and each team's cells to the selected [lo, hi] range
+  const keepIdx = data.gws.map((_, i) => i).filter((i) => data.gws[i] >= lo && data.gws[i] <= hi);
+  const gws = keepIdx.map((i) => data.gws[i]);
+  const round2 = (x) => Math.round(x * 100) / 100;
+  const avgOf = (cells, key) => (cells.length ? round2(cells.reduce((s, c) => s + Number(c[key] ?? 3), 0) / cells.length) : 0);
+
+  // Recompute averages over the selected cells only
+  const teams = data.teams.map((t) => {
+    const cells = keepIdx.map((i) => t.cells?.[i]).filter(Boolean);
+    return {
+      ...t,
+      cells,
+      avg_overall_fdr: avgOf(cells, "overall_fdr"),
+      avg_attacking_fdr: avgOf(cells, "attacking_fdr"),
+      avg_defensive_fdr: avgOf(cells, "defensive_fdr"),
+    };
+  });
+
   $("#fdrTable thead").innerHTML = `
     <tr>
       <th>ทีม</th>
       <th>เฉลี่ย</th>
-      ${data.gws.map((gw) => `<th>GW${gw}</th>`).join("")}
+      ${gws.map((gw) => `<th>GW${gw}</th>`).join("")}
     </tr>`;
 
-  const sortedTeams = [...data.teams].sort((a, b) => {
+  const sortedTeams = [...teams].sort((a, b) => {
     const k = mode === "attacking" ? "avg_attacking_fdr" : mode === "defensive" ? "avg_defensive_fdr" : "avg_overall_fdr";
     return a[k] - b[k];
   });
 
   const swingBox = $("#fixtureSwingBox");
-  if (swingBox && data.teams?.length) {
-    const swings = data.teams
+  if (swingBox && teams.length) {
+    // Swing needs at least 3 GWs (first 2 vs next up-to-4)
+    const swings = teams
+      .filter((t) => t.cells.length >= 3)
       .map((t) => {
         const c = t.cells || [];
         const first2 = c.slice(0, 2).reduce((s, x) => s + Number(x.overall_fdr || 3), 0) / Math.max(1, c.slice(0, 2).length);
@@ -1606,9 +1642,9 @@ function renderFdrTable() {
       .sort((a, b) => b.diff - a.diff)
       .slice(0, 5);
     const bdgw = [];
-    data.gws.forEach((gw, idx) => {
-      const blanks = data.teams.filter((t) => t.cells?.[idx]?.is_blank).length;
-      const doubles = data.teams.filter((t) => t.cells?.[idx]?.is_double).length;
+    gws.forEach((gw, idx) => {
+      const blanks = teams.filter((t) => t.cells?.[idx]?.is_blank).length;
+      const doubles = teams.filter((t) => t.cells?.[idx]?.is_double).length;
       if (blanks > 0) bdgw.push(`GW${gw}: Blank ${blanks} ทีม`);
       if (doubles > 0) bdgw.push(`GW${gw}: Double ${doubles} ทีม`);
     });
@@ -2777,7 +2813,9 @@ async function ensureFixturesLoaded() {
   if (fixturesLoadedOnce && state.fixturesData) return;
   fixturesLoadedOnce = true;
   try {
-    state.fixturesData = await apiGet("/api/fixtures?horizon=6");
+    const horizon = Math.max(24, Number(state.fdrHorizon || 6));
+    state.fixturesData = await apiGet(`/api/fixtures?horizon=${horizon}`);
+    populateFdrGwSelects(state.fixturesData);
     renderFdrTable();
     renderBiasGrid();
     loadSetPieceMatrix();
@@ -3540,16 +3578,34 @@ function bindEvents() {
     }
   });
 
-  $("#fdrHorizonSelect")?.addEventListener("change", async () => {
+  // Horizon select now just moves the end GW (data is already loaded with a wide horizon)
+  $("#fdrHorizonSelect")?.addEventListener("change", () => {
     const h = Number($("#fdrHorizonSelect")?.value || 6);
     if ($("#fdrHeading")) $("#fdrHeading").textContent = `ตารางแข่ง ${h} สัปดาห์หน้า`;
-    try {
-      state.fixturesData = await apiGet(`/api/fixtures?horizon=${h}`);
-      renderFdrTable();
-    } catch (err) {
-      showError(err.message);
+    const data = state.fixturesData;
+    const startSel = $("#fdrStartGwSelect");
+    const endSel = $("#fdrEndGwSelect");
+    if (data?.gws?.length && startSel && endSel) {
+      const startGw = Number(startSel.value);
+      const lastGw = data.gws[data.gws.length - 1];
+      endSel.value = String(Math.min(startGw + h - 1, lastGw));
     }
+    renderFdrTable();
   });
+
+  // FDR GW range selectors (keep start <= end)
+  const onFdrGwRangeChange = (which) => () => {
+    const s = $("#fdrStartGwSelect");
+    const e = $("#fdrEndGwSelect");
+    if (!s || !e) return;
+    if (Number(s.value) > Number(e.value)) {
+      if (which === "start") e.value = s.value;
+      else s.value = e.value;
+    }
+    renderFdrTable();
+  };
+  $("#fdrStartGwSelect")?.addEventListener("change", onFdrGwRangeChange("start"));
+  $("#fdrEndGwSelect")?.addEventListener("change", onFdrGwRangeChange("end"));
 
   $("#scoutLoadBtn")?.addEventListener("click", loadScoutTable);
   $$("#scoutTable th[data-sort]").forEach((th) => {
