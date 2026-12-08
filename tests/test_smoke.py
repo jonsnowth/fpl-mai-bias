@@ -14,8 +14,12 @@ class TestSmoke(unittest.TestCase):
         self.assertGreaterEqual(len(fx["teams"]), 20)
 
     def test_frontend_js_syntax(self) -> None:
-        res = subprocess.run(["node", "--check", "static/app.js"], capture_output=True, text=True)
-        self.assertEqual(res.returncode, 0, res.stderr)
+        from pathlib import Path
+
+        files = ["static/app.js", "static/lazy-extras.js", *sorted(str(p) for p in Path("static/tabs").glob("*.js"))]
+        for f in files:
+            res = subprocess.run(["node", "--check", f], capture_output=True, text=True)
+            self.assertEqual(res.returncode, 0, f"{f}: {res.stderr}")
 
 
 if __name__ == "__main__":
