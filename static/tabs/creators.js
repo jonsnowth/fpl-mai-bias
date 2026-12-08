@@ -1,0 +1,217 @@
+/* FPL ไร้อคติ — Tab: FPL creators (team view, consensus, copy-compare) (lazy-loaded by app.js via loadTabModule("creators")).
+ * Shares app.js globals ($, $$, apiGet, state, showError, ...).
+ * Exposes window.FPLTabs.creators = { loadAllCreatorsForConsensus, runCopyCreatorCompare, renderCreatorConsensus, loadCreatorTeam }.
+ */
+(function () {
+"use strict";
+
+const CREATOR_CONSENSUS_CONCURRENCY = 4;
+
+let creatorConsensusInFlight = null;
+
+// Loads every visible (non-hidden) creator not yet cached, using a pool of
+// CREATOR_CONSENSUS_CONCURRENCY parallel requests. Re-renders consensus after each
+// response. Concurrent calls share the in-flight promise instead of re-fetching.
+function loadAllCreatorsForConsensus() {
+  if (creatorConsensusInFlight) return creatorConsensusInFlight;
+
+  const hiddenSet = new Set(getHiddenCreators());
+  const ids = [...new Set($$("[data-creator-id]").map((el) => Number(el.dataset.creatorId)))].filter(
+    (id) => id && !hiddenSet.has(id) && !creatorCache.has(id)
+  );
+  if (!ids.length) {
+    renderCreatorConsensus();
+    return Promise.resolve();
+  }
+
+  let next = 0;
+  const worker = async () => {
+    while (next < ids.length) {
+      const id = ids[next++];
+      try {
+        const res = await apiGet(`/api/creator/${id}`);
+        creatorCache.set(id, res);
+        renderCreatorConsensus();
+      } catch {
+        // Skip creators that fail to load; consensus uses whatever succeeded
+      }
+    }
+  };
+
+  const workerCount = Math.min(CREATOR_CONSENSUS_CONCURRENCY, ids.length);
+  creatorConsensusInFlight = Promise.all(Array.from({ length: workerCount }, worker)).finally(() => {
+    creatorConsensusInFlight = null;
+    renderCreatorConsensus();
+  });
+  return creatorConsensusInFlight;
+}
+
+async function runCopyCreatorCompare() {
+  const creatorId = Number($("#copyCreatorSelect")?.value);
+  if (!creatorId) {
+    $("#copyCreatorResult")?.classList.add("hidden");
+    return;
+  }
+  if (!state.teamData?.lineup) {
+    return showError("กรุณาโหลดทีมของคุณก่อนครับ");
+  }
+
+  let creatorData = creatorCache.get(creatorId);
+  if (!creatorData) {
+    try {
+      showLoading(`กำลังดึงทีม #${creatorId} มาเปรียบเทียบ...`);
+      creatorData = await apiGet(`/api/creator/${creatorId}`);
+      creatorCache.set(creatorId, creatorData);
+    } catch (err) {
+      showError(err.message);
+      return;
+    } finally {
+      hideLoading();
+    }
+  }
+
+  const my15 = [...(state.teamData.lineup.starters || []), ...(state.teamData.lineup.bench || [])];
+  const cr15 = [...(creatorData.lineup.starters || []), ...(creatorData.lineup.bench || [])];
+  const myIds = new Set(my15.map((p) => p.id));
+  const crIds = new Set(cr15.map((p) => p.id));
+
+  const sameCount = my15.filter((p) => crIds.has(p.id)).length;
+  const onlyMine = my15.filter((p) => !crIds.has(p.id)).sort((a, b) => a.pos - b.pos || b.xpts - a.xpts);
+  const onlyCreator = cr15.filter((p) => !myIds.has(p.id)).sort((a, b) => a.pos - b.pos || b.xpts - a.xpts);
+
+  const renderItem = (p, showCap = false) => {
+    const cap = showCap && p.is_captain ? " <span class='cap-tag'>C</span>" : "";
+    return `
+      <div class="copy-diff-item">
+        <span><span class="pos-pill pos-${p.pos}">${p.pos_name}</span> <strong>${p.web_name}</strong> <span class="muted">${p.team_short}</span>${cap}</span>
+        <span>${fmtCost(p.now_cost)} • <strong>${Number(p.xpts).toFixed(1)}</strong></span>
+      </div>`;
+  };
+
+  const box = $("#copyCreatorResult");
+  box.classList.remove("hidden");
+  box.innerHTML = `
+    <div class="copy-summary-bar">
+      <span>เทียบกับ <strong>${creatorData.manager.team_name}</strong> (GW${creatorData.gw})</span>
+      <span>เหมือนกัน <strong class="gain-pos">${sameCount}/15 ตัว</strong> • ต่างกัน <strong>${onlyCreator.length} ตำแหน่ง</strong></span>
+    </div>
+    <div class="copy-diff-grid">
+      <div class="copy-diff-col">
+        <h4 style="color:var(--red)">❌ ตัวที่เรามี (แต่คนดังไม่มี)</h4>
+        ${onlyMine.length ? onlyMine.map((p) => renderItem(p, false)).join("") : "<div class='muted'>ไม่มี (ทีมเหมือนกันหมด!)</div>"}
+      </div>
+      <div class="copy-diff-col">
+        <h4 style="color:var(--emerald)">✅ ตัวที่คนดังมี (ถ้าจะลอกต้องซื้อเข้า)</h4>
+        ${onlyCreator.length ? onlyCreator.map((p) => renderItem(p, true)).join("") : "<div class='muted'>ไม่มี (ทีมเหมือนกันหมด!)</div>"}
+      </div>
+    </div>
+  `;
+}
+
+// Item 26: most-owned template players across loaded (non-hidden) creators.
+// EO = % of creators owning + % of creators captaining (standard FPL effective ownership).
+function renderCreatorConsensus() {
+  const card = $("#creatorConsensusCard");
+  if (!card) return;
+  const hiddenSet = new Set(getHiddenCreators());
+  const loaded = [...creatorCache.entries()].filter(([id, d]) => !hiddenSet.has(id) && d?.lineup);
+  const n = loaded.length;
+  if (!n) {
+    card.innerHTML = `<h3>🧭 Creator Consensus / Effective Ownership</h3>
+      <p class="muted" style="margin:6px 0 0;">ยังไม่มีทีมคนดังที่โหลดไว้ กดเลือกกุนซือด้านบนเพื่อเริ่มรวมข้อมูล</p>`;
+    return;
+  }
+
+  const agg = new Map();
+  for (const [, d] of loaded) {
+    for (const p of [...(d.lineup.starters || []), ...(d.lineup.bench || [])]) {
+      let row = agg.get(p.id);
+      if (!row) {
+        row = { p, owners: 0, caps: 0 };
+        agg.set(p.id, row);
+      }
+      row.owners += 1;
+      if (p.is_captain) row.caps += 1;
+    }
+  }
+
+  const ranked = [...agg.values()]
+    .map((r) => ({ ...r, eo: ((r.owners + r.caps) / n) * 100 }))
+    .sort((a, b) => b.eo - a.eo || b.owners - a.owners || a.p.pos - b.p.pos)
+    .slice(0, 25);
+  const topEo = ranked[0]?.eo || 1;
+  const templateCount = [...agg.values()].filter((r) => r.owners === n).length;
+
+  const rowsHtml = ranked
+    .map((r, i) => {
+      const p = r.p;
+      const barPct = Math.min(100, (r.eo / topEo) * 100);
+      const tag = r.owners === n ? ` <span class="cap-tag">TEMPLATE</span>` : "";
+      return `
+        <div class="consensus-row">
+          <span class="consensus-rank">#${i + 1}</span>
+          <span class="consensus-name"><span class="pos-pill pos-${p.pos}">${p.pos_name}</span> <strong>${p.web_name}</strong> <span class="muted">${p.team_short}</span>${tag}</span>
+          <span class="consensus-meta">${fmtCost(p.now_cost)}</span>
+          <span class="consensus-meta">ถือ ${r.owners}/${n} • C ${r.caps}</span>
+          <span class="consensus-bar-wrap">
+            <span class="consensus-bar-track"><span class="consensus-bar-fill" style="width:${barPct.toFixed(1)}%"></span></span>
+            <strong class="consensus-eo">${r.eo.toFixed(0)}%</strong>
+          </span>
+        </div>`;
+    })
+    .join("");
+
+  card.innerHTML = `
+    <div class="section-toolbar" style="margin-bottom:8px;">
+      <div>
+        <h3 style="margin:0;">🧭 Creator Consensus / Effective Ownership</h3>
+        <p class="muted" style="margin:4px 0 0;font-size:12px;">รวมจาก ${n} ทีมคนดังที่โหลดแล้ว (ไม่รวมที่ซ่อน) • EO = % ถือ + % เป็นกัปตัน</p>
+      </div>
+      <div class="muted" style="font-size:12px;">ถือครบทุกทีม: <strong>${templateCount}</strong> คน</div>
+    </div>
+    <div class="consensus-list">${rowsHtml}</div>`;
+}
+
+function renderCreatorResult(res) {
+  creatorLoadedOnce = true;
+  renderCreatorConsensus();
+  $("#creatorResultArea")?.classList.remove("hidden");
+  const m = res.manager;
+  const chipStr = res.active_chip ? ` • ใช้ Chip: ${res.active_chip.toUpperCase()}` : "";
+  $("#creatorTeamTitle").textContent = `${m.team_name} (${m.player_name})`;
+  $("#creatorTeamSub").textContent = `อันดับโลก #${Number(m.overall_rank || 0).toLocaleString()}${chipStr}`;
+  $("#creatorGwBadge").textContent = `ข้อมูล GW${res.gw}`;
+  $("#creatorPtsBadge").textContent = `${Number(m.overall_points).toLocaleString()} pts`;
+  $("#creatorFetchMeta").innerHTML = `🕒 <strong>ดึงข้อมูลล่าสุดเมื่อ: ${res.fetched_at_thai} (เวลาไทย)</strong> • แสดงทีม GW${res.gw}`;
+  renderPitchNodes(res.lineup, "creator");
+}
+
+async function loadCreatorTeam(teamId) {
+  if (!teamId) return null;
+  const id = Number(teamId);
+  showError("");
+  $$("[data-creator-id]").forEach((b) =>
+    b.classList.toggle("active", Number(b.dataset.creatorId) === id)
+  );
+  if (creatorCache.has(id)) {
+    const cached = creatorCache.get(id);
+    renderCreatorResult(cached);
+    return cached;
+  }
+  try {
+    showLoading(`กำลังดึงทีมล่าสุดของ #${id}...`);
+    const res = await apiGet(`/api/creator/${id}`);
+    creatorCache.set(id, res);
+    renderCreatorResult(res);
+    return res;
+  } catch (err) {
+    showError(err.message);
+    return null;
+  } finally {
+    hideLoading();
+  }
+}
+
+window.FPLTabs = window.FPLTabs || {};
+window.FPLTabs.creators = { loadAllCreatorsForConsensus, runCopyCreatorCompare, renderCreatorConsensus, loadCreatorTeam };
+})();

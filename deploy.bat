@@ -5,7 +5,7 @@ cd /d "%~dp0"
 REM Usage: double-click, or run:  deploy.bat "commit message"
 REM Order matters: backend (Render) must be live before Firebase Hosting goes out.
 set "MSG=%~1"
-if "%MSG%"=="" set "MSG=refactor: lazy-load fixtures/compare and set-pieces tabs"
+if "%MSG%"=="" set "MSG=refactor: lazy-load standings and creators tabs"
 REM URL that only returns HTTP 200 once the NEW backend is live on Render
 set "CHECK_URL=https://fpl-mai-bias.onrender.com/api/chip-plan/100"
 

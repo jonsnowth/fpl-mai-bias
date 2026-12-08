@@ -3972,45 +3972,18 @@ async function refreshAdminStatus(user) {
 let creatorLoadedOnce = false;
 let creatorEditMode = false;
 const creatorCache = new Map();
-const CREATOR_CONSENSUS_CONCURRENCY = 4;
-let creatorConsensusInFlight = null;
-
-// Loads every visible (non-hidden) creator not yet cached, using a pool of
-// CREATOR_CONSENSUS_CONCURRENCY parallel requests. Re-renders consensus after each
-// response. Concurrent calls share the in-flight promise instead of re-fetching.
+// Heavy creators logic lives in /tabs/creators.js (loaded on first use).
+// Pills, admin controls and the copy-select stay here because they render at startup.
 function loadAllCreatorsForConsensus() {
-  if (creatorConsensusInFlight) return creatorConsensusInFlight;
-
-  const hiddenSet = new Set(getHiddenCreators());
-  const ids = [...new Set($$("[data-creator-id]").map((el) => Number(el.dataset.creatorId)))].filter(
-    (id) => id && !hiddenSet.has(id) && !creatorCache.has(id)
-  );
-  if (!ids.length) {
-    renderCreatorConsensus();
-    return Promise.resolve();
-  }
-
-  let next = 0;
-  const worker = async () => {
-    while (next < ids.length) {
-      const id = ids[next++];
-      try {
-        const res = await apiGet(`/api/creator/${id}`);
-        creatorCache.set(id, res);
-        renderCreatorConsensus();
-      } catch {
-        // Skip creators that fail to load; consensus uses whatever succeeded
-      }
-    }
-  };
-
-  const workerCount = Math.min(CREATOR_CONSENSUS_CONCURRENCY, ids.length);
-  creatorConsensusInFlight = Promise.all(Array.from({ length: workerCount }, worker)).finally(() => {
-    creatorConsensusInFlight = null;
-    renderCreatorConsensus();
-  });
-  return creatorConsensusInFlight;
+  return loadTabModule("creators").then((m) => m.loadAllCreatorsForConsensus()).catch((err) => showError(err.message));
 }
+function runCopyCreatorCompare() {
+  return loadTabModule("creators").then((m) => m.runCopyCreatorCompare()).catch((err) => showError(err.message));
+}
+function loadCreatorTeam(teamId) {
+  return loadTabModule("creators").then((m) => m.loadCreatorTeam(teamId)); // callers handle errors / use the result
+}
+
 
 async function syncSharedCreatorsFromCloud() {
   const data = await window.FPLCloud?.loadSharedCreators?.();
@@ -4129,67 +4102,6 @@ function populateCopyCreatorSelect() {
   }
 }
 
-async function runCopyCreatorCompare() {
-  const creatorId = Number($("#copyCreatorSelect")?.value);
-  if (!creatorId) {
-    $("#copyCreatorResult")?.classList.add("hidden");
-    return;
-  }
-  if (!state.teamData?.lineup) {
-    return showError("กรุณาโหลดทีมของคุณก่อนครับ");
-  }
-
-  let creatorData = creatorCache.get(creatorId);
-  if (!creatorData) {
-    try {
-      showLoading(`กำลังดึงทีม #${creatorId} มาเปรียบเทียบ...`);
-      creatorData = await apiGet(`/api/creator/${creatorId}`);
-      creatorCache.set(creatorId, creatorData);
-    } catch (err) {
-      showError(err.message);
-      return;
-    } finally {
-      hideLoading();
-    }
-  }
-
-  const my15 = [...(state.teamData.lineup.starters || []), ...(state.teamData.lineup.bench || [])];
-  const cr15 = [...(creatorData.lineup.starters || []), ...(creatorData.lineup.bench || [])];
-  const myIds = new Set(my15.map((p) => p.id));
-  const crIds = new Set(cr15.map((p) => p.id));
-
-  const sameCount = my15.filter((p) => crIds.has(p.id)).length;
-  const onlyMine = my15.filter((p) => !crIds.has(p.id)).sort((a, b) => a.pos - b.pos || b.xpts - a.xpts);
-  const onlyCreator = cr15.filter((p) => !myIds.has(p.id)).sort((a, b) => a.pos - b.pos || b.xpts - a.xpts);
-
-  const renderItem = (p, showCap = false) => {
-    const cap = showCap && p.is_captain ? " <span class='cap-tag'>C</span>" : "";
-    return `
-      <div class="copy-diff-item">
-        <span><span class="pos-pill pos-${p.pos}">${p.pos_name}</span> <strong>${p.web_name}</strong> <span class="muted">${p.team_short}</span>${cap}</span>
-        <span>${fmtCost(p.now_cost)} • <strong>${Number(p.xpts).toFixed(1)}</strong></span>
-      </div>`;
-  };
-
-  const box = $("#copyCreatorResult");
-  box.classList.remove("hidden");
-  box.innerHTML = `
-    <div class="copy-summary-bar">
-      <span>เทียบกับ <strong>${creatorData.manager.team_name}</strong> (GW${creatorData.gw})</span>
-      <span>เหมือนกัน <strong class="gain-pos">${sameCount}/15 ตัว</strong> • ต่างกัน <strong>${onlyCreator.length} ตำแหน่ง</strong></span>
-    </div>
-    <div class="copy-diff-grid">
-      <div class="copy-diff-col">
-        <h4 style="color:var(--red)">❌ ตัวที่เรามี (แต่คนดังไม่มี)</h4>
-        ${onlyMine.length ? onlyMine.map((p) => renderItem(p, false)).join("") : "<div class='muted'>ไม่มี (ทีมเหมือนกันหมด!)</div>"}
-      </div>
-      <div class="copy-diff-col">
-        <h4 style="color:var(--emerald)">✅ ตัวที่คนดังมี (ถ้าจะลอกต้องซื้อเข้า)</h4>
-        ${onlyCreator.length ? onlyCreator.map((p) => renderItem(p, true)).join("") : "<div class='muted'>ไม่มี (ทีมเหมือนกันหมด!)</div>"}
-      </div>
-    </div>
-  `;
-}
 
 /* ==================== PHASE 5 (items 24-26) ==================== */
 
@@ -4275,109 +4187,8 @@ async function openRivalDiff(entry, name) {
   }
 }
 
-// Item 26: most-owned template players across loaded (non-hidden) creators.
-// EO = % of creators owning + % of creators captaining (standard FPL effective ownership).
-function renderCreatorConsensus() {
-  const card = $("#creatorConsensusCard");
-  if (!card) return;
-  const hiddenSet = new Set(getHiddenCreators());
-  const loaded = [...creatorCache.entries()].filter(([id, d]) => !hiddenSet.has(id) && d?.lineup);
-  const n = loaded.length;
-  if (!n) {
-    card.innerHTML = `<h3>🧭 Creator Consensus / Effective Ownership</h3>
-      <p class="muted" style="margin:6px 0 0;">ยังไม่มีทีมคนดังที่โหลดไว้ กดเลือกกุนซือด้านบนเพื่อเริ่มรวมข้อมูล</p>`;
-    return;
-  }
 
-  const agg = new Map();
-  for (const [, d] of loaded) {
-    for (const p of [...(d.lineup.starters || []), ...(d.lineup.bench || [])]) {
-      let row = agg.get(p.id);
-      if (!row) {
-        row = { p, owners: 0, caps: 0 };
-        agg.set(p.id, row);
-      }
-      row.owners += 1;
-      if (p.is_captain) row.caps += 1;
-    }
-  }
 
-  const ranked = [...agg.values()]
-    .map((r) => ({ ...r, eo: ((r.owners + r.caps) / n) * 100 }))
-    .sort((a, b) => b.eo - a.eo || b.owners - a.owners || a.p.pos - b.p.pos)
-    .slice(0, 25);
-  const topEo = ranked[0]?.eo || 1;
-  const templateCount = [...agg.values()].filter((r) => r.owners === n).length;
-
-  const rowsHtml = ranked
-    .map((r, i) => {
-      const p = r.p;
-      const barPct = Math.min(100, (r.eo / topEo) * 100);
-      const tag = r.owners === n ? ` <span class="cap-tag">TEMPLATE</span>` : "";
-      return `
-        <div class="consensus-row">
-          <span class="consensus-rank">#${i + 1}</span>
-          <span class="consensus-name"><span class="pos-pill pos-${p.pos}">${p.pos_name}</span> <strong>${p.web_name}</strong> <span class="muted">${p.team_short}</span>${tag}</span>
-          <span class="consensus-meta">${fmtCost(p.now_cost)}</span>
-          <span class="consensus-meta">ถือ ${r.owners}/${n} • C ${r.caps}</span>
-          <span class="consensus-bar-wrap">
-            <span class="consensus-bar-track"><span class="consensus-bar-fill" style="width:${barPct.toFixed(1)}%"></span></span>
-            <strong class="consensus-eo">${r.eo.toFixed(0)}%</strong>
-          </span>
-        </div>`;
-    })
-    .join("");
-
-  card.innerHTML = `
-    <div class="section-toolbar" style="margin-bottom:8px;">
-      <div>
-        <h3 style="margin:0;">🧭 Creator Consensus / Effective Ownership</h3>
-        <p class="muted" style="margin:4px 0 0;font-size:12px;">รวมจาก ${n} ทีมคนดังที่โหลดแล้ว (ไม่รวมที่ซ่อน) • EO = % ถือ + % เป็นกัปตัน</p>
-      </div>
-      <div class="muted" style="font-size:12px;">ถือครบทุกทีม: <strong>${templateCount}</strong> คน</div>
-    </div>
-    <div class="consensus-list">${rowsHtml}</div>`;
-}
-
-function renderCreatorResult(res) {
-  creatorLoadedOnce = true;
-  renderCreatorConsensus();
-  $("#creatorResultArea")?.classList.remove("hidden");
-  const m = res.manager;
-  const chipStr = res.active_chip ? ` • ใช้ Chip: ${res.active_chip.toUpperCase()}` : "";
-  $("#creatorTeamTitle").textContent = `${m.team_name} (${m.player_name})`;
-  $("#creatorTeamSub").textContent = `อันดับโลก #${Number(m.overall_rank || 0).toLocaleString()}${chipStr}`;
-  $("#creatorGwBadge").textContent = `ข้อมูล GW${res.gw}`;
-  $("#creatorPtsBadge").textContent = `${Number(m.overall_points).toLocaleString()} pts`;
-  $("#creatorFetchMeta").innerHTML = `🕒 <strong>ดึงข้อมูลล่าสุดเมื่อ: ${res.fetched_at_thai} (เวลาไทย)</strong> • แสดงทีม GW${res.gw}`;
-  renderPitchNodes(res.lineup, "creator");
-}
-
-async function loadCreatorTeam(teamId) {
-  if (!teamId) return null;
-  const id = Number(teamId);
-  showError("");
-  $$("[data-creator-id]").forEach((b) =>
-    b.classList.toggle("active", Number(b.dataset.creatorId) === id)
-  );
-  if (creatorCache.has(id)) {
-    const cached = creatorCache.get(id);
-    renderCreatorResult(cached);
-    return cached;
-  }
-  try {
-    showLoading(`กำลังดึงทีมล่าสุดของ #${id}...`);
-    const res = await apiGet(`/api/creator/${id}`);
-    creatorCache.set(id, res);
-    renderCreatorResult(res);
-    return res;
-  } catch (err) {
-    showError(err.message);
-    return null;
-  } finally {
-    hideLoading();
-  }
-}
 
 /* ==================== DEV MODE (INLINE TEXT EDITOR) ==================== */
 
@@ -4853,117 +4664,18 @@ let standingsMode = "all";
 let standingsSortKey = "pts";
 let standingsSortDesc = true;
 
-function renderStandingsTable(mode = standingsMode) {
-  standingsMode = mode;
-  $$(".standings-mode-btn").forEach((b) => {
-    const active = b.dataset.mode === mode;
-    b.classList.toggle("btn-primary", active);
-    b.classList.toggle("btn-secondary", !active);
-  });
-  const tbody = $("#standingsTable tbody");
-  if (!tbody || !standingsData) return;
-  // Item 23: home / away xG & xGA split, joined by team_id from the home and away tables.
-  // NOTE: the backend derives these as season xG x (home or away games / total games), so they are estimates.
-  const homeById = new Map((standingsData.home || []).map((r) => [r.team_id, r]));
-  const awayById = new Map((standingsData.away || []).map((r) => [r.team_id, r]));
-  const rows = [...(standingsData[mode] || [])]
-    .map((r) => ({
-      ...r,
-      xgH: Number(homeById.get(r.team_id)?.xg ?? 0),
-      xgaH: Number(homeById.get(r.team_id)?.xga ?? 0),
-      xgA: Number(awayById.get(r.team_id)?.xg ?? 0),
-      xgaA: Number(awayById.get(r.team_id)?.xga ?? 0),
-    }))
-    .sort((a, b) => {
-      const va = Number(a[standingsSortKey] ?? 0);
-      const vb = Number(b[standingsSortKey] ?? 0);
-      return standingsSortDesc ? vb - va : va - vb;
-    });
-  tbody.innerHTML = rows
-    .map(
-      (r) => {
-        const wdlDots = (r.wdl5 || [])
-          .map((res) => {
-            const bg = res === "W" ? "#10b981" : res === "D" ? "#94a3b8" : "#ef4444";
-            return `<span title="${res}" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${bg};margin-right:2px;"></span>`;
-          })
-          .join("");
-        return `
-      <tr>
-        <td><strong>${r.rank}</strong></td>
-        <td><strong>${r.team_short}</strong> <span class="muted">${r.team_name}</span></td>
-        <td>${r.p}</td>
-        <td>${r.w}</td>
-        <td>${r.d}</td>
-        <td>${r.l}</td>
-        <td>${r.gf}</td>
-        <td>${r.ga}</td>
-        <td>${r.gd >= 0 ? `+${r.gd}` : r.gd}</td>
-        <td>${r.cs ?? 0}</td>
-        <td>${wdlDots || "-"}</td>
-        <td>${r.xg.toFixed(2)}</td>
-        <td>${r.xga.toFixed(2)}</td>
-        <td>${r.xgd >= 0 ? `+${r.xgd.toFixed(2)}` : r.xgd.toFixed(2)}</td>
-        <td class="standings-split">${r.xgH.toFixed(2)}</td>
-        <td class="standings-split">${r.xgaH.toFixed(2)}</td>
-        <td class="standings-split">${r.xgA.toFixed(2)}</td>
-        <td class="standings-split">${r.xgaA.toFixed(2)}</td>
-        <td><strong>${r.pts}</strong></td>
-      </tr>`;
-      }
-    )
-    .join("");
+// Standings tab lives in /tabs/standings.js (loaded on first use).
+function renderStandingsTable(mode) {
+  return loadTabModule("standings").then((m) => m.renderStandingsTable(mode)).catch((err) => showError(err.message));
+}
+function renderZonalTable() {
+  return loadTabModule("standings").then((m) => m.renderZonalTable()).catch((err) => showError(err.message));
+}
+function loadStandings() {
+  return loadTabModule("standings").then((m) => m.loadStandings()).catch((err) => showError(err.message));
 }
 
-async function renderZonalTable() {
-  const tbody = $("#zonalTable tbody");
-  if (!tbody) return;
-  if (!standingsData) {
-    try {
-      standingsData = await apiGet("/api/standings");
-    } catch {
-      tbody.innerHTML = `<tr><td colspan="5" class="muted">โหลดข้อมูลไม่สำเร็จ</td></tr>`;
-      return;
-    }
-  }
-  await ensureFixturesLoaded();
-  const rows = standingsData?.all || [];
-  const fdrRows = state.fixturesData?.teams || [];
-  const nextByTeam = new Map(fdrRows.map((t) => [t.team_id, t.cells?.[0]?.label || "-"]));
-  const topAtkIds = new Set([...rows].sort((a, b) => b.xg - a.xg).slice(0, 5).map((r) => r.team_id));
-  const topDefIds = new Set([...rows].sort((a, b) => a.xga - b.xga).slice(0, 5).map((r) => r.team_id));
-  const weakDefIds = new Set([...rows].sort((a, b) => b.xga - a.xga).slice(0, 5).map((r) => r.team_id));
-  tbody.innerHTML = rows
-    .map((r) => {
-      const zoneNote = topAtkIds.has(r.team_id)
-        ? "🔥 เกมรุกท็อป 5 (เจาะได้ทุกโซน)"
-        : weakDefIds.has(r.team_id)
-        ? "⚠️ โซนรับเปิดพื้นที่เยอะ"
-        : topDefIds.has(r.team_id)
-        ? "🛡️ เกมรับเหนียวแน่น"
-        : "⚖️ สมดุล / เกมสวนกลับ";
-      return `
-      <tr>
-        <td><strong>${r.team_short}</strong> <span class="muted">${r.team_name}</span></td>
-        <td class="muted">${nextByTeam.get(r.team_id) || "-"}</td>
-        <td>${r.xg.toFixed(2)}</td>
-        <td>${r.xga.toFixed(2)}</td>
-        <td class="muted">${zoneNote}</td>
-      </tr>`;
-    })
-    .join("");
-}
 
-async function loadStandings() {
-  standingsLoadedOnce = true;
-  try {
-    standingsData = await apiGet("/api/standings");
-    renderStandingsTable(standingsMode);
-  } catch (err) {
-    standingsLoadedOnce = false;
-    showError(err.message);
-  }
-}
 
 let fixturesLoadedOnce = false;
 let scoutLoadedOnce = false;
@@ -5198,7 +4910,7 @@ async function loadModelBacktest() {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = 2;
+  const TAB_MODULE_V = 3;
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);
