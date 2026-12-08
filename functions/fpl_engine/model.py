@@ -235,6 +235,8 @@ def index_fixtures_by_team_gw(
 
         base_gh = 0.40 * fpl_gh + 0.30 * elo_gh + 0.30 * mkt_gh
         base_ga = 0.40 * fpl_ga + 0.30 * elo_ga + 0.30 * mkt_ga
+        base_gh = 0.85 * base_gh + 0.15 * rh["league_h_avg"]
+        base_ga = 0.85 * base_ga + 0.15 * rh["league_a_avg"]
         exp_gh = _clamp(base_gh + float(bias_map.get(th, 0.0)), 0.20, 4.80)
         exp_ga = _clamp(base_ga + float(bias_map.get(ta, 0.0)), 0.20, 4.80)
 
@@ -449,6 +451,11 @@ def compute_rolling_stats(
 
         n_matches = len(recent)
         avg_mins_recent = r_mins / n_matches
+        if str(el.get("status", "a")) == "a":
+            last_min = float(recent[-1].get("minutes", 0) or 0)
+            active_mins = [float(h.get("minutes", 0) or 0) for h in recent if float(h.get("minutes", 0) or 0) > 0]
+            if last_min >= 45 and active_mins:
+                avg_mins_recent = 0.60 * last_min + 0.40 * (sum(active_mins) / len(active_mins))
 
         if r_mins >= 90:
             r_xg90 = (r_xg * 90.0) / r_mins
@@ -559,7 +566,10 @@ def compute_expected_minutes(
         # Regular starter whose club had 1 rested cup/rotation game still averages ~78
         if season_mins > 0 and team_played > 0:
             season_share = _clamp(season_mins / max(1.0, team_played * 90.0), 0.0, 1.0)
-            base_mins = 0.65 * base_mins + 0.35 * (90.0 * season_share)
+            season_anchor = 90.0 * season_share
+            if str(el.get("status", "a")) == "a" and starts > 0 and rolling["rolling_mins_avg"] >= 55:
+                season_anchor = max(season_anchor, 0.80 * min(90.0, season_mins / max(1.0, starts)))
+            base_mins = 0.65 * base_mins + 0.35 * season_anchor
     else:
         if team_played > 0:
             share = _clamp(season_mins / (team_played * 90.0), 0.0, 1.0)
@@ -622,7 +632,7 @@ def player_single_fixture_xpts(
     # Opponent-adjusted attacking & defensive multipliers
     exp_gf = fx["exp_goals_for"]
     exp_ga = fx["exp_goals_against"]
-    atk_mult = _clamp(exp_gf / max(0.7, l_avg), 0.82, 1.75)
+    atk_mult = _clamp(exp_gf / max(0.7, l_avg), 0.82, 1.40)
 
     # Blend overall form (70%) with venue-specific Home/Away form (30%) when available
     base_xg90 = rolling["eff_xg90"]
