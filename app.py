@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+from fpl_engine.chips import assign_chips, compute_chip_values
 from fpl_engine.client import FPLAPIError, FPLClient, get_gw_context
 from fpl_engine.model import build_player_projections, get_fixture_matrix
 from fpl_engine.optimizer import (
@@ -565,6 +566,57 @@ class FPLService:
             max_ft=ctx["gw_ctx"]["max_ft"],
         )
 
+    def get_chip_plan(self, team_id: int, model_weights: dict[str, float] | None = None) -> dict[str, Any]:
+        """Value of every remaining chip in each projected GW of the current half + best assignment."""
+        ctx = self._load_team_context(team_id, horizon=6, model_weights=model_weights)
+        players_map = ctx["players_map"]
+        gws = list(ctx["proj"]["gws"])
+        next_gw = int(ctx["gw_ctx"]["next_gw"])
+        budget = int(ctx["total_sellable_value"])
+        budget_bucket = budget - budget % 5  # round down to 0.5m so cached squads stay affordable
+        mw_key = json.dumps(model_weights or {}, sort_keys=True)
+
+        chips_info = ctx["available_chips"]
+        half_end = 19 if next_gw <= 19 else 38
+        for c in chips_info:
+            m = re.fullmatch(r"GW(\d+)-GW(\d+)", str(c.get("window") or ""))
+            if m and int(m.group(1)) <= next_gw <= int(m.group(2)):
+                half_end = int(m.group(2))
+                break
+        remaining = [c["name"] for c in chips_info if c.get("available")]
+
+        def solver(sub_gws: list[int], mode: str) -> list[int] | None:
+            # Best squads depend only on GWs + budget, so they are shared by every manager.
+            key = f"chip_squad:{mode}:{','.join(map(str, sub_gws))}:{budget_bucket}:{mw_key}"
+
+            def _solve() -> list[int] | None:
+                res = optimize_squad_from_scratch(players_map, sub_gws, mode=mode, budget=budget_bucket)
+                return res.get("squad_ids") if res.get("valid") else None
+
+            return self._cached(key, 900, _solve)
+
+        rows = compute_chip_values(ctx["squad_ids"], players_map, gws, half_end, solver)
+        projected_to_half_end = bool(rows) and rows[-1]["gw"] >= half_end
+        plan, total_gain = assign_chips(rows, remaining, must_use_all=projected_to_half_end)
+
+        events = {int(e["id"]): e for e in ctx["bootstrap"].get("events", [])}
+        half_end_deadline = (events.get(half_end) or {}).get("deadline_time")
+
+        return {
+            "team_id": team_id,
+            "next_gw": next_gw,
+            "half_end": half_end,
+            "half_end_deadline": half_end_deadline,
+            "gws_left_in_half": max(0, half_end - next_gw + 1),
+            "projected_to_half_end": projected_to_half_end,
+            "budget": budget,
+            "chips": chips_info,
+            "remaining": remaining,
+            "rows": rows,
+            "plan": plan,
+            "total_gain": total_gain,
+        }
+
     def optimize_squad(self, payload: dict[str, Any]) -> dict[str, Any]:
         mode = str(payload.get("mode", "wildcard")).lower()
         if mode not in ("wildcard", "freehit"):
@@ -998,6 +1050,7 @@ class FPLService:
                 "pos_name": p["pos_name"],
                 "now_cost": p["now_cost"],
                 "cost_change_start": p.get("cost_change_start", 0),
+                "cost_change_event": p.get("cost_change_event", 0),
                 "status": p["status"],
                 "news": p["news"],
                 "selected_by_percent": p["selected_by_percent"],
@@ -1404,6 +1457,19 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
                     model_weights=q_mw(),
                 )
                 return self._send_json(data)
+
+            m_cp = re.fullmatch(r"/api/chip-plan/(\d+)", path)
+            if m_cp:
+                team_id = int(m_cp.group(1))
+                mw = q_mw()
+                mw_key = json.dumps(mw or {}, sort_keys=True)
+                return self._send_json(
+                    SERVICE._cached(
+                        f"chip_plan:{team_id}:{mw_key}",
+                        600,
+                        lambda: SERVICE.get_chip_plan(team_id, model_weights=mw),
+                    )
+                )
 
             m_cr = re.fullmatch(r"/api/creator/(\d+)", path)
             if m_cr:

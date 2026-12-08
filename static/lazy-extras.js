@@ -15,201 +15,119 @@
     const n = Number(v);
     return Number.isFinite(n) ? n : 0;
   };
-  const xp = (card, gw) => num(card?.gw_xpts?.[gw]);
-  const sumTop = (arr, n) => arr.slice(0, n).reduce((s, v) => s + v, 0);
 
   /* ---------------- Chip Planner ---------------- */
+  // Renders the response of GET /api/chip-plan/{team_id} (values computed by fpl_engine/chips.py).
 
-  function gwsFromCards(cards) {
-    const set = new Set();
-    cards.forEach((c) => Object.keys(c?.gw_xpts || {}).forEach((k) => set.add(Number(k))));
-    return [...set].filter(Number.isFinite).sort((a, b) => a - b);
-  }
+  const CHIP_TITLE = { wildcard: "Wildcard", freehit: "Free Hit", bboost: "Bench Boost", "3xc": "Triple Captain" };
+  const CONF_LABEL = { high: "มั่นใจสูง", mid: "ปานกลาง", low: "ความเชื่อมั่นต่ำ" };
 
-  // Best possible XI from the 15-man squad for one GW under FPL formation rules
-  // (1 GK, 3-5 DEF, 2-5 MID, 1-3 FWD, 11 total).
-  function bestXiXpts(squad, gw) {
-    const byPos = { 1: [], 2: [], 3: [], 4: [] };
-    squad.forEach((c) => {
-      if (byPos[c.pos]) byPos[c.pos].push(xp(c, gw));
-    });
-    Object.values(byPos).forEach((arr) => arr.sort((a, b) => b - a));
-    if (!byPos[1].length) return 0;
-    let best = -Infinity;
-    for (let d = 3; d <= 5; d++) {
-      for (let m = 2; m <= 5; m++) {
-        const f = 10 - d - m;
-        if (f < 1 || f > 3) continue;
-        if (byPos[2].length < d || byPos[3].length < m || byPos[4].length < f) continue;
-        const s = byPos[1][0] + sumTop(byPos[2], d) + sumTop(byPos[3], m) + sumTop(byPos[4], f);
-        if (s > best) best = s;
-      }
-    }
-    return best === -Infinity ? 0 : best;
-  }
-
-  // "GW12-GW19" -> [12, 19]
-  function parseWindow(w) {
-    const m = /GW(\d+)\D+GW(\d+)/.exec(String(w || ""));
-    return m ? [Number(m[1]), Number(m[2])] : null;
-  }
-
-  function buildPerGw(lineup, gws) {
-    const starters = lineup?.starters || [];
-    const bench = lineup?.bench || [];
-    const squad = starters.concat(bench);
-    return gws.map((gw) => {
-      let top = null;
-      squad.forEach((c) => {
-        if (!top || xp(c, gw) > xp(top, gw)) top = c;
+  function fmtDeadline(iso) {
+    if (!iso) return "";
+    try {
+      return new Date(iso).toLocaleString("th-TH", {
+        timeZone: "Asia/Bangkok",
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
       });
-      const xiXp = starters.reduce((s, c) => s + xp(c, gw), 0);
-      return {
-        gw,
-        tcXp: top ? xp(top, gw) : 0,
-        tcName: top?.web_name || "-",
-        bbXp: bench.reduce((s, c) => s + xp(c, gw), 0),
-        xiXp,
-        blanks: starters.filter((c) => xp(c, gw) < 0.5).length,
-        bestXi: bestXiXpts(squad, gw),
-      };
-    });
-  }
-
-  // Pick the row with max (dir=1) or min (dir=-1) of `key`, restricted to allowed GWs.
-  function pickBest(rows, key, dir, allowed) {
-    let best = null;
-    rows.forEach((r) => {
-      if (!allowed(r.gw)) return;
-      if (!best || dir * (r[key] - best[key]) > 0) best = r;
-    });
-    return best;
-  }
-
-  function chipAllowedFn(chip) {
-    const win = parseWindow(chip?.window);
-    return (gw) => !win || (gw >= win[0] && gw <= win[1]);
-  }
-
-  function statusHtml(chip) {
-    if (!chip) return `<span class="chip-status ok">ยังไม่ทราบสถานะ</span>`;
-    if (chip.available === false) {
-      const at = chip.used_event ? ` GW${esc(chip.used_event)}` : "";
-      return `<span class="chip-status used">ใช้แล้ว${at}</span>`;
+    } catch {
+      return "";
     }
-    return `<span class="chip-status ok">พร้อมใช้</span>`;
   }
 
-  function tileHtml(key, chip, title, rec, detail, note) {
-    const short = CHIP_SHORT[key] || key;
-    const body = rec
-      ? `<div class="chip-gw">GW${esc(rec.gw)}</div><div class="chip-detail">${detail}</div>`
-      : `<div class="chip-detail muted">${esc(note || "ไม่มีข้อมูลในช่วงที่ใช้ได้")}</div>`;
-    return `
-      <div class="chip-tile ${chip && chip.available === false ? "is-used" : ""}">
-        <div class="chip-tile-head"><strong>${short}</strong><span class="muted">${esc(title)}</span></div>
-        ${body}
-        <div class="chip-tile-foot">${statusHtml(chip)}</div>
-      </div>`;
+  function confBadge(conf) {
+    return conf ? `<span class="conf-badge conf-${esc(conf)}">${esc(CONF_LABEL[conf] || conf)}</span>` : "";
   }
 
-  function renderChipPlanner(host, teamData) {
+  function cellVal(v) {
+    return v == null ? `<span class="muted">–</span>` : fmt(v);
+  }
+
+  function renderChipPlanner(host, plan) {
     if (!host) return;
-    const lineup = teamData?.lineup;
-    const cards = [...(lineup?.starters || []), ...(lineup?.bench || [])];
-    const gws = gwsFromCards(cards);
-    if (!cards.length || !gws.length) {
-      host.innerHTML = `<h2>🎯 Chip Planner</h2><span class="muted">ไม่มี xPts รายGW ของทีม — โหลดทีมก่อน</span>`;
+    const rows = plan?.rows || [];
+    if (!rows.length) {
+      host.innerHTML = `<h2>🎯 Chip Planner</h2><span class="muted">ไม่มีข้อมูลคาดการณ์ในช่วงที่ใช้ชิปได้</span>`;
       return;
     }
+    const byGw = new Map(rows.map((r) => [r.gw, r]));
+    const chipInfo = new Map((plan.chips || []).map((c) => [c.name, c]));
+    const planByChip = new Map((plan.plan || []).map((p) => [p.chip, p]));
+    const lastGw = rows[rows.length - 1].gw;
+    const remaining = plan.remaining || [];
 
-    const rows = buildPerGw(lineup, gws);
-    const chips = new Map((teamData?.manager?.available_chips || []).map((c) => [c.name, c]));
-    const chipFor = (key) => chips.get(key);
-
-    // TC: GW with the highest single-player xPts
-    const tcChip = chipFor("3xc");
-    const tcRec = pickBest(rows, "tcXp", 1, chipAllowedFn(tcChip));
-    // BB: GW with the highest bench sum
-    const bbChip = chipFor("bboost");
-    const bbRec = pickBest(rows, "bbXp", 1, chipAllowedFn(bbChip));
-    // FH: GW with the lowest XI xPts (most blanks / weakest XI)
-    const fhChip = chipFor("freehit");
-    const fhRec = pickBest(rows, "xiXp", -1, chipAllowedFn(fhChip));
-    // WC: 5-GW window with the largest swing (re-optimised XI minus current XI)
-    const wcChip = chipFor("wildcard");
-    const wcAllowed = chipAllowedFn(wcChip);
-    let wcRec = null;
-    for (let i = 0; i + 5 <= rows.length; i++) {
-      const win = rows.slice(i, i + 5);
-      if (!win.every((r) => wcAllowed(r.gw))) continue;
-      const swing = win.reduce((s, r) => s + (r.bestXi - r.xiXp), 0);
-      if (!wcRec || swing > wcRec.swing) wcRec = { gw: win[0].gw, endGw: win[4].gw, swing };
+    let warn = "";
+    if (plan.half_end === 19 && remaining.length) {
+      const when = fmtDeadline(plan.half_end_deadline);
+      warn = `<div class="chip-warn">⚠️ ชิปชุดแรกที่เหลือ ${remaining.length} ตัว (${remaining
+        .map((c) => CHIP_SHORT[c] || c)
+        .join(", ")}) หมดอายุ deadline GW19${when ? ` (${esc(when)})` : ""} • เหลืออีก ${esc(plan.gws_left_in_half)} GW รวม GW นี้ ใช้ไม่ทันจะหายไปเลย</div>`;
     }
-    const wcNote = rows.length < 5 ? "ต้องมีอย่างน้อย 5 GW ในช่วงคาดการณ์" : "ไม่มีช่วง 5 GW ที่ใช้ได้";
 
-    const tiles = {
-      "3xc": tileHtml(
-        "3xc",
-        tcChip,
-        "Triple Captain",
-        tcRec,
-        tcRec ? `${esc(tcRec.tcName)} • ${fmt(tcRec.tcXp)} xPts • TC เพิ่ม +${fmt(tcRec.tcXp)} แต้ม` : "",
-      ),
-      bboost: tileHtml(
-        "bboost",
-        bbChip,
-        "Bench Boost",
-        bbRec,
-        bbRec ? `ตัวสำรอง 4 คน ${fmt(bbRec.bbXp)} xPts` : "",
-      ),
-      freehit: tileHtml(
-        "freehit",
-        fhChip,
-        "Free Hit",
-        fhRec,
-        fhRec ? `XI ปัจจุบัน ${fmt(fhRec.xiXp)} xPts • ใกล้ว่าง ${fhRec.blanks} คน` : "",
-      ),
-      wildcard: tileHtml(
-        "wildcard",
-        wcChip,
-        "Wildcard (5 GW)",
-        wcRec ? { gw: wcRec.gw } : null,
-        wcRec ? `GW${esc(wcRec.gw)}–${esc(wcRec.endGw)} • swing +${fmt(wcRec.swing)} xPts` : "",
-        wcNote,
-      ),
-    };
+    const tiles = CHIP_ORDER.map((key) => {
+      const info = chipInfo.get(key);
+      const short = CHIP_SHORT[key] || key;
+      const title = CHIP_TITLE[key] || key;
+      if (info && info.available === false) {
+        return `<div class="chip-tile is-used"><div class="chip-tile-head"><strong>${short}</strong><span class="muted">${title}</span></div>
+          <div class="chip-detail muted">ใช้ไปแล้ว${info.used_event ? ` GW${esc(info.used_event)}` : ""}</div>
+          <div class="chip-tile-foot"><span class="chip-status used">ใช้แล้ว</span></div></div>`;
+      }
+      const p = planByChip.get(key);
+      let body;
+      if (p && p.gw != null) {
+        const r = byGw.get(p.gw);
+        let detail = `+${fmt(p.value)} xPts`;
+        if (key === "3xc" && r?.["3xc"]?.player) detail = `${esc(r["3xc"].player)} • ${detail}`;
+        if (key === "wildcard" && r?.wildcard?.window) {
+          detail += ` ใน 5 GW (GW${esc(r.wildcard.window[0])}–${esc(r.wildcard.window[1])}${r.wildcard.partial ? " ประมาณจากข้อมูลไม่ครบ" : ""})`;
+        }
+        body = `<div class="chip-gw">GW${esc(p.gw)}</div><div class="chip-detail">${detail}</div>${confBadge(r?.confidence)}`;
+      } else if (plan.projected_to_half_end) {
+        body = `<div class="chip-detail muted">ไม่มี GW ว่างพอ ชิปนี้จะหมดอายุ</div>`;
+      } else {
+        body = `<div class="chip-detail muted">ยังไม่คุ้มถึง GW${esc(lastGw)} รอดูสัปดาห์ถัดไป</div>`;
+      }
+      return `<div class="chip-tile"><div class="chip-tile-head"><strong>${short}</strong><span class="muted">${title}</span></div>
+        ${body}<div class="chip-tile-foot"><span class="chip-status ok">พร้อมใช้</span></div></div>`;
+    }).join("");
 
+    const isPick = (chip, gw) => planByChip.get(chip)?.gw === gw;
+    const td = (chip, r) => `<td class="${isPick(chip, r.gw) ? "chip-pick" : ""}">${cellVal(r[chip]?.value)}</td>`;
     const tableRows = rows
       .map(
         (r) => `<tr>
-          <td><strong>GW${esc(r.gw)}</strong></td>
-          <td>${esc(r.tcName)} <span class="muted">${fmt(r.tcXp)}</span></td>
-          <td>${fmt(r.bbXp)}</td>
-          <td>${fmt(r.xiXp)}</td>
-          <td>${fmt(r.bestXi)}</td>
+          <td><strong>GW${esc(r.gw)}</strong><br>${confBadge(r.confidence)}</td>
+          ${td("3xc", r)}${td("bboost", r)}${td("freehit", r)}${td("wildcard", r)}
         </tr>`
       )
       .join("");
+
+    const horizonNote = plan.projected_to_half_end
+      ? ""
+      : ` • คาดการณ์ได้ถึง GW${esc(lastGw)} (ครึ่งนี้จบ GW${esc(plan.half_end)})`;
 
     host.innerHTML = `
       <div class="section-toolbar">
         <div>
           <h2>🎯 Chip Planner</h2>
-          <p class="muted" style="font-size:11.5px;margin:2px 0 0;">แนะนำจาก xPts รายGW ของทีม (${rows.length} GW) • ประมาณการเท่านั้น</p>
+          <p class="muted" style="font-size:11.5px;margin:2px 0 0;">แต้มที่คาดว่าจะได้เพิ่ม (xPts) ถ้าเล่นชิปใน GW นั้น • 1 GW ใช้ได้ 1 ชิป${horizonNote}</p>
         </div>
       </div>
-      <div class="chip-grid mt-8">
-        ${CHIP_ORDER.map((k) => tiles[k]).join("")}
-      </div>
+      ${warn}
+      <div class="chip-grid mt-8">${tiles}</div>
+      ${plan.total_gain ? `<p class="muted" style="font-size:12px;margin:8px 0 0;">แผนนี้ได้เพิ่มรวมประมาณ <strong>+${fmt(plan.total_gain)} xPts</strong></p>` : ""}
       <details class="tr-accordion mt-8">
-        <summary>📋 ตัวเลขรายGW</summary>
+        <summary>📋 ค่าของชิปแต่ละตัวรายGW</summary>
         <div class="table-wrap mt-8">
           <table class="data-table compact">
-            <thead><tr><th>GW</th><th>TC: ตัวสูงสุด</th><th>BB: สำรอง</th><th>FH: XI ปัจจุบัน</th><th>WC: XI ที่ดีที่สุด</th></tr></thead>
+            <thead><tr><th>GW</th><th>TC</th><th>BB</th><th>FH</th><th>WC (5 GW)</th></tr></thead>
             <tbody>${tableRows}</tbody>
           </table>
         </div>
+        <p class="muted" style="font-size:11px;margin:6px 0 0;">FH/WC เทียบทีมที่ดีที่สุดในงบ ${esc((num(plan.budget) / 10).toFixed(1))}m กับทีมปัจจุบัน • คิดแต่ละชิปแยกกัน (ยังไม่รวมผลที่ WC เปลี่ยนทีมไปแล้วต่อชิปอื่น) • ช่องที่ไฮไลต์คือ GW ที่แนะนำ</p>
       </details>`;
   }
 

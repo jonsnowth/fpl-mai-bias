@@ -1,0 +1,174 @@
+"""Offline tests for the Chip Planner (fpl_engine/chips.py) using synthetic players."""
+
+from __future__ import annotations
+
+import random
+import unittest
+
+from fpl_engine.chips import WC_WINDOW, assign_chips, compute_chip_values
+from fpl_engine.optimizer import optimize_lineup, optimize_squad_from_scratch, validate_squad
+
+GWS = [15, 16, 17, 18, 19, 20]
+
+
+def make_players(seed: int = 1) -> dict[int, dict]:
+    rnd = random.Random(seed)
+    pm: dict[int, dict] = {}
+    pid = 1
+    for team in range(1, 21):
+        for pos, count in {1: 3, 2: 8, 3: 8, 4: 5}.items():
+            for _ in range(count):
+                cost = int(round(({1: 4.5, 2: 4.5, 3: 5.5, 4: 6.0}[pos] + rnd.random() * {1: 1.5, 2: 2.5, 3: 7, 4: 8}[pos]) * 10))
+                quality = (cost / 10 - 3.5) * 0.9 + rnd.gauss(0, 0.6)
+                gw_xpts = {g: max(0.0, round(quality * (0.7 + 0.6 * rnd.random()), 2)) for g in GWS}
+                pm[pid] = {
+                    "id": pid, "pos": pos, "team_id": team, "now_cost": cost, "gw_xpts": gw_xpts,
+                    "gw_xmins": {g: 80.0 for g in GWS},
+                    "rolling": {"eff_xgi90": 0.2, "last3_xg": 0.1, "last3_xgi": 0.2},
+                    "selected_by_percent": rnd.random() * 30, "status": "a", "web_name": f"P{pid}",
+                    "team_short": f"T{team}", "pos_name": {1: "GK", 2: "DEF", 3: "MID", 4: "FWD"}[pos],
+                    "horizon_xpts": sum(gw_xpts.values()), "upcoming_fixtures": [], "warnings": [],
+                }
+                pid += 1
+    return pm
+
+
+def cheapest_valid_squad(pm: dict[int, dict]) -> list[int]:
+    squad: list[int] = []
+    clubs: dict[int, int] = {}
+    for pos, need in {1: 2, 2: 5, 3: 5, 4: 3}.items():
+        for p in sorted((p for p in pm.values() if p["pos"] == pos), key=lambda p: p["now_cost"]):
+            if need == 0:
+                break
+            if clubs.get(p["team_id"], 0) < 3:
+                squad.append(p["id"])
+                clubs[p["team_id"]] = clubs.get(p["team_id"], 0) + 1
+                need -= 1
+    return squad
+
+
+def row(gw: int, **vals: float | None) -> dict:
+    alias = {"wildcard": "wc", "freehit": "freehit", "bboost": "bb", "3xc": "tc"}
+    return {"gw": gw, **{chip: {"value": vals.get(a, 0.0)} for chip, a in alias.items()}}
+
+
+class TestChipValues(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.pm = make_players()
+        cls.squad = cheapest_valid_squad(cls.pm)
+        ok, errs, _ = validate_squad(cls.squad, cls.pm)
+        assert ok, errs
+        cls.budget = 1000
+
+        def solver(gws: list[int], mode: str) -> list[int] | None:
+            res = optimize_squad_from_scratch(cls.pm, gws, mode=mode, budget=cls.budget)
+            return res["squad_ids"] if res["valid"] else None
+
+        cls.rows = compute_chip_values(cls.squad, cls.pm, GWS, half_end=19, solver=solver)
+
+    def test_rows_stop_at_half_end(self) -> None:
+        self.assertEqual([r["gw"] for r in self.rows], [15, 16, 17, 18, 19])
+
+    def test_wildcard_is_real_squad_rebuild_not_bench_reshuffle(self) -> None:
+        # A cheap starting squad with 100m budget must show a large WC gain over 5 GWs.
+        # The old frontend logic (best XI from the same 15) would give ~0 for a correctly set lineup.
+        first = self.rows[0]
+        manual = 0.0
+        wc = optimize_squad_from_scratch(self.pm, GWS[:WC_WINDOW], mode="wildcard", budget=self.budget)
+        for g in GWS[:WC_WINDOW]:
+            manual += optimize_lineup(wc["squad_ids"], self.pm, g)["starting_xpts_with_captain"]
+            manual -= optimize_lineup(self.squad, self.pm, g)["starting_xpts_with_captain"]
+        self.assertGreater(first["wildcard"]["value"], 10)
+        self.assertAlmostEqual(first["wildcard"]["value"], round(manual, 2), places=1)
+        self.assertFalse(first["wildcard"]["partial"])
+
+    def test_wildcard_partial_window_scaled(self) -> None:
+        last = self.rows[-1]  # GW19: only GW19-20 projected
+        self.assertTrue(last["wildcard"]["partial"])
+        self.assertEqual(last["wildcard"]["window"], [19, 20])
+
+    def test_freehit_beats_current_squad_and_is_non_negative(self) -> None:
+        for r in self.rows:
+            self.assertIsNotNone(r["freehit"]["value"])
+            self.assertGreaterEqual(r["freehit"]["value"], 0.0)
+        self.assertGreater(self.rows[0]["freehit"]["value"], 5)
+
+    def test_tc_and_bb_match_lineup(self) -> None:
+        lu = optimize_lineup(self.squad, self.pm, 15)
+        cap = self.pm[lu["captain_id"]]["gw_xpts"][15]
+        self.assertAlmostEqual(self.rows[0]["3xc"]["value"], round(cap, 2))
+        self.assertAlmostEqual(self.rows[0]["bboost"]["value"], lu["bench_xpts"])
+
+    def test_confidence_drops_with_distance(self) -> None:
+        self.assertEqual(self.rows[0]["confidence"], "high")
+        self.assertEqual(self.rows[-1]["confidence"], "low")
+
+
+class TestAssignChips(unittest.TestCase):
+    def test_one_chip_per_gw_when_two_chips_want_same_gw(self) -> None:
+        rows = [row(15, tc=12.0, bb=10.0), row(16, tc=6.0, bb=3.0), row(17, tc=5.0, bb=8.0)]
+        plan, total = assign_chips(rows, ["3xc", "bboost"], must_use_all=False)
+        gws = [p["gw"] for p in plan]
+        self.assertEqual(len(gws), len(set(gws)))
+        by_chip = {p["chip"]: p["gw"] for p in plan}
+        # Best split: TC GW15 (12) + BB GW17 (8) = 20  >  BB GW15 (10) + TC GW16 (6) = 16
+        self.assertEqual(by_chip, {"3xc": 15, "bboost": 17})
+        self.assertAlmostEqual(total, 20.0)
+
+    def test_must_use_all_assigns_every_chip_even_low_value(self) -> None:
+        rows = [row(18, tc=5.0, bb=0.0, freehit=0.0), row(19, tc=4.0, bb=1.0, freehit=0.0)]
+        plan, _ = assign_chips(rows, ["3xc", "bboost", "freehit"], must_use_all=True)
+        assigned = [p for p in plan if p["gw"] is not None]
+        self.assertEqual(len(assigned), 2)  # only 2 GWs left for 3 chips
+        self.assertEqual(len({p["gw"] for p in assigned}), 2)
+
+    def test_can_hold_chip_when_half_not_fully_projected(self) -> None:
+        rows = [row(25, tc=0.0, bb=4.0)]
+        plan, _ = assign_chips(rows, ["3xc", "bboost"], must_use_all=False)
+        by_chip = {p["chip"]: p["gw"] for p in plan}
+        self.assertEqual(by_chip, {"3xc": None, "bboost": 25})
+
+    def test_skips_gw_with_unknown_value(self) -> None:
+        rows = [row(15, freehit=None), row(16, freehit=7.0)]
+        plan, _ = assign_chips(rows, ["freehit"], must_use_all=True)
+        self.assertEqual(plan[0]["gw"], 16)
+
+
+class TestChipPlanService(unittest.TestCase):
+    def test_get_chip_plan_with_stubbed_team(self) -> None:
+        from unittest import mock
+
+        from app import FPLService
+
+        pm = make_players(seed=3)
+        squad = cheapest_valid_squad(pm)
+        ctx = {
+            "players_map": pm,
+            "proj": {"gws": GWS},
+            "gw_ctx": {"next_gw": 15},
+            "total_sellable_value": 1003,
+            "squad_ids": squad,
+            "available_chips": [
+                {"name": "wildcard", "available": False, "used_event": 4, "window": "GW2-GW19"},
+                {"name": "freehit", "available": True, "used_event": None, "window": "GW2-GW19"},
+                {"name": "bboost", "available": True, "used_event": None, "window": "GW1-GW19"},
+                {"name": "3xc", "available": True, "used_event": None, "window": "GW1-GW19"},
+            ],
+            "bootstrap": {"events": [{"id": 19, "deadline_time": "2027-01-02T13:30:00Z"}]},
+        }
+        svc = FPLService()
+        with mock.patch.object(FPLService, "_load_team_context", return_value=ctx):
+            res = svc.get_chip_plan(123)
+        self.assertEqual(res["half_end"], 19)
+        self.assertEqual(res["half_end_deadline"], "2027-01-02T13:30:00Z")
+        self.assertTrue(res["projected_to_half_end"])
+        self.assertEqual(sorted(res["remaining"]), ["3xc", "bboost", "freehit"])
+        planned = [p for p in res["plan"] if p["gw"] is not None]
+        self.assertEqual(len(planned), 3)  # expiring chips must all be scheduled
+        self.assertEqual(len({p["gw"] for p in planned}), 3)
+        self.assertTrue(all(15 <= p["gw"] <= 19 for p in planned))
+
+
+if __name__ == "__main__":
+    unittest.main()

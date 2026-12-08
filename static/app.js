@@ -662,7 +662,7 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
     renderHeaderContext(teamData.gw_ctx);
     renderManagerMeta(teamData.manager);
     renderPitchTab(teamData);
-    renderChipPlannerLazy(teamData);
+    renderChipPlannerLazy();
     try { renderSandbox(); } catch {}
     if ($("#tab-live")?.classList.contains("active")) {
       loadLivePoints(teamId);
@@ -3318,18 +3318,23 @@ function priceRiskLevel(net, eoPct) {
   return "ต่ำ";
 }
 
-// Heuristic probability (0-99%) that the price moves in the direction of tonight's net transfers.
-// ratio = |net| / (EO% x 100k) uses the same scale as valuation.get_price_alert (8% of ownership = threshold).
-// Sigmoid gives 50% at ratio 0.08; volume factor damps tiny flows (full weight at 50k net transfers).
-function priceMoveProbability(net, eoPct) {
+// Price pressure level (not a calibrated probability): |net| vs ownership (EO% x 100k managers),
+// same 8%-of-ownership threshold as valuation.get_price_alert, damped for small volumes.
+// net_transfers_event accumulates over the whole GW and does not reset after a price change,
+// so a player whose price already moved this GW (cost_change_event) is downgraded one level.
+const PRESSURE_LABEL = { high: "แรงกดดันสูง", mid: "แรงกดดันกลาง", low: "แรงกดดันต่ำ" };
+function priceMovePressure(net, eoPct, costChangeEvent = 0) {
   const n = Number(net) || 0;
   const abs = Math.abs(n);
   const eo = Math.max(Number(eoPct) || 0, 0.1);
   const ratio = abs / (eo * 100000);
-  const pressure = 1 / (1 + Math.exp(-40 * (ratio - 0.08)));
-  const volume = Math.min(1, abs / 50000);
-  const pct = Math.round(Math.min(99, Math.max(0, pressure * volume * 100)));
-  return { dir: n >= 0 ? "up" : "down", pct };
+  const score = (1 / (1 + Math.exp(-40 * (ratio - 0.08)))) * Math.min(1, abs / 50000);
+  const dir = n >= 0 ? "up" : "down";
+  let level = score >= 0.7 ? "high" : score >= 0.35 ? "mid" : "low";
+  const cce = Number(costChangeEvent) || 0;
+  const alreadyMoved = (dir === "up" && cce > 0) || (dir === "down" && cce < 0);
+  if (alreadyMoved) level = level === "high" ? "mid" : "low";
+  return { dir, level, label: PRESSURE_LABEL[level], alreadyMoved };
 }
 
 async function loadPriceWatch(force = false) {
@@ -3436,6 +3441,7 @@ function renderPriceWatch() {
         now_cost: Number(p.now_cost || 0),
         eo,
         net,
+        cce: Number(p.cost_change_event || 0),
         level: priceRiskLevel(net, eo),
       };
     })
@@ -3446,8 +3452,9 @@ function renderPriceWatch() {
 
   const itemHtml = (r, dir) => {
     const starred = watchSet.has(r.id);
-    const prob = priceMoveProbability(r.net, r.eo);
-    const arrow = prob.dir === "up" ? "↑" : "↓";
+    const pr = priceMovePressure(r.net, r.eo, r.cce);
+    const arrow = pr.dir === "up" ? "↑" : "↓";
+    const movedNote = pr.alreadyMoved ? ` • ${pr.dir === "up" ? "ขึ้น" : "ลง"}ไปแล้วใน GW นี้` : "";
     return `
     <div class="price-row">
       <div class="price-main">
@@ -3456,7 +3463,7 @@ function renderPriceWatch() {
       </div>
       <div class="price-side">
         <strong class="${dir === "up" ? "gain-pos" : "gain-neg"}">${r.net > 0 ? "+" : ""}${(r.net / 1000).toFixed(1)}k</strong>
-        <span class="prob-badge ${dir}" title="ประมาณการความน่าจะเป็นที่ราคาจะ${dir === "up" ? "ขึ้น" : "ลง"}คืนนี้ (heuristic)">${arrow} ${prob.pct}%</span>
+        <span class="prob-badge ${dir} lvl-${pr.level}" title="ค่าประมาณจากยอดย้ายเข้า-ออกเทียบยอดถือครอง ไม่ใช่ความน่าจะเป็นจริง (FPL ไม่เปิดเผยสูตรราคา)">${arrow} ${pr.label}${movedNote}</span>
         <span class="muted" style="font-size:10.5px;">EO ${r.eo.toFixed(1)}% • เสี่ยง${r.level}</span>
         <button class="btn btn-secondary btn-sm" data-act="cmp" data-id="${r.id}" type="button" title="เทียบ 1v1">⚔️ 1v1</button>
       </div>
@@ -5578,13 +5585,22 @@ function renderBacktestChartLazy(res) {
     });
 }
 
-function renderChipPlannerLazy(teamData) {
+// Chip Planner values come from the backend (/api/chip-plan) which runs the WC/FH optimizer.
+let chipPlanSeq = 0;
+function renderChipPlannerLazy() {
   const host = $("#chipPlannerCard");
-  if (!host) return;
-  loadLazyExtras()
-    .then((x) => x.renderChipPlanner(host, teamData))
+  const teamId = state.teamId;
+  if (!host || !teamId) return;
+  const seq = ++chipPlanSeq;
+  host.innerHTML = `<h2>🎯 Chip Planner</h2><span class="muted">⏳ กำลังคำนวณมูลค่าชิป (จัดทีม WC/FH ที่ดีที่สุดในงบ)...</span>`;
+  Promise.all([loadLazyExtras(), apiGet(`/api/chip-plan/${teamId}`)])
+    .then(([x, plan]) => {
+      if (seq !== chipPlanSeq || state.teamId !== teamId) return; // a newer team load took over
+      x.renderChipPlanner(host, plan);
+    })
     .catch((err) => {
-      host.innerHTML = `<span class="muted">โหลด Chip Planner ไม่สำเร็จ: ${err.message}</span>`;
+      if (seq !== chipPlanSeq) return;
+      host.innerHTML = `<h2>🎯 Chip Planner</h2><span class="muted">โหลด Chip Planner ไม่สำเร็จ: ${err.message}</span>`;
     });
 }
 
