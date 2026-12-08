@@ -94,10 +94,41 @@ def compute_chip_values(
     return rows
 
 
+def wildcard_followup_values(
+    rows: list[dict[str, Any]],
+    players_map: dict[int, dict[str, Any]],
+    gws: list[int],
+    solver: SquadSolver,
+) -> dict[tuple[int, int, str], float]:
+    """Values of TC/BB/FH in GW g if the Wildcard was played in an earlier GW w.
+
+    After a Wildcard the manager owns the WC squad, so later chips must be judged on it:
+    a stronger bench makes Bench Boost worth more, a stronger XI makes Free Hit worth less.
+    Returns {(w, g, chip): value}.
+    """
+    out: dict[tuple[int, int, str], float] = {}
+    row_gws = [r["gw"] for r in rows]
+    for i, w in enumerate(row_gws):
+        wc_ids = solver(gws[gws.index(w) : gws.index(w) + WC_WINDOW], "wildcard")
+        if not wc_ids:
+            continue
+        for g in row_gws[i + 1 :]:
+            lu = optimize_lineup(wc_ids, players_map, g)
+            cap = players_map.get(lu["captain_id"]) if lu["captain_id"] else None
+            out[(w, g, "3xc")] = round(float(cap["gw_xpts"].get(g, 0.0)) if cap else 0.0, 2)
+            out[(w, g, "bboost")] = round(float(lu["bench_xpts"]), 2)
+            fh_ids = solver(gws[gws.index(g) :], "freehit")
+            if fh_ids:
+                fh = _xi_with_cap(fh_ids, players_map, g) - float(lu["starting_xpts_with_captain"])
+                out[(w, g, "freehit")] = round(max(0.0, fh), 2)
+    return out
+
+
 def assign_chips(
     rows: list[dict[str, Any]],
     chips: list[str],
     must_use_all: bool,
+    after_wildcard: dict[tuple[int, int, str], float] | None = None,
 ) -> tuple[list[dict[str, Any]], float]:
     """Assign each chip to a distinct GW (max one chip per GW) maximising total value.
 
@@ -111,7 +142,11 @@ def assign_chips(
     n = len(rows)
     options = list(range(n)) + [None]
 
-    def val(chip: str, idx: int) -> float | None:
+    def val(chip: str, idx: int, wc_idx: int | None) -> float | None:
+        if after_wildcard and wc_idx is not None and idx > wc_idx and chip != "wildcard":
+            key = (rows[wc_idx]["gw"], rows[idx]["gw"], chip)
+            if key in after_wildcard:
+                return after_wildcard[key]
         v = rows[idx][chip]["value"]
         return None if v is None else float(v)
 
@@ -124,10 +159,11 @@ def assign_chips(
             continue
         total = 0.0
         ok = True
+        wc_idx = combo[chips.index("wildcard")] if "wildcard" in chips else None
         for chip, idx in zip(chips, combo):
             if idx is None:
                 continue
-            v = val(chip, idx)
+            v = val(chip, idx, wc_idx)
             if v is None:
                 ok = False
                 break
@@ -146,11 +182,16 @@ def assign_chips(
         best_combo = tuple(None for _ in chips)
 
     plan = []
+    wc_idx = best_combo[chips.index("wildcard")] if "wildcard" in chips else None
     for chip, idx in zip(chips, best_combo):
         if idx is None:
             plan.append({"chip": chip, "gw": None, "value": None})
         else:
-            plan.append({"chip": chip, "gw": rows[idx]["gw"], "value": rows[idx][chip]["value"]})
+            v = val(chip, idx, wc_idx)
+            entry = {"chip": chip, "gw": rows[idx]["gw"], "value": None if v is None else round(v, 2)}
+            if wc_idx is not None and idx > wc_idx and chip != "wildcard":
+                entry["after_wildcard"] = True  # value judged on the post-Wildcard squad
+            plan.append(entry)
     plan.sort(key=lambda p: (p["gw"] is None, p["gw"] or 0))
     return plan, round(best_total, 2)
 

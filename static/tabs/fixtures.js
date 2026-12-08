@@ -125,7 +125,7 @@ function renderFdrTable() {
 
       return `
         <tr>
-          <td><strong>${t.short_name}</strong> <span class="muted">${t.name}</span></td>
+          <td><button type="button" class="fdr-team-btn" data-team-id="${t.team_id}" data-team-name="${t.name}" title="ดูนักเตะคุ้มค่าของทีมนี้"><strong>${t.short_name}</strong> <span class="muted">${t.name}</span> <span class="fdr-team-go">›</span></button></td>
           <td><strong>${avgVal.toFixed(2)}</strong></td>
           ${cellsHtml}
         </tr>`;
@@ -191,6 +191,59 @@ async function runCompare() {
     hideLoading();
   }
 }
+
+// Click a team in the FDR table -> its best-value players (by xPts per £m over the horizon)
+let fdrTeamSeq = 0;
+async function showFdrTeamPlayers(teamId, teamName) {
+  const table = $("#fdrTable");
+  if (!table) return;
+  let panel = $("#fdrTeamPanel");
+  if (!panel) {
+    panel = document.createElement("div");
+    panel.id = "fdrTeamPanel";
+    panel.className = "fdr-team-panel mt-12";
+    table.closest(".table-wrap")?.insertAdjacentElement("beforebegin", panel);
+  }
+  $$("#fdrTable .fdr-team-btn").forEach((b) => b.classList.toggle("active", Number(b.dataset.teamId) === teamId));
+  panel.innerHTML = `<span class="muted">⏳ กำลังหานักเตะคุ้มค่าของ ${teamName}...</span>`;
+  const seq = ++fdrTeamSeq;
+  try {
+    const res = await apiGet(`/api/players?team=${teamId}&sort=value&limit=8`);
+    if (seq !== fdrTeamSeq) return;
+    const rows = (res.players || [])
+      .map(
+        (p, i) => `<tr>
+          <td>${i + 1}</td>
+          <td><span class="pos-pill pos-${p.pos}">${p.pos_name}</span> <strong>${p.web_name}</strong>${p.status && p.status !== "a" ? ` <span title="${p.news || ""}">⚠️</span>` : ""}</td>
+          <td>${fmtCost(p.now_cost)}</td>
+          <td><strong>${Number(p.horizon_xpts).toFixed(1)}</strong></td>
+          <td>${Number(p.pts_per_m).toFixed(2)}</td>
+          <td>${Number(p.selected_by_percent).toFixed(1)}%</td>
+        </tr>`
+      )
+      .join("");
+    panel.innerHTML = `
+      <div class="fdr-team-panel-head">
+        <strong>💎 นักเตะคุ้มค่าของ ${teamName}</strong>
+        <button type="button" class="btn btn-secondary btn-sm" id="fdrTeamPanelClose">✕</button>
+      </div>
+      <div class="table-wrap mt-8"><table class="data-table compact">
+        <thead><tr><th>#</th><th>นักเตะ</th><th>ราคา</th><th>xPts 6 GW</th><th>xPts/£m</th><th>EO</th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="6" class="muted">ไม่มีข้อมูล</td></tr>`}</tbody>
+      </table></div>`;
+    $("#fdrTeamPanelClose")?.addEventListener("click", () => {
+      panel.remove();
+      $$("#fdrTable .fdr-team-btn").forEach((b) => b.classList.remove("active"));
+    });
+  } catch (err) {
+    if (seq === fdrTeamSeq) panel.innerHTML = `<span class="muted">โหลดไม่สำเร็จ: ${err.message}</span>`;
+  }
+}
+
+$("#fdrTable")?.addEventListener("click", (e) => {
+  const btn = e.target.closest?.(".fdr-team-btn");
+  if (btn) showFdrTeamPlayers(Number(btn.dataset.teamId), btn.dataset.teamName);
+});
 
   window.FPLTabs = window.FPLTabs || {};
   window.FPLTabs.fixtures = { populateFdrGwSelects: populateFdrGwSelects, renderFdrTable: renderFdrTable, runCompare: runCompare };

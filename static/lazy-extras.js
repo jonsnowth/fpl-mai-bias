@@ -70,6 +70,7 @@
       if (key === "wildcard" && r?.wildcard?.window) {
         sub = `ผลรวม 5 GW (GW${esc(r.wildcard.window[0])}–${esc(r.wildcard.window[1])})${r.wildcard.partial ? " • ข้อมูลไม่ครบ" : ""}`;
       }
+      if (p.after_wildcard) sub = `${sub ? `${sub} • ` : ""}คิดจากทีมหลังใช้ Wildcard`;
       body = `
         <div class="cp-rec-label">ใช้ใน</div>
         <div class="cp-rec"><span class="cp-gw">GW${esc(p.gw)}</span><span class="cp-gain">+${fmt(p.value)}<small> xPts</small></span></div>
@@ -211,7 +212,7 @@
             <tbody>${tableRows}</tbody>
           </table>
         </div>
-        <p class="muted" style="font-size:11px;margin:6px 0 0;">FH/WC เทียบทีมที่ดีที่สุดในงบ ${esc((num(plan.budget) / 10).toFixed(1))}m กับทีมปัจจุบัน • คิดแต่ละชิปแยกกัน</p>
+        <p class="muted" style="font-size:11px;margin:6px 0 0;">FH/WC เทียบทีมที่ดีที่สุดในงบ ${esc((num(plan.budget) / 10).toFixed(1))}m กับทีมปัจจุบัน • ชิปที่ใช้หลัง Wildcard คิดจากทีม Wildcard</p>
       </details>`;
   }
 

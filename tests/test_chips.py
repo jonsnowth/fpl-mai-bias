@@ -13,6 +13,7 @@ from fpl_engine.chips import (
     fixture_counts,
     solver_jobs,
     special_gameweeks,
+    wildcard_followup_values,
 )
 from fpl_engine.optimizer import optimize_lineup, optimize_squad_from_scratch, validate_squad
 
@@ -131,6 +132,43 @@ class TestLongRange(unittest.TestCase):
         self.assertEqual(ext[1]["gw_xpts"][25], 0.0)  # blank
         self.assertEqual(ext[1]["gw_xpts"][26], 10.0)  # double
         self.assertNotIn(24, pm[1]["gw_xpts"])  # original untouched
+
+
+class TestWildcardFollowUp(unittest.TestCase):
+    def test_assignment_uses_post_wildcard_values(self) -> None:
+        rows = [row(15, wc=20.0, bb=5.0), row(16, wc=18.0, bb=6.0), row(17, wc=10.0, bb=7.0)]
+        # With the WC squad from GW15, Bench Boost in GW17 is worth far more than on the old team
+        after = {(15, 16, "bboost"): 9.0, (15, 17, "bboost"): 16.0, (16, 17, "bboost"): 12.0}
+        plan, total = assign_chips(rows, ["wildcard", "bboost"], must_use_all=False, after_wildcard=after)
+        by = {p["chip"]: p for p in plan}
+        self.assertEqual((by["wildcard"]["gw"], by["bboost"]["gw"]), (15, 17))
+        self.assertAlmostEqual(total, 36.0)
+        self.assertTrue(by["bboost"].get("after_wildcard"))
+        # Without follow-up values the planner would only see BB = 7 in GW17
+        _, total_plain = assign_chips(rows, ["wildcard", "bboost"], must_use_all=False)
+        self.assertAlmostEqual(total_plain, 27.0)
+
+    def test_bb_before_wildcard_keeps_old_value(self) -> None:
+        rows = [row(15, wc=1.0, bb=30.0), row(16, wc=25.0, bb=1.0)]
+        plan, _ = assign_chips(rows, ["wildcard", "bboost"], must_use_all=True, after_wildcard={(15, 16, "bboost"): 2.0})
+        by = {p["chip"]: p for p in plan}
+        self.assertEqual((by["bboost"]["gw"], by["wildcard"]["gw"]), (15, 16))
+        self.assertNotIn("after_wildcard", by["bboost"])
+
+    def test_followup_values_use_wc_squad(self) -> None:
+        pm = make_players(seed=7)
+        squad = cheapest_valid_squad(pm)
+
+        def solver(gws: list[int], mode: str) -> list[int] | None:
+            res = optimize_squad_from_scratch(pm, gws, mode=mode, budget=1000)
+            return res["squad_ids"] if res["valid"] else None
+
+        rows = compute_chip_values(squad, pm, GWS, 19, solver)
+        after = wildcard_followup_values(rows, pm, GWS, solver)
+        self.assertIn((15, 16, "bboost"), after)
+        self.assertNotIn((16, 15, "bboost"), after)  # only GWs after the wildcard
+        # A 100m WC squad captain beats the cheapest-squad captain
+        self.assertGreater(after[(15, 16, "3xc")], rows[1]["3xc"]["value"])
 
 
 class TestSolverJobs(unittest.TestCase):

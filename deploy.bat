@@ -5,7 +5,7 @@ cd /d "%~dp0"
 REM Usage: double-click, or run:  deploy.bat "commit message"
 REM Order matters: backend (Render) must be live before Firebase Hosting goes out.
 set "MSG=%~1"
-if "%MSG%"=="" set "MSG=feat: post-GW decision review + native share sheet on phones"
+if "%MSG%"=="" set "MSG=feat: WC-aware chip plan, player form chart, FDR team values, scout presets, honest backtest + weekly snapshot action; fix cloud rules"
 REM URL that only returns HTTP 200 once the NEW backend is live on Render
 set "CHECK_URL=https://fpl-mai-bias.onrender.com/api/chip-plan/100"
 
@@ -34,7 +34,9 @@ if %N% GEQ 30 goto fail
 goto wait
 
 :hosting
-echo [5/5] Deploying Firebase Hosting...
+echo [5/5] Deploying Firestore rules, then Firebase Hosting...
+call npx -y firebase-tools@latest deploy --only firestore:rules --non-interactive
+if errorlevel 1 goto fail
 call npx -y firebase-tools@latest deploy --only hosting --non-interactive
 if errorlevel 1 goto fail
 

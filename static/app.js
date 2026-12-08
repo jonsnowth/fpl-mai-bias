@@ -192,6 +192,7 @@ function syncProfileToCloud(partial) {
 window.onFplCloudAuthChange = function (user, saved) {
   refreshAdminStatus(user);
   state.cloudProfile = user && saved ? saved : null;
+  renderScoutPresetSelect();
   if (!user || !saved) return;
   isApplyingCloudData = true;
   try {
@@ -4802,25 +4803,64 @@ async function loadModelBacktest() {
   if (!box) return;
   try {
     const res = await apiGet("/api/backtest");
+    const bt = res.model_backtest;
+    const fmt = (v, suf = "") => (v == null ? "–" : `${v}${suf}`);
+    const winner = (m, f) => (m == null || f == null ? "" : m < f ? "🏆 โมเดลเรา" : m > f ? "FPL" : "เท่ากัน");
+    let honest;
+    if (bt && bt.gws?.length) {
+      const o = bt.overall;
+      const kpi = $("#mwKpiMae");
+      if (kpi) kpi.textContent = `±${o.model.mae}`;
+      const kl = $("#mwKpiMaeLabel");
+      if (kl) kl.textContent = `MAE ของโมเดลเรา ${bt.gws.length} GW (FPL ±${fmt(o.fpl.mae)})`;
+      const gwRows = bt.by_gw
+        .slice()
+        .reverse()
+        .map(
+          (r) => `<tr><td><strong>GW${r.gw}</strong></td><td>${r.model.n}</td><td><strong>±${fmt(r.model.mae)}</strong></td><td>±${fmt(r.fpl.mae)}</td><td>${fmt(r.model.bias)}</td><td>${winner(r.model.mae, r.fpl.mae)}</td></tr>`
+        )
+        .join("");
+      const posRows = bt.by_position
+        .map(
+          (r) => `<tr><td><strong>${r.pos}</strong></td><td>${r.model.n}</td><td><strong>±${fmt(r.model.mae)}</strong></td><td>±${fmt(r.fpl.mae)}</td><td>${fmt(r.model.within2_pct, "%")}</td><td>${winner(r.model.mae, r.fpl.mae)}</td></tr>`
+        )
+        .join("");
+      honest = `
+        <div class="bt-honest-kpis">
+          <span>📏 MAE โมเดลเรา: <strong style="color:var(--emerald);">±${o.model.mae}</strong></span>
+          <span>📏 MAE ของ FPL (ep_next): <strong>±${fmt(o.fpl.mae)}</strong></span>
+          <span>🎯 ห่างไม่เกิน ±2 แต้ม: <strong>${o.model.within2_pct}%</strong></span>
+          <span>👥 ${o.model.n} คน-นัด จาก ${bt.gws.length} GW</span>
+        </div>
+        <p class="muted" style="font-size:11.5px;margin:4px 0 8px;">ใช้ค่าที่ทั้งสองฝั่งทำนายไว้ <strong>ก่อน deadline</strong> เทียบกับแต้มจริง • นับเฉพาะคนที่ลงเล่นหรือถูกคาดไว้ ≥ 2 แต้ม • Bias + = คาดสูงเกิน</p>
+        <div class="table-wrap"><table class="data-table compact">
+          <thead><tr><th>ตำแหน่ง</th><th>n</th><th>โมเดลเรา</th><th>FPL</th><th>แม่น ±2</th><th>แม่นกว่า</th></tr></thead>
+          <tbody>${posRows}</tbody></table></div>
+        <details class="tr-accordion mt-8"><summary>📅 รายสัปดาห์</summary>
+          <div class="table-wrap mt-8"><table class="data-table compact">
+            <thead><tr><th>GW</th><th>n</th><th>โมเดลเรา</th><th>FPL</th><th>Bias</th><th>แม่นกว่า</th></tr></thead>
+            <tbody>${gwRows}</tbody></table></div></details>`;
+    } else {
+      const pending = (res.snapshots_pending || []).length ? ` (เก็บแล้ว: GW${res.snapshots_pending.join(", GW")} รอจบ GW)` : "";
+      honest = `<div class="bt-pending">🕒 กำลังเริ่มเก็บค่าที่โมเดลทำนายไว้ก่อน deadline ทุก GW${pending} ผลความแม่นจริงของโมเดลเราจะขึ้นที่นี่หลังจบ GW แรกที่เก็บไว้</div>`;
+    }
     box.innerHTML = `
-      <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
-        <span>📏 ความคลาดเคลื่อนเฉลี่ย (MAE): <strong style="color:var(--emerald);">±${res.mae} แต้ม</strong></span>
-        <span>🎯 แม่นยำในช่วง ±2 แต้ม: <strong style="color:#059669;">${res.within_2pts_pct}%</strong></span>
-        <span>👥 ตัวอย่าง: <strong>${res.sample_size}</strong> คน</span>
-      </div>
-      <div class="table-wrap">
-        <table class="data-table compact">
-          <thead><tr><th>ตำแหน่ง</th><th>จำนวน</th><th>ค่าเฉลี่ยคาดหวัง</th><th>ค่าเฉลี่ยจริง</th><th>คลาดเคลื่อน (±)</th></tr></thead>
-          <tbody>
-            ${(res.by_position || [])
-              .map(
-                (r) => `<tr><td><strong>${r.pos}</strong></td><td>${r.count}</td><td>${r.pred_avg}</td><td>${r.actual_avg}</td><td>±${r.mae}</td></tr>`
-              )
-              .join("")}
-          </tbody>
-        </table>
-      </div>`;
-    renderBacktestChartLazy(res);
+      ${honest}
+      <details class="tr-accordion mt-12"><summary>อ้างอิง: ค่า ep_next ของ FPL เทียบแต้มเฉลี่ยต่อนัดทั้งฤดู (ไม่ใช่โมเดลเรา)</summary>
+        <div class="table-wrap mt-8">
+          <table class="data-table compact">
+            <thead><tr><th>ตำแหน่ง</th><th>จำนวน</th><th>ep_next เฉลี่ย</th><th>แต้ม/นัด เฉลี่ย</th><th>คลาดเคลื่อน (±)</th></tr></thead>
+            <tbody>
+              ${(res.by_position || [])
+                .map((r) => `<tr><td><strong>${r.pos}</strong></td><td>${r.count}</td><td>${r.pred_avg}</td><td>${r.actual_avg}</td><td>±${r.mae}</td></tr>`)
+                .join("")}
+            </tbody>
+          </table>
+        </div>
+      </details>`;
+    // The old bar chart plotted FPL's ep_next as if it were our model, so it is no longer drawn.
+    const host = $("#backtestChartHost");
+    if (host) host.innerHTML = "";
   } catch (err) {
     box.innerHTML = `<span class="muted">โหลดผล Backtest ไม่สำเร็จ: ${err.message}</span>`;
   }
@@ -4851,7 +4891,7 @@ function loadHtml2Canvas() {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = 4;
+  const TAB_MODULE_V = 5;
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);
@@ -4883,7 +4923,7 @@ function loadLazyExtras() {
   if (!lazyExtrasPromise) {
     lazyExtrasPromise = new Promise((resolve, reject) => {
       const s = document.createElement("script");
-      s.src = "/lazy-extras.js?v=3";
+      s.src = "/lazy-extras.js?v=4";
       s.async = true;
       s.onload = () => {
         if (window.FPLLazyExtras) resolve(window.FPLLazyExtras);
@@ -4957,6 +4997,102 @@ function resetScoutFilters() {
     b.classList.toggle("btn-secondary", !active);
   });
   loadScoutTable(); // max price is a server-side filter, so reload (this also re-renders)
+}
+
+// ---- Scout filter presets: built-ins for everyone, custom ones saved to the signed-in user's cloud profile
+// (localStorage is reserved for theme/font, see startup cleanup)
+const SCOUT_BUILTIN_PRESETS = [
+  { name: "กองกลางไม่เกิน 7.0m EO ต่ำ", pos: "3", sort: "value", maxPrice: 7.0, maxEo: 10, qf: "all" },
+  { name: "กองหน้าคุ้มค่าที่สุด", pos: "4", sort: "value", maxPrice: null, maxEo: null, qf: "all" },
+  { name: "กองหลังเกมรับดี (DefCon)", pos: "2", sort: "defcon", maxPrice: null, maxEo: null, qf: "all" },
+  { name: "ตัวฉีก EO < 5% ฟอร์มแรง", pos: "", sort: "horizon", maxPrice: null, maxEo: 5, qf: "all" },
+  { name: "ใกล้ขึ้นราคา", pos: "", sort: "horizon", maxPrice: null, maxEo: null, qf: "rise" },
+];
+
+function customScoutPresets() {
+  return Array.isArray(state.cloudProfile?.scoutPresets) ? state.cloudProfile.scoutPresets : [];
+}
+
+function renderScoutPresetSelect(selected = "") {
+  const sel = $("#scoutPresetSelect");
+  if (!sel) return;
+  const custom = customScoutPresets();
+  sel.innerHTML =
+    `<option value="">⭐ ชุดตัวกรองสำเร็จรูป...</option>` +
+    `<optgroup label="แนะนำ">${SCOUT_BUILTIN_PRESETS.map((p, i) => `<option value="b${i}">${p.name}</option>`).join("")}</optgroup>` +
+    (custom.length
+      ? `<optgroup label="ของฉัน">${custom.map((p, i) => `<option value="c${i}">${escapeHtmlAttr(p.name)}</option>`).join("")}</optgroup>`
+      : "");
+  sel.value = selected;
+  $("#scoutPresetDeleteBtn")?.classList.toggle("hidden", !String(selected).startsWith("c"));
+}
+
+function escapeHtmlAttr(v) {
+  return String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function currentScoutFilters() {
+  const num = (el) => (el && el.value !== "" ? Number(el.value) : null);
+  return {
+    q: $("#scoutQuery")?.value || "",
+    pos: $("#scoutPos")?.value || "",
+    sort: $("#scoutSort")?.value || "horizon",
+    maxPrice: num($("#scoutMaxPrice")),
+    maxEo: num($("#scoutMaxEo")),
+    qf: scoutQuickFilter,
+  };
+}
+
+function applyScoutPreset(p) {
+  if (!p) return;
+  if ($("#scoutQuery")) $("#scoutQuery").value = p.q || "";
+  if ($("#scoutPos")) $("#scoutPos").value = p.pos || "";
+  if ($("#scoutSort")) $("#scoutSort").value = p.sort || "horizon";
+  if ($("#scoutMaxPrice")) $("#scoutMaxPrice").value = p.maxPrice ?? "";
+  if ($("#scoutMaxEo")) $("#scoutMaxEo").value = p.maxEo ?? "";
+  scoutQuickFilter = p.qf || "all";
+  $$(".scout-qf-btn").forEach((b) => {
+    const active = b.dataset.qf === scoutQuickFilter;
+    b.classList.toggle("btn-primary", active);
+    b.classList.toggle("btn-secondary", !active);
+  });
+  loadScoutTable();
+}
+
+function bindScoutPresets() {
+  renderScoutPresetSelect();
+  $("#scoutPresetSelect")?.addEventListener("change", (e) => {
+    const v = e.target.value;
+    $("#scoutPresetDeleteBtn")?.classList.toggle("hidden", !v.startsWith("c"));
+    if (!v) return;
+    const list = v.startsWith("b") ? SCOUT_BUILTIN_PRESETS : customScoutPresets();
+    applyScoutPreset(list[Number(v.slice(1))]);
+  });
+  $("#scoutPresetSaveBtn")?.addEventListener("click", () => {
+    if (!window.FPLCloud?.getCurrentUser?.()) {
+      return showQuickToast("ล็อกอินด้วย Google ก่อน เพื่อบันทึกชุดตัวกรองไว้ใช้ทุกเครื่องครับ");
+    }
+    const custom = customScoutPresets();
+    if (custom.length >= 10) return showQuickToast("บันทึกได้สูงสุด 10 ชุด ลบชุดเก่าก่อนนะครับ");
+    const name = (window.prompt("ตั้งชื่อชุดตัวกรองนี้:", "") || "").trim().slice(0, 40);
+    if (!name) return;
+    const next = [...custom, { name, ...currentScoutFilters() }];
+    state.cloudProfile = { ...(state.cloudProfile || {}), scoutPresets: next };
+    window.FPLCloud.saveUserProfile({ scoutPresets: next });
+    renderScoutPresetSelect(`c${next.length - 1}`);
+    showQuickToast(`บันทึก "${name}" แล้ว`);
+  });
+  $("#scoutPresetDeleteBtn")?.addEventListener("click", () => {
+    const v = $("#scoutPresetSelect")?.value || "";
+    if (!v.startsWith("c")) return;
+    const custom = customScoutPresets();
+    const idx = Number(v.slice(1));
+    if (!custom[idx] || !window.confirm(`ลบชุด "${custom[idx].name}" ?`)) return;
+    const next = custom.filter((_, i) => i !== idx);
+    state.cloudProfile = { ...(state.cloudProfile || {}), scoutPresets: next };
+    window.FPLCloud?.saveUserProfile({ scoutPresets: next });
+    renderScoutPresetSelect();
+  });
 }
 
 function resetPriceFilters() {
@@ -5503,6 +5639,7 @@ function bindEvents() {
     window.location.reload();
   });
 
+  bindScoutPresets();
   $$(".scout-qf-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       scoutQuickFilter = btn.dataset.qf || "all";
@@ -5566,6 +5703,7 @@ function bindEvents() {
         <div>xG (3 นัดหลัง): <strong>${Number(p.last3_xg ?? p.rolling?.last3_xg ?? 0).toFixed(2)}</strong></div>
         <div>xGI (3 นัดหลัง): <strong>${Number(p.last3_xgi ?? p.rolling?.last3_xgi ?? 0).toFixed(2)}</strong></div>
       </div>
+      <div id="pdTrend" class="pd-trend"><span class="muted" style="font-size:12px;">⏳ กำลังโหลดฟอร์มย้อนหลัง...</span></div>
       <div style="margin-top:10px;background:var(--surface-2,rgba(148,163,184,0.12));padding:8px 10px;border-radius:8px;font-size:12px;">
         <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>xG / xGI (3 นัด)</span><strong>${Number(p.last3_xg ?? p.rolling?.last3_xg ?? 0).toFixed(2)} / ${Number(p.last3_xgi ?? p.rolling?.last3_xgi ?? 0).toFixed(2)}</strong></div>
         <div style="height:8px;background:rgba(148,163,184,0.25);border-radius:99px;overflow:hidden;display:flex;">
@@ -5583,6 +5721,10 @@ function bindEvents() {
         </div>
       </div>
       ${(state.teamData?.lineup?.starters || []).some((s) => Number(s.id) === pid) ? `<div style="margin-top:10px;display:flex;gap:8px;"><button type="button" id="setCaptainModalBtn" class="btn btn-primary btn-sm" style="flex:1;">©️ ตั้งกัปตัน</button><button type="button" id="swapLineupModalBtn" class="btn btn-secondary btn-sm" style="flex:1;">🔄 สลับลงสำรอง</button></div>` : (state.teamData?.lineup?.bench || []).some((b) => Number(b.id) === pid) ? `<div style="margin-top:10px;"><button type="button" id="swapLineupModalBtn" class="btn btn-primary btn-sm" style="width:100%;">🔄 สลับขึ้นตัวจริง</button></div>` : ""}`;
+    // Past 6 matches + next 5 xPts chart (code in /tabs/player.js)
+    loadTabModule("player")
+      .then((m) => m.renderTrend(pid))
+      .catch(() => $("#pdTrend")?.remove());
     $("#swapLineupModalBtn")?.addEventListener("click", () => {
       const lu = state.teamData?.lineup;
       if (!lu?.starters || !lu?.bench) return;

@@ -175,6 +175,18 @@ function sanitizeProfile(raw) {
   if (raw.savedOverrides !== undefined) {
     clean.savedOverrides = sanitizeSavedMap(raw.savedOverrides);
   }
+  if (Array.isArray(raw.scoutPresets)) {
+    const num = (v, lo, hi) => (v === null || v === "" || v === undefined || !Number.isFinite(Number(v)) ? null : Math.max(lo, Math.min(hi, Number(v))));
+    clean.scoutPresets = raw.scoutPresets.slice(0, 10).map((p) => ({
+      name: String(p?.name || "").slice(0, 40),
+      q: String(p?.q || "").slice(0, 40),
+      pos: ["", "1", "2", "3", "4"].includes(String(p?.pos ?? "")) ? String(p?.pos ?? "") : "",
+      sort: ["horizon", "next", "xgi", "defcon", "value"].includes(p?.sort) ? p.sort : "horizon",
+      maxPrice: num(p?.maxPrice, 3.5, 15),
+      maxEo: num(p?.maxEo, 0, 100),
+      qf: ["all", "diff", "rise", "under", "watch"].includes(p?.qf) ? p.qf : "all",
+    }));
+  }
   return clean;
 }
 

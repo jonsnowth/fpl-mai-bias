@@ -21,6 +21,7 @@ from fpl_engine.chips import (
     assign_chips,
     compute_chip_values,
     extend_players_long_range,
+    wildcard_followup_values,
     fixture_counts,
     solver_jobs,
     special_gameweeks,
@@ -28,6 +29,7 @@ from fpl_engine.chips import (
 from fpl_engine.client import FPLAPIError, FPLClient, get_gw_context
 from fpl_engine.lru import LRUDict
 from fpl_engine.review import review_gameweek
+from fpl_engine.backtest import evaluate as evaluate_backtest, load_snapshots
 from fpl_engine.model import build_player_projections, get_fixture_matrix
 from fpl_engine.optimizer import (
     optimize_lineup,
@@ -640,7 +642,10 @@ class FPLService:
         rows = compute_chip_values(ctx["squad_ids"], players_map, gws, half_end, solver)
         print(f"[chip-plan] team={team_id} budget={budget_bucket} rows={len(rows)} {time.time() - t0:.1f}s", flush=True)
         projected_to_half_end = bool(rows) and rows[-1]["gw"] >= half_end
-        plan, total_gain = assign_chips(rows, remaining, must_use_all=projected_to_half_end)
+        after_wc = (
+            wildcard_followup_values(rows, players_map, gws, solver) if "wildcard" in remaining and len(remaining) > 1 else None
+        )
+        plan, total_gain = assign_chips(rows, remaining, must_use_all=projected_to_half_end, after_wildcard=after_wc)
 
         events = {int(e["id"]): e for e in ctx["bootstrap"].get("events", [])}
         half_end_deadline = (events.get(half_end) or {}).get("deadline_time")
@@ -903,6 +908,63 @@ class FPLService:
             ],
         }
 
+    def get_player_history(self, element_id: int) -> dict[str, Any]:
+        """Last 6 matches (points vs underlying xGI) and next 5 fixtures with model xPts."""
+        bootstrap = self.client.get_bootstrap()
+        teams = {int(t["id"]): t.get("short_name", "") for t in bootstrap.get("teams", [])}
+        el = next((e for e in bootstrap.get("elements", []) if int(e["id"]) == element_id), None)
+        if el is None:
+            raise ValueError(f"ไม่พบนักเตะ {element_id}")
+        summary = self.client.get_element_summary(element_id)
+
+        def f(v: Any) -> float:
+            try:
+                return round(float(v or 0), 2)
+            except (TypeError, ValueError):
+                return 0.0
+
+        past = [
+            {
+                "gw": int(h.get("round", 0) or 0),
+                "opponent": teams.get(int(h.get("opponent_team", 0) or 0), "?"),
+                "home": bool(h.get("was_home")),
+                "minutes": int(h.get("minutes", 0) or 0),
+                "points": int(h.get("total_points", 0) or 0),
+                "xg": f(h.get("expected_goals")),
+                "xa": f(h.get("expected_assists")),
+                "xgi": f(h.get("expected_goal_involvements")),
+                "bps": int(h.get("bps", 0) or 0),
+            }
+            for h in summary.get("history", [])[-6:]
+        ]
+        proj_xpts: dict[int, float] = {}
+        try:
+            _, _, _, proj = self._load_projections(horizon=6)
+            pp = proj["players"].get(element_id)
+            if pp:
+                proj_xpts = {int(g): round(float(v), 2) for g, v in pp["gw_xpts"].items()}
+        except Exception as exc:  # projections are a bonus; history alone is still useful
+            print(f"[player-history] projections unavailable: {exc}", flush=True)
+        upcoming = []
+        seen_gw: set[int] = set()
+        for fx in summary.get("fixtures", [])[:5]:
+            home = bool(fx.get("is_home"))
+            opp = int(fx.get("team_a") if home else fx.get("team_h") or 0)
+            gw = int(fx.get("event") or 0) or None
+            upcoming.append(
+                {
+                    "gw": gw,
+                    "opponent": teams.get(opp, "?"),
+                    "home": home,
+                    "difficulty": int(fx.get("difficulty", 3) or 3),
+                    # GW total, shown once per GW (a Double GW's second fixture gets None)
+                    "xpts": proj_xpts.get(gw) if gw and gw not in seen_gw else None,
+                }
+            )
+            if gw:
+                seen_gw.add(gw)
+        return {"id": element_id, "web_name": el.get("web_name"), "past": past, "upcoming": upcoming}
+
     def get_gw_review(self, team_id: int, gw: int | None = None) -> dict[str, Any]:
         """How a manager's GW decisions (captain, XI, bench, transfers) actually played out."""
         bootstrap = self.client.get_bootstrap()
@@ -1114,11 +1176,33 @@ class FPLService:
                 "actual_avg": a_avg,
                 "mae": p_mae,
             })
+        # Real backtest of this site's model, once pre-deadline snapshots exist (data/predictions/)
+        model_bt = None
+        snapshots = load_snapshots()
+        finished = {int(e["id"]) for e in bootstrap.get("events", []) if e.get("finished")}
+        done = sorted(g for g in snapshots if g in finished)
+        if done:
+            actual: dict[int, dict[int, dict[str, int]]] = {}
+            for g in done:
+                live = self.client.get_event_live(g, finished=True)
+                actual[g] = {
+                    int(el["id"]): {
+                        "points": int(el.get("stats", {}).get("total_points", 0) or 0),
+                        "minutes": int(el.get("stats", {}).get("minutes", 0) or 0),
+                    }
+                    for el in live.get("elements", [])
+                }
+            model_bt = evaluate_backtest({g: snapshots[g] for g in done}, actual)
+
         return {
+            # Reference only: FPL's own ep_next vs season points-per-game (not this site's model)
+            "source": "fpl_ep_next_vs_ppg",
             "sample_size": len(all_pairs),
             "mae": mae,
             "within_2pts_pct": within2,
             "by_position": by_pos,
+            "model_backtest": model_bt,
+            "snapshots_pending": sorted(g for g in snapshots if g not in finished),
         }
 
     def get_players_list(
@@ -1627,6 +1711,11 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
             m_lg = re.fullmatch(r"/api/league/(\d+)", path)
             if m_lg:
                 return self._send_json(SERVICE.get_league_standings(int(m_lg.group(1))))
+
+            m_ph = re.fullmatch(r"/api/player-history/(\d+)", path)
+            if m_ph:
+                eid = int(m_ph.group(1))
+                return self._send_json(SERVICE._cached(f"player_history:{eid}", 900, lambda: SERVICE.get_player_history(eid)))
 
             m_rv = re.fullmatch(r"/api/gw-review/(\d+)", path)
             if m_rv:

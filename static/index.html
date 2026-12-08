@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Kanit:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=21" />
+  <link rel="stylesheet" href="/styles.css?v=23" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -708,6 +708,11 @@
             <input id="scoutMaxPrice" type="number" step="0.1" min="3.5" max="15" placeholder="ราคาไม่เกิน £m" title="ราคาสูงสุด (£m) — กรองฝั่งเซิร์ฟเวอร์" aria-label="ราคาสูงสุดของนักเตะ (£m)" style="width:130px;" />
             <input id="scoutMaxEo" type="number" step="0.1" min="0" max="100" placeholder="EO ไม่เกิน %" title="ถือครองสูงสุด (%)" aria-label="EO สูงสุดของนักเตะ (% การถือครอง)" style="width:120px;" />
           </div>
+          <div class="scout-presets mt-8">
+            <select id="scoutPresetSelect" aria-label="ชุดตัวกรองที่บันทึกไว้"></select>
+            <button id="scoutPresetSaveBtn" class="btn btn-secondary btn-sm" type="button" title="บันทึกตัวกรองปัจจุบันขึ้นบัญชีของคุณ">💾 บันทึกชุดนี้</button>
+            <button id="scoutPresetDeleteBtn" class="btn btn-secondary btn-sm hidden" type="button" title="ลบชุดที่เลือก">🗑️</button>
+          </div>
           <div class="scout-quick-filters mt-8">
             <button class="btn btn-primary btn-sm minimal-pill scout-qf-btn" data-qf="all" type="button">ทั้งหมด</button>
             <button class="btn btn-secondary btn-sm minimal-pill scout-qf-btn" data-qf="diff" type="button">⚔️ Diff (&lt;10% EO)</button>
@@ -1187,10 +1192,10 @@
             <section class="mw-side-card">
               <h3>📊 Model Calibration &amp; Backtest</h3>
               <div class="mw-kpi">
-                <strong>~1.85</strong>
+                <strong id="mwKpiMae">–</strong>
                 <span>pts/นัด</span>
               </div>
-              <div class="mw-kpi-label">MAE (ค่าความคลาดเคลื่อนเฉลี่ย)</div>
+              <div class="mw-kpi-label" id="mwKpiMaeLabel">MAE ของโมเดล: รอข้อมูลหลังจบ GW แรกที่เก็บ snapshot</div>
               <div class="mw-compare">
                 <span>เทียบฟอร์ม 3 แหล่ง:</span>
                 <span class="mw-chip">FPL</span>
@@ -1262,7 +1267,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=31" defer></script>
+  <script src="/app.js?v=33" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.
@@ -1273,7 +1278,7 @@
         started = true;
         var s = document.createElement("script");
         s.type = "module";
-        s.src = "/firebase-sync.js?v=2";
+        s.src = "/firebase-sync.js?v=3";
         document.head.appendChild(s);
       }
       window.loadFplCloud = loadCloud;

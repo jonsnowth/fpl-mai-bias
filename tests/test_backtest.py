@@ -1,0 +1,49 @@
+"""Offline tests for the honest backtest (fpl_engine/backtest.py)."""
+
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from fpl_engine.backtest import evaluate, load_snapshots
+
+
+def snap(gw, players):
+    return {"gw": gw, "players": {str(k): v for k, v in players.items()}}
+
+
+class TestBacktest(unittest.TestCase):
+    def test_model_vs_fpl_by_gw_and_position(self) -> None:
+        snaps = {
+            14: snap(14, {1: {"pos": 3, "xpts": 6.0, "ep_next": 4.0}, 2: {"pos": 2, "xpts": 3.0, "ep_next": 3.0}}),
+            15: snap(15, {1: {"pos": 3, "xpts": 5.0, "ep_next": 7.0}}),
+            16: snap(16, {1: {"pos": 3, "xpts": 5.0, "ep_next": 5.0}}),  # not finished yet
+        }
+        actual = {14: {1: {"points": 8, "minutes": 90}, 2: {"points": 2, "minutes": 90}}, 15: {1: {"points": 5, "minutes": 90}}}
+        r = evaluate(snaps, actual)
+        self.assertEqual(r["gws"], [14, 15])
+        gw14 = r["by_gw"][0]
+        self.assertEqual(gw14["model"]["mae"], 1.5)  # |6-8|, |3-2|
+        self.assertEqual(gw14["fpl"]["mae"], 2.5)  # |4-8|, |3-2|
+        self.assertEqual(r["overall"]["model"]["n"], 3)
+        mid = next(p for p in r["by_position"] if p["pos"] == "MID")
+        self.assertEqual(mid["model"]["mae"], 1.0)  # (2 + 0) / 2
+        self.assertEqual(mid["model"]["bias"], -1.0)  # under-predicted 8 by 2, exact on 5
+
+    def test_benchwarmers_are_not_counted(self) -> None:
+        snaps = {14: snap(14, {1: {"pos": 1, "xpts": 0.1, "ep_next": 0.0}, 2: {"pos": 4, "xpts": 2.5, "ep_next": 1.0}})}
+        actual = {14: {1: {"points": 0, "minutes": 0}, 2: {"points": 0, "minutes": 0}}}
+        r = evaluate(snaps, actual)
+        self.assertEqual(r["overall"]["model"]["n"], 1)  # only player 2 (expected >= 2)
+
+    def test_load_snapshots_skips_bad_files(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "gw14.json").write_text(json.dumps(snap(14, {})), encoding="utf-8")
+            Path(d, "gw15.json").write_text("{not json", encoding="utf-8")
+            self.assertEqual(list(load_snapshots(Path(d))), [14])
+
+
+if __name__ == "__main__":
+    unittest.main()

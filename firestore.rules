@@ -86,6 +86,11 @@ service cloud.firestore {
     // Domain Validators
     // ===============================================================
 
+    function isValidOptionalMap(data, field, maxSize) {
+      return !(field in data) ||
+             (data[field] is map && data[field].size() <= maxSize);
+    }
+
     function isValidUserSettings(data) {
       return hasOnlyAllowedFields(data, [
                'teamId',
@@ -97,6 +102,9 @@ service cloud.firestore {
                'wcBudget',
                'wcLocked',
                'wcExcluded',
+               'savedSquads',
+               'savedOverrides',
+               'scoutPresets',
                'updatedAt'
              ]) &&
              isValidOptionalNullableInt(data, 'teamId', 1, 99999999) &&
@@ -108,6 +116,9 @@ service cloud.firestore {
              isValidOptionalNumber(data, 'wcBudget', 70, 130) &&
              isValidOptionalList(data, 'wcLocked', 15) &&
              isValidOptionalList(data, 'wcExcluded', 30) &&
+             isValidOptionalMap(data, 'savedSquads', 50) &&
+             isValidOptionalMap(data, 'savedOverrides', 50) &&
+             isValidOptionalList(data, 'scoutPresets', 10) &&
              isValidOptionalTimestamp(data, 'updatedAt');
     }
 
