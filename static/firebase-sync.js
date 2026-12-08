@@ -350,7 +350,31 @@ async function saveModelWeights(weights) {
   }
 }
 
+// Admin probe: rules only allow reading app_config/admin_check for admins.
+// Read success => admin; permission-denied => not admin. Cached per uid.
+const adminCache = new Map();
+
+async function checkAdmin(user = currentUser) {
+  if (!user) return false;
+  const uid = user.uid;
+  if (adminCache.has(uid)) return adminCache.get(uid);
+  try {
+    await withTimeout(getDoc(doc(db, "app_config", "admin_check")), 15000);
+    adminCache.set(uid, true);
+    return true;
+  } catch (err) {
+    if (err?.code === "permission-denied") {
+      adminCache.set(uid, false);
+      return false;
+    }
+    // Transient failure (offline/timeout): treat as non-admin for now, don't cache so it retries.
+    console.error("Admin check failed:", err);
+    return false;
+  }
+}
+
 window.FPLCloud = {
+  checkAdmin,
   signInWithGoogle,
   signOutUser,
   saveUserProfile,

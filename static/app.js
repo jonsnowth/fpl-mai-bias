@@ -186,8 +186,7 @@ function restoreSavedFromCloud(tid) {
 }
 
 window.onFplCloudAuthChange = function (user, saved) {
-  renderCreatorAdminControls(user);
-  updateDevModeAdminUI(user);
+  refreshAdminStatus(user);
   state.cloudProfile = user && saved ? saved : null;
   if (!user || !saved) return;
   const cloudTids = new Set([
@@ -4280,7 +4279,24 @@ function renderInjuryRow(p) {
 
 /* ==================== TAB 6: FPL CREATORS ==================== */
 
-const ADMIN_EMAILS = new Set(["jakkrit.sskj@gmail.com", "maikokgark@gmail.com"]);
+// Admin status comes from the Firestore probe (FPLCloud.checkAdmin), refreshed on auth change.
+let isAdminUser = false;
+let adminRefreshSeq = 0;
+
+async function refreshAdminStatus(user) {
+  const seq = ++adminRefreshSeq;
+  // Reset to non-admin immediately so a previous user's rights never linger
+  isAdminUser = false;
+  renderCreatorAdminControls();
+  updateDevModeAdminUI(user);
+  if (!user) return;
+  const isAdmin = Boolean(await window.FPLCloud?.checkAdmin?.(user));
+  if (seq !== adminRefreshSeq) return; // a newer auth change superseded this check
+  isAdminUser = isAdmin;
+  renderCreatorAdminControls();
+  updateDevModeAdminUI(user);
+}
+
 let creatorLoadedOnce = false;
 let creatorEditMode = false;
 const creatorCache = new Map();
@@ -4379,8 +4395,8 @@ function renderCustomCreatorPills() {
   });
 }
 
-function renderCreatorAdminControls(user = window.FPLCloud?.getCurrentUser?.()) {
-  const isAdmin = Boolean(user?.email && ADMIN_EMAILS.has(user.email.toLowerCase()));
+function renderCreatorAdminControls() {
+  const isAdmin = isAdminUser;
   if (!isAdmin) creatorEditMode = false;
   const editBtn = $("#creatorEditBtn");
   if (editBtn) {
@@ -4752,7 +4768,7 @@ async function initDevTextOverrides() {
 }
 
 function updateDevModeAdminUI(user = window.FPLCloud?.getCurrentUser?.()) {
-  const isAdmin = Boolean(user?.email && ADMIN_EMAILS.has(user.email.toLowerCase()));
+  const isAdmin = isAdminUser;
   $("#devModeRow")?.classList.toggle("hidden", !isAdmin);
   if (!isAdmin && devModeActive) {
     devModeActive = false;
