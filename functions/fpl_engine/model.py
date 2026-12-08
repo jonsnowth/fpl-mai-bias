@@ -235,8 +235,8 @@ def index_fixtures_by_team_gw(
 
         base_gh = 0.40 * fpl_gh + 0.30 * elo_gh + 0.30 * mkt_gh
         base_ga = 0.40 * fpl_ga + 0.30 * elo_ga + 0.30 * mkt_ga
-        base_gh = 0.85 * base_gh + 0.15 * rh["league_h_avg"]
-        base_ga = 0.85 * base_ga + 0.15 * rh["league_a_avg"]
+        base_gh = 0.75 * base_gh + 0.25 * rh["league_h_avg"]
+        base_ga = 0.75 * base_ga + 0.25 * rh["league_a_avg"]
         exp_gh = _clamp(base_gh + float(bias_map.get(th, 0.0)), 0.20, 4.80)
         exp_ga = _clamp(base_ga + float(bias_map.get(ta, 0.0)), 0.20, 4.80)
 
@@ -626,13 +626,13 @@ def player_single_fixture_xpts(
 
     # Probabilities of appearing & reaching 60 minutes
     p_play = _clamp(xmins / 35.0, 0.0, 1.0)
-    p_60 = _clamp((xmins - 35.0) / 40.0, 0.0, 1.0)
+    p_60 = _clamp((xmins - 25.0) / 45.0, 0.0, 1.0)
     app_pts = p_play * 1.0 + p_60 * 1.0
 
     # Opponent-adjusted attacking & defensive multipliers
     exp_gf = fx["exp_goals_for"]
     exp_ga = fx["exp_goals_against"]
-    atk_mult = _clamp(exp_gf / max(0.7, l_avg), 0.82, 1.40)
+    atk_mult = _clamp(exp_gf / max(0.7, l_avg), 0.82, 1.32)
 
     # Blend overall form (70%) with venue-specific Home/Away form (30%) when available
     base_xg90 = rolling["eff_xg90"]
