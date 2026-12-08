@@ -477,11 +477,11 @@ def compute_rolling_stats(
 
         w_prev = max(0.0, 0.10 * (1.0 - season_mins / 1800.0)) if has_prev else 0.0
         w_curr = 1.0 - w_prev
-        w5 = w_curr * (35.0 / 90.0)
-        ws = w_curr * (25.0 / 90.0)
-        w3 = w_curr * (15.0 / 90.0)
-        w1 = w_curr * (10.0 / 90.0)
-        w10 = w_curr * (5.0 / 90.0)
+        w5 = w_curr * (25.0 / 90.0)
+        ws = w_curr * (30.0 / 90.0)
+        w3 = w_curr * (10.0 / 90.0)
+        w1 = w_curr * (5.0 / 90.0)
+        w10 = w_curr * (20.0 / 90.0)
 
         eff_xg90 = w5 * r_xg90 + ws * season_xg90 + w3 * l3_xg90 + w1 * l1_xg90 + w10 * l10_xg90 + w_prev * prev_xg90
         eff_xa90 = w5 * r_xa90 + ws * season_xa90 + w3 * l3_xa90 + w1 * l1_xa90 + w10 * l10_xa90 + w_prev * prev_xa90
@@ -708,11 +708,11 @@ def player_single_fixture_xpts(
 # Form weights (prev_max, l5, season, l3, l1, l10) sum to 100; venue is a 0-100 blend strength.
 MODEL_WEIGHT_DEFAULTS: dict[str, float] = {
     "prev_max": 10.0,
-    "l5": 35.0,
-    "season": 25.0,
-    "l3": 15.0,
-    "l1": 10.0,
-    "l10": 5.0,
+    "l5": 25.0,
+    "season": 30.0,
+    "l3": 10.0,
+    "l1": 5.0,
+    "l10": 20.0,
     "venue": 30.0,
 }
 # Recency index per form window: more recent windows carry a higher expected signal.
