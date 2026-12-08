@@ -3439,3 +3439,9 @@ td.chip-pick { font-weight: 700; background: var(--emerald-dim); }
 /* Honest backtest (model tab) */
 .bt-honest-kpis { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 4px; }
 .bt-pending { padding: 10px 12px; border-radius: 10px; background: var(--bg-soft); border: 1px dashed var(--border); font-size: 12.5px; line-height: 1.5; }
+
+/* Touch targets (mobile audit) */
+@media (pointer: coarse) {
+  .fdr-team-btn { padding: 8px 4px; margin: -8px -4px; }
+  .legend-trigger { min-width: 32px; min-height: 32px; }
+}

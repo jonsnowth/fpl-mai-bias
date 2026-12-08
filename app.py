@@ -599,7 +599,7 @@ class FPLService:
 
         return self._cached(key, 900, _solve)
 
-    def warm_chip_squads(self, budgets_m: tuple[float, ...] = (99.0, 99.5, 100.0, 100.5, 101.0, 101.5, 102.0, 102.5, 103.0, 103.5, 104.0)) -> int:
+    def warm_chip_squads(self, budgets_m: tuple[float, ...] = (100.0, 100.5, 101.0, 101.5, 102.0, 102.5, 103.0)) -> int:
         """Pre-compute WC/FH squads for the most common budgets so first Chip Planner loads are fast."""
         bootstrap, _, gw_ctx, proj = self._load_projections(horizon=6)
         players_map = proj["players"]
@@ -613,7 +613,9 @@ class FPLService:
             for sub_gws, mode in solver_jobs(gws, half_end):
                 self._chip_squad(players_map, sub_gws, mode, bucket, mw_key)
                 done += 1
-                time.sleep(0.05)  # yield to live requests on the single small Render CPU
+                # Render free = a fraction of one CPU: pause between solves so live requests
+                # (chip plans, team loads) are not starved right after a deploy.
+                time.sleep(1.0)
         return done
 
     def get_chip_plan(self, team_id: int, model_weights: dict[str, float] | None = None) -> dict[str, Any]:
@@ -1699,7 +1701,9 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
 
             m_cr = re.fullmatch(r"/api/creator/(\d+)", path)
             if m_cr:
-                return self._send_json(SERVICE.get_creator_team(int(m_cr.group(1))))
+                cid = int(m_cr.group(1))
+                # Each call rebuilds league-wide projections; the creators tab asks for ~17 at once.
+                return self._send_json(SERVICE._cached(f"creator:{cid}", 600, lambda: SERVICE.get_creator_team(cid)))
 
             if path == "/api/fixtures":
                 horizon = q_int("horizon", 6) or 6

@@ -59,14 +59,14 @@ async function runCopyCreatorCompare() {
   let creatorData = creatorCache.get(creatorId);
   if (!creatorData) {
     try {
-      showLoading(`กำลังดึงทีม #${creatorId} มาเปรียบเทียบ...`);
+      setCreatorStatus(`⏳ กำลังดึงทีม #${creatorId} มาเปรียบเทียบ...`);
       creatorData = await apiGet(`/api/creator/${creatorId}`);
       creatorCache.set(creatorId, creatorData);
     } catch (err) {
       showError(err.message);
       return;
     } finally {
-      hideLoading();
+      setCreatorStatus("");
     }
   }
 
@@ -199,7 +199,7 @@ async function loadCreatorTeam(teamId) {
     return cached;
   }
   try {
-    showLoading(`กำลังดึงทีมล่าสุดของ #${id}...`);
+    setCreatorStatus(`⏳ กำลังดึงทีมล่าสุดของ #${id}...`);
     const res = await apiGet(`/api/creator/${id}`);
     creatorCache.set(id, res);
     renderCreatorResult(res);
@@ -208,8 +208,25 @@ async function loadCreatorTeam(teamId) {
     showError(err.message);
     return null;
   } finally {
-    hideLoading();
+    setCreatorStatus("");
   }
+}
+
+// Inline status instead of the full-screen overlay: a creator fetch can take a while on a cold
+// server and should not lock the whole app.
+function setCreatorStatus(text) {
+  let el = document.getElementById("creatorLoadStatus");
+  if (!el) {
+    const area = document.getElementById("creatorResultArea");
+    if (!area) return;
+    el = document.createElement("div");
+    el.id = "creatorLoadStatus";
+    el.className = "muted mt-12";
+    el.style.fontSize = "12.5px";
+    area.insertAdjacentElement("beforebegin", el);
+  }
+  el.textContent = text;
+  el.classList.toggle("hidden", !text);
 }
 
 window.FPLTabs = window.FPLTabs || {};

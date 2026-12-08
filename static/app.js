@@ -4891,7 +4891,7 @@ function loadHtml2Canvas() {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = 5;
+  const TAB_MODULE_V = 6;
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);
@@ -4958,6 +4958,11 @@ function renderChipPlannerLazy() {
   if (!host || !teamId) return;
   const seq = ++chipPlanSeq;
   host.innerHTML = `<h2>🎯 Chip Planner</h2><span class="muted">⏳ กำลังคำนวณมูลค่าชิป (จัดทีม WC/FH ที่ดีที่สุดในงบ)...</span>`;
+  setTimeout(() => {
+    if (seq === chipPlanSeq && host.textContent.includes("กำลังคำนวณมูลค่าชิป")) {
+      host.insertAdjacentHTML("beforeend", `<div class="muted" style="font-size:11.5px;margin-top:4px;">ครั้งแรกหลังระบบอัปเดตอาจใช้เวลาถึง 1 นาที ครั้งต่อไปจะเร็วขึ้นมาก</div>`);
+    }
+  }, 8000);
   Promise.all([loadLazyExtras(), apiGet(`/api/chip-plan/${teamId}`)])
     .then(([x, plan]) => {
       if (seq !== chipPlanSeq || state.teamId !== teamId) return; // a newer team load took over
