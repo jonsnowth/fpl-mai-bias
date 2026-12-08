@@ -8,12 +8,11 @@
   <meta name="apple-mobile-web-app-title" content="FPL ไร้อคติ" />
   <title>FPL ไร้อคติ (NO BIAS) — วิเคราะห์และจัดตัวแฟนตาซีพรีเมียร์ลีก</title>
   <link rel="manifest" href="/manifest.json" />
-  <link rel="icon" type="image/jpeg" href="/logo.jpg" />
+  <link rel="icon" type="image/jpeg" href="/logo-192.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Kanit:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css?v=20" />
-  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -31,7 +30,7 @@
     <!-- Clean Minimal Top Header -->
     <header class="topbar">
       <div class="brand">
-        <img src="/logo.jpg" alt="FPL NBA NO BIAS" class="brand-logo" />
+        <img src="/logo-192.jpg" alt="FPL NBA NO BIAS" class="brand-logo" width="54" height="54" />
         <div class="brand-text">
           <div class="brand-title-row">
             <h1>FPL ไร้อคติ <span style="font-size:0.62em;font-weight:700;color:var(--cyan);">NO BIAS</span></h1>
@@ -1262,7 +1261,33 @@
     </div>
   </div>
 
-  <script src="/app.js?v=28" defer></script>
-  <script type="module" src="/firebase-sync.js"></script>
+  <script src="/app.js?v=29" defer></script>
+  <script>
+    // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
+    // after the page is interactive instead of competing with the first render.
+    (function () {
+      var started = false;
+      function loadCloud() {
+        if (started) return;
+        started = true;
+        var s = document.createElement("script");
+        s.type = "module";
+        s.src = "/firebase-sync.js?v=2";
+        document.head.appendChild(s);
+      }
+      window.loadFplCloud = loadCloud;
+      // A tap on "Sign in" before Firebase is ready starts loading it right away.
+      document.addEventListener("click", function (e) {
+        var btn = e.target.closest && e.target.closest("#googleLoginBtn");
+        if (!btn || window.FPLCloud) return;
+        loadCloud();
+        if (window.showQuickToast) window.showQuickToast("กำลังเตรียมระบบล็อกอิน แตะอีกครั้งในอีกสักครู่ครับ");
+      }, true);
+      window.addEventListener("load", function () {
+        if ("requestIdleCallback" in window) requestIdleCallback(loadCloud, { timeout: 2000 });
+        else setTimeout(loadCloud, 800);
+      });
+    })();
+  </script>
 </body>
 </html>

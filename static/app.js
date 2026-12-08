@@ -394,9 +394,12 @@ async function initApp() {
     showLoading("กำลังโหลดข้อมูลนักเตะและโปรแกรมพรีเมียร์ลีก...");
     const overview = await apiGet("/api/overview");
     applyOverview(overview);
-    syncSharedCreatorsFromCloud();
-    initDevTextOverrides();
-    initModelWeights();
+    // Firebase loads lazily after first render; run the cloud-backed inits once it is ready.
+    whenCloudReady().then(() => {
+      syncSharedCreatorsFromCloud();
+      initDevTextOverrides();
+      initModelWeights();
+    });
     const urlTeam = new URLSearchParams(window.location.search).get("team");
     if (urlTeam && /^\d+$/.test(urlTeam)) {
       loadTeam(Number(urlTeam));
@@ -4812,6 +4815,12 @@ async function loadModelBacktest() {
   } catch (err) {
     box.innerHTML = `<span class="muted">โหลดผล Backtest ไม่สำเร็จ: ${err.message}</span>`;
   }
+}
+
+function whenCloudReady() {
+  if (window.FPLCloud) return Promise.resolve(window.FPLCloud);
+  window.loadFplCloud?.(); // make sure it is on its way
+  return new Promise((resolve) => window.addEventListener("fplcloud:ready", () => resolve(window.FPLCloud), { once: true }));
 }
 
 function loadHtml2Canvas() {

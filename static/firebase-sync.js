@@ -387,9 +387,13 @@ window.FPLCloud = {
   getCurrentUser: () => currentUser,
 };
 
-document.addEventListener("DOMContentLoaded", () => {
+function bindAuthButtons() {
   const loginBtn = document.getElementById("googleLoginBtn");
   const logoutBtn = document.getElementById("googleLogoutBtn");
   if (loginBtn) loginBtn.addEventListener("click", signInWithGoogle);
   if (logoutBtn) logoutBtn.addEventListener("click", signOutUser);
-});
+}
+// This module is loaded lazily (see index.html), usually after DOMContentLoaded has fired.
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bindAuthButtons);
+else bindAuthButtons();
+window.dispatchEvent(new Event("fplcloud:ready"));
