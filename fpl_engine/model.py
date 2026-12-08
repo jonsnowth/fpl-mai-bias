@@ -622,7 +622,7 @@ def player_single_fixture_xpts(
     # Opponent-adjusted attacking & defensive multipliers
     exp_gf = fx["exp_goals_for"]
     exp_ga = fx["exp_goals_against"]
-    atk_mult = _clamp(exp_gf / max(0.7, l_avg), 0.55, 1.75)
+    atk_mult = _clamp(exp_gf / max(0.7, l_avg), 0.82, 1.75)
 
     # Blend overall form (70%) with venue-specific Home/Away form (30%) when available
     base_xg90 = rolling["eff_xg90"]
@@ -685,7 +685,7 @@ def player_single_fixture_xpts(
     # Expected Bonus Points
     bps_norm = _clamp((base_bps90 - 10.0) / 26.0, 0.0, 1.0)
     raw_attack_share = (xg90 * atk_mult * 0.45) + (xa90 * atk_mult * 0.35)
-    bonus_pts = (0.35 * bps_norm + 0.45 * min(1.0, raw_attack_share) + (0.15 * cs_prob if pos in (1, 2) else 0.0)) * p_60
+    bonus_pts = (0.40 * bps_norm + 0.50 * min(1.0, raw_attack_share) + (0.20 * cs_prob if pos in (1, 2) else 0.0)) * p_60
 
     # Yellow card risk slight deduction
     yc_pen = 0.08 * min_ratio
@@ -717,9 +717,9 @@ _FORM_RECENCY: dict[str, float] = {
 MW_MULT_MIN = 0.75
 MW_MULT_MAX = 1.25
 # Scale applied to expected DefCon points (defenders' DefCon bonus was inflating DEF xPts)
-DEFCON_XPTS_SCALE = 0.55
+DEFCON_XPTS_SCALE = 0.75
 # Scale applied to Poisson clean-sheet probability (exp(-xGA))
-CS_PROB_SCALE = 0.92
+CS_PROB_SCALE = 1.0
 
 
 def _resolve_model_weights(raw: dict[str, Any]) -> dict[str, float]:
