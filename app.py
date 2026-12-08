@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
-from fpl_engine.chips import assign_chips, compute_chip_values
+from fpl_engine.chips import assign_chips, compute_chip_values, solver_jobs
 from fpl_engine.client import FPLAPIError, FPLClient, get_gw_context
 from fpl_engine.model import build_player_projections, get_fixture_matrix
 from fpl_engine.optimizer import (
@@ -566,6 +566,40 @@ class FPLService:
             max_ft=ctx["gw_ctx"]["max_ft"],
         )
 
+    def _chip_squad(
+        self,
+        players_map: dict[int, dict[str, Any]],
+        sub_gws: list[int],
+        mode: str,
+        budget_bucket: int,
+        mw_key: str,
+    ) -> list[int] | None:
+        """Best WC/FH squad for these GWs + budget. Identical for every manager, so cached globally."""
+        key = f"chip_squad:{mode}:{','.join(map(str, sub_gws))}:{budget_bucket}:{mw_key}"
+
+        def _solve() -> list[int] | None:
+            res = optimize_squad_from_scratch(players_map, sub_gws, mode=mode, budget=budget_bucket)
+            return res.get("squad_ids") if res.get("valid") else None
+
+        return self._cached(key, 900, _solve)
+
+    def warm_chip_squads(self, budgets_m: tuple[float, ...] = (99.0, 99.5, 100.0, 100.5, 101.0, 101.5, 102.0, 102.5, 103.0, 103.5, 104.0)) -> int:
+        """Pre-compute WC/FH squads for the most common budgets so first Chip Planner loads are fast."""
+        bootstrap, _, gw_ctx, proj = self._load_projections(horizon=6)
+        players_map = proj["players"]
+        gws = list(proj["gws"])
+        next_gw = int(gw_ctx["next_gw"])
+        half_end = 19 if next_gw <= 19 else 38
+        mw_key = json.dumps({}, sort_keys=True)
+        done = 0
+        for b in budgets_m:
+            bucket = int(round(b * 10))
+            for sub_gws, mode in solver_jobs(gws, half_end):
+                self._chip_squad(players_map, sub_gws, mode, bucket, mw_key)
+                done += 1
+                time.sleep(0.05)  # yield to live requests on the single small Render CPU
+        return done
+
     def get_chip_plan(self, team_id: int, model_weights: dict[str, float] | None = None) -> dict[str, Any]:
         """Value of every remaining chip in each projected GW of the current half + best assignment."""
         ctx = self._load_team_context(team_id, horizon=6, model_weights=model_weights)
@@ -586,16 +620,11 @@ class FPLService:
         remaining = [c["name"] for c in chips_info if c.get("available")]
 
         def solver(sub_gws: list[int], mode: str) -> list[int] | None:
-            # Best squads depend only on GWs + budget, so they are shared by every manager.
-            key = f"chip_squad:{mode}:{','.join(map(str, sub_gws))}:{budget_bucket}:{mw_key}"
+            return self._chip_squad(players_map, sub_gws, mode, budget_bucket, mw_key)
 
-            def _solve() -> list[int] | None:
-                res = optimize_squad_from_scratch(players_map, sub_gws, mode=mode, budget=budget_bucket)
-                return res.get("squad_ids") if res.get("valid") else None
-
-            return self._cached(key, 900, _solve)
-
+        t0 = time.time()
         rows = compute_chip_values(ctx["squad_ids"], players_map, gws, half_end, solver)
+        print(f"[chip-plan] team={team_id} budget={budget_bucket} rows={len(rows)} {time.time() - t0:.1f}s", flush=True)
         projected_to_half_end = bool(rows) and rows[-1]["gw"] >= half_end
         plan, total_gain = assign_chips(rows, remaining, must_use_all=projected_to_half_end)
 
@@ -1608,6 +1637,13 @@ def run_server(host: str | None = None, port: int | None = None) -> None:
                 SERVICE._cached(name, 600, fn)
             except Exception as exc:
                 print(f"[warmup] {name} failed: {exc}", flush=True)
+        # Heaviest last: shared WC/FH squads for the Chip Planner
+        try:
+            t0 = time.time()
+            n = SERVICE.warm_chip_squads()
+            print(f"[warmup] chip squads: {n} solves in {time.time() - t0:.0f}s", flush=True)
+        except Exception as exc:
+            print(f"[warmup] chip squads failed: {exc}", flush=True)
 
     threading.Thread(target=_warm_up, daemon=True).start()
     try:

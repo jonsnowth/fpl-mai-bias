@@ -35,6 +35,17 @@ def _xi_with_cap(squad_ids: list[int], players_map: dict[int, dict[str, Any]], g
     return float(optimize_lineup(squad_ids, players_map, gw)["starting_xpts_with_captain"])
 
 
+def solver_jobs(gws: list[int], half_end: int) -> list[tuple[list[int], str]]:
+    """Exact (gws, mode) solver calls compute_chip_values makes, so they can be pre-computed."""
+    jobs: list[tuple[list[int], str]] = []
+    for i, gw in enumerate(gws):
+        if gw > half_end:
+            break
+        jobs.append((gws[i:], "freehit"))
+        jobs.append((gws[i : i + WC_WINDOW], "wildcard"))
+    return jobs
+
+
 def compute_chip_values(
     squad_ids: list[int],
     players_map: dict[int, dict[str, Any]],

@@ -19,8 +19,14 @@
   /* ---------------- Chip Planner ---------------- */
   // Renders the response of GET /api/chip-plan/{team_id} (values computed by fpl_engine/chips.py).
 
-  const CHIP_TITLE = { wildcard: "Wildcard", freehit: "Free Hit", bboost: "Bench Boost", "3xc": "Triple Captain" };
+  const CHIP_META = {
+    "3xc": { title: "Triple Captain", icon: "×3", cls: "c-tc", what: "กัปตันได้แต้ม 3 เท่า" },
+    bboost: { title: "Bench Boost", icon: "+4", cls: "c-bb", what: "ตัวสำรอง 4 คนได้แต้มด้วย" },
+    freehit: { title: "Free Hit", icon: "⚡", cls: "c-fh", what: "จัดทีมใหม่ได้ 1 สัปดาห์" },
+    wildcard: { title: "Wildcard", icon: "↻", cls: "c-wc", what: "รื้อทีมถาวร ไม่เสียแต้ม" },
+  };
   const CONF_LABEL = { high: "มั่นใจสูง", mid: "ปานกลาง", low: "ความเชื่อมั่นต่ำ" };
+  const CONF_DOTS = { high: 3, mid: 2, low: 1 };
 
   function fmtDeadline(iso) {
     if (!iso) return "";
@@ -37,12 +43,83 @@
     }
   }
 
-  function confBadge(conf) {
-    return conf ? `<span class="conf-badge conf-${esc(conf)}">${esc(CONF_LABEL[conf] || conf)}</span>` : "";
+  function confDots(conf) {
+    const n = CONF_DOTS[conf] || 0;
+    return `<span class="cp-dots" title="${esc(CONF_LABEL[conf] || "")}">${[0, 1, 2]
+      .map((i) => `<i class="${i < n ? "on" : ""}"></i>`)
+      .join("")}</span>`;
   }
 
   function cellVal(v) {
     return v == null ? `<span class="muted">–</span>` : fmt(v);
+  }
+
+  function tileHtml(key, info, p, byGw, plan, lastGw) {
+    const m = CHIP_META[key];
+    if (info && info.available === false) {
+      return `<div class="cp-tile ${m.cls} is-used">
+        <div class="cp-tile-top"><span class="cp-icon">${m.icon}</span><div><div class="cp-name">${m.title}</div><div class="cp-what">${m.what}</div></div></div>
+        <div class="cp-used">✓ ใช้ไปแล้ว${info.used_event ? ` GW${esc(info.used_event)}` : ""}</div>
+      </div>`;
+    }
+    let body;
+    if (p && p.gw != null) {
+      const r = byGw.get(p.gw);
+      let sub = "";
+      if (key === "3xc" && r?.["3xc"]?.player) sub = `กัปตัน ${esc(r["3xc"].player)}`;
+      if (key === "wildcard" && r?.wildcard?.window) {
+        sub = `ผลรวม 5 GW (GW${esc(r.wildcard.window[0])}–${esc(r.wildcard.window[1])})${r.wildcard.partial ? " • ข้อมูลไม่ครบ" : ""}`;
+      }
+      body = `
+        <div class="cp-rec-label">ใช้ใน</div>
+        <div class="cp-rec"><span class="cp-gw">GW${esc(p.gw)}</span><span class="cp-gain">+${fmt(p.value)}<small> xPts</small></span></div>
+        ${sub ? `<div class="cp-sub">${sub}</div>` : ""}
+        <div class="cp-conf">${confDots(r?.confidence)} ${esc(CONF_LABEL[r?.confidence] || "")}</div>`;
+    } else if (plan.projected_to_half_end) {
+      body = `<div class="cp-sub">ไม่มี GW ว่างพอ ชิปนี้จะหมดอายุ</div>`;
+    } else {
+      body = `<div class="cp-sub">ยังไม่คุ้มถึง GW${esc(lastGw)} • รอดูสัปดาห์ถัดไป</div>`;
+    }
+    return `<div class="cp-tile ${m.cls}">
+      <div class="cp-tile-top"><span class="cp-icon">${m.icon}</span><div><div class="cp-name">${m.title}</div><div class="cp-what">${m.what}</div></div></div>
+      ${body}
+    </div>`;
+  }
+
+  // One row per remaining chip: a bar per GW (height relative to that chip's best GW).
+  function timelineHtml(rows, remaining, planByChip) {
+    if (!remaining.length) return "";
+    const head = rows
+      .map((r) => `<div class="cp-tl-gw"><strong>GW${esc(r.gw)}</strong>${confDots(r.confidence)}</div>`)
+      .join("");
+    const lines = CHIP_ORDER.filter((k) => remaining.includes(k))
+      .map((key) => {
+        const m = CHIP_META[key];
+        const vals = rows.map((r) => r[key]?.value);
+        const max = Math.max(0.1, ...vals.filter((v) => v != null).map(Number));
+        const pick = planByChip.get(key)?.gw;
+        const cells = rows
+          .map((r, i) => {
+            const v = vals[i];
+            const h = v == null ? 0 : Math.max(4, Math.round((Number(v) / max) * 100));
+            const isPick = r.gw === pick;
+            return `<div class="cp-tl-cell ${isPick ? "is-pick" : ""}" title="GW${esc(r.gw)}: ${v == null ? "-" : fmt(v)} xPts">
+              <div class="cp-bar-wrap"><div class="cp-bar" style="height:${h}%">${isPick ? `<span class="cp-star">★</span>` : ""}</div></div>
+              <div class="cp-val">${v == null ? "–" : fmt(v)}</div>
+            </div>`;
+          })
+          .join("");
+        return `<div class="cp-tl-row ${m.cls}">
+          <div class="cp-tl-label"><span class="cp-icon sm">${m.icon}</span>${m.title}</div>
+          <div class="cp-tl-cells" style="--n:${rows.length}">${cells}</div>
+        </div>`;
+      })
+      .join("");
+    return `<div class="cp-tl">
+      <div class="cp-tl-title">มูลค่าชิปแต่ละสัปดาห์ <span class="muted">(xPts ที่ได้เพิ่ม • ★ = GW ที่แนะนำ)</span></div>
+      <div class="cp-tl-row cp-tl-headrow"><div class="cp-tl-label"></div><div class="cp-tl-cells" style="--n:${rows.length}">${head}</div></div>
+      ${lines}
+    </div>`;
   }
 
   function renderChipPlanner(host, plan) {
@@ -61,73 +138,42 @@
     let warn = "";
     if (plan.half_end === 19 && remaining.length) {
       const when = fmtDeadline(plan.half_end_deadline);
-      warn = `<div class="chip-warn">⚠️ ชิปชุดแรกที่เหลือ ${remaining.length} ตัว (${remaining
-        .map((c) => CHIP_SHORT[c] || c)
-        .join(", ")}) หมดอายุ deadline GW19${when ? ` (${esc(when)})` : ""} • เหลืออีก ${esc(plan.gws_left_in_half)} GW รวม GW นี้ ใช้ไม่ทันจะหายไปเลย</div>`;
+      warn = `<div class="cp-warn">
+        <div class="cp-warn-count"><strong>${esc(plan.gws_left_in_half)}</strong><span>GW</span></div>
+        <div><strong>ชิปชุดแรกเหลือ ${remaining.length} ตัว (${remaining.map((c) => CHIP_SHORT[c] || c).join(", ")})</strong>
+        <div>หมดอายุ deadline GW19${when ? ` • ${esc(when)}` : ""} ใช้ไม่ทันจะหายไปเลย</div></div>
+      </div>`;
     }
 
-    const tiles = CHIP_ORDER.map((key) => {
-      const info = chipInfo.get(key);
-      const short = CHIP_SHORT[key] || key;
-      const title = CHIP_TITLE[key] || key;
-      if (info && info.available === false) {
-        return `<div class="chip-tile is-used"><div class="chip-tile-head"><strong>${short}</strong><span class="muted">${title}</span></div>
-          <div class="chip-detail muted">ใช้ไปแล้ว${info.used_event ? ` GW${esc(info.used_event)}` : ""}</div>
-          <div class="chip-tile-foot"><span class="chip-status used">ใช้แล้ว</span></div></div>`;
-      }
-      const p = planByChip.get(key);
-      let body;
-      if (p && p.gw != null) {
-        const r = byGw.get(p.gw);
-        let detail = `+${fmt(p.value)} xPts`;
-        if (key === "3xc" && r?.["3xc"]?.player) detail = `${esc(r["3xc"].player)} • ${detail}`;
-        if (key === "wildcard" && r?.wildcard?.window) {
-          detail += ` ใน 5 GW (GW${esc(r.wildcard.window[0])}–${esc(r.wildcard.window[1])}${r.wildcard.partial ? " ประมาณจากข้อมูลไม่ครบ" : ""})`;
-        }
-        body = `<div class="chip-gw">GW${esc(p.gw)}</div><div class="chip-detail">${detail}</div>${confBadge(r?.confidence)}`;
-      } else if (plan.projected_to_half_end) {
-        body = `<div class="chip-detail muted">ไม่มี GW ว่างพอ ชิปนี้จะหมดอายุ</div>`;
-      } else {
-        body = `<div class="chip-detail muted">ยังไม่คุ้มถึง GW${esc(lastGw)} รอดูสัปดาห์ถัดไป</div>`;
-      }
-      return `<div class="chip-tile"><div class="chip-tile-head"><strong>${short}</strong><span class="muted">${title}</span></div>
-        ${body}<div class="chip-tile-foot"><span class="chip-status ok">พร้อมใช้</span></div></div>`;
-    }).join("");
-
-    const isPick = (chip, gw) => planByChip.get(chip)?.gw === gw;
-    const td = (chip, r) => `<td class="${isPick(chip, r.gw) ? "chip-pick" : ""}">${cellVal(r[chip]?.value)}</td>`;
+    const tiles = CHIP_ORDER.map((k) => tileHtml(k, chipInfo.get(k), planByChip.get(k), byGw, plan, lastGw)).join("");
     const tableRows = rows
-      .map(
-        (r) => `<tr>
-          <td><strong>GW${esc(r.gw)}</strong><br>${confBadge(r.confidence)}</td>
-          ${td("3xc", r)}${td("bboost", r)}${td("freehit", r)}${td("wildcard", r)}
-        </tr>`
-      )
+      .map((r) => {
+        const td = (chip) => `<td class="${planByChip.get(chip)?.gw === r.gw ? "chip-pick" : ""}">${cellVal(r[chip]?.value)}</td>`;
+        return `<tr><td><strong>GW${esc(r.gw)}</strong> ${confDots(r.confidence)}</td>${td("3xc")}${td("bboost")}${td("freehit")}${td("wildcard")}</tr>`;
+      })
       .join("");
-
-    const horizonNote = plan.projected_to_half_end
-      ? ""
-      : ` • คาดการณ์ได้ถึง GW${esc(lastGw)} (ครึ่งนี้จบ GW${esc(plan.half_end)})`;
+    const horizonNote = plan.projected_to_half_end ? "" : ` • คาดการณ์ได้ถึง GW${esc(lastGw)}`;
 
     host.innerHTML = `
-      <div class="section-toolbar">
+      <div class="cp-head">
         <div>
           <h2>🎯 Chip Planner</h2>
-          <p class="muted" style="font-size:11.5px;margin:2px 0 0;">แต้มที่คาดว่าจะได้เพิ่ม (xPts) ถ้าเล่นชิปใน GW นั้น • 1 GW ใช้ได้ 1 ชิป${horizonNote}</p>
+          <p class="muted cp-subtitle">แต้มที่คาดว่าจะได้เพิ่มถ้าเล่นชิป • 1 GW ใช้ได้ 1 ชิป${horizonNote}</p>
         </div>
+        ${plan.total_gain ? `<div class="cp-total"><span>แผนนี้ได้เพิ่ม</span><strong>+${fmt(plan.total_gain)}</strong><small>xPts</small></div>` : ""}
       </div>
       ${warn}
-      <div class="chip-grid mt-8">${tiles}</div>
-      ${plan.total_gain ? `<p class="muted" style="font-size:12px;margin:8px 0 0;">แผนนี้ได้เพิ่มรวมประมาณ <strong>+${fmt(plan.total_gain)} xPts</strong></p>` : ""}
+      <div class="cp-grid">${tiles}</div>
+      ${timelineHtml(rows, remaining, planByChip)}
       <details class="tr-accordion mt-8">
-        <summary>📋 ค่าของชิปแต่ละตัวรายGW</summary>
+        <summary>📋 ตารางตัวเลขทุกชิป</summary>
         <div class="table-wrap mt-8">
           <table class="data-table compact">
             <thead><tr><th>GW</th><th>TC</th><th>BB</th><th>FH</th><th>WC (5 GW)</th></tr></thead>
             <tbody>${tableRows}</tbody>
           </table>
         </div>
-        <p class="muted" style="font-size:11px;margin:6px 0 0;">FH/WC เทียบทีมที่ดีที่สุดในงบ ${esc((num(plan.budget) / 10).toFixed(1))}m กับทีมปัจจุบัน • คิดแต่ละชิปแยกกัน (ยังไม่รวมผลที่ WC เปลี่ยนทีมไปแล้วต่อชิปอื่น) • ช่องที่ไฮไลต์คือ GW ที่แนะนำ</p>
+        <p class="muted" style="font-size:11px;margin:6px 0 0;">FH/WC เทียบทีมที่ดีที่สุดในงบ ${esc((num(plan.budget) / 10).toFixed(1))}m กับทีมปัจจุบัน • คิดแต่ละชิปแยกกัน</p>
       </details>`;
   }
 

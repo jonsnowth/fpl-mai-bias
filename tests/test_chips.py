@@ -5,7 +5,7 @@ from __future__ import annotations
 import random
 import unittest
 
-from fpl_engine.chips import WC_WINDOW, assign_chips, compute_chip_values
+from fpl_engine.chips import WC_WINDOW, assign_chips, compute_chip_values, solver_jobs
 from fpl_engine.optimizer import optimize_lineup, optimize_squad_from_scratch, validate_squad
 
 GWS = [15, 16, 17, 18, 19, 20]
@@ -103,6 +103,20 @@ class TestChipValues(unittest.TestCase):
     def test_confidence_drops_with_distance(self) -> None:
         self.assertEqual(self.rows[0]["confidence"], "high")
         self.assertEqual(self.rows[-1]["confidence"], "low")
+
+
+class TestSolverJobs(unittest.TestCase):
+    def test_warmup_jobs_match_planner_calls(self) -> None:
+        # Warm-up must pre-compute exactly the cache keys the planner will ask for.
+        pm = make_players(seed=5)
+        calls: list[tuple[tuple[int, ...], str]] = []
+
+        def recorder(gws: list[int], mode: str) -> list[int] | None:
+            calls.append((tuple(gws), mode))
+            return None
+
+        compute_chip_values(cheapest_valid_squad(pm), pm, GWS, 19, recorder)
+        self.assertEqual(calls, [(tuple(g), m) for g, m in solver_jobs(GWS, 19)])
 
 
 class TestAssignChips(unittest.TestCase):
