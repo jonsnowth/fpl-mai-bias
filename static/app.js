@@ -662,6 +662,7 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
     renderHeaderContext(teamData.gw_ctx);
     renderManagerMeta(teamData.manager);
     renderPitchTab(teamData);
+    renderChipPlannerLazy(teamData);
     try { renderSandbox(); } catch {}
     if ($("#tab-live")?.classList.contains("active")) {
       loadLivePoints(teamId);
@@ -3317,6 +3318,20 @@ function priceRiskLevel(net, eoPct) {
   return "ต่ำ";
 }
 
+// Heuristic probability (0-99%) that the price moves in the direction of tonight's net transfers.
+// ratio = |net| / (EO% x 100k) uses the same scale as valuation.get_price_alert (8% of ownership = threshold).
+// Sigmoid gives 50% at ratio 0.08; volume factor damps tiny flows (full weight at 50k net transfers).
+function priceMoveProbability(net, eoPct) {
+  const n = Number(net) || 0;
+  const abs = Math.abs(n);
+  const eo = Math.max(Number(eoPct) || 0, 0.1);
+  const ratio = abs / (eo * 100000);
+  const pressure = 1 / (1 + Math.exp(-40 * (ratio - 0.08)));
+  const volume = Math.min(1, abs / 50000);
+  const pct = Math.round(Math.min(99, Math.max(0, pressure * volume * 100)));
+  return { dir: n >= 0 ? "up" : "down", pct };
+}
+
 async function loadPriceWatch(force = false) {
   const body = $("#priceWatchBody");
   if (!body || priceWatchInFlight) return;
@@ -3431,6 +3446,8 @@ function renderPriceWatch() {
 
   const itemHtml = (r, dir) => {
     const starred = watchSet.has(r.id);
+    const prob = priceMoveProbability(r.net, r.eo);
+    const arrow = prob.dir === "up" ? "↑" : "↓";
     return `
     <div class="price-row">
       <div class="price-main">
@@ -3439,6 +3456,7 @@ function renderPriceWatch() {
       </div>
       <div class="price-side">
         <strong class="${dir === "up" ? "gain-pos" : "gain-neg"}">${r.net > 0 ? "+" : ""}${(r.net / 1000).toFixed(1)}k</strong>
+        <span class="prob-badge ${dir}" title="ประมาณการความน่าจะเป็นที่ราคาจะ${dir === "up" ? "ขึ้น" : "ลง"}คืนนี้ (heuristic)">${arrow} ${prob.pct}%</span>
         <span class="muted" style="font-size:10.5px;">EO ${r.eo.toFixed(1)}% • เสี่ยง${r.level}</span>
         <button class="btn btn-secondary btn-sm" data-act="cmp" data-id="${r.id}" type="button" title="เทียบ 1v1">⚔️ 1v1</button>
       </div>
@@ -5520,9 +5538,54 @@ async function loadModelBacktest() {
           </tbody>
         </table>
       </div>`;
+    renderBacktestChartLazy(res);
   } catch (err) {
     box.innerHTML = `<span class="muted">โหลดผล Backtest ไม่สำเร็จ: ${err.message}</span>`;
   }
+}
+
+// Lazy-extras loader: static/lazy-extras.js is fetched once, on first use only.
+let lazyExtrasPromise = null;
+function loadLazyExtras() {
+  if (window.FPLLazyExtras) return Promise.resolve(window.FPLLazyExtras);
+  if (!lazyExtrasPromise) {
+    lazyExtrasPromise = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "/lazy-extras.js";
+      s.async = true;
+      s.onload = () => {
+        if (window.FPLLazyExtras) resolve(window.FPLLazyExtras);
+        else reject(new Error("lazy-extras.js ไม่ได้ตั้งค่า API"));
+      };
+      s.onerror = () => {
+        lazyExtrasPromise = null; // allow retry on next use
+        s.remove();
+        reject(new Error("โหลด lazy-extras.js ไม่สำเร็จ"));
+      };
+      document.head.appendChild(s);
+    });
+  }
+  return lazyExtrasPromise;
+}
+
+function renderBacktestChartLazy(res) {
+  const host = $("#backtestChartHost");
+  if (!host) return;
+  loadLazyExtras()
+    .then((x) => x.renderBacktestChart(host, res))
+    .catch((err) => {
+      host.innerHTML = `<span class="muted">โหลดกราฟไม่สำเร็จ: ${err.message}</span>`;
+    });
+}
+
+function renderChipPlannerLazy(teamData) {
+  const host = $("#chipPlannerCard");
+  if (!host) return;
+  loadLazyExtras()
+    .then((x) => x.renderChipPlanner(host, teamData))
+    .catch((err) => {
+      host.innerHTML = `<span class="muted">โหลด Chip Planner ไม่สำเร็จ: ${err.message}</span>`;
+    });
 }
 
 let setPieceCache = null;

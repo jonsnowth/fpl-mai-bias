@@ -1,5 +1,5 @@
-const CACHE_NAME = "fpl-pro-shell-v98";
-const SHELL_ASSETS = ["/", "/styles.css", "/app.js", "/manifest.json", "/icon.svg"];
+const CACHE_NAME = "fpl-pro-shell-v99";
+const SHELL_ASSETS = ["/", "/styles.css", "/app.js", "/lazy-extras.js", "/manifest.json", "/icon.svg"];
 
 // Do not skipWaiting on install: a new worker should wait until the user accepts
 // the in-page "New version available" banner, which posts SKIP_WAITING.

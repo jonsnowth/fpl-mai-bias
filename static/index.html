@@ -373,6 +373,10 @@
 
     <!-- ==================== TAB 2: TRANSFER PLANNER ==================== -->
     <main id="tab-transfers" class="tab-panel">
+      <!-- Chip Planner (rendered by lazy-extras.js after a team loads) -->
+      <div id="chipPlannerCard" class="card chip-planner-card" style="margin-bottom:14px;">
+        <span class="muted">🎯 Chip Planner — โหลดทีมก่อนเพื่อดูคำแนะนำ TC / BB / FH / WC</span>
+      </div>
       <div class="card transfer-utility-bar">
         <div class="tu-item tu-hit">
           <strong class="tu-title">🧮 Hit (-4) Break-even</strong>
@@ -1055,6 +1059,7 @@
           <h2>📊 ความแม่นยำของโมเดล xPts (Backtest)</h2>
         </div>
         <div id="backtestBody" class="muted" style="font-size:13px;">กำลังโหลดผลทดสอบย้อนหลัง...</div>
+        <div id="backtestChartHost" class="mt-12"></div>
       </div>
       <div class="card">
         <header class="mw-header">
@@ -1256,7 +1261,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=22" defer></script>
+  <script src="/app.js?v=23" defer></script>
   <script type="module" src="/firebase-sync.js"></script>
 </body>
 </html>

@@ -1885,6 +1885,54 @@ body.dev-mode-on [data-dev-key]:hover {
   flex: 0 0 auto;
 }
 
+/* Chip Planner (lazy-extras.js) */
+.chip-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+}
+.chip-tile {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.chip-tile.is-used { opacity: 0.6; }
+.chip-tile-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 12px; }
+.chip-tile-head strong { font-size: 15px; }
+.chip-gw { font-size: 20px; font-weight: 700; }
+.chip-detail { font-size: 12px; line-height: 1.4; }
+.chip-tile-foot { margin-top: auto; }
+.chip-status { font-size: 11px; padding: 2px 8px; border-radius: 999px; }
+.chip-status.ok { background: rgba(16, 185, 129, 0.15); color: #047857; }
+.chip-status.used { background: rgba(148, 163, 184, 0.2); color: #475569; }
+
+/* Price move probability badge */
+.prob-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  margin-left: 4px;
+  white-space: nowrap;
+}
+.prob-badge.up { background: rgba(16, 185, 129, 0.15); color: #047857; }
+.prob-badge.down { background: rgba(239, 68, 68, 0.13); color: #b91c1c; }
+
+/* Backtest chart (lazy-extras.js) */
+.bt-chart { width: 100%; max-width: 640px; }
+.bt-svg { width: 100%; height: auto; display: block; }
+.bt-grid { stroke: var(--border, #e2e8f0); stroke-width: 1; }
+.bt-axis { font-size: 11px; fill: var(--muted, #64748b); }
+.bt-val { font-size: 11px; font-weight: 600; fill: currentColor; }
+.bt-pred, .bt-swatch.bt-pred { fill: #10b981; background: #10b981; }
+.bt-act, .bt-swatch.bt-act { fill: #f59e0b; background: #f59e0b; }
+.bt-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; margin-top: 4px; }
+.bt-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+
 /* Backtest KPI */
 .mw-kpi {
   display: flex;
