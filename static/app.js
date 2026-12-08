@@ -673,6 +673,7 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
             if (state.teamId === teamId && tr) {
               state.transferData = tr;
               transfersLoadedForTeam = teamId;
+              try { renderSandbox(); } catch {}
             }
           })
           .catch(() => {});
@@ -2709,6 +2710,7 @@ function applyPlanToSandbox(plan) {
 function renderSandbox() {
   const tr = state.transferData;
   if (!tr) return;
+  $(".sandbox-grid")?.classList.remove("hidden");
 
   const squadMap = new Map(tr.squad_table.map((p) => [p.id, p]));
   const idxMap = new Map(state.playersIndex.map((p) => [p.id, p]));
@@ -4809,7 +4811,7 @@ function updateModelWeightSummary() {
 
   MW_FORM_HORIZON_IDS.forEach((id, i) => {
     const out = $(`[data-mw-pct="${id}"]`);
-    if (out) out.textContent = total > 0 ? `${Math.round((values[i] / total) * 1000) / 10}%` : "0%";
+    if (out)     out.textContent = total > 0 ? `${Math.round((values[i] / total) * 1000) / 10}%` : "–";
   });
 }
 
@@ -5427,6 +5429,7 @@ const updateHitCalc = () => {
 };
 $("#hitNewXpts")?.addEventListener("input", updateHitCalc);
 $("#hitOldXpts")?.addEventListener("input", updateHitCalc);
+updateHitCalc(); // populate result from default input values
 // Pitch legend (i) popover: toggle on click, close on outside click
 {
   const legendWrap = $("#pitchLegendWrap");

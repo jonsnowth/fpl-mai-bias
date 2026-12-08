@@ -204,12 +204,12 @@
               </div>
               <div class="title-with-badge">
                 <h2 id="pitchTitle">แผน 3-4-3</h2>
-                <span class="readiness-pill" id="readinessScore">พร้อม -/10</span>
+                <span class="readiness-pill" id="readinessScore">พร้อม –/10</span>
               </div>
             </div>
             <div class="xpts-total-box">
               <span>แต้มคาดหวัง (+กัปตัน)</span>
-              <strong id="totalXiXpts">0.0</strong>
+              <strong id="totalXiXpts">–</strong>
             </div>
           </div>
 
@@ -378,7 +378,7 @@
           <strong class="tu-title">🧮 Hit (-4) Break-even</strong>
           <span>ใหม่ xPts/นัด:</span><input id="hitNewXpts" type="number" step="0.1" value="6.5" class="tu-input" aria-label="xPts ต่อนัดของนักเตะใหม่ (Hit break-even)" />
           <span>เก่า:</span><input id="hitOldXpts" type="number" step="0.1" value="4.0" class="tu-input" aria-label="xPts ต่อนัดของนักเตะเก่า (Hit break-even)" />
-          <span id="hitBreakEvenOut" class="tu-result">คุ้มทุนใน 2 นัด</span>
+          <span id="hitBreakEvenOut" class="tu-result">–</span>
         </div>
         <div id="templateGapBox" class="tu-item tu-radar">
           <strong class="tu-title">📡 Template &amp; EO Gap Radar (&gt;30% EO)</strong>
@@ -456,7 +456,7 @@
           <div class="sandbox-banner" id="sandboxBanner"></div>
           <div id="sandboxSimResult" class="sim-result hidden"></div>
 
-          <div class="sandbox-grid mt-12">
+          <div class="sandbox-grid mt-12 hidden">
             <div class="sandbox-pane">
               <h4>ทีมปัจจุบัน 15 คน</h4>
               <div class="table-wrap">
@@ -615,7 +615,7 @@
             </div>
             <div class="xpts-total-box">
               <span>แต้มคาดหวัง (+กัปตัน)</span>
-              <strong id="wcNextXpts">0.0</strong>
+              <strong id="wcNextXpts">–</strong>
             </div>
           </div>
           <div class="football-pitch">
@@ -1027,11 +1027,11 @@
       <div id="creatorResultArea" class="pitch-column mt-12 hidden">
         <div class="panel-header">
           <div>
-            <h2 id="creatorTeamTitle">-</h2>
+            <h2 id="creatorTeamTitle">–</h2>
             <p id="creatorTeamSub" class="muted"></p>
           </div>
           <div class="xpts-total-box">
-            <span id="creatorGwBadge">GW-</span>
+            <span id="creatorGwBadge">GW –</span>
             <strong id="creatorPtsBadge">- pts</strong>
           </div>
         </div>
@@ -1063,10 +1063,7 @@
             <p class="muted" id="modelAdminBadge">🔒 ดูได้อย่างเดียว (เฉพาะแอดมินที่สามารถแก้ไขจูนสดได้)</p>
           </div>
           <div id="modelAdminActions" class="mw-header-actions hidden">
-            <details class="tr-accordion">
-              <summary>⚙️ เครื่องมือเพิ่มเติม</summary>
-              <button id="modelResetBtn" class="btn btn-ghost btn-sm" type="button">คืนค่าเริ่มต้น</button>
-            </details>
+            <button id="modelResetBtn" class="btn btn-ghost btn-sm" type="button">คืนค่าเริ่มต้น</button>
             <button id="modelSaveBtn" class="btn btn-primary btn-sm" type="button">💾 บันทึกค่าโมเดล</button>
           </div>
         </header>
@@ -1098,31 +1095,31 @@
                   <label for="mwL1">นัดล่าสุด (1 นัด)</label>
                   <input id="mwL1" type="number" min="0" max="100" step="1" value="5" disabled aria-label="น้ำหนักฟอร์มนัดล่าสุด 1 นัด (ส่วน)" />
                   <span class="mw-hint">น้ำหนักนัดล่าสุดเพียวๆ</span>
-                  <span class="mw-pct">คิดเป็น <strong data-mw-pct="mwL1">0%</strong> ของน้ำหนักฟอร์ม</span>
+                  <span class="mw-pct">คิดเป็น <strong data-mw-pct="mwL1">–</strong> ของน้ำหนักฟอร์ม</span>
                 </div>
                 <div class="mw-card">
                   <label for="mwL3">3 นัดล่าสุด</label>
                   <input id="mwL3" type="number" min="0" max="100" step="1" value="10" disabled aria-label="น้ำหนักฟอร์ม 3 นัดล่าสุด (ส่วน)" />
                   <span class="mw-hint">เน้นฟอร์มสด 3 นัด</span>
-                  <span class="mw-pct">คิดเป็น <strong data-mw-pct="mwL3">0%</strong> ของน้ำหนักฟอร์ม</span>
+                  <span class="mw-pct">คิดเป็น <strong data-mw-pct="mwL3">–</strong> ของน้ำหนักฟอร์ม</span>
                 </div>
                 <div class="mw-card">
                   <label for="mwL5">5 นัดล่าสุด</label>
                   <input id="mwL5" type="number" min="0" max="100" step="1" value="25" disabled aria-label="น้ำหนักฟอร์ม 5 นัดล่าสุด (ส่วน)" />
                   <span class="mw-hint">เน้นฟอร์มระยะสั้น 5 นัด</span>
-                  <span class="mw-pct">คิดเป็น <strong data-mw-pct="mwL5">0%</strong> ของน้ำหนักฟอร์ม</span>
+                  <span class="mw-pct">คิดเป็น <strong data-mw-pct="mwL5">–</strong> ของน้ำหนักฟอร์ม</span>
                 </div>
                 <div class="mw-card">
                   <label for="mwL10">10 นัดล่าสุด</label>
                   <input id="mwL10" type="number" min="0" max="100" step="1" value="20" disabled aria-label="น้ำหนักฟอร์ม 10 นัดล่าสุด (ส่วน)" />
                   <span class="mw-hint">ฟอร์มระยะกลาง 10 นัด</span>
-                  <span class="mw-pct">คิดเป็น <strong data-mw-pct="mwL10">0%</strong> ของน้ำหนักฟอร์ม</span>
+                  <span class="mw-pct">คิดเป็น <strong data-mw-pct="mwL10">–</strong> ของน้ำหนักฟอร์ม</span>
                 </div>
                 <div class="mw-card">
                   <label for="mwSeason">ทั้งฤดูกาล</label>
                   <input id="mwSeason" type="number" min="0" max="100" step="1" value="30" disabled aria-label="น้ำหนักฟอร์มทั้งฤดูกาล (ส่วน)" />
                   <span class="mw-hint">อิงค่าเฉลี่ยทั้งฤดูกาล</span>
-                  <span class="mw-pct">คิดเป็น <strong data-mw-pct="mwSeason">0%</strong> ของน้ำหนักฟอร์ม</span>
+                  <span class="mw-pct">คิดเป็น <strong data-mw-pct="mwSeason">–</strong> ของน้ำหนักฟอร์ม</span>
                 </div>
               </div>
             </section>
