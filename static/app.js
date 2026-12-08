@@ -3772,192 +3772,15 @@ function deliverShareImage(blob, filename) {
 
 /* ==================== TAB 4: FIXTURES, COMPARE & SCOUT ==================== */
 
+// FDR table + 1v1 compare live in /tabs/fixtures.js (loaded on first use).
 function populateFdrGwSelects(data) {
-  const startSel = $("#fdrStartGwSelect");
-  const endSel = $("#fdrEndGwSelect");
-  if (!startSel || !endSel || !data?.gws?.length) return;
-  const opts = data.gws.map((gw) => `<option value="${gw}">GW${gw}</option>`).join("");
-  startSel.innerHTML = opts;
-  endSel.innerHTML = opts;
-  startSel.value = String(data.gws[0]);
-  endSel.value = String(data.gws[Math.min(5, data.gws.length - 1)]);
+  return loadTabModule("fixtures").then((m) => m.populateFdrGwSelects(data)).catch((err) => showError(err.message));
 }
-
 function renderFdrTable() {
-  const data = state.fixturesData;
-  if (!data) return;
-
-  const mode = state.fdrMode;
-  const startVal = Number($("#fdrStartGwSelect")?.value || data.gws[0]);
-  const endVal = Number($("#fdrEndGwSelect")?.value || data.gws[data.gws.length - 1]);
-  const lo = Math.min(startVal, endVal);
-  const hi = Math.max(startVal, endVal);
-
-  // Slice gws and each team's cells to the selected [lo, hi] range
-  const keepIdx = data.gws.map((_, i) => i).filter((i) => data.gws[i] >= lo && data.gws[i] <= hi);
-  const gws = keepIdx.map((i) => data.gws[i]);
-  const fdrHeading = $("#fdrHeading");
-  if (fdrHeading) {
-    fdrHeading.textContent = `ตารางแข่ง GW${lo}${hi > lo ? `–GW${hi}` : ""} (${gws.length} นัด)`;
-  }
-  const round2 = (x) => Math.round(x * 100) / 100;
-  const avgOf = (cells, key) => (cells.length ? round2(cells.reduce((s, c) => s + Number(c[key] ?? 3), 0) / cells.length) : 0);
-
-  // Recompute averages over the selected cells only
-  const teams = data.teams.map((t) => {
-    const cells = keepIdx.map((i) => t.cells?.[i]).filter(Boolean);
-    return {
-      ...t,
-      cells,
-      avg_overall_fdr: avgOf(cells, "overall_fdr"),
-      avg_attacking_fdr: avgOf(cells, "attacking_fdr"),
-      avg_defensive_fdr: avgOf(cells, "defensive_fdr"),
-    };
-  });
-
-  // Item 20: per-GW blank / double counts (cells are already sliced to `gws`)
-  const gwStats = gws.map((gw, idx) => ({
-    gw,
-    blanks: teams.filter((t) => t.cells?.[idx]?.is_blank).length,
-    doubles: teams.filter((t) => t.cells?.[idx]?.is_double).length,
-  }));
-  const modeShort = mode === "attacking" ? "ATK" : mode === "defensive" ? "DEF" : "รวม";
-
-  $("#fdrTable thead").innerHTML = `
-    <tr>
-      <th>ทีม</th>
-      <th title="ค่าเฉลี่ย FDR โหมด ${modeShort}">เฉลี่ย ${modeShort}</th>
-      ${gwStats
-        .map((s) => {
-          const cls = s.blanks ? "gw-head-bgw" : s.doubles ? "gw-head-dgw" : "";
-          const tags =
-            (s.blanks ? `<span class="gw-tag gw-tag-bgw" title="Blank GW: ${s.blanks} ทีมไม่มีแข่ง">BGW ${s.blanks} ทีม</span>` : "") +
-            (s.doubles ? `<span class="gw-tag gw-tag-dgw" title="Double GW: ${s.doubles} ทีมแข่ง 2 นัด">DGW ${s.doubles} ทีม</span>` : "");
-          return `<th class="${cls}">GW${s.gw}${tags ? `<div class="gw-tags">${tags}</div>` : ""}</th>`;
-        })
-        .join("")}
-    </tr>`;
-
-  const sortedTeams = [...teams].sort((a, b) => {
-    const k = mode === "attacking" ? "avg_attacking_fdr" : mode === "defensive" ? "avg_defensive_fdr" : "avg_overall_fdr";
-    return a[k] - b[k];
-  });
-
-  const swingBox = $("#fixtureSwingBox");
-  if (swingBox && teams.length) {
-    // Swing needs at least 3 GWs (first 2 vs next up-to-4)
-    const swings = teams
-      .filter((t) => t.cells.length >= 3)
-      .map((t) => {
-        const c = t.cells || [];
-        const first2 = c.slice(0, 2).reduce((s, x) => s + Number(x.overall_fdr || 3), 0) / Math.max(1, c.slice(0, 2).length);
-        const next4 = c.slice(2, 6).reduce((s, x) => s + Number(x.overall_fdr || 3), 0) / Math.max(1, c.slice(2, 6).length);
-        return { short: t.short_name, diff: first2 - next4, next4 };
-      })
-      .filter((x) => x.diff > 0.15)
-      .sort((a, b) => b.diff - a.diff)
-      .slice(0, 5);
-    const bdgw = [];
-    gws.forEach((gw, idx) => {
-      const blanks = teams.filter((t) => t.cells?.[idx]?.is_blank).length;
-      const doubles = teams.filter((t) => t.cells?.[idx]?.is_double).length;
-      if (blanks > 0) bdgw.push(`GW${gw}: Blank ${blanks} ทีม`);
-      if (doubles > 0) bdgw.push(`GW${gw}: Double ${doubles} ทีม`);
-    });
-    const bdgwHtml = bdgw.length
-      ? `<div style="margin-top:6px;"><strong>⚡ Blank / Double GW Detector:</strong> ${bdgw.join(" • ")}</div>`
-      : "";
-    swingBox.innerHTML = (swings.length
-      ? `<strong>🔄 Fixture Swing (ทีมที่โปรแกรมกำลังเปลี่ยนจาก ยาก ➔ ง่าย):</strong> ${swings.map((s) => `<span style="margin-left:8px;"><strong>${s.short}</strong> <span class="muted">(FDR ถัดไป ${s.next4.toFixed(1)})</span></span>`).join(" • ")}`
-      : `<span class="muted">ยังไม่มีทีมที่โปรแกรมสวิงชัดเจนในช่วงนี้</span>`) + bdgwHtml;
-  }
-
-  $("#fdrTable tbody").innerHTML = sortedTeams
-    .map((t) => {
-      const avgVal =
-        mode === "attacking" ? t.avg_attacking_fdr : mode === "defensive" ? t.avg_defensive_fdr : t.avg_overall_fdr;
-      const cellsHtml = t.cells
-        .map((c) => {
-          const val = mode === "attacking" ? c.attacking_fdr : mode === "defensive" ? c.defensive_fdr : c.overall_fdr;
-          const cls = fdrClass(val, c.is_blank);
-          const extra = c.is_blank ? " is-bgw" : c.is_double ? " is-dgw" : "";
-          const badge = c.is_blank
-            ? `<span class="gw-tag gw-tag-bgw">BGW</span>`
-            : c.is_double
-            ? `<span class="gw-tag gw-tag-dgw">DGW</span>`
-            : "";
-          const titleTxt = c.is_blank ? "Blank GW: ไม่มีแข่ง" : `FDR ${val}${c.is_double ? " (Double GW: 2 นัด)" : ""}`;
-          return `<td class="fdr-cell ${cls}${extra}" title="${titleTxt}">${c.label}${badge ? `<div class="gw-tags">${badge}</div>` : ""}</td>`;
-        })
-        .join("");
-
-      return `
-        <tr>
-          <td><strong>${t.short_name}</strong> <span class="muted">${t.name}</span></td>
-          <td><strong>${avgVal.toFixed(2)}</strong></td>
-          ${cellsHtml}
-        </tr>`;
-    })
-    .join("");
+  return loadTabModule("fixtures").then((m) => m.renderFdrTable()).catch((err) => showError(err.message));
 }
-
-async function runCompare() {
-  const id1 = parseDatalistPlayerId($("#cmpSearch1").value);
-  const id2 = parseDatalistPlayerId($("#cmpSearch2").value);
-  if (!id1 || !id2) {
-    showError("กรุณาเลือกนักเตะทั้ง 2 คนจากรายการค้นหาก่อนครับ");
-    return;
-  }
-  if (id1 === id2) {
-    showError("กรุณาเลือกนักเตะคนละ 2 คน (ห้ามเลือกคนเดียวกันครับ)");
-    return;
-  }
-  showError("");
-  try {
-    showLoading("กำลังเปรียบเทียบสถิติ...");
-    const res = await apiGet(`/api/compare?id1=${id1}&id2=${id2}`);
-    const p1 = res.player1;
-    const p2 = res.player2;
-    const box = $("#compareResult");
-    box.classList.remove("hidden");
-    box.innerHTML = `
-      <div class="verdict-box">🏆 ${res.verdict}</div>
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>ตัวชี้วัด</th>
-              <th>${p1.web_name} (${p1.team_short} • ${fmtCost(p1.now_cost)})</th>
-              <th>${p2.web_name} (${p2.team_short} • ${fmtCost(p2.now_cost)})</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr><td>แต้มคาดหวังสัปดาห์ถัดไป</td><td><strong>${p1.next_gw_xpts.toFixed(2)}</strong></td><td><strong>${p2.next_gw_xpts.toFixed(2)}</strong></td></tr>
-            <tr><td>แต้มคาดหวังรวม 6 สัปดาห์</td><td><strong>${p1.horizon_xpts.toFixed(2)}</strong></td><td><strong>${p2.horizon_xpts.toFixed(2)}</strong></td></tr>
-            <tr><td>xGI ต่อ 90 นาที (5 นัดล่าสุด)</td><td>${p1.rolling.rolling_xgi90.toFixed(2)}</td><td>${p2.rolling.rolling_xgi90.toFixed(2)}</td></tr>
-            <tr><td>xG / xA ต่อ 90 นาที</td><td>${p1.rolling.rolling_xg90.toFixed(2)} / ${p1.rolling.rolling_xa90.toFixed(2)}</td><td>${p2.rolling.rolling_xg90.toFixed(2)} / ${p2.rolling.rolling_xa90.toFixed(2)}</td></tr>
-            <tr><td>ช่วยเกมรับ (DefCon/90)</td><td>${p1.rolling.rolling_defcon90.toFixed(1)}</td><td>${p2.rolling.rolling_defcon90.toFixed(1)}</td></tr>
-            <tr><td>เวลาลงเล่นคาดหวัง</td><td>${Math.round(p1.next_gw_xmins)} นาที</td><td>${Math.round(p2.next_gw_xmins)} นาที</td></tr>
-            <tr><td>ยอดถือครอง</td><td>${p1.selected_by_percent}%</td><td>${p2.selected_by_percent}%</td></tr>
-            <tr><td>5 นัดถัดไป</td><td>${p1.upcoming_fixtures.slice(0, 5).map((f) => f.label).join(", ")}</td><td>${p2.upcoming_fixtures.slice(0, 5).map((f) => f.label).join(", ")}</td></tr>
-          </tbody>
-        </table>
-      </div>`;
-  } catch (err) {
-    const eb = $("#errorBanner");
-    if (eb) {
-      eb.innerHTML = `<span>❌ โหลดทีมไม่สำเร็จ: ${err.message || "เกิดข้อผิดพลาด"}</span> <button type="button" id="retryLoadTeamBtn" class="btn btn-secondary btn-sm" style="margin-left:8px;">🔄 ลองใหม่</button>`;
-      eb.classList.remove("hidden");
-      $("#retryLoadTeamBtn")?.addEventListener("click", () => {
-        eb.classList.add("hidden");
-        loadTeam(teamId, useOverrides, saveCloud, true);
-      });
-    } else {
-      showError(`โหลดทีมไม่สำเร็จ: ${err.message}`);
-    }
-  } finally {
-    hideLoading();
-  }
+function runCompare() {
+  return loadTabModule("fixtures").then((m) => m.runCompare()).catch((err) => showError(err.message));
 }
 
 let scoutTimer = null;
@@ -5375,7 +5198,7 @@ async function loadModelBacktest() {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = 1;
+  const TAB_MODULE_V = 2;
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);
@@ -5455,50 +5278,12 @@ function renderChipPlannerLazy() {
 
 let setPieceCache = null;
 
-// Item 22: the API returns each list already sorted by FPL order (index 0 = 1st choice).
-// Renders the 1st choice as the primary row and 2nd/3rd as backups, each with a priority badge.
-const SP_PRIORITY_LABEL = ["1st ตัวหลัก", "2nd สำรอง", "3rd"];
-
-function setPieceTakersHtml(names, teamShort, availByKey) {
-  if (!names?.length) return `<span class="muted">-</span>`;
-  const takerRow = (name, idx) => {
-    const badge = availabilityBadgeHtml(availByKey.get(`${teamShort}|${name}`));
-    const pri = Math.min(idx, 2);
-    return `<div class="sp-row sp-row-${pri + 1}"><span class="sp-pri sp-pri-${pri + 1}" title="${idx + 1}${idx === 0 ? "st" : idx === 1 ? "nd" : "rd"} choice">${SP_PRIORITY_LABEL[pri]}</span> <strong>${name}</strong>${badge}</div>`;
-  };
-  const [first, ...backups] = names;
-  return `${takerRow(first, 0)}${
-    backups.length ? `<div class="sp-backups">${backups.map((n, i) => takerRow(n, i + 1)).join("")}</div>` : ""
-  }`;
-}
-
+// Set-Piece matrix lives in /tabs/setpieces.js (loaded on first use).
 function renderSetPieceMatrix() {
-  const tbody = $("#setPieceTable tbody");
-  if (!tbody || !setPieceCache) return;
-  const availByKey = new Map([...(availabilityIndex?.values() || [])].map((p) => [`${p.team_short}|${p.web_name}`, p]));
-  tbody.innerHTML = (setPieceCache.teams || [])
-    .map(
-      (t) => `
-      <tr>
-        <td><strong>${t.team_short}</strong> <span class="muted">${t.team_name}</span></td>
-        <td>${setPieceTakersHtml(t.penalties, t.team_short, availByKey)}</td>
-        <td>${setPieceTakersHtml(t.free_kicks, t.team_short, availByKey)}</td>
-        <td>${setPieceTakersHtml(t.corners, t.team_short, availByKey)}</td>
-      </tr>`
-    )
-    .join("");
+  window.FPLTabs?.setpieces?.render(); // nothing to render before the module has loaded data
 }
-
-async function loadSetPieceMatrix() {
-  const tbody = $("#setPieceTable tbody");
-  if (!tbody) return;
-  ensureAvailabilityIndex(); // badges update via refreshAvailabilityViews() once loaded
-  try {
-    setPieceCache = await apiGet("/api/set-pieces");
-    renderSetPieceMatrix();
-  } catch (err) {
-    tbody.innerHTML = `<tr><td colspan="4" class="muted">โหลด Set-Piece Matrix ไม่สำเร็จ</td></tr>`;
-  }
+function loadSetPieceMatrix() {
+  return loadTabModule("setpieces").then((m) => m.load()).catch((err) => showError(err.message));
 }
 
 // Empty-state "ล้างตัวกรอง" buttons: reset filter controls, then re-render the table
