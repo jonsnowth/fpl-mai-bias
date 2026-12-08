@@ -517,11 +517,11 @@ function getModelWeightsParam() {
   };
   return [
     readVal("#mwPrevMax", 10),
-    readVal("#mwL5", 35),
-    readVal("#mwSeason", 25),
-    readVal("#mwL3", 15),
-    readVal("#mwL1", 10),
-    readVal("#mwL10", 5),
+    readVal("#mwL5", 25),
+    readVal("#mwSeason", 30),
+    readVal("#mwL3", 10),
+    readVal("#mwL1", 5),
+    readVal("#mwL10", 20),
     readVal("#mwVenue", 30),
   ].join(",");
 }
