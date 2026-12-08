@@ -3647,35 +3647,139 @@ function canvasToPngBlob(canvas) {
   });
 }
 
-// Mobile: Web Share (files) when available. Otherwise (or if share fails): PNG download.
-// Returns "shared" | "downloaded" | "cancelled"
-async function deliverShareImage(blob, filename) {
-  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-  if (isMobile && typeof File === "function" && navigator.share && navigator.canShare) {
-    const file = new File([blob], filename, { type: "image/png" });
-    if (navigator.canShare({ files: [file] })) {
+// Opens a preview modal (#sharePreviewModal) showing the generated PNG.
+// Actions: download PNG, share (only when the browser can share files), close.
+// Closing (button, backdrop, Escape) removes the modal and revokes the object URL.
+// Resolves with "previewed" once the modal is closed.
+function deliverShareImage(blob, filename) {
+  return new Promise((resolve) => {
+    document.getElementById("sharePreviewModal")?.remove();
+
+    const url = URL.createObjectURL(blob);
+    let closed = false;
+
+    const canShareFile = (() => {
       try {
-        await navigator.share({ files: [file], title: filename });
-        return "shared";
-      } catch (err) {
-        if (err?.name === "AbortError") return "cancelled";
-        // fall through to download
+        return (
+          typeof File === "function" &&
+          !!navigator.canShare &&
+          navigator.canShare({ files: [new File([blob], filename, { type: "image/png" })] })
+        );
+      } catch {
+        return false;
       }
+    })();
+
+    const overlay = document.createElement("div");
+    overlay.id = "sharePreviewModal";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.setAttribute("aria-label", "พรีวิวรูปแชร์ทีม");
+    overlay.style.cssText =
+      "position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(15,23,42,0.72);";
+
+    const card = document.createElement("div");
+    card.style.cssText =
+      "position:relative;width:100%;max-width:480px;max-height:100%;overflow:auto;box-sizing:border-box;padding:16px;border-radius:16px;background:#ffffff;color:#0f172a;display:flex;flex-direction:column;gap:12px;box-shadow:0 20px 50px rgba(0,0,0,0.35);";
+
+    const header = document.createElement("div");
+    header.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;";
+
+    const title = document.createElement("strong");
+    title.textContent = "พรีวิวรูปแชร์ทีม";
+    title.style.cssText = "font-size:16px;";
+
+    const closeX = document.createElement("button");
+    closeX.type = "button";
+    closeX.setAttribute("aria-label", "ปิด");
+    closeX.textContent = "✕";
+    closeX.style.cssText =
+      "border:none;background:#f1f5f9;color:#0f172a;width:32px;height:32px;border-radius:8px;font-size:16px;cursor:pointer;";
+
+    header.append(title, closeX);
+
+    const img = document.createElement("img");
+    img.src = url;
+    img.alt = filename;
+    img.style.cssText =
+      "display:block;max-width:100%;max-height:68vh;object-fit:contain;border-radius:10px;margin:0 auto;";
+
+    const actions = document.createElement("div");
+    actions.style.cssText = "display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;";
+
+    const btnStyle =
+      "border:none;padding:10px 14px;border-radius:10px;font-size:14px;cursor:pointer;background:#e2e8f0;color:#0f172a;";
+    const btnPrimaryStyle =
+      "border:none;padding:10px 14px;border-radius:10px;font-size:14px;cursor:pointer;background:#2563eb;color:#ffffff;";
+
+    const downloadFile = () => {
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    };
+
+    const downloadBtn = document.createElement("button");
+    downloadBtn.type = "button";
+    downloadBtn.textContent = "💾 ดาวน์โหลด PNG";
+    downloadBtn.style.cssText = btnPrimaryStyle;
+    downloadBtn.addEventListener("click", downloadFile);
+    actions.append(downloadBtn);
+
+    if (canShareFile) {
+      const shareBtn = document.createElement("button");
+      shareBtn.type = "button";
+      shareBtn.textContent = "📤 แชร์";
+      shareBtn.style.cssText = btnPrimaryStyle;
+      shareBtn.addEventListener("click", async () => {
+        try {
+          const file = new File([blob], filename, { type: "image/png" });
+          await navigator.share({ files: [file], title: filename });
+        } catch (err) {
+          if (err?.name !== "AbortError") {
+            console.warn("share failed, falling back to download:", err);
+            downloadFile();
+          }
+        }
+      });
+      actions.append(shareBtn);
     }
-  }
-  const url = URL.createObjectURL(blob);
-  try {
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    a.rel = "noopener";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-  } finally {
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
-  }
-  return "downloaded";
+
+    const doneBtn = document.createElement("button");
+    doneBtn.type = "button";
+    doneBtn.textContent = "ปิด";
+    doneBtn.style.cssText = btnStyle;
+    actions.append(doneBtn);
+
+    card.append(header, img, actions);
+    overlay.append(card);
+
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") close();
+    };
+
+    function close() {
+      if (closed) return;
+      closed = true;
+      document.removeEventListener("keydown", onKeyDown);
+      overlay.remove();
+      URL.revokeObjectURL(url);
+      resolve("previewed");
+    }
+
+    closeX.addEventListener("click", close);
+    doneBtn.addEventListener("click", close);
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) close();
+    });
+    document.addEventListener("keydown", onKeyDown);
+
+    document.body.appendChild(overlay);
+    downloadBtn.focus();
+  });
 }
 
 /* ==================== TAB 4: FIXTURES, COMPARE & SCOUT ==================== */
