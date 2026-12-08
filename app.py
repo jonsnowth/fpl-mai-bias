@@ -67,6 +67,12 @@ class FPLService:
         self._resp_cache[key] = (now, val)
         return val
 
+    def _invalidate_prefix(self, prefix: str) -> None:
+        """Drop all cached entries whose key starts with ``prefix``."""
+        for key in list(self._resp_cache.keys()):
+            if key.startswith(prefix):
+                self._resp_cache.pop(key, None)
+
     def _get_top_candidate_ids(self, bootstrap: dict[str, Any], limit: int = 48) -> list[int]:
         """Select top active players across positions to pre-fetch rolling match summaries."""
         elements = bootstrap.get("elements", [])
@@ -118,7 +124,7 @@ class FPLService:
 
         if not team_goal_bias:
             mw_key = json.dumps(model_weights or {}, sort_keys=True)
-            return self._cached(f"base_proj:{horizon}:{include_candidates}:{mw_key}", 600, _compute)
+            return self._cached(f"base_proj:{horizon}:{include_candidates}:{mw_key}", 120, _compute)
         return _compute()
 
     def _load_team_context(
@@ -1359,6 +1365,8 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
                 horizon = q_int("horizon", 5) or 5
                 bias = q_bias()
                 mw = q_mw()
+                if force_refresh:
+                    SERVICE._invalidate_prefix("base_proj:")
                 if ft_ov is None and bank_ov is None and not bias and not force_refresh:
                     mw_key = json.dumps(mw or {}, sort_keys=True)
                     data = SERVICE._cached(
@@ -1384,6 +1392,8 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
             m_tr = re.fullmatch(r"/api/transfers/(\d+)", path)
             if m_tr:
                 team_id = int(m_tr.group(1))
+                if force_refresh:
+                    SERVICE._invalidate_prefix("base_proj:")
                 data = SERVICE.get_transfer_recommendations(
                     team_id=team_id,
                     ft_override=q_int("ft"),
@@ -1425,8 +1435,9 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
                     )
 
                 if force_refresh:
+                    SERVICE._invalidate_prefix("base_proj:")
                     return self._send_json(build_players())
-                return self._send_json(SERVICE._cached(f"players:{parsed.query}", 300, build_players))
+                return self._send_json(SERVICE._cached(f"players:{parsed.query}", 120, build_players))
 
             if path == "/api/compare":
                 id1 = q_int("id1")
