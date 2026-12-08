@@ -26,6 +26,7 @@ from fpl_engine.chips import (
     special_gameweeks,
 )
 from fpl_engine.client import FPLAPIError, FPLClient, get_gw_context
+from fpl_engine.lru import LRUDict
 from fpl_engine.model import build_player_projections, get_fixture_matrix
 from fpl_engine.optimizer import (
     optimize_lineup,
@@ -40,6 +41,8 @@ from fpl_engine.valuation import (
 )
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+RESP_CACHE_MAX_ENTRIES = int(os.environ.get("RESP_CACHE_MAX_ENTRIES", "600"))
+RESP_CACHE_MAX_STALE_S = 6 * 3600  # never serve a stale-while-revalidate answer older than this
 
 
 class FPLService:
@@ -47,12 +50,15 @@ class FPLService:
 
     def __init__(self, client: FPLClient | None = None) -> None:
         self.client = client or FPLClient()
-        self._resp_cache: dict[str, tuple[float, Any]] = {}
+        # Bounded: per-team keys (team_analysis:<id>, chip_plan:<id>, ...) would otherwise grow forever.
+        self._resp_cache: LRUDict = LRUDict(max_entries=RESP_CACHE_MAX_ENTRIES)
         self._refreshing_keys: set[str] = set()
 
     def _cached(self, key: str, ttl: int, fn: Any) -> Any:
         now = time.time()
         hit = self._resp_cache.get(key)
+        if hit and now - hit[0] > max(ttl, RESP_CACHE_MAX_STALE_S):
+            hit = None  # too old to serve even as stale: recompute synchronously
         if hit:
             if now - hit[0] < ttl:
                 return hit[1]
@@ -1496,6 +1502,22 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
         force_refresh = q_int("force_refresh", 0) == 1
 
         try:
+            if path == "/api/cache-stats":
+                rss_mb = None
+                try:
+                    with open("/proc/self/status", encoding="utf-8") as fh:
+                        rss_mb = next(int(l.split()[1]) // 1024 for l in fh if l.startswith("VmRSS:"))
+                except (OSError, StopIteration, ValueError):
+                    pass
+                rc, mc = SERVICE._resp_cache, SERVICE.client._mem_cache
+                return self._send_json(
+                    {
+                        "rss_mb": rss_mb,
+                        "resp_cache": {"entries": len(rc), "max": rc.max_entries, "evictions": rc.evictions},
+                        "client_cache": {"entries": len(mc), "max": mc.max_entries, "evictions": mc.evictions},
+                    }
+                )
+
             if path == "/api/overview":
                 return self._send_json(SERVICE._cached("overview", 300, SERVICE.get_overview))
 

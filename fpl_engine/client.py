@@ -15,6 +15,8 @@ from typing import Any
 
 import requests
 
+from .lru import LRUDict
+
 BASE_URL = "https://fantasy.premierleague.com/api"
 BANGKOK_TZ = timezone(timedelta(hours=7))
 
@@ -47,7 +49,8 @@ class FPLClient:
         self.cache_dir = root
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
-        self._mem_cache: dict[str, tuple[float, Any]] = {}
+        # Bounded LRU: entry/picks/history per manager + element summaries per player.
+        self._mem_cache: LRUDict = LRUDict(max_entries=int(os.environ.get("CLIENT_CACHE_MAX_ENTRIES", "2000")))
         self._local = threading.local()
 
     def _get_session(self) -> requests.Session:
