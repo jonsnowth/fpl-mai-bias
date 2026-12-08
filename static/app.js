@@ -392,31 +392,17 @@ async function initApp() {
     }
   };
 
-  let usedCache = false;
+  // Remove legacy overview cache entry; overview is always fetched fresh
   try {
-    const cachedRaw = localStorage.getItem("fpl_overview_cache_v1");
-    if (cachedRaw) {
-      const cached = JSON.parse(cachedRaw);
-      if (cached?.data && cached?.ts && Date.now() - cached.ts < 30 * 60 * 1000) {
-        applyOverview(cached.data);
-        usedCache = true;
-      }
-    }
+    localStorage.removeItem("fpl_overview_cache_v1");
   } catch {
-    // ignore cache parse errors
+    // storage unavailable
   }
 
   try {
-    if (!usedCache) {
-      showLoading("กำลังโหลดข้อมูลนักเตะและโปรแกรมพรีเมียร์ลีก...");
-    }
+    showLoading("กำลังโหลดข้อมูลนักเตะและโปรแกรมพรีเมียร์ลีก...");
     const overview = await apiGet("/api/overview");
     applyOverview(overview);
-    try {
-      localStorage.setItem("fpl_overview_cache_v1", JSON.stringify({ ts: Date.now(), data: overview }));
-    } catch {
-      // ignore storage quota errors
-    }
     syncSharedCreatorsFromCloud();
     initDevTextOverrides();
     initModelWeights();
@@ -425,9 +411,9 @@ async function initApp() {
       loadTeam(Number(urlTeam));
     }
   } catch (err) {
-    if (!usedCache) showError(err.message);
+    showError(err.message);
   } finally {
-    if (!usedCache) hideLoading();
+    hideLoading();
   }
 }
 
@@ -4812,6 +4798,12 @@ function updateModelWeightSummary() {
 }
 
 async function initModelWeights() {
+  // Remove legacy local model-weight override; weights come from cloud only
+  try {
+    localStorage.removeItem("fpl_mw_active_v1");
+  } catch {
+    /* storage unavailable */
+  }
   const saved = await window.FPLCloud?.loadModelWeights?.();
   if (saved) {
     if (saved.prev_max !== undefined) $("#mwPrevMax").value = saved.prev_max;
@@ -4868,11 +4860,11 @@ function readModelWeightInputs() {
   };
   return {
     prev_max: readNum("#mwPrevMax", 10),
-    l5: readNum("#mwL5", 35),
-    season: readNum("#mwSeason", 25),
-    l3: readNum("#mwL3", 15),
-    l1: readNum("#mwL1", 10),
-    l10: readNum("#mwL10", 5),
+    l5: readNum("#mwL5", 25),
+    season: readNum("#mwSeason", 30),
+    l3: readNum("#mwL3", 10),
+    l1: readNum("#mwL1", 5),
+    l10: readNum("#mwL10", 20),
     venue: readNum("#mwVenue", 30),
   };
 }
@@ -6470,7 +6462,7 @@ function bindEvents() {
   });
 
   const FORM_PRESETS = {
-    balanced: { prev_max: 10, l5: 35, season: 25, l3: 15, l1: 10, l10: 5, venue: 30 },
+    balanced: { prev_max: 10, l5: 25, season: 30, l3: 10, l1: 5, l10: 20, venue: 30 },
     l1: { prev_max: 5, l5: 15, season: 10, l3: 15, l1: 50, l10: 5, venue: 30 },
     l3: { prev_max: 5, l5: 20, season: 10, l3: 50, l1: 10, l10: 5, venue: 30 },
     l5: { prev_max: 5, l5: 55, season: 15, l3: 15, l1: 5, l10: 5, venue: 30 },
@@ -6611,11 +6603,11 @@ function bindEvents() {
     };
     const payload = {
       prev_max: readNum("#mwPrevMax", 10),
-      l5: readNum("#mwL5", 35),
-      season: readNum("#mwSeason", 25),
-      l3: readNum("#mwL3", 15),
-      l1: readNum("#mwL1", 10),
-      l10: readNum("#mwL10", 5),
+      l5: readNum("#mwL5", 25),
+      season: readNum("#mwSeason", 30),
+      l3: readNum("#mwL3", 10),
+      l1: readNum("#mwL1", 5),
+      l10: readNum("#mwL10", 20),
       venue: readNum("#mwVenue", 30),
     };
     const formSum = payload.prev_max + payload.l5 + payload.season + payload.l3 + payload.l1 + payload.l10;
@@ -6646,13 +6638,13 @@ function bindEvents() {
     }
   });
   $("#modelResetBtn")?.addEventListener("click", async () => {
-    const defaults = { prev_max: 10, l5: 35, season: 25, l3: 15, l1: 10, l10: 5, venue: 30 };
+    const defaults = { prev_max: 10, l5: 25, season: 30, l3: 10, l1: 5, l10: 20, venue: 30 };
     $("#mwPrevMax").value = 10;
-    $("#mwL5").value = 35;
-    $("#mwSeason").value = 25;
-    $("#mwL3").value = 15;
-    $("#mwL1").value = 10;
-    $("#mwL10").value = 5;
+    $("#mwL5").value = 25;
+    $("#mwSeason").value = 30;
+    $("#mwL3").value = 10;
+    $("#mwL1").value = 5;
+    $("#mwL10").value = 20;
     $("#mwVenue").value = 30;
     updateModelWeightSummary();
     await window.FPLCloud?.saveModelWeights?.(defaults);
