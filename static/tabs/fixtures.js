@@ -176,17 +176,7 @@ async function runCompare() {
         </table>
       </div>`;
   } catch (err) {
-    const eb = $("#errorBanner");
-    if (eb) {
-      eb.innerHTML = `<span>❌ โหลดทีมไม่สำเร็จ: ${err.message || "เกิดข้อผิดพลาด"}</span> <button type="button" id="retryLoadTeamBtn" class="btn btn-secondary btn-sm" style="margin-left:8px;">🔄 ลองใหม่</button>`;
-      eb.classList.remove("hidden");
-      $("#retryLoadTeamBtn")?.addEventListener("click", () => {
-        eb.classList.add("hidden");
-        loadTeam(teamId, useOverrides, saveCloud, true);
-      });
-    } else {
-      showError(`โหลดทีมไม่สำเร็จ: ${err.message}`);
-    }
+    showError(`เทียบนักเตะไม่สำเร็จ: ${err.message}`);
   } finally {
     hideLoading();
   }

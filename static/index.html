@@ -12,7 +12,42 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Kanit:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=24" />
+  <script>
+    // Report JS errors from real visitors to the backend (/api/client-error), so problems show up
+    // without anyone having to tell us. Max 10 distinct reports per page view; extensions ignored.
+    (function () {
+      var API = /fplnba\.web\.app$/.test(location.hostname) ? "https://fpl-mai-bias.onrender.com" : "";
+      var BUILD = "v36";
+      var sent = {}, count = 0;
+      function report(kind, message, source, line, stack) {
+        message = String(message || "").slice(0, 300);
+        if (!message || message === "Script error." || count >= 10) return;
+        if (source && !/fplnba\.web\.app|localhost|127\.0\.0\.1|^\/|^$/.test(source) && source.indexOf(location.origin) !== 0) return;
+        var key = kind + message + source + line;
+        if (sent[key]) return;
+        sent[key] = 1;
+        count++;
+        try {
+          fetch(API + "/api/client-error", {
+            method: "POST",
+            keepalive: true,
+            headers: { "Content-Type": "text/plain" },
+            body: JSON.stringify({ kind: kind, message: message, source: String(source || "").replace(location.origin, ""), line: line || 0,
+              stack: String(stack || "").slice(0, 1500), url: location.pathname + location.hash, ua: navigator.userAgent, build: BUILD }),
+          }).catch(function () {});
+        } catch (e) {}
+      }
+      window.reportClientError = report;
+      window.addEventListener("error", function (e) {
+        if (e.error || e.message) report("error", e.message, e.filename, e.lineno, e.error && e.error.stack);
+      });
+      window.addEventListener("unhandledrejection", function (e) {
+        var r = e.reason || {};
+        report("promise", r.message || String(r), "", 0, r.stack);
+      });
+    })();
+  </script>
+  <link rel="stylesheet" href="/styles.css?v=28" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -656,10 +691,10 @@
         <div class="section-toolbar">
           <div>
             <h2>📈 ราคาใกล้ขึ้น / 📉 ใกล้ลง</h2>
-            <p class="muted" style="font-size:11.5px;margin:2px 0 0;">จากยอดย้ายเข้า − ย้ายออกในรอบนี้ (transfers_in_event − transfers_out_event) • ประมาณการเท่านั้น • ดูโอกาสขึ้น/ลงที่แม่นที่สุดได้จากเมนู Price Changes ในเว็บ FPL</p>
+            <p class="muted" style="font-size:11.5px;margin:2px 0 0;">จากยอดย้ายเข้า − ย้ายออกในรอบนี้ (transfers_in_event − transfers_out_event) • ประมาณการเท่านั้น • ดูโอกาสขึ้น/ลงที่แม่นที่สุดได้จากหน้า Price Changes ของ FPL</p>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-            <a class="btn btn-primary btn-sm" href="https://fantasy.premierleague.com/" target="_blank" rel="noopener" title="ล็อกอิน FPL แล้วเลือกเมนู Price Changes">💹 ตัวคาดการณ์ราคา Official ↗</a>
+            <a class="btn btn-primary btn-sm" href="https://fantasy.premierleague.com/en/price-changes" target="_blank" rel="noopener" title="หน้า Price Changes ของ FPL (ต้องล็อกอิน FPL)">💹 ตัวคาดการณ์ราคา Official ↗</a>
             <button id="priceSquadOnlyBtn" class="btn btn-secondary btn-sm" type="button" aria-pressed="false" title="แสดงเฉพาะนักเตะในทีมของคุณ">👥 เฉพาะทีมของฉัน</button>
             <button id="priceWatchRefreshBtn" class="btn btn-secondary btn-sm" type="button">🔄 รีเฟรช</button>
           </div>
@@ -1267,7 +1302,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=34" defer></script>
+  <script src="/app.js?v=36" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.
@@ -1295,5 +1330,16 @@
       });
     })();
   </script>
+  <!-- Mobile bottom navigation: the 4 tabs used every GW + "all menus" sheet (built from the top nav) -->
+  <nav id="bottomNav" class="bottom-nav" aria-label="เมนูหลัก (มือถือ)">
+    <button class="bn-btn" data-tab="live" type="button"><span>🔴</span>แต้มสด</button>
+    <button class="bn-btn" data-tab="pitch" type="button"><span>⚽</span>ทีม</button>
+    <button class="bn-btn" data-tab="transfers" type="button"><span>🔄</span>ย้ายตัว</button>
+    <button class="bn-btn" data-tab="scout" type="button"><span>🔍</span>นักเตะ</button>
+    <button class="bn-btn" id="bnMoreBtn" type="button" aria-haspopup="dialog"><span>☰</span>ทั้งหมด</button>
+  </nav>
+  <div id="bnSheet" class="bn-sheet hidden" role="dialog" aria-modal="true" aria-label="เมนูทั้งหมด">
+    <div class="bn-sheet-panel"><div class="bn-sheet-grip" aria-hidden="true"></div><div id="bnSheetBody"></div></div>
+  </div>
 </body>
 </html>

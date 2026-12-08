@@ -239,7 +239,11 @@ const API_BASE =
 async function apiGet(url) {
   const res = await fetch(`${API_BASE}${url}`);
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  if (!res.ok) {
+    // Server-side failures are worth knowing about; 4xx (bad team id etc.) are user input.
+    if (res.status >= 500) window.reportClientError?.("api", `${res.status} ${data.error || ""}`.trim(), url.split("?")[0], 0, "");
+    throw new Error(data.error || `HTTP ${res.status}`);
+  }
   return data;
 }
 
@@ -4866,6 +4870,40 @@ async function loadModelBacktest() {
   }
 }
 
+// Mobile bottom nav (CSS shows it under 760px). The "ทั้งหมด" sheet lists every tab by category,
+// built from the top dropdown nav so the two can never drift apart.
+function bindBottomNav() {
+  const nav = $("#bottomNav");
+  const sheet = $("#bnSheet");
+  if (!nav || !sheet) return;
+  $$(".bn-btn[data-tab]").forEach((b) => b.addEventListener("click", () => {
+    switchToTab(b.dataset.tab);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }));
+  $("#bnSheetBody").innerHTML = $$(".tab-nav .tab-group")
+    .map((g) => {
+      const title = g.querySelector(".tab-cat-btn")?.textContent.replace("▾", "").trim() || "";
+      const items = [...g.querySelectorAll(".tab-btn[data-tab]")]
+        .map((t) => `<button type="button" class="bn-item" data-tab="${t.dataset.tab}">${t.textContent.trim()}</button>`)
+        .join("");
+      return `<div class="bn-group"><div class="bn-group-title">${title}</div><div class="bn-items">${items}</div></div>`;
+    })
+    .join("");
+  $("#bnMoreBtn")?.addEventListener("click", () => sheet.classList.remove("hidden"));
+  sheet.addEventListener("click", (e) => {
+    const item = e.target.closest(".bn-item");
+    if (item) {
+      switchToTab(item.dataset.tab);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else if (e.target === sheet) {
+      sheet.classList.add("hidden");
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") sheet.classList.add("hidden");
+  });
+}
+
 function whenCloudReady() {
   if (window.FPLCloud) return Promise.resolve(window.FPLCloud);
   window.loadFplCloud?.(); // make sure it is on its way
@@ -5128,6 +5166,9 @@ function switchToTab(tabName, updateUrl = true) {
   activeBtn?.closest(".tab-group")?.querySelector(".tab-cat-btn")?.classList.add("active");
   $$(".tab-dropdown").forEach((d) => d.classList.add("hidden"));
   $$(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${target}`));
+  $$(".bn-btn[data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === target));
+  $("#bnMoreBtn")?.classList.toggle("active", !document.querySelector(`.bn-btn[data-tab="${target}"]`));
+  $("#bnSheet")?.classList.add("hidden");
 
   if (updateUrl && window.location.hash !== `#${target}`) {
     history.pushState(null, "", `#${target}`);
@@ -5192,6 +5233,7 @@ function switchToTab(tabName, updateUrl = true) {
 /* ==================== EVENTS ==================== */
 
 function bindEvents() {
+  bindBottomNav();
   $$(".tab-cat-btn").forEach((catBtn) => {
     catBtn.addEventListener("click", (e) => {
       e.stopPropagation();

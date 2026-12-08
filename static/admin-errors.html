@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Client errors — FPL ไร้อคติ (admin)</title>
+  <style>
+    body { font-family: "Noto Sans Thai", system-ui, sans-serif; margin: 0; padding: 16px; background: #f6fafe; color: #0f2447; }
+    h1 { font-size: 18px; margin: 0 0 10px; }
+    form { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    input { padding: 8px 10px; border: 1px solid #cfe4f7; border-radius: 8px; min-width: 240px; }
+    button { padding: 8px 14px; border: 0; border-radius: 8px; background: #f26d16; color: #fff; font-weight: 700; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; background: #fff; font-size: 12.5px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+    td.n { font-weight: 800; font-variant-numeric: tabular-nums; }
+    pre { white-space: pre-wrap; word-break: break-word; margin: 4px 0 0; font-size: 11px; color: #475569; max-height: 160px; overflow: auto; }
+    .muted { color: #64748b; }
+    .kind { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: #eef6fd; }
+  </style>
+</head>
+<body>
+  <h1>🐞 Error จากเครื่องผู้ใช้จริง</h1>
+  <p class="muted">ต้องตั้ง <code>ADMIN_TOKEN</code> ใน Environment ของ Render ก่อน • ข้อมูลอยู่ในหน่วยความจำ จะหายเมื่อ server รีสตาร์ต (ดูย้อนหลังได้ใน Render → Logs ค้นคำว่า <code>[client-error]</code>)</p>
+  <form id="f">
+    <input id="token" type="password" placeholder="ADMIN_TOKEN" autocomplete="off" />
+    <button>โหลด</button>
+  </form>
+  <div id="out" class="muted">ใส่ token แล้วกดโหลด</div>
+  <script>
+    const API = /fplnba\.web\.app$/.test(location.hostname) ? "https://fpl-mai-bias.onrender.com" : "";
+    const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    document.getElementById("f").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const out = document.getElementById("out");
+      out.textContent = "กำลังโหลด...";
+      try {
+        const r = await fetch(`${API}/api/client-errors`, { headers: { "X-Admin-Token": document.getElementById("token").value } });
+        if (!r.ok) throw new Error(r.status === 404 ? "token ไม่ถูกหรือยังไม่ได้ตั้ง ADMIN_TOKEN" : `HTTP ${r.status}`);
+        const d = await r.json();
+        if (!d.groups.length) return (out.textContent = "ยังไม่มี error 🎉");
+        out.innerHTML = `<p>${d.total} รายการล่าสุด • ${d.groups.length} แบบ</p><table><thead><tr><th>ครั้ง</th><th>Error</th><th>ล่าสุด</th></tr></thead><tbody>${d.groups
+          .map(
+            (g) => `<tr><td class="n">${g.count}</td><td><span class="kind">${esc(g.kind)}</span> <strong>${esc(g.message)}</strong><div class="muted">${esc(g.where)} • ${esc(g.example.url)} • ${esc(g.example.build)}</div>${g.example.stack ? `<pre>${esc(g.example.stack)}</pre>` : ""}<div class="muted" style="font-size:11px;">${esc(g.example.ua)}</div></td><td class="muted">${new Date(g.last_at * 1000).toLocaleString("th-TH")}</td></tr>`
+          )
+          .join("")}</tbody></table>`;
+      } catch (err) {
+        out.textContent = `โหลดไม่สำเร็จ: ${err.message}`;
+      }
+    });
+  </script>
+</body>
+</html>

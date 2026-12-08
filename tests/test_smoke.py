@@ -21,6 +21,10 @@ class TestSmoke(unittest.TestCase):
             res = subprocess.run(["node", "--check", f], capture_output=True, text=True)
             self.assertEqual(res.returncode, 0, f"{f}: {res.stderr}")
 
+    def test_frontend_static_checks(self) -> None:
+        res = subprocess.run(["node", "tests/frontend_check.mjs"], capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, res.stderr or res.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

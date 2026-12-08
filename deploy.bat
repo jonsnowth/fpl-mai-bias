@@ -5,11 +5,13 @@ cd /d "%~dp0"
 REM Usage: double-click, or run:  deploy.bat "commit message"
 REM Order matters: backend (Render) must be live before Firebase Hosting goes out.
 set "MSG=%~1"
-if "%MSG%"=="" set "MSG=fix: cache creator teams, gentler warm-up, inline creator loading, bigger touch targets"
+if "%MSG%"=="" set "MSG=feat: error tracking, uptime monitor, frontend checks in deploy, mobile bottom nav; hide old chip advisors; official price-changes link"
 REM URL that only returns HTTP 200 once the NEW backend is live on Render
 set "CHECK_URL=https://fpl-mai-bias.onrender.com/api/chip-plan/100"
 
-echo [1/5] Running tests...
+echo [1/5] Checking frontend + running tests...
+node tests\frontend_check.mjs
+if errorlevel 1 goto fail
 python -m unittest discover -s tests
 if errorlevel 1 goto fail
 

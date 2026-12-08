@@ -28,6 +28,7 @@ from fpl_engine.chips import (
 )
 from fpl_engine.client import FPLAPIError, FPLClient, get_gw_context
 from fpl_engine.lru import LRUDict
+from fpl_engine.error_log import ClientErrorLog
 from fpl_engine.review import review_gameweek
 from fpl_engine.backtest import evaluate as evaluate_backtest, load_snapshots
 from fpl_engine.model import build_player_projections, get_fixture_matrix
@@ -45,7 +46,9 @@ from fpl_engine.valuation import (
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 RESP_CACHE_MAX_ENTRIES = int(os.environ.get("RESP_CACHE_MAX_ENTRIES", "600"))
-RESP_CACHE_MAX_STALE_S = 6 * 3600  # never serve a stale-while-revalidate answer older than this
+RESP_CACHE_MAX_STALE_S = 6 * 3600
+ADMIN_TOKEN = os.environ.get("ADMIN_TOKEN", "")  # enables GET /api/client-errors when set
+CLIENT_ERRORS = ClientErrorLog()  # never serve a stale-while-revalidate answer older than this
 
 
 class FPLService:
@@ -1541,7 +1544,7 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
     def _send_cors_headers(self) -> None:
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Admin-Token")
 
     def do_OPTIONS(self) -> None:
         self.send_response(HTTPStatus.NO_CONTENT)
@@ -1621,6 +1624,11 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
         force_refresh = q_int("force_refresh", 0) == 1
 
         try:
+            if path == "/api/client-errors":
+                if not ADMIN_TOKEN or self.headers.get("X-Admin-Token") != ADMIN_TOKEN:
+                    return self._send_error_json("ไม่พบ API endpoint ที่ร้องขอ", status=404)
+                return self._send_json(CLIENT_ERRORS.summary())
+
             if path == "/api/cache-stats":
                 rss_mb = None
                 try:
@@ -1794,6 +1802,15 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
+        if path == "/api/client-error":
+            # Sent as text/plain JSON (no CORS preflight); never fails loudly toward the browser.
+            try:
+                data = self._read_json_body()
+            except (ValueError, UnicodeDecodeError):
+                data = {}
+            ip = (self.headers.get("X-Forwarded-For") or self.client_address[0] or "").split(",")[0].strip()
+            CLIENT_ERRORS.add(data if isinstance(data, dict) else {}, ip)
+            return self._send_json({"ok": True})
         try:
             payload = self._read_json_body()
             if path == "/api/simulate-transfers":
