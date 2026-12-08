@@ -619,61 +619,15 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
   }
 
   params.set("mw", getModelWeightsParam());
-  const cacheKey = `fpl_team_cache_v1_${teamId}_${params.toString()}`;
-  let usedTeamCache = false;
-  if (!useOverrides && !forceRefresh) {
-    try {
-      const raw = localStorage.getItem(cacheKey);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed?.data && parsed?.ts && Date.now() - parsed.ts < 30 * 60 * 1000) {
-          try {
-            const ovRaw = localStorage.getItem(`fpl_saved_overrides_${teamId}`);
-            if (ovRaw) {
-              const ov = JSON.parse(ovRaw);
-              if (ov.ft !== undefined && ov.ft !== null && $("#ftOverrideInput")) $("#ftOverrideInput").value = ov.ft;
-              if (ov.bank !== undefined && ov.bank !== null && $("#bankOverrideInput")) $("#bankOverrideInput").value = ov.bank;
-            }
-          } catch {}
-          const teamData = parsed.data;
-          try {
-            const savedRaw = localStorage.getItem(`fpl_saved_squad_${teamId}`);
-            if (savedRaw) {
-              const savedLu = JSON.parse(savedRaw);
-              if (savedLu?.starters?.length === 11) {
-                teamData.lineup = { ...teamData.lineup, ...savedLu };
-                $("#resetSavedSquadBtn")?.classList.remove("hidden");
-              }
-            }
-          } catch {}
-          saveTeamXptsSnapshot(teamData.lineup);
-          state.teamData = teamData;
-          state.transferData = null;
-          transfersLoadedForTeam = null;
-          state.sandboxOutIds = [];
-          state.sandboxSwaps = [];
-          renderHeaderContext(teamData.gw_ctx);
-          renderManagerMeta(teamData.manager);
-          renderPitchTab(teamData);
-          usedTeamCache = true;
-        }
-      }
-    } catch {
-      // ignore cache errors
-    }
-  }
-  if (usedTeamCache) return;
+  try {
+    Object.keys(localStorage).filter(k => k.startsWith('fpl_team_cache_v1_')).forEach(k => localStorage.removeItem(k));
+  } catch {}
 
   try {
     showLoading(`กำลังโหลดทีม #${teamId}...`);
-    // force_refresh is sent on the URL only; the local cache key stays the same so the fresh result is reused
+    // force_refresh is sent on the URL only
     const forceParam = forceRefresh ? "&force_refresh=1" : "";
     const teamData = await apiGet(`/api/team/${teamId}?${params.toString()}${forceParam}`);
-    try {
-      localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data: teamData }));
-    } catch {
-      // ignore quota errors
-    }
     state.teamData = teamData;
     state.transferData = null;
     transfersLoadedForTeam = null;
