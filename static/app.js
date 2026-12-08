@@ -1,5 +1,19 @@
 /* FPL MAI BIAS — Clean UX/UI Frontend Controller */
 
+// Startup cleanup: drop every localStorage key except the theme/font preferences.
+(function cleanupLocalStorageOnStartup() {
+  try {
+    const keep = new Set(["fpl_theme", "fpl_font", "fpl_font_scale"]);
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
+    keys.forEach((k) => {
+      if (k !== null && !keep.has(k)) localStorage.removeItem(k);
+    });
+  } catch {
+    // storage unavailable
+  }
+})();
+
 const state = {
   cloudProfile: null,
   overview: null,
@@ -20,6 +34,12 @@ const state = {
   replOutId: null, // Phase 2 item 9: squad player whose replacements are listed
   replAffordable: true, // Phase 2 item 9: "Affordable only" for replacement candidates
   teamBias: {},
+  savedTeams: [], // Multi-Team Switcher list, in memory only: [{ id, name }]
+  xptsSnapshots: {}, // in memory only: { [gw]: { [playerId]: xpts } }
+  watchlist: new Set(), // in memory only
+  customCreators: [], // in memory only
+  hiddenCreators: [], // in memory only
+  mwPresets: {}, // model-weight presets, in memory only
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -169,31 +189,10 @@ function syncProfileToCloud(partial) {
   window.FPLCloud?.saveUserProfile(partial);
 }
 
-// Restore saved squad/overrides for a team from cloud into localStorage when missing locally.
-function restoreSavedFromCloud(tid) {
-  const cloudSquad = state.cloudProfile?.savedSquads?.[tid];
-  const cloudOv = state.cloudProfile?.savedOverrides?.[tid];
-  try {
-    if (cloudSquad && !localStorage.getItem(`fpl_saved_squad_${tid}`)) {
-      localStorage.setItem(`fpl_saved_squad_${tid}`, JSON.stringify(cloudSquad));
-    }
-  } catch {}
-  try {
-    if (cloudOv && !localStorage.getItem(`fpl_saved_overrides_${tid}`)) {
-      localStorage.setItem(`fpl_saved_overrides_${tid}`, JSON.stringify(cloudOv));
-    }
-  } catch {}
-}
-
 window.onFplCloudAuthChange = function (user, saved) {
   refreshAdminStatus(user);
   state.cloudProfile = user && saved ? saved : null;
   if (!user || !saved) return;
-  const cloudTids = new Set([
-    ...Object.keys(saved.savedSquads || {}),
-    ...Object.keys(saved.savedOverrides || {}),
-  ]);
-  cloudTids.forEach((tid) => restoreSavedFromCloud(Number(tid)));
   isApplyingCloudData = true;
   try {
     if (saved.theme === "light" || saved.theme === "dark") {
@@ -391,13 +390,6 @@ async function initApp() {
     }
   };
 
-  // Remove legacy overview cache entry; overview is always fetched fresh
-  try {
-    localStorage.removeItem("fpl_overview_cache_v1");
-  } catch {
-    // storage unavailable
-  }
-
   try {
     showLoading("กำลังโหลดข้อมูลนักเตะและโปรแกรมพรีเมียร์ลีก...");
     const overview = await apiGet("/api/overview");
@@ -550,26 +542,16 @@ async function loadTransfersForTeam(teamId) {
 }
 
 // Snapshot per-player xPts for a gameweek so the live xPts-vs-actual view can still compare
-// after the lineup moves on to the next GW. Stored as { [playerId]: xpts } under fpl_xpts_snap_gw_<gw>.
+// after the lineup moves on to the next GW. Stored in memory as state.xptsSnapshots[gw] = { [playerId]: xpts }.
 function saveTeamXptsSnapshot(lu) {
   const gw = Number(lu?.gw);
   if (!Number.isFinite(gw)) return;
-  const key = `fpl_xpts_snap_gw_${gw}`;
-  let snap = {};
-  try {
-    snap = JSON.parse(localStorage.getItem(key) || "{}") || {};
-  } catch {
-    snap = {};
-  }
+  const snap = state.xptsSnapshots[gw] || {};
   [...(lu?.starters || []), ...(lu?.bench || [])].forEach((p) => {
     const x = firstNum(p?.xpts, p?.next_gw_xpts);
     if (p?.id !== undefined && p?.id !== null && x !== null) snap[Number(p.id)] = x;
   });
-  try {
-    localStorage.setItem(key, JSON.stringify(snap));
-  } catch {
-    // ignore quota errors
-  }
+  state.xptsSnapshots[gw] = snap;
 }
 
 async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRefresh = false) {
@@ -587,7 +569,6 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
   state.teamId = Number(teamId);
   $("#teamIdInput").value = state.teamId;
   $$(".demo-trigger-btn").forEach((b) => b.classList.add("hidden"));
-  restoreSavedFromCloud(state.teamId);
 
   const params = new URLSearchParams({ horizon: String(state.horizon) });
   if (useOverrides) {
@@ -605,10 +586,6 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
 
   params.set("mw", getModelWeightsParam());
   try {
-    Object.keys(localStorage).filter(k => k.startsWith('fpl_team_cache_v1_')).forEach(k => localStorage.removeItem(k));
-  } catch {}
-
-  try {
     showLoading(`กำลังโหลดทีม #${teamId}...`);
     // force_refresh is sent on the URL only
     const forceParam = forceRefresh ? "&force_refresh=1" : "";
@@ -623,28 +600,8 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
       $("#ftOverrideInput").value = teamData.manager.available_ft;
       $("#bankOverrideInput").value = (teamData.manager.bank / 10).toFixed(1);
     }
-    try {
-      const ovRaw = localStorage.getItem(`fpl_saved_overrides_${teamId}`);
-      if (ovRaw && !forceRefresh) {
-        const ov = JSON.parse(ovRaw);
-        if (ov.ft !== undefined && ov.ft !== null && $("#ftOverrideInput")) $("#ftOverrideInput").value = ov.ft;
-        if (ov.bank !== undefined && ov.bank !== null && $("#bankOverrideInput")) $("#bankOverrideInput").value = ov.bank;
-      }
-    } catch {}
-    try {
-      const savedRaw = localStorage.getItem(`fpl_saved_squad_${teamId}`);
-      if (savedRaw && !forceRefresh) {
-        const savedLu = JSON.parse(savedRaw);
-        if (savedLu?.starters?.length === 11) {
-          teamData.lineup = { ...teamData.lineup, ...savedLu };
-          $("#resetSavedSquadBtn")?.classList.remove("hidden");
-        }
-      } else {
-        $("#resetSavedSquadBtn")?.classList.add("hidden");
-      }
-    } catch {
-      // ignore
-    }
+    const hasCloudSavedSquad = !!state.cloudProfile?.savedSquads?.[state.teamId];
+    $("#resetSavedSquadBtn")?.classList.toggle("hidden", !(hasCloudSavedSquad && !forceRefresh));
     saveTeamXptsSnapshot(teamData.lineup);
     $("#wcBudgetInput").value = (teamData.manager.total_sellable_value / 10).toFixed(1);
 
@@ -754,9 +711,9 @@ function renderManagerMeta(mgr) {
 
   // Save to Multi-Team Switcher (#13)
   try {
-    const list = JSON.parse(localStorage.getItem("fpl_saved_teams_v1") || "[]").filter((x) => Number(x.id) !== Number(mgr.team_id));
+    const list = state.savedTeams.filter((x) => Number(x.id) !== Number(mgr.team_id));
     list.unshift({ id: Number(mgr.team_id), name: mgr.team_name || `Team #${mgr.team_id}` });
-    localStorage.setItem("fpl_saved_teams_v1", JSON.stringify(list.slice(0, 5)));
+    state.savedTeams = list.slice(0, 5);
     renderSavedTeamsPills();
   } catch {
     // ignore
@@ -767,12 +724,7 @@ function renderSavedTeamsPills() {
   const row = $("#savedTeamsRow");
   const box = $("#savedTeamsPills");
   if (!row || !box) return;
-  let list = [];
-  try {
-    list = JSON.parse(localStorage.getItem("fpl_saved_teams_v1") || "[]");
-  } catch {
-    list = [];
-  }
+  const list = state.savedTeams;
   if (!list.length) {
     row.classList.add("hidden");
     return;
@@ -812,14 +764,7 @@ async function renderLiveXptsVsActual(res) {
     const lineupGw = Number(lu?.gw);
     const lineupIsSameGw = Number.isFinite(resGw) && lineupGw === resGw;
     // Last resort: xPts snapshot saved by saveTeamXptsSnapshot() while the lineup was still on resGw.
-    let snap = null;
-    if (Number.isFinite(resGw)) {
-      try {
-        snap = JSON.parse(localStorage.getItem(`fpl_xpts_snap_gw_${resGw}`) || "null");
-      } catch {
-        snap = null;
-      }
-    }
+    const snap = Number.isFinite(resGw) ? state.xptsSnapshots[resGw] || null : null;
     const rows = starters.map((p) => {
       const lp = luMap.get(Number(p.id));
       const cached = playerListCache?.get(Number(p.id));
@@ -3791,22 +3736,13 @@ let scoutSortDesc = true;
 let scoutQuickFilter = "all";
 
 function getWatchlistSet() {
-  try {
-    return new Set(JSON.parse(localStorage.getItem("fpl_watchlist_v1") || "[]").map(Number));
-  } catch {
-    return new Set();
-  }
+  return state.watchlist;
 }
 
 function toggleWatchlist(id) {
   const set = getWatchlistSet();
   if (set.has(id)) set.delete(id);
   else set.add(id);
-  try {
-    localStorage.setItem("fpl_watchlist_v1", JSON.stringify([...set]));
-  } catch {
-    // ignore
-  }
   renderScoutRows();
   renderPriceWatch();
 }
@@ -3989,29 +3925,21 @@ async function syncSharedCreatorsFromCloud() {
   const data = await window.FPLCloud?.loadSharedCreators?.();
   if (!data) return;
   if (Array.isArray(data.custom)) {
-    localStorage.setItem("fpl_custom_creators", JSON.stringify(data.custom));
+    state.customCreators = data.custom;
   }
   if (Array.isArray(data.hidden)) {
-    localStorage.setItem("fpl_hidden_creators", JSON.stringify(data.hidden));
+    state.hiddenCreators = data.hidden;
   }
   renderCustomCreatorPills();
   renderCreatorAdminControls();
 }
 
 function getHiddenCreators() {
-  try {
-    return JSON.parse(localStorage.getItem("fpl_hidden_creators") || "[]").map(Number);
-  } catch {
-    return [];
-  }
+  return state.hiddenCreators.map(Number);
 }
 
 function getCustomCreators() {
-  try {
-    return JSON.parse(localStorage.getItem("fpl_custom_creators") || "[]");
-  } catch {
-    return [];
-  }
+  return state.customCreators;
 }
 
 function renderCustomCreatorPills() {
@@ -4075,7 +4003,7 @@ function renderCreatorAdminControls() {
     delBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       const next = Array.from(new Set([...getHiddenCreators(), cid]));
-      localStorage.setItem("fpl_hidden_creators", JSON.stringify(next));
+      state.hiddenCreators = next;
       renderCreatorAdminControls();
       window.FPLCloud?.saveSharedCreators?.(getCustomCreators(), next);
     });
@@ -4297,12 +4225,6 @@ function updateModelWeightSummary() {
 }
 
 async function initModelWeights() {
-  // Remove legacy local model-weight override; weights come from cloud only
-  try {
-    localStorage.removeItem("fpl_mw_active_v1");
-  } catch {
-    /* storage unavailable */
-  }
   const saved = await window.FPLCloud?.loadModelWeights?.();
   if (saved) {
     if (saved.prev_max !== undefined) $("#mwPrevMax").value = saved.prev_max;
@@ -4341,7 +4263,6 @@ async function bypassCacheAndRecalculate() {
 
 /* ==================== ITEM 28: MODEL WEIGHT PRESETS (LOCAL) ==================== */
 
-const MW_PRESET_STORAGE_KEY = "fpl_mw_presets_v1";
 const MW_BUILTIN_PRESETS = {
   ฟอร์มสด: { prev_max: 5, l5: 25, season: 10, l3: 25, l1: 30, l10: 5, venue: 30 },
   สถิติระยะยาว: { prev_max: 15, l5: 15, season: 40, l3: 10, l1: 5, l10: 15, venue: 30 },
@@ -4384,21 +4305,12 @@ function writeModelWeightInputs(p) {
 }
 
 function loadCustomMwPresets() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(MW_PRESET_STORAGE_KEY) || "{}");
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
+  return { ...state.mwPresets };
 }
 
 function saveCustomMwPresets(presets) {
-  try {
-    localStorage.setItem(MW_PRESET_STORAGE_KEY, JSON.stringify(presets));
-    return true;
-  } catch {
-    return false;
-  }
+  state.mwPresets = { ...presets };
+  return true;
 }
 
 function renderMwPresetSelect(selectedValue = "") {
@@ -4745,9 +4657,6 @@ $("#saveSquadBtn")?.addEventListener("click", () => {
       ft: $("#ftOverrideInput")?.value ?? "",
       bank: $("#bankOverrideInput")?.value ?? "",
     };
-    localStorage.setItem(`fpl_saved_squad_${tid}`, JSON.stringify(payload));
-    localStorage.setItem(`fpl_saved_overrides_${tid}`, JSON.stringify(overrides));
-
     const savedSquads = { ...(state.cloudProfile?.savedSquads || {}), [tid]: payload };
     const savedOverrides = { ...(state.cloudProfile?.savedOverrides || {}), [tid]: overrides };
     state.cloudProfile = { ...(state.cloudProfile || {}), savedSquads, savedOverrides };
@@ -4767,9 +4676,6 @@ $("#saveSquadBtn")?.addEventListener("click", () => {
 $("#resetSavedSquadBtn")?.addEventListener("click", () => {
   const tid = state.teamId || Number($("#teamIdInput")?.value);
   if (tid) {
-    localStorage.removeItem(`fpl_saved_squad_${tid}`);
-    localStorage.removeItem(`fpl_saved_overrides_${tid}`);
-
     const savedSquads = { ...(state.cloudProfile?.savedSquads || {}) };
     const savedOverrides = { ...(state.cloudProfile?.savedOverrides || {}) };
     delete savedSquads[tid];
@@ -4906,6 +4812,23 @@ async function loadModelBacktest() {
   } catch (err) {
     box.innerHTML = `<span class="muted">โหลดผล Backtest ไม่สำเร็จ: ${err.message}</span>`;
   }
+}
+
+function loadHtml2Canvas() {
+  if (typeof window.html2canvas === "function") return Promise.resolve();
+  loadHtml2Canvas.p ||= new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js";
+    s.async = true;
+    s.onload = () => resolve();
+    s.onerror = () => {
+      loadHtml2Canvas.p = null;
+      s.remove();
+      reject(new Error("html2canvas load failed"));
+    };
+    document.head.appendChild(s);
+  });
+  return loadHtml2Canvas.p;
 }
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
@@ -5271,7 +5194,11 @@ function bindEvents() {
   });
   const exportNodeAsPng = async (selector, filename, isLive = false, triggerBtn = null) => {
     if (typeof window.html2canvas !== "function") {
-      return showError("กำลังโหลดเครื่องมือแชร์รูป กรุณารอสักครู่แล้วลองใหม่ครับ");
+      try {
+        await loadHtml2Canvas(); // ~194 KB, only fetched the first time someone shares an image
+      } catch {
+        return showError("โหลดเครื่องมือแชร์รูปไม่สำเร็จ กรุณาลองใหม่ครับ");
+      }
     }
     const mgr = state.teamData?.manager || {};
     const mgrName = mgr.team_name || "FPL MAI BIAS";
@@ -5536,14 +5463,6 @@ function bindEvents() {
   });
 
   $("#clearCacheBtn")?.addEventListener("click", () => {
-    try {
-      localStorage.removeItem("fpl_overview_cache_v1");
-      Object.keys(localStorage)
-        .filter((k) => k.startsWith("fpl_team_cache_v1_"))
-        .forEach((k) => localStorage.removeItem(k));
-    } catch {
-      // ignore
-    }
     window.location.reload();
   });
 
@@ -5972,9 +5891,9 @@ function bindEvents() {
     const label = `${res.manager.team_name} (#${id})`;
     const custom = getCustomCreators().filter((x) => Number(x.id) !== id);
     custom.push({ id, label, group });
-    localStorage.setItem("fpl_custom_creators", JSON.stringify(custom));
+    state.customCreators = custom;
     const hidden = getHiddenCreators().filter((x) => x !== id);
-    localStorage.setItem("fpl_hidden_creators", JSON.stringify(hidden));
+    state.hiddenCreators = hidden;
     renderCustomCreatorPills();
     renderCreatorAdminControls();
     window.FPLCloud?.saveSharedCreators?.(custom, hidden);
