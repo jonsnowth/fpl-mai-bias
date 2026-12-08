@@ -964,13 +964,13 @@ def get_gw_context(bootstrap: dict[str, Any]) -> dict[str, Any]:
             timing_advice = "เลย Deadline แล้ว • รออัปเดต GW ถัดไป"
             timing_level = "urgent"
         elif hours_until_deadline <= 6:
-            timing_advice = f"เหลือ {hours_until_deadline:.1f} ชม. • ยืนยันทีมได้เลย"
+            timing_advice = f"เหลือ {hours_until_deadline:.1f} ชม."
             timing_level = "go"
         elif hours_until_deadline <= 24:
-            timing_advice = f"เหลือ {hours_until_deadline:.1f} ชม. • รอเช็กข่าวก่อนแข่ง"
+            timing_advice = f"เหลือ {hours_until_deadline:.1f} ชม."
             timing_level = "wait"
         else:
-            timing_advice = f"เหลือ {hours_until_deadline:.1f} ชม. • แนะนำรอใกล้ Deadline"
+            timing_advice = f"เหลือ {hours_until_deadline:.1f} ชม."
             timing_level = "wait"
 
     return {

@@ -419,15 +419,8 @@ async function initApp() {
 // Thai explanation of the timing advice (same thresholds as fpl_engine/client.py: 0 / 6 / 24 hours)
 function deadlineAdviceTooltip(gwCtx) {
   const hours = gwCtx.hours_until_deadline;
-  const lines = [`คำแนะนำนี้คำนวณจากเวลาที่เหลือก่อน Deadline ของ GW${gwCtx.next_gw} เท่านั้น (ไม่ได้ใช้โมเดล xPts)`];
+  const lines = [`Deadline ของ GW${gwCtx.next_gw}`];
   if (typeof hours === "number") lines.push(`เวลาที่เหลือ: ${hours.toFixed(1)} ชม.`);
-  lines.push(
-    "เกณฑ์:",
-    "• เลย Deadline แล้ว → รอ GW ถัดไป",
-    "• ไม่เกิน 6 ชม. → ยืนยันทีมได้เลย",
-    "• ไม่เกิน 24 ชม. → รอเช็กข่าว/อาการบาดเจ็บก่อนแข่ง",
-    "• มากกว่า 24 ชม. → แนะนำรอใกล้ Deadline เพื่อให้มีข่าวนักเตะ (ตัวจริง/เจ็บ/ซ้อม) ครบขึ้น"
-  );
   return lines.join("\n");
 }
 
