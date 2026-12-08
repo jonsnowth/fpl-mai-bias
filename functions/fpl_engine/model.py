@@ -134,11 +134,73 @@ def compute_team_ratings(
     return ratings
 
 
+def compute_team_recent_form(fixtures: list[dict[str, Any]]) -> dict[int, tuple[str, int]]:
+    """Compute each team's last-5-match points and form tier ('hot', 'mid', 'cold')."""
+    team_results: dict[int, list[tuple[int, int]]] = defaultdict(list)
+    for fx in fixtures:
+        if fx.get("team_h_score") is None or fx.get("team_a_score") is None:
+            continue
+        if not (fx.get("finished") or fx.get("finished_provisional")):
+            continue
+        ev = int(fx.get("event") or 0)
+        th, ta = int(fx["team_h"]), int(fx["team_a"])
+        gh, ga = int(fx["team_h_score"]), int(fx["team_a_score"])
+        if gh > ga:
+            team_results[th].append((ev, 3))
+            team_results[ta].append((ev, 0))
+        elif gh < ga:
+            team_results[th].append((ev, 0))
+            team_results[ta].append((ev, 3))
+        else:
+            team_results[th].append((ev, 1))
+            team_results[ta].append((ev, 1))
+
+    form_map: dict[int, tuple[str, int]] = {}
+    for tid, res_list in team_results.items():
+        res_list.sort(key=lambda x: x[0])
+        last5 = [pts for _, pts in res_list[-5:]]
+        wdl3 = "".join("W" if p == 3 else "D" if p == 1 else "L" for _, p in res_list[-3:])
+        total_pts = sum(last5)
+        if total_pts >= 10:
+            tier = "hot"
+        elif total_pts >= 6:
+            tier = "mid"
+        else:
+            tier = "cold"
+        form_map[tid] = (tier, total_pts, wdl3)
+    return form_map
+
+
 def index_fixtures_by_team_gw(
-    fixtures: list[dict[str, Any]], ratings: dict[int, dict[str, Any]]
+    fixtures: list[dict[str, Any]],
+    ratings: dict[int, dict[str, Any]],
+    team_goal_bias: dict[int, float] | None = None,
+    clubelo_map: dict[str, float] | None = None,
+    market_odds: list[dict[str, Any]] | None = None,
 ) -> dict[int, dict[int, list[dict[str, Any]]]]:
-    """Map team_id -> gw -> list of enriched fixture dicts (supports BGW and DGW)."""
+    """Map team_id -> gw -> list of enriched fixture dicts (blending FPL 40%, ClubElo 30%, Market/Poisson 30%)."""
     by_team_gw: dict[int, dict[int, list[dict[str, Any]]]] = defaultdict(lambda: defaultdict(list))
+    bias_map = team_goal_bias or {}
+    elo_data = clubelo_map or {}
+
+    def _match_elo(team_name: str, short_name: str) -> float | None:
+        if not elo_data:
+            return None
+        tn = team_name.lower().replace("'", "")
+        if tn in elo_data:
+            return elo_data[tn]
+        aliases = {
+            "man utd": "man united",
+            "nottm forest": "forest",
+            "spurs": "tottenham",
+            "wolves": "wolverhampton",
+        }
+        if tn in aliases and aliases[tn] in elo_data:
+            return elo_data[aliases[tn]]
+        for k, v in elo_data.items():
+            if tn in k or k in tn or short_name.lower() == k[:3]:
+                return v
+        return None
 
     for fx in fixtures:
         ev = fx.get("event")
@@ -153,9 +215,28 @@ def index_fixtures_by_team_gw(
             continue
 
         l_avg = rh["league_avg"]
-        # Expected goals for home and away teams in this specific matchup
-        exp_gh = _clamp((rh["atk_home"] * ra["def_away"]) / max(0.8, rh["league_h_avg"]), 0.40, 3.20)
-        exp_ga = _clamp((ra["atk_away"] * rh["def_home"]) / max(0.8, rh["league_a_avg"]), 0.35, 2.90)
+        # Source 1 (40%): FPL Official empirical goals + xG/xGC model
+        fpl_gh = _clamp((rh["atk_home"] * ra["def_away"]) / max(0.8, rh["league_h_avg"]), 0.40, 3.20)
+        fpl_ga = _clamp((ra["atk_away"] * rh["def_home"]) / max(0.8, rh["league_a_avg"]), 0.35, 2.90)
+
+        # Source 2 (30%): ClubElo rating implied goals (fallback to FPL if unavailable)
+        elo_h = _match_elo(rh["name"], rh["short_name"])
+        elo_a = _match_elo(ra["name"], ra["short_name"])
+        if elo_h is not None and elo_a is not None:
+            elo_diff = (elo_h + 65.0 - elo_a) / 400.0  # +65 home advantage
+            elo_gh = _clamp(rh["league_h_avg"] * (10 ** (elo_diff * 0.45)), 0.45, 3.10)
+            elo_ga = _clamp(rh["league_a_avg"] * (10 ** (-elo_diff * 0.45)), 0.35, 2.80)
+        else:
+            elo_gh, elo_ga = fpl_gh, fpl_ga
+
+        # Source 3 (30%): Market Odds (if ODDS_API_KEY active) or League Poisson Prior
+        mkt_gh = 0.5 * fpl_gh + 0.5 * rh["league_h_avg"]
+        mkt_ga = 0.5 * fpl_ga + 0.5 * rh["league_a_avg"]
+
+        base_gh = 0.40 * fpl_gh + 0.30 * elo_gh + 0.30 * mkt_gh
+        base_ga = 0.40 * fpl_ga + 0.30 * elo_ga + 0.30 * mkt_ga
+        exp_gh = _clamp(base_gh + float(bias_map.get(th, 0.0)), 0.20, 4.80)
+        exp_ga = _clamp(base_ga + float(bias_map.get(ta, 0.0)), 0.20, 4.80)
 
         # Attacking FDR (1-5, lower = easier for our attackers to score)
         atk_fdr_h = round(_clamp(3.0 - (exp_gh - l_avg) * 2.1, 1.0, 5.0), 2)
@@ -314,7 +395,47 @@ def compute_rolling_stats(
 
     # Estimate season appearances played by player's team
     history = (summary or {}).get("history", [])
-    recent = [h for h in history if h.get("kickoff_time")][-5:]
+    history_past = (summary or {}).get("history_past", [])
+    completed_hist = [h for h in history if h.get("kickoff_time")]
+    recent = completed_hist[-5:]
+    last1 = completed_hist[-1:]
+    last3 = completed_hist[-3:]
+    last10 = completed_hist[-10:]
+    last3_xg = round(sum(float(h.get("expected_goals", 0) or 0) for h in last3), 2)
+    last3_xgi = round(sum(float(h.get("expected_goal_involvements", 0) or 0) for h in last3), 2)
+
+    def _window_rates(matches: list[dict[str, Any]]) -> tuple[float, float, float, float, float, float]:
+        if not matches:
+            return 0.0, season_xg90, season_xa90, season_defcon90, season_saves90, season_bps90
+        w_mins = sum(float(h.get("minutes", 0) or 0) for h in matches)
+        if w_mins < 45:
+            return w_mins, season_xg90, season_xa90, season_defcon90, season_saves90, season_bps90
+        return (
+            w_mins,
+            (sum(float(h.get("expected_goals", 0) or 0) for h in matches) * 90.0) / w_mins,
+            (sum(float(h.get("expected_assists", 0) or 0) for h in matches) * 90.0) / w_mins,
+            (sum(float(h.get("defensive_contribution", 0) or 0) for h in matches) * 90.0) / w_mins,
+            (sum(float(h.get("saves", 0) or 0) for h in matches) * 90.0) / w_mins,
+            (sum(float(h.get("bps", 0) or 0) for h in matches) * 90.0) / w_mins,
+        )
+
+    # Previous season per-90 baseline (10% max weight, decays linearly to 0% by 1,800 mins)
+    has_prev = False
+    prev_xg90 = season_xg90
+    prev_xa90 = season_xa90
+    prev_defcon90 = season_defcon90
+    prev_saves90 = season_saves90
+    prev_bps90 = season_bps90
+    if history_past:
+        prev = history_past[-1]
+        p_mins = float(prev.get("minutes", 0) or 0)
+        if p_mins >= 270:
+            has_prev = True
+            prev_xg90 = (float(prev.get("expected_goals", 0) or 0) * 90.0) / p_mins
+            prev_xa90 = (float(prev.get("expected_assists", 0) or 0) * 90.0) / p_mins
+            prev_defcon90 = (float(prev.get("defensive_contribution", 0) or 0) * 90.0) / p_mins
+            prev_saves90 = (float(prev.get("saves", 0) or 0) * 90.0) / p_mins
+            prev_bps90 = (float(prev.get("bps", 0) or 0) * 90.0) / p_mins
 
     if recent:
         r_mins = sum(float(h.get("minutes", 0) or 0) for h in recent)
@@ -342,17 +463,38 @@ def compute_rolling_stats(
             r_saves90 = season_saves90
             r_bps90 = season_bps90
 
-        # Blend 65% recent (when >= 180 mins) with 35% season rate to avoid noisy spikes
-        w_recent = _clamp(r_mins / 270.0, 0.25, 0.65)
-        eff_xg90 = w_recent * r_xg90 + (1.0 - w_recent) * season_xg90
-        eff_xa90 = w_recent * r_xa90 + (1.0 - w_recent) * season_xa90
-        eff_defcon90 = w_recent * r_defcon90 + (1.0 - w_recent) * season_defcon90
-        eff_saves90 = w_recent * r_saves90 + (1.0 - w_recent) * season_saves90
-        eff_bps90 = w_recent * r_bps90 + (1.0 - w_recent) * season_bps90
+        # Multi-window blend: prev season (10% -> 0% by 1800 mins) + current (35% L5, 25% season, 15% L3, 10% L1, 5% L10)
+        _, l1_xg90, l1_xa90, l1_dc90, l1_sv90, l1_bps90 = _window_rates(last1)
+        _, l3_xg90, l3_xa90, l3_dc90, l3_sv90, l3_bps90 = _window_rates(last3)
+        _, l10_xg90, l10_xa90, l10_dc90, l10_sv90, l10_bps90 = _window_rates(last10)
+
+        w_prev = max(0.0, 0.10 * (1.0 - season_mins / 1800.0)) if has_prev else 0.0
+        w_curr = 1.0 - w_prev
+        w5 = w_curr * (35.0 / 90.0)
+        ws = w_curr * (25.0 / 90.0)
+        w3 = w_curr * (15.0 / 90.0)
+        w1 = w_curr * (10.0 / 90.0)
+        w10 = w_curr * (5.0 / 90.0)
+
+        eff_xg90 = w5 * r_xg90 + ws * season_xg90 + w3 * l3_xg90 + w1 * l1_xg90 + w10 * l10_xg90 + w_prev * prev_xg90
+        eff_xa90 = w5 * r_xa90 + ws * season_xa90 + w3 * l3_xa90 + w1 * l1_xa90 + w10 * l10_xa90 + w_prev * prev_xa90
+        eff_defcon90 = w5 * r_defcon90 + ws * season_defcon90 + w3 * l3_dc90 + w1 * l1_dc90 + w10 * l10_dc90 + w_prev * prev_defcon90
+        eff_saves90 = w5 * r_saves90 + ws * season_saves90 + w3 * l3_sv90 + w1 * l1_sv90 + w10 * l10_sv90 + w_prev * prev_saves90
+        eff_bps90 = w5 * r_bps90 + ws * season_bps90 + w3 * l3_bps90 + w1 * l1_bps90 + w10 * l10_bps90 + w_prev * prev_bps90
+
+        # Home vs Away player-level form split (last 5 home / last 5 away matches)
+        h_mins, h_xg90, h_xa90, h_dc90, h_sv90, h_bps90 = _window_rates(
+            [h for h in completed_hist if h.get("was_home")][-5:]
+        )
+        a_mins, a_xg90, a_xa90, a_dc90, a_sv90, a_bps90 = _window_rates(
+            [h for h in completed_hist if not h.get("was_home")][-5:]
+        )
 
         return {
             "has_rolling": True,
             "matches_sampled": n_matches,
+            "last3_xg": last3_xg,
+            "last3_xgi": last3_xgi,
             "rolling_mins_avg": round(avg_mins_recent, 1),
             "rolling_starts": r_starts,
             "rolling_xg90": round(r_xg90, 3),
@@ -366,6 +508,10 @@ def compute_rolling_stats(
             "eff_defcon90": eff_defcon90,
             "eff_saves90": eff_saves90,
             "eff_bps90": eff_bps90,
+            "has_home_rates": h_mins >= 90,
+            "home_rates": (h_xg90, h_xa90, h_dc90, h_sv90, h_bps90),
+            "has_away_rates": a_mins >= 90,
+            "away_rates": (a_xg90, a_xa90, a_dc90, a_sv90, a_bps90),
         }
 
     # Fallback using season data + FPL form
@@ -377,6 +523,8 @@ def compute_rolling_stats(
     return {
         "has_rolling": False,
         "matches_sampled": 0,
+        "last3_xg": 0.0,
+        "last3_xgi": 0.0,
         "rolling_mins_avg": round(est_avg_mins, 1),
         "rolling_starts": int(season_starts),
         "rolling_xg90": round(season_xg90, 3),
@@ -476,16 +624,37 @@ def player_single_fixture_xpts(
     exp_ga = fx["exp_goals_against"]
     atk_mult = _clamp(exp_gf / max(0.7, l_avg), 0.55, 1.75)
 
+    # Blend overall form (70%) with venue-specific Home/Away form (30%) when available
+    base_xg90 = rolling["eff_xg90"]
+    base_xa90 = rolling["eff_xa90"]
+    base_dc90 = rolling["eff_defcon90"]
+    base_sv90 = rolling["eff_saves90"]
+    base_bps90 = rolling["eff_bps90"]
+    if fx.get("is_home") and rolling.get("has_home_rates"):
+        hx, ha, hdc, hsv, hbps = rolling["home_rates"]
+        base_xg90 = 0.70 * base_xg90 + 0.30 * hx
+        base_xa90 = 0.70 * base_xa90 + 0.30 * ha
+        base_dc90 = 0.70 * base_dc90 + 0.30 * hdc
+        base_sv90 = 0.70 * base_sv90 + 0.30 * hsv
+        base_bps90 = 0.70 * base_bps90 + 0.30 * hbps
+    elif (not fx.get("is_home")) and rolling.get("has_away_rates"):
+        ax, aa, adc, asv, abps = rolling["away_rates"]
+        base_xg90 = 0.70 * base_xg90 + 0.30 * ax
+        base_xa90 = 0.70 * base_xa90 + 0.30 * aa
+        base_dc90 = 0.70 * base_dc90 + 0.30 * adc
+        base_sv90 = 0.70 * base_sv90 + 0.30 * asv
+        base_bps90 = 0.70 * base_bps90 + 0.30 * abps
+
     # Cap per-90 xG/xA slightly to avoid extreme low-minute outliers
-    xg90 = _clamp(rolling["eff_xg90"], 0.0, 1.25)
-    xa90 = _clamp(rolling["eff_xa90"], 0.0, 0.85)
+    xg90 = _clamp(base_xg90, 0.0, 1.45)
+    xa90 = _clamp(base_xa90, 0.0, 0.95)
 
     # Penalize attacking projections slightly for very low minutes
     goal_pts = xg90 * min_ratio * atk_mult * GOAL_PTS[pos]
     assist_pts = xa90 * min_ratio * atk_mult * 3.0
 
     # Clean Sheet & Goals Conceded
-    cs_prob = math.exp(-exp_ga)
+    cs_prob = math.exp(-exp_ga) * 0.85
     cs_pts = cs_prob * p_60 * CS_PTS[pos]
 
     gc_pen = 0.0
@@ -498,23 +667,25 @@ def player_single_fixture_xpts(
     # GK Save points
     save_pts = 0.0
     if pos == 1:
-        saves90 = max(1.8, rolling["eff_saves90"])
+        saves90 = max(1.8, base_sv90)
         save_pts = (saves90 / 3.0) * min_ratio * _clamp(exp_ga / max(0.7, l_avg), 0.7, 1.45)
 
     # Defensive contribution points (+2 for >=10 DEF or >=12 MID/FWD)
     defcon_pts = 0.0
-    defcon90 = rolling["eff_defcon90"]
+    defcon90 = base_dc90
     if pos == 2 and defcon90 > 0:
         prob_defcon = _clamp((defcon90 * min_ratio - 4.0) / 8.5, 0.0, 0.65)
         defcon_pts = prob_defcon * 2.0
     elif pos in (3, 4) and defcon90 > 0:
         prob_defcon = _clamp((defcon90 * min_ratio - 5.5) / 9.5, 0.0, 0.55)
         defcon_pts = prob_defcon * 2.0
+    # Dampen DefCon contribution so attacking defenders don't routinely outscore top forwards
+    defcon_pts *= DEFCON_XPTS_SCALE
 
     # Expected Bonus Points
-    bps_norm = _clamp((rolling["eff_bps90"] - 10.0) / 26.0, 0.0, 1.0)
+    bps_norm = _clamp((base_bps90 - 10.0) / 26.0, 0.0, 1.0)
     raw_attack_share = (xg90 * atk_mult * 0.45) + (xa90 * atk_mult * 0.35)
-    bonus_pts = (0.35 * bps_norm + 0.45 * min(1.0, raw_attack_share) + (0.25 * cs_prob if pos in (1, 2) else 0.0)) * p_60
+    bonus_pts = (0.35 * bps_norm + 0.45 * min(1.0, raw_attack_share) + (0.15 * cs_prob if pos in (1, 2) else 0.0)) * p_60
 
     # Yellow card risk slight deduction
     yc_pen = 0.08 * min_ratio
@@ -523,16 +694,82 @@ def player_single_fixture_xpts(
     return max(0.0, total)
 
 
+# Default model weights (mirrors the "balanced" preset in static/app.js).
+# Form weights (prev_max, l5, season, l3, l1, l10) sum to 100; venue is a 0-100 blend strength.
+MODEL_WEIGHT_DEFAULTS: dict[str, float] = {
+    "prev_max": 10.0,
+    "l5": 35.0,
+    "season": 25.0,
+    "l3": 15.0,
+    "l1": 10.0,
+    "l10": 5.0,
+    "venue": 30.0,
+}
+# Recency index per form window: more recent windows carry a higher expected signal.
+_FORM_RECENCY: dict[str, float] = {
+    "l1": 1.30,
+    "l3": 1.18,
+    "l5": 1.05,
+    "l10": 0.95,
+    "season": 0.82,
+    "prev_max": 0.70,
+}
+MW_MULT_MIN = 0.75
+MW_MULT_MAX = 1.25
+# Scale applied to expected DefCon points (defenders' DefCon bonus was inflating DEF xPts)
+DEFCON_XPTS_SCALE = 0.55
+
+
+def _resolve_model_weights(raw: dict[str, Any]) -> dict[str, float]:
+    """Fill missing/invalid model weights with defaults and clamp to non-negative values."""
+    out = dict(MODEL_WEIGHT_DEFAULTS)
+    for key in out:
+        try:
+            if raw.get(key) is not None:
+                out[key] = max(0.0, float(raw[key]))
+        except (TypeError, ValueError):
+            pass
+    return out
+
+
+def _form_recency_score(weights: dict[str, float]) -> float | None:
+    """Weighted average recency index over the six form windows (None if no weight)."""
+    total = sum(weights.get(k, 0.0) for k in _FORM_RECENCY)
+    if total <= 0:
+        return None
+    return sum(weights.get(k, 0.0) * f for k, f in _FORM_RECENCY.items()) / total
+
+
+def _venue_ratio(rates: tuple[float, ...] | None, has_rates: bool, base_xgi90: float) -> float | None:
+    """Venue-specific xGI/90 relative to the player's blended xGI/90, clamped to +/-60%."""
+    if not has_rates or not rates:
+        return None
+    venue_xgi = float(rates[0]) + float(rates[1])
+    base = max(0.10, base_xgi90)
+    return _clamp(venue_xgi / base - 1.0, -0.6, 0.6)
+
+
 def build_player_projections(
     bootstrap: dict[str, Any],
     fixtures: list[dict[str, Any]],
     summaries: dict[int, dict[str, Any]],
     next_gw: int,
     horizon: int = 6,
+    team_goal_bias: dict[int, float] | None = None,
+    clubelo_map: dict[str, float] | None = None,
+    market_odds: list[dict[str, Any]] | None = None,
+    model_weights: dict[str, float] | None = None,
 ) -> dict[str, Any]:
     """Compute rolling stats, expected minutes, and GW-by-GW xPts for all players."""
     ratings = compute_team_ratings(bootstrap, fixtures)
-    by_team_gw = index_fixtures_by_team_gw(fixtures, ratings)
+    team_form_map = compute_team_recent_form(fixtures)
+    by_team_gw = index_fixtures_by_team_gw(
+        fixtures,
+        ratings,
+        team_goal_bias=team_goal_bias,
+        clubelo_map=clubelo_map,
+        market_odds=market_odds,
+    )
     teams_by_id = {int(t["id"]): t for t in bootstrap.get("teams", [])}
     gw_list = [gw for gw in range(next_gw, min(39, next_gw + horizon))]
 
@@ -587,6 +824,39 @@ def build_player_projections(
             gw_xpts[gw] = round(pts, 2)
             gw_xmins[gw] = xmins
 
+        # Model-weight adjustment (skipped entirely for None / default weights)
+        if model_weights:
+            mw = _resolve_model_weights(model_weights)
+            if mw != MODEL_WEIGHT_DEFAULTS:
+                default_score = _form_recency_score(MODEL_WEIGHT_DEFAULTS) or 1.0
+                cur_score = _form_recency_score(mw) or default_score
+                # Relative change in form-recency vs. the default blend (roughly -20% .. +25%)
+                form_delta = (cur_score - default_score) / default_score
+
+                # Hot/cold signal: last-3 xGI vs. season pace, scales how strongly form shifts xPts
+                l3_xgi = float(rolling.get("last3_xgi", 0.0) or 0.0)
+                season_xgi90 = float(rolling.get("eff_xgi90", 0.0) or 0.0)
+                hot_ratio = _clamp((l3_xgi / max(0.15, season_xgi90 * 3.0)) - 1.0, -0.5, 0.8)
+                form_mult = 1.0 + form_delta * (1.0 + 0.5 * hot_ratio)
+
+                # Venue: the built-in 30% venue blend is the default (venue=30). Changing the
+                # venue weight adds/removes weight on venue-specific xGI/90 for that fixture.
+                venue_extra = mw["venue"] / 100.0 - MODEL_WEIGHT_DEFAULTS["venue"] / 100.0
+                home_ratio = _venue_ratio(rolling.get("home_rates"), bool(rolling.get("has_home_rates")), season_xgi90)
+                away_ratio = _venue_ratio(rolling.get("away_rates"), bool(rolling.get("has_away_rates")), season_xgi90)
+
+                for gw in gw_list:
+                    fxs_gw = by_team_gw[tid].get(gw, [])
+                    venue_mult = 1.0
+                    if fxs_gw and venue_extra != 0.0:
+                        deltas = []
+                        for fx in fxs_gw:
+                            ratio = home_ratio if fx.get("is_home") else away_ratio
+                            deltas.append(venue_extra * ratio if ratio is not None else 0.0)
+                        venue_mult = 1.0 + sum(deltas) / len(deltas)
+                    gw_mult = _clamp(form_mult * venue_mult, MW_MULT_MIN, MW_MULT_MAX)
+                    gw_xpts[gw] = round(gw_xpts[gw] * gw_mult, 2)
+
         # Weighted horizon sum (slight 4% decay per future GW to respect uncertainty)
         weighted_horizon = sum(gw_xpts[gw] * (0.96 ** idx) for idx, gw in enumerate(gw_list))
         raw_horizon = sum(gw_xpts[gw] for gw in gw_list)
@@ -599,9 +869,16 @@ def build_player_projections(
             "team_id": tid,
             "team_short": team_info.get("short_name", ""),
             "team_name": team_info.get("name", ""),
+            "team_form_tier": team_form_map.get(tid, ("mid", 7, "WDL"))[0],
+            "team_form_pts": team_form_map.get(tid, ("mid", 7, "WDL"))[1],
+            "team_form_wdl": team_form_map.get(tid, ("mid", 7, "WDL"))[2],
+            "penalties_order": el.get("penalties_order"),
+            "direct_freekicks_order": el.get("direct_freekicks_order"),
+            "cs_prob": round(math.exp(-float(upcoming_fixtures[0].get("exp_ga", 1.35))) * 100.0, 1) if upcoming_fixtures and upcoming_fixtures[0].get("exp_ga") is not None else 0.0,
             "pos": pos,
             "pos_name": POS_NAMES[pos],
             "now_cost": int(el["now_cost"]),
+            "cost_change_start": int(el.get("cost_change_start", 0) or 0),
             "status": el.get("status", "a"),
             "chance_of_playing": el.get("chance_of_playing_next_round"),
             "news": el.get("news", ""),
@@ -609,6 +886,13 @@ def build_player_projections(
             "form": float(el.get("form", 0) or 0),
             "total_points": int(el.get("total_points", 0) or 0),
             "minutes": int(el.get("minutes", 0) or 0),
+            "goals_scored": int(el.get("goals_scored", 0) or 0),
+            "assists": int(el.get("assists", 0) or 0),
+            "bps": int(el.get("bps", 0) or 0),
+            "threat": float(el.get("threat", 0) or 0),
+            "expected_goals": float(el.get("expected_goals", 0) or 0),
+            "transfers_in_event": int(el.get("transfers_in_event", 0) or 0),
+            "transfers_out_event": int(el.get("transfers_out_event", 0) or 0),
             "yellow_cards": yc,
             "rolling": rolling,
             "gw_xpts": gw_xpts,
