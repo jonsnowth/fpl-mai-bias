@@ -1583,6 +1583,83 @@ body.dev-mode-on [data-dev-key]:hover {
   line-height: 1;
 }
 
+/* Bias mode — mobile fit (prevents away-side overflow on ~360-400px screens) */
+@media (max-width: 640px) {
+  .bias-matches-list,
+  .bias-matches-list > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .bias-match-row {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 3px;
+    padding: 4px;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .bias-side {
+    gap: 2px;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .bias-team-pill {
+    min-width: 0;
+    flex: 0 1 auto;
+    padding: 2px 3px;
+    font-size: 9px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .bias-side .bias-stepper {
+    gap: 2px;
+    flex: 0 0 auto;
+    min-width: 0;
+  }
+
+  .bias-side .bias-step-btn {
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    font-size: 11px;
+    border-radius: 4px;
+  }
+
+  .bias-num-input {
+    width: 40px;
+    min-width: 0;
+    max-width: 40px;
+    padding: 2px 1px;
+    font-size: 10px;
+    box-sizing: border-box;
+  }
+
+  .bias-side .bias-val {
+    min-width: 0;
+    width: 36px;
+    font-size: 10px;
+  }
+
+  .bias-mid-col {
+    min-width: 0;
+  }
+
+  .bias-vs {
+    font-size: 9px;
+  }
+
+  .bias-row-reset {
+    padding: 0 1px;
+    font-size: 11px;
+  }
+}
+
 /* Model xPts Tab — admin weights layout */
 .mw-header {
   display: flex;
