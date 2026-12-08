@@ -3381,3 +3381,17 @@ td.chip-pick { font-weight: 700; background: var(--emerald-dim); }
 .cp-h2-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 12px; }
 .cp-h2-leg { display: inline-flex; align-items: center; gap: 4px; }
 .cp-h2-leg strong { color: var(--cc); }
+
+/* Post-GW review (tabs/review.js) */
+.rv-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.rv-kpi { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--bg-soft); border: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.rv-kpi span { font-size: 11px; color: var(--muted); font-weight: 600; }
+.rv-kpi strong { font-size: 22px; font-weight: 900; line-height: 1.1; }
+.rv-kpi small { font-size: 11px; font-weight: 700; }
+.rv-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+@media (max-width: 760px) { .rv-grid { grid-template-columns: 1fr; } .rv-kpi strong { font-size: 18px; } }
+.rv-item { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-card); }
+.rv-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12.5px; font-weight: 800; }
+.rv-body { font-size: 12px; line-height: 1.5; margin-top: 4px; color: var(--text); }
+.rv-ok { color: #16a34a; font-weight: 800; }
+.rv-bad { color: var(--red, #e11d48); font-weight: 800; }

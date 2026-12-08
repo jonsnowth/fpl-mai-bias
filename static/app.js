@@ -626,6 +626,7 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
     try { renderSandbox(); } catch {}
     if ($("#tab-live")?.classList.contains("active")) {
       loadLivePoints(teamId);
+      loadGwReview(teamId);
     }
     setTimeout(() => {
       if (state.teamId === teamId && !state.transferData) {
@@ -856,6 +857,14 @@ async function renderLiveXptsVsActual(res) {
     card.classList.add("hidden");
     console.warn("renderLiveXptsVsActual failed", err);
   }
+}
+
+// Post-GW review card (code in /tabs/review.js, loaded the first time the live tab shows a team).
+function loadGwReview(tid, gw) {
+  if (!tid) return Promise.resolve();
+  return loadTabModule("review")
+    .then((m) => m.load(tid, gw))
+    .catch((err) => console.error("GW review:", err));
 }
 
 async function loadLivePoints(tid) {
@@ -4842,7 +4851,7 @@ function loadHtml2Canvas() {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = 3;
+  const TAB_MODULE_V = 4;
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);
@@ -4995,7 +5004,10 @@ function switchToTab(tabName, updateUrl = true) {
   }
   if (target === "live") {
     const tid = state.teamId || Number($("#teamIdInput")?.value);
-    if (tid) loadLivePoints(tid);
+    if (tid) {
+      loadLivePoints(tid);
+      loadGwReview(tid);
+    }
   }
   if (target === "scout") {
     renderBest11FormCard();
@@ -5458,6 +5470,22 @@ function bindEvents() {
     const tid = state.teamId || Number($("#teamIdInput")?.value);
     if (!tid) return showError("กรุณาโหลดทีมก่อนแชร์ลิงก์ครับ");
     const url = `${window.location.origin}/?team=${tid}`;
+    // Phones: open the native share sheet (LINE, Messenger, ...). Desktop: copy the link.
+    const isTouch = window.matchMedia?.("(pointer: coarse)").matches;
+    if (isTouch && navigator.share) {
+      const name = state.teamData?.manager?.team_name;
+      try {
+        await navigator.share({
+          title: "FPL ไร้อคติ",
+          text: name ? `ทีม ${name} วิเคราะห์ด้วย FPL ไร้อคติ` : "ดูทีม FPL ของฉัน",
+          url,
+        });
+        return;
+      } catch (err) {
+        if (err?.name === "AbortError") return; // user closed the sheet
+        // any other failure: fall through to copying the link
+      }
+    }
     try {
       await navigator.clipboard.writeText(url);
       const btn = $("#shareTeamBtn");

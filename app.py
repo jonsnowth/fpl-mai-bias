@@ -27,6 +27,7 @@ from fpl_engine.chips import (
 )
 from fpl_engine.client import FPLAPIError, FPLClient, get_gw_context
 from fpl_engine.lru import LRUDict
+from fpl_engine.review import review_gameweek
 from fpl_engine.model import build_player_projections, get_fixture_matrix
 from fpl_engine.optimizer import (
     optimize_lineup,
@@ -902,6 +903,38 @@ class FPLService:
             ],
         }
 
+    def get_gw_review(self, team_id: int, gw: int | None = None) -> dict[str, Any]:
+        """How a manager's GW decisions (captain, XI, bench, transfers) actually played out."""
+        bootstrap = self.client.get_bootstrap()
+        events = {int(e["id"]): e for e in bootstrap.get("events", [])}
+        finished = sorted(g for g, e in events.items() if e.get("finished") or e.get("data_checked"))
+        current = next((g for g, e in events.items() if e.get("is_current")), None)
+        if gw is None:
+            gw = finished[-1] if finished else (current or 1)
+        if gw not in events:
+            raise ValueError(f"ไม่มี GW{gw}")
+        ev = events[gw]
+        is_final = bool(ev.get("finished"))
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            f_picks = pool.submit(self.client.get_entry_picks, team_id, gw)
+            f_hist = pool.submit(self.client.get_entry_history, team_id)
+            f_tr = pool.submit(self.client.get_entry_transfers, team_id)
+            f_live = pool.submit(self.client.get_event_live, gw, is_final)
+            picks, history, transfers, live_raw = f_picks.result(), f_hist.result(), f_tr.result(), f_live.result()
+
+        live = {int(el["id"]): int(el.get("stats", {}).get("total_points", 0) or 0) for el in live_raw.get("elements", [])}
+        minutes = {int(el["id"]): int(el.get("stats", {}).get("minutes", 0) or 0) for el in live_raw.get("elements", [])}
+        elements = {int(e["id"]): e for e in bootstrap.get("elements", [])}
+        hist_rows = {int(h["event"]): h for h in history.get("current", [])}
+        prev_rank = int((hist_rows.get(gw - 1) or {}).get("overall_rank") or 0) or None
+
+        res = review_gameweek(gw, picks, live, elements, transfers, ev, prev_rank, minutes=minutes)
+        res["team_id"] = team_id
+        res["is_final"] = is_final
+        res["available_gws"] = finished + ([current] if current and current not in finished else [])
+        return res
+
     def get_live_team_points(self, team_id: int) -> dict[str, Any]:
         bootstrap = self.client.get_bootstrap()
         fixtures = self.client.get_fixtures()
@@ -1594,6 +1627,18 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
             m_lg = re.fullmatch(r"/api/league/(\d+)", path)
             if m_lg:
                 return self._send_json(SERVICE.get_league_standings(int(m_lg.group(1))))
+
+            m_rv = re.fullmatch(r"/api/gw-review/(\d+)", path)
+            if m_rv:
+                team_id = int(m_rv.group(1))
+                gw_q = q_int("gw")
+                return self._send_json(
+                    SERVICE._cached(
+                        f"gw_review:{team_id}:{gw_q}",
+                        300,
+                        lambda: SERVICE.get_gw_review(team_id, gw_q),
+                    )
+                )
 
             m_lv = re.fullmatch(r"/api/live/(\d+)", path)
             if m_lv:

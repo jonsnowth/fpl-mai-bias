@@ -158,6 +158,11 @@ class FPLClient:
             force_refresh,
         )
 
+    def get_event_live(self, gw: int, finished: bool = False, force_refresh: bool = False) -> dict[str, Any]:
+        """Per-player stats for one GW. Finished GWs never change, so they are cached for a day."""
+        ttl = 86400 if finished else 120
+        return self._fetch_json(f"event/{gw}/live/", f"event_{gw}_live", ttl, force_refresh)
+
     def get_element_summary(self, element_id: int, force_refresh: bool = False) -> dict[str, Any]:
         return self._fetch_json(
             f"element-summary/{element_id}/",
