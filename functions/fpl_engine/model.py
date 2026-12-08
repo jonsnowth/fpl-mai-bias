@@ -654,14 +654,14 @@ def player_single_fixture_xpts(
     assist_pts = xa90 * min_ratio * atk_mult * 3.0
 
     # Clean Sheet & Goals Conceded
-    cs_prob = math.exp(-exp_ga) * 0.85
+    cs_prob = math.exp(-exp_ga) * CS_PROB_SCALE
     cs_pts = cs_prob * p_60 * CS_PTS[pos]
 
     gc_pen = 0.0
     if pos in (1, 2):
         # Exact Poisson expected -1 pt per 2 goals conceded while on pitch
         eff_ga = exp_ga * min_ratio
-        expected_gc_deduction = sum((k // 2) * _poisson_pmf(eff_ga, k) for k in range(2, 7))
+        expected_gc_deduction = sum((k // 2) * _poisson_pmf(eff_ga, k) for k in range(2, 10))
         gc_pen = expected_gc_deduction
 
     # GK Save points
@@ -718,6 +718,8 @@ MW_MULT_MIN = 0.75
 MW_MULT_MAX = 1.25
 # Scale applied to expected DefCon points (defenders' DefCon bonus was inflating DEF xPts)
 DEFCON_XPTS_SCALE = 0.55
+# Scale applied to Poisson clean-sheet probability (exp(-xGA))
+CS_PROB_SCALE = 0.92
 
 
 def _resolve_model_weights(raw: dict[str, Any]) -> dict[str, float]:
@@ -807,7 +809,8 @@ def build_player_projections(
                 pts = 0.0
                 upcoming_fixtures.append({"gw": gw, "label": "BLANK", "fdr": 5.0, "is_blank": True, "is_double": False})
             else:
-                pts = sum(player_single_fixture_xpts(el, fx, rolling, xmins, ratings) for fx in fxs)
+                dgw_mins = xmins * 0.93 if (len(fxs) > 1 and pos != 1) else xmins
+                pts = sum(player_single_fixture_xpts(el, fx, rolling, dgw_mins, ratings) for fx in fxs)
                 if pos in (1, 2):
                     fdr_show = round(sum(f["defensive_fdr"] for f in fxs) / len(fxs), 1)
                 else:
@@ -862,6 +865,10 @@ def build_player_projections(
         raw_horizon = sum(gw_xpts[gw] for gw in gw_list)
         next_xpts = gw_xpts[gw_list[0]] if gw_list else 0.0
 
+        next_fxs = by_team_gw[tid].get(gw_list[0], []) if gw_list else []
+        probs = [math.exp(-float(f["exp_goals_against"])) * CS_PROB_SCALE for f in next_fxs]
+        cs_prob = round((1.0 - math.prod(1.0 - p for p in probs)) * 100.0, 1) if probs else 0.0
+
         players[eid] = {
             "id": eid,
             "web_name": el["web_name"],
@@ -874,7 +881,7 @@ def build_player_projections(
             "team_form_wdl": team_form_map.get(tid, ("mid", 7, "WDL"))[2],
             "penalties_order": el.get("penalties_order"),
             "direct_freekicks_order": el.get("direct_freekicks_order"),
-            "cs_prob": round(math.exp(-float(upcoming_fixtures[0].get("exp_ga", 1.35))) * 100.0, 1) if upcoming_fixtures and upcoming_fixtures[0].get("exp_ga") is not None else 0.0,
+            "cs_prob": cs_prob,
             "pos": pos,
             "pos_name": POS_NAMES[pos],
             "now_cost": int(el["now_cost"]),
