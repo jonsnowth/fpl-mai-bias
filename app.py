@@ -17,7 +17,14 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
-from fpl_engine.chips import assign_chips, compute_chip_values, solver_jobs
+from fpl_engine.chips import (
+    assign_chips,
+    compute_chip_values,
+    extend_players_long_range,
+    fixture_counts,
+    solver_jobs,
+    special_gameweeks,
+)
 from fpl_engine.client import FPLAPIError, FPLClient, get_gw_context
 from fpl_engine.model import build_player_projections, get_fixture_matrix
 from fpl_engine.optimizer import (
@@ -630,6 +637,12 @@ class FPLService:
 
         events = {int(e["id"]): e for e in ctx["bootstrap"].get("events", [])}
         half_end_deadline = (events.get(half_end) or {}).get("deadline_time")
+        second_half = None
+        if half_end == 19:
+            try:
+                second_half = self._second_half_preview(ctx, players_map, gws, budget_bucket, mw_key)
+            except Exception as exc:  # preview must never break the main plan
+                print(f"[chip-plan] second half preview failed: {exc}", flush=True)
 
         return {
             "team_id": team_id,
@@ -644,6 +657,51 @@ class FPLService:
             "rows": rows,
             "plan": plan,
             "total_gain": total_gain,
+            "second_half": second_half,
+        }
+
+    def _second_half_preview(
+        self,
+        ctx: dict[str, Any],
+        players_map: dict[int, dict[str, Any]],
+        proj_gws: list[int],
+        budget_bucket: int,
+        mw_key: str,
+    ) -> dict[str, Any]:
+        """Rough GW20-38 chip plan for the second set, driven by Double/Blank Gameweeks."""
+        target = list(range(20, 39))
+        counts = fixture_counts(ctx["fixtures"])
+        specials = special_gameweeks(counts, target)
+        teams = {int(t["id"]): t.get("short_name", str(t["id"])) for t in ctx["bootstrap"].get("teams", [])}
+        ext = extend_players_long_range(players_map, proj_gws, target, counts)
+        special_set = {g for g, v in specials.items() if v["double"] or v["blank"]}
+
+        def solver(sub_gws: list[int], mode: str) -> list[int] | None:
+            # Free Hit only matters around Double/Blank GWs; Wildcard is not modelled this far out.
+            if mode != "freehit" or sub_gws[0] not in special_set:
+                return None
+            key = f"chip_squad_lr:freehit:{sub_gws[0]}:{budget_bucket}:{mw_key}"
+            return self._cached(
+                key,
+                3600,
+                lambda: (lambda r: r.get("squad_ids") if r.get("valid") else None)(
+                    optimize_squad_from_scratch(ext, [sub_gws[0]], mode="freehit", budget=budget_bucket)
+                ),
+            )
+
+        rows = compute_chip_values(ctx["squad_ids"], ext, target, 38, solver)
+        for r in rows:
+            sp = specials[r["gw"]]
+            r["confidence"] = "low"
+            r["double"] = [teams.get(t, str(t)) for t in sp["double"]]
+            r["blank"] = [teams.get(t, str(t)) for t in sp["blank"]]
+        plan, total = assign_chips(rows, ["3xc", "bboost", "freehit"], must_use_all=True)
+        return {
+            "gws": target,
+            "rows": rows,
+            "plan": plan,
+            "total_gain": total,
+            "has_specials": bool(special_set),
         }
 
     def optimize_squad(self, payload: dict[str, Any]) -> dict[str, Any]:

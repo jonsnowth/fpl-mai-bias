@@ -122,6 +122,43 @@
     </div>`;
   }
 
+  // Second set (GW20-38): driven by Double / Blank Gameweeks, fixture-count based estimate.
+  function secondHalfHtml(sh) {
+    if (!sh) return "";
+    const head = `<div class="cp-tl-title">🔮 ชิปชุดสอง (GW20–38) <span class="muted">ใช้ได้ตั้งแต่ GW20 • ประมาณจากจำนวนนัดของแต่ละทีม</span></div>`;
+    if (!sh.has_specials) {
+      return `<div class="cp-tl cp-h2">${head}<div class="cp-sub">ยังไม่มี Double / Blank Gameweek ในตารางแข่ง (ปกติประกาศช่วง ก.พ.–มี.ค. หลังรอบบอลถ้วย) เมื่อมีประกาศ แผนจะขึ้นที่นี่ให้เอง</div></div>`;
+    }
+    const pick = new Map((sh.plan || []).filter((p) => p.gw).map((p) => [p.gw, p]));
+    const cells = (sh.rows || [])
+      .map((r) => {
+        const p = pick.get(r.gw);
+        const m = p ? CHIP_META[p.chip] : null;
+        const tags = [
+          r.double?.length ? `<span class="cp-tag dgw" title="${esc(r.double.join(", "))}">DGW ${r.double.length}</span>` : "",
+          r.blank?.length ? `<span class="cp-tag bgw" title="${esc(r.blank.join(", "))}">BGW ${r.blank.length}</span>` : "",
+        ].join("");
+        return `<div class="cp-h2-cell ${p ? `is-pick ${m.cls}` : ""}" title="GW${esc(r.gw)}${r.double?.length ? ` • 2 นัด: ${esc(r.double.join(", "))}` : ""}${r.blank?.length ? ` • ไม่มีนัด: ${esc(r.blank.join(", "))}` : ""}">
+          <div class="cp-h2-gw">${esc(r.gw)}</div>
+          ${p ? `<span class="cp-icon sm">${m.icon}</span>` : `<span class="cp-h2-dot"></span>`}
+          <div class="cp-h2-tags">${tags}</div>
+        </div>`;
+      })
+      .join("");
+    const legend = (sh.plan || [])
+      .filter((p) => p.gw)
+      .map((p) => {
+        const m = CHIP_META[p.chip];
+        return `<span class="cp-h2-leg ${m.cls}"><span class="cp-icon sm">${m.icon}</span>${m.title} <strong>GW${esc(p.gw)}</strong> +${fmt(p.value)}</span>`;
+      })
+      .join("");
+    return `<div class="cp-tl cp-h2">${head}
+      <div class="cp-h2-strip">${cells}</div>
+      <div class="cp-h2-legend">${legend}</div>
+      <div class="cp-sub" style="margin-top:6px;">คิดจากทีมปัจจุบันและความเชื่อมั่นต่ำ ตัวเลขจะแม่นขึ้นเมื่อ GW นั้นเข้ามาอยู่ในช่วงคาดการณ์ 6 GW • ยังไม่รวม Wildcard</div>
+    </div>`;
+  }
+
   function renderChipPlanner(host, plan) {
     if (!host) return;
     const rows = plan?.rows || [];
@@ -165,6 +202,7 @@
       ${warn}
       <div class="cp-grid">${tiles}</div>
       ${timelineHtml(rows, remaining, planByChip)}
+      ${secondHalfHtml(plan.second_half)}
       <details class="tr-accordion mt-8">
         <summary>📋 ตารางตัวเลขทุกชิป</summary>
         <div class="table-wrap mt-8">

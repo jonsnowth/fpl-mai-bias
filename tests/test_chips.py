@@ -5,7 +5,15 @@ from __future__ import annotations
 import random
 import unittest
 
-from fpl_engine.chips import WC_WINDOW, assign_chips, compute_chip_values, solver_jobs
+from fpl_engine.chips import (
+    WC_WINDOW,
+    assign_chips,
+    compute_chip_values,
+    extend_players_long_range,
+    fixture_counts,
+    solver_jobs,
+    special_gameweeks,
+)
 from fpl_engine.optimizer import optimize_lineup, optimize_squad_from_scratch, validate_squad
 
 GWS = [15, 16, 17, 18, 19, 20]
@@ -105,6 +113,26 @@ class TestChipValues(unittest.TestCase):
         self.assertEqual(self.rows[-1]["confidence"], "low")
 
 
+class TestLongRange(unittest.TestCase):
+    def test_double_and_blank_detection_and_scaling(self) -> None:
+        fixtures = [{"event": g, "team_h": 2 * k + 1, "team_a": 2 * k + 2} for g in range(15, 30) for k in range(10)]
+        fixtures = [f for f in fixtures if not (f["event"] == 25 and f["team_h"] == 1)]  # teams 1,2 blank GW25
+        fixtures.append({"event": 26, "team_h": 1, "team_a": 2})  # rearranged -> teams 1,2 double GW26
+        fixtures.append({"event": None, "team_h": 3, "team_a": 4})  # unscheduled, ignored
+        counts = fixture_counts(fixtures)
+        sp = special_gameweeks(counts, [24, 25, 26])
+        self.assertEqual(sp[24], {"double": [], "blank": []})
+        self.assertEqual(sp[25]["blank"], [1, 2])
+        self.assertEqual(sp[26]["double"], [1, 2])
+
+        pm = {1: {"id": 1, "team_id": 1, "gw_xpts": {15: 4.0, 16: 6.0}, "gw_xmins": {15: 90.0, 16: 80.0}}}
+        ext = extend_players_long_range(pm, [15, 16], [24, 25, 26], counts)
+        self.assertEqual(ext[1]["gw_xpts"][24], 5.0)  # avg 5 per fixture x 1
+        self.assertEqual(ext[1]["gw_xpts"][25], 0.0)  # blank
+        self.assertEqual(ext[1]["gw_xpts"][26], 10.0)  # double
+        self.assertNotIn(24, pm[1]["gw_xpts"])  # original untouched
+
+
 class TestSolverJobs(unittest.TestCase):
     def test_warmup_jobs_match_planner_calls(self) -> None:
         # Warm-up must pre-compute exactly the cache keys the planner will ask for.
@@ -169,7 +197,18 @@ class TestChipPlanService(unittest.TestCase):
                 {"name": "bboost", "available": True, "used_event": None, "window": "GW1-GW19"},
                 {"name": "3xc", "available": True, "used_event": None, "window": "GW1-GW19"},
             ],
-            "bootstrap": {"events": [{"id": 19, "deadline_time": "2027-01-02T13:30:00Z"}]},
+            "bootstrap": {
+                "events": [{"id": 19, "deadline_time": "2027-01-02T13:30:00Z"}],
+                "teams": [{"id": t, "short_name": f"T{t}"} for t in range(1, 21)],
+            },
+            # Full round each GW, except teams 1 & 2 blank in GW30 and double in GW33
+            "fixtures": [
+                {"event": g, "team_h": 2 * k + 1, "team_a": 2 * k + 2}
+                for g in range(15, 39)
+                for k in range(10)
+                if not (g == 30 and k == 0)
+            ]
+            + [{"event": 33, "team_h": 1, "team_a": 2}],
         }
         svc = FPLService()
         with mock.patch.object(FPLService, "_load_team_context", return_value=ctx):
@@ -182,6 +221,18 @@ class TestChipPlanService(unittest.TestCase):
         self.assertEqual(len(planned), 3)  # expiring chips must all be scheduled
         self.assertEqual(len({p["gw"] for p in planned}), 3)
         self.assertTrue(all(15 <= p["gw"] <= 19 for p in planned))
+
+        sh = res["second_half"]
+        self.assertIsNotNone(sh)
+        self.assertEqual([r["gw"] for r in sh["rows"]], list(range(20, 39)))
+        self.assertTrue(sh["has_specials"])
+        by_gw = {r["gw"]: r for r in sh["rows"]}
+        self.assertEqual(by_gw[30]["blank"], ["T1", "T2"])
+        self.assertEqual(by_gw[33]["double"], ["T1", "T2"])
+        self.assertIsNotNone(by_gw[30]["freehit"]["value"])  # FH evaluated on special GWs
+        self.assertIsNone(by_gw[25]["freehit"]["value"])  # ...and skipped on normal GWs
+        sh_gws = [p["gw"] for p in sh["plan"] if p["gw"]]
+        self.assertEqual(len(sh_gws), len(set(sh_gws)))
 
 
 if __name__ == "__main__":

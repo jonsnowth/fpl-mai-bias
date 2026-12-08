@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Kanit:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=18" />
+  <link rel="stylesheet" href="/styles.css?v=20" />
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
   <script>
     (function () {
@@ -656,9 +656,10 @@
         <div class="section-toolbar">
           <div>
             <h2>📈 ราคาใกล้ขึ้น / 📉 ใกล้ลง</h2>
-            <p class="muted" style="font-size:11.5px;margin:2px 0 0;">จากยอดย้ายเข้า − ย้ายออกในรอบนี้ (transfers_in_event − transfers_out_event) • ประมาณการเท่านั้น</p>
+            <p class="muted" style="font-size:11.5px;margin:2px 0 0;">จากยอดย้ายเข้า − ย้ายออกในรอบนี้ (transfers_in_event − transfers_out_event) • ประมาณการเท่านั้น • ดูโอกาสขึ้น/ลงที่แม่นที่สุดได้จากเมนู Price Changes ในเว็บ FPL</p>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <a class="btn btn-primary btn-sm" href="https://fantasy.premierleague.com/" target="_blank" rel="noopener" title="ล็อกอิน FPL แล้วเลือกเมนู Price Changes">💹 ตัวคาดการณ์ราคา Official ↗</a>
             <button id="priceSquadOnlyBtn" class="btn btn-secondary btn-sm" type="button" aria-pressed="false" title="แสดงเฉพาะนักเตะในทีมของคุณ">👥 เฉพาะทีมของฉัน</button>
             <button id="priceWatchRefreshBtn" class="btn btn-secondary btn-sm" type="button">🔄 รีเฟรช</button>
           </div>
@@ -1261,7 +1262,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=24" defer></script>
+  <script src="/app.js?v=25" defer></script>
   <script type="module" src="/firebase-sync.js"></script>
 </body>
 </html>

@@ -153,3 +153,65 @@ def assign_chips(
             plan.append({"chip": chip, "gw": rows[idx]["gw"], "value": rows[idx][chip]["value"]})
     plan.sort(key=lambda p: (p["gw"] is None, p["gw"] or 0))
     return plan, round(best_total, 2)
+
+
+# ---------------- Long range (beyond the 6-GW projection) ----------------
+# Detailed xPts only exist for the projection window. Further out, the planner uses each
+# player's average xPts per fixture inside that window x the number of fixtures his team
+# has in the GW. Good enough to spot Double/Blank Gameweeks, too rough for anything finer.
+
+
+def fixture_counts(fixtures: list[dict[str, Any]]) -> dict[int, dict[int, int]]:
+    """team_id -> gw -> number of scheduled league fixtures (fixtures without an event are ignored)."""
+    counts: dict[int, dict[int, int]] = {}
+    for fx in fixtures:
+        ev = fx.get("event")
+        if not ev:
+            continue
+        for tid in (fx.get("team_h"), fx.get("team_a")):
+            if tid is None:
+                continue
+            per = counts.setdefault(int(tid), {})
+            per[int(ev)] = per.get(int(ev), 0) + 1
+    return counts
+
+
+def special_gameweeks(counts: dict[int, dict[int, int]], gws: list[int], n_teams: int = 20) -> dict[int, dict[str, list[int]]]:
+    """gw -> {"double": [team ids with 2+ fixtures], "blank": [team ids with 0]} for the given GWs."""
+    teams = list(counts.keys()) or list(range(1, n_teams + 1))
+    out: dict[int, dict[str, list[int]]] = {}
+    for gw in gws:
+        dbl = [t for t in teams if counts.get(t, {}).get(gw, 0) >= 2]
+        blk = [t for t in teams if counts.get(t, {}).get(gw, 0) == 0]
+        out[gw] = {"double": sorted(dbl), "blank": sorted(blk)}
+    return out
+
+
+def extend_players_long_range(
+    players_map: dict[int, dict[str, Any]],
+    proj_gws: list[int],
+    target_gws: list[int],
+    counts: dict[int, dict[int, int]],
+) -> dict[int, dict[str, Any]]:
+    """Copy of players_map whose gw_xpts/gw_xmins also cover target_gws (rate per fixture x fixture count)."""
+    out: dict[int, dict[str, Any]] = {}
+    for pid, p in players_map.items():
+        team_counts = counts.get(int(p["team_id"]), {})
+        n_proj = sum(team_counts.get(g, 0) for g in proj_gws)
+        total = sum(float(p["gw_xpts"].get(g, 0.0)) for g in proj_gws)
+        rate = total / n_proj if n_proj else 0.0
+        mins = [float(p["gw_xmins"].get(g, 0.0)) for g in proj_gws if team_counts.get(g, 0)]
+        avg_min = sum(mins) / len(mins) if mins else 0.0
+        gx = dict(p["gw_xpts"])
+        gm = dict(p["gw_xmins"])
+        for g in target_gws:
+            if g in gx:
+                continue
+            n = team_counts.get(g, 0)
+            gx[g] = round(rate * n, 2)
+            gm[g] = avg_min if n else 0.0
+        q = dict(p)
+        q["gw_xpts"] = gx
+        q["gw_xmins"] = gm
+        out[pid] = q
+    return out

@@ -3360,3 +3360,24 @@ body {
   .cp-total { flex-direction: row; align-items: baseline; gap: 6px; }
 }
 td.chip-pick { font-weight: 700; background: var(--emerald-dim); }
+
+/* Chip Planner: second set strip (GW20-38) */
+.cp-h2-strip { display: grid; grid-template-columns: repeat(19, minmax(0, 1fr)); gap: 4px; }
+@media (max-width: 860px) {
+  .cp-h2-strip { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+  .cp-tag { font-size: 8px; padding: 1px 2px; letter-spacing: -0.02em; }
+}
+.cp-h2-cell {
+  display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px; min-height: 64px;
+  border-radius: 8px; background: var(--bg-card); border: 1px solid var(--border);
+}
+.cp-h2-cell.is-pick { border-color: var(--cc); background: color-mix(in srgb, var(--cc) 12%, var(--bg-card)); }
+.cp-h2-gw { font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.cp-h2-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--border); margin: 8px 0; }
+.cp-h2-tags { display: flex; flex-direction: column; gap: 2px; align-items: center; }
+.cp-tag { font-size: 9px; font-weight: 800; padding: 1px 4px; border-radius: 4px; white-space: nowrap; }
+.cp-tag.dgw { background: rgba(22, 163, 74, 0.15); color: #15803d; }
+.cp-tag.bgw { background: rgba(220, 38, 38, 0.13); color: #b91c1c; }
+.cp-h2-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 12px; }
+.cp-h2-leg { display: inline-flex; align-items: center; gap: 4px; }
+.cp-h2-leg strong { color: var(--cc); }
