@@ -778,8 +778,10 @@ function renderManagerMeta(mgr) {
   // Manager stats moved to the live-points tab; the header keeps only the team name and chips
   $("#managerMeta").innerHTML = `
     <span style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:12px;background:linear-gradient(135deg,#ea580c,#f97316);color:#ffffff;font-weight:800;font-size:13.5px;box-shadow:0 2px 8px rgba(234,88,12,0.25);">👤 ${mgr.team_name}</span>
-    <span style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">${chipsHtml}</span>
   `;
+  // Chips (WC/FH/BB/TC) live on the pitch tab, next to the lineup they affect
+  const pitchChips = $("#pitchChips");
+  if (pitchChips) pitchChips.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">${chipsHtml}</span>`;
   const liveStats = $("#liveManagerStats");
   if (liveStats) liveStats.innerHTML = `
     <div style="${kpiCard}"><span class="muted" style="font-size:11px;">แต้มรวม • อันดับโลก</span><span style="display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--text);"><strong>${Number(mgr.overall_points).toLocaleString()}</strong> <span class="muted">(#${currRank.toLocaleString()})</span> ${rankBadge}</span></div>
