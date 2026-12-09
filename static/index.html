@@ -916,7 +916,11 @@
           </div>
         </div>
         <div id="leagueDiffBox" class="card mt-12 hidden" style="padding:12px 14px;font-size:12.5px;"></div>
-        <div class="table-wrap mt-12">
+        <div class="row-between mt-12" style="gap:8px;align-items:center;">
+          <span class="muted" style="font-size:12px;">แสดงอันดับของคุณ ±10 อันดับ (ถ้าอยู่ในรายการ)</span>
+          <button type="button" id="leagueShowAll" class="btn btn-secondary btn-sm" data-all="0">แสดงทั้งหมด</button>
+        </div>
+        <div class="table-wrap mt-8">
           <table class="data-table compact" id="leagueTable">
             <thead>
               <tr>
@@ -1285,7 +1289,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=45" defer></script>
+  <script src="/app.js?v=46" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.

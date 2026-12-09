@@ -7,6 +7,7 @@ import gzip
 import json
 import mimetypes
 import os
+import difflib
 import re
 import threading
 import time
@@ -50,6 +51,18 @@ RESP_CACHE_MAX_STALE_S = 6 * 3600
 ADMIN_TOKEN = os.environ.get("ADMIN_TOKEN", "")  # enables GET /api/client-errors when set
 CLIENT_ERRORS = ClientErrorLog()  # never serve a stale-while-revalidate answer older than this
 
+
+
+# Common Thai spellings of EPL player names -> English search term (extend as needed)
+THAI_NAME_ALIASES = {
+    "ซาลาห์": "salah",
+    "ฮาลันด์": "haaland",
+    "ฮาแลนด์": "haaland",
+    "ซาก้า": "saka",
+    "ซอน": "son",
+    "มาร์มูช": "marmoush",
+    "ซาวินโญ่": "gabriel",
+}
 
 class FPLService:
     """High-level orchestrator combining FPLClient, Valuation, Model, and Optimizer."""
@@ -1303,6 +1316,12 @@ class FPLService:
         understat = self.client.get_understat_epl_players()
         players = list(proj["players"].values())
         q = query.strip().lower()
+        q = THAI_NAME_ALIASES.get(q, q)
+        # Typo tolerance (e.g. "haalnd"): fuzzy-match the query against name tokens, only for longer queries
+        close_tokens: set[str] = set()
+        if q and len(q) >= 4:
+            vocab = {w for p in players for w in f"{p['web_name']} {p['full_name']}".lower().split()}
+            close_tokens = set(difflib.get_close_matches(q, list(vocab), n=10, cutoff=0.72))
 
         filtered = []
         for p in players:
@@ -1312,8 +1331,11 @@ class FPLService:
                 continue
             if max_cost is not None and p["now_cost"] > max_cost:
                 continue
-            if q and q not in p["web_name"].lower() and q not in p["full_name"].lower() and q not in p["team_short"].lower():
-                continue
+            if q:
+                names_hit = q in p["web_name"].lower() or q in p["full_name"].lower() or q in p["team_short"].lower()
+                fuzzy_hit = bool(close_tokens) and any(t in close_tokens for t in f"{p['web_name']} {p['full_name']}".lower().split())
+                if not names_hit and not fuzzy_hit:
+                    continue
             filtered.append(p)
 
         key_map = {

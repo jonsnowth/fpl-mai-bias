@@ -3576,3 +3576,8 @@ td.chip-pick { font-weight: 700; background: var(--emerald-dim); }
   .tr-swap { padding: 6px 8px; }
   .tr-swap > span { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 }
+
+/* Phase 2 / F11: touch-friendly buttons on phones */
+@media (max-width: 640px) {
+  .btn, .fs-btn { min-height: 40px; }
+}

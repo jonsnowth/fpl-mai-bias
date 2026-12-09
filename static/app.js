@@ -2078,7 +2078,7 @@ function renderPitchTab(data) {
 
   const lu = effectivePitchLineup(data.lineup);
   renderFormationSwitcher(data.lineup, lu);
-  $("#pitchTitle").textContent = `แผน ${formationOf(lu)}`;
+  $("#pitchTitle").textContent = `แผน ${formationOf(lu)}${state.savedSquadTid && state.savedSquadTid === Number(state.teamId) ? " · 💾 ทีมที่เซฟไว้" : ""}`;
   $("#readinessScore").textContent = `พร้อม ${data.readiness_score}/10`;
   $("#pitchSub").textContent = `คาดว่าลงสนาม ${data.playable_starters}/11 คน • สำรองรวม ${lu.bench_xpts.toFixed(1)} แต้ม`;
   $("#totalXiXpts").textContent = lu.starting_xpts_with_captain.toFixed(1);
@@ -6519,6 +6519,13 @@ function bindEvents() {
     loadGwReview(tid);
   });
 
+  $("#leagueShowAll")?.addEventListener("click", (e) => {
+    const btn = e.currentTarget;
+    btn.dataset.all = btn.dataset.all === "1" ? "0" : "1";
+    btn.textContent = btn.dataset.all === "1" ? "แสดงแค่ใกล้ฉัน" : "แสดงทั้งหมด";
+    $("#loadLeagueBtn")?.click();
+  });
+
   $("#leagueSelect")?.addEventListener("change", () => {
     const val = $("#leagueSelect")?.value;
     if (!val) return;
@@ -6541,7 +6548,14 @@ function bindEvents() {
       if (tbody) {
         const leaderPts = Number((res.standings || [])[0]?.total || 0);
         const gwNow = Number(state.overview?.gw_ctx?.current_gw || 0);
-        tbody.innerHTML = (res.standings || [])
+        // F9: show my rank ±10 by default (if my row is in the returned standings); toggle to show all
+        const myIdx = (res.standings || []).findIndex((r) => Number(r.entry) === Number(state.teamId));
+        const showAllLeague = $("#leagueShowAll")?.dataset.all === "1";
+        const standingsAll = res.standings || [];
+        const standingsShown = !showAllLeague && myIdx >= 0 && standingsAll.length > 21
+          ? standingsAll.slice(Math.max(0, myIdx - 10), myIdx + 11)
+          : standingsAll;
+        tbody.innerHTML = standingsShown
           .map(
             (r) => {
               const gap = Number(r.total || 0) - leaderPts;
