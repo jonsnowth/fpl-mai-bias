@@ -732,7 +732,15 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
     }
     const hasCloudSavedSquad = !!getSavedSquad(state.teamId);
     $("#resetSavedSquadBtn")?.classList.toggle("hidden", !(hasCloudSavedSquad && !forceRefresh));
-    const savedOv = forceRefresh || useOverrides ? null : getSavedOverrides(teamId);
+    // Transfers already made on FPL for the upcoming GW are applied by the server (squad, bank, FT),
+    // so an older saved FT/bank override would undo them: skip it and say what was applied.
+    const pendingTr = teamData.manager?.pending_transfers || [];
+    const savedOv = forceRefresh || useOverrides || pendingTr.length ? null : getSavedOverrides(teamId);
+    if (pendingTr.length && !useOverrides) {
+      showQuickToast(
+        `รวมการย้ายตัวที่ทำไปแล้ว ${pendingTr.length} ตัว: ${pendingTr.map((t) => `${t.out_name} ➔ ${t.in_name}`).join(", ")} • เงิน/FT คำนวณจากของจริงแล้ว`
+      );
+    }
     if (savedOv) {
       if (savedOv.ft !== undefined && savedOv.ft !== null && $("#ftOverrideInput")) $("#ftOverrideInput").value = savedOv.ft;
       if (savedOv.bank !== undefined && savedOv.bank !== null && $("#bankOverrideInput")) $("#bankOverrideInput").value = savedOv.bank;

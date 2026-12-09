@@ -165,7 +165,23 @@ class ServiceCore:
             picks_data = self.client.get_entry_picks(team_id, current_gw - 1)
             freehit_rollback = True
 
-        picks = picks_data.get("picks", [])
+        picks = [dict(p) for p in picks_data.get("picks", [])]
+        # Transfers already made for the upcoming GW (before its deadline) are public in
+        # /entry/{id}/transfers/ but not yet in the picks: apply them to squad, bank and FT.
+        pending_transfers = []
+        if next_gw and next_gw != current_gw:
+            pending_transfers = sorted(
+                (t for t in transfers if int(t.get("event") or 0) == next_gw),
+                key=lambda t: str(t.get("time") or ""),
+            )
+        pending_bank_delta = 0
+        for t in pending_transfers:
+            out_id, in_id = int(t["element_out"]), int(t["element_in"])
+            for pk in picks:
+                if int(pk["element"]) == out_id:
+                    pk["element"] = in_id
+                    break
+            pending_bank_delta += int(t.get("element_out_cost") or 0) - int(t.get("element_in_cost") or 0)
         squad_ids = [int(p["element"]) for p in picks]
         elements_by_id = {int(e["id"]): e for e in bootstrap.get("elements", [])}
 
@@ -185,9 +201,10 @@ class ServiceCore:
         valuations_by_id = {v["element"]: v for v in valuations}
 
         inferred_ft = infer_free_transfers(history_current, chips_history, max_ft=gw_ctx["max_ft"])
+        inferred_ft = max(0, inferred_ft - len(pending_transfers))
         available_ft = max(0, min(gw_ctx["max_ft"], ft_override)) if ft_override is not None else inferred_ft
 
-        entry_bank = int(picks_data.get("entry_history", {}).get("bank", 0) or 0)
+        entry_bank = int(picks_data.get("entry_history", {}).get("bank", 0) or 0) + pending_bank_delta
         bank = max(0, bank_override) if bank_override is not None else entry_bank
 
         available_chips = get_available_chips(bootstrap.get("chips", []), chips_history, next_gw)
@@ -227,6 +244,15 @@ class ServiceCore:
                 if h.get("overall_rank")
             ],
             "freehit_rollback": freehit_rollback,
+            "pending_transfers": [
+                {
+                    "out": int(t["element_out"]),
+                    "in": int(t["element_in"]),
+                    "out_name": elements_by_id.get(int(t["element_out"]), {}).get("web_name", ""),
+                    "in_name": elements_by_id.get(int(t["element_in"]), {}).get("web_name", ""),
+                }
+                for t in pending_transfers
+            ],
         }
 
     def get_overview(self, model_weights: dict[str, float] | None = None) -> dict[str, Any]:

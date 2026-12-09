@@ -190,6 +190,7 @@ class TeamMixin:
                     for t in reversed(ctx.get("transfers", [])[-10:])
                 ],
                 "inferred_ft": ctx["inferred_ft"],
+                "pending_transfers": ctx.get("pending_transfers", []),
                 "available_ft": ctx["available_ft"],
                 "entry_bank": ctx["entry_bank"],
                 "bank": ctx["bank"],
