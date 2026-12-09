@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=28" />
+  <link rel="stylesheet" href="/styles.css?v=29" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -783,6 +783,9 @@
         </div>
       </div>
 
+      <!-- Shortlist (เทียบสูงสุด 3 คน) -->
+      <div id="shortlistCard" class="card mt-16 hidden"></div>
+
       <!-- Head-to-Head Compare -->
       <div id="fx-sub-compare" class="card mt-16">
         <h2>⚔️ เปรียบเทียบนักเตะตัวต่อตัว (1 vs 1)</h2>
@@ -1302,7 +1305,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=38" defer></script>
+  <script src="/app.js?v=39" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.

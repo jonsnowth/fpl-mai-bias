@@ -3967,7 +3967,7 @@ function renderScoutRows() {
       const gxgTag = Math.abs(gxg) >= 0.5 ? ` <span class="muted" style="font-size:10px;color:${gxg < 0 ? "#059669" : "#d97706"};" title="Goals - xG">${gxg >= 0 ? `+${gxg}` : gxg} G-xG</span>` : "";
       return `
       <tr>
-        <td><button class="btn-ghost watch-star-btn" data-id="${p.id}" type="button" style="border:none;background:none;cursor:pointer;padding:0 4px 0 0;font-size:14px;" title="เก็บเข้า Watchlist">${starred ? "⭐" : "☆"}</button><span class="pos-pill pos-${p.pos}">${p.pos_name}</span> <strong class="scout-player-name" data-pid="${p.id}" style="cursor:pointer;" title="ดูรายละเอียดนักเตะ">${p.web_name}</strong> <span class="muted">${p.team_short}</span>${availabilityBadgeHtml(availabilityIndex?.get(Number(p.id)))}${priceIcon}${gxgTag} <button class="btn-ghost quick-cmp-btn" data-id="${p.id}" type="button" title="เทียบ 1v1" style="border:1px solid var(--border);background:none;cursor:pointer;padding:0 6px;font-size:11px;border-radius:6px;">⚔️ 1v1</button></td>
+        <td><button class="btn-ghost watch-star-btn" data-id="${p.id}" type="button" style="border:none;background:none;cursor:pointer;padding:0 4px 0 0;font-size:14px;" title="เก็บเข้า Watchlist">${starred ? "⭐" : "☆"}</button><span class="pos-pill pos-${p.pos}">${p.pos_name}</span> <strong class="scout-player-name" data-pid="${p.id}" style="cursor:pointer;" title="ดูรายละเอียดนักเตะ">${p.web_name}</strong> <span class="muted">${p.team_short}</span>${availabilityBadgeHtml(availabilityIndex?.get(Number(p.id)))}${priceIcon}${gxgTag} <button class="btn-ghost quick-cmp-btn" data-id="${p.id}" type="button" title="เทียบ 1v1" style="border:1px solid var(--border);background:none;cursor:pointer;padding:0 6px;font-size:11px;border-radius:6px;">⚔️ 1v1</button> <button class="btn-ghost shortlist-add-btn" data-id="${p.id}" type="button" title="เพิ่มเข้า Shortlist (สูงสุด 3 คน)" style="border:1px solid var(--border);background:none;cursor:pointer;padding:0 6px;font-size:11px;border-radius:6px;">${shortlistHas(p.id) ? "✅ Shortlist" : "➕ Shortlist"}</button></td>
         <td>${fmtCost(p.now_cost)}</td>
         <td>${Math.round(Number(p.xmins ?? 0))}'</td>
         <td><strong>${p.next_gw_xpts.toFixed(1)}</strong></td>
@@ -3991,6 +3991,119 @@ function renderScoutRows() {
   });
   $$("#scoutTable .quick-cmp-btn").forEach((btn) => {
     btn.addEventListener("click", () => quickComparePick(Number(btn.dataset.id)));
+  });
+  $$("#scoutTable .shortlist-add-btn").forEach((btn) => {
+    btn.addEventListener("click", () => toggleShortlist(Number(btn.dataset.id)));
+  });
+  renderShortlist();
+}
+
+// ---- Shortlist: เทียบ 3 นักเตะด้วยตัวเลขจากตารางค้นหาปัจจุบัน (เก็บเฉพาะ id ใน localStorage) ----
+const SHORTLIST_KEY = "fpl_shortlist_v1";
+const SHORTLIST_MAX = 3;
+
+function getShortlist() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(SHORTLIST_KEY) || "[]");
+    return Array.isArray(arr) ? arr.map(Number).filter(Number.isFinite).slice(0, SHORTLIST_MAX) : [];
+  } catch {
+    return [];
+  }
+}
+
+function setShortlist(ids) {
+  try {
+    localStorage.setItem(SHORTLIST_KEY, JSON.stringify(ids.slice(0, SHORTLIST_MAX)));
+  } catch {
+    /* private mode: ignore */
+  }
+}
+
+function shortlistHas(id) {
+  return getShortlist().includes(Number(id));
+}
+
+function toggleShortlist(id) {
+  id = Number(id);
+  const ids = getShortlist();
+  if (ids.includes(id)) {
+    setShortlist(ids.filter((x) => x !== id));
+  } else if (ids.length >= SHORTLIST_MAX) {
+    showQuickToast(`Shortlist เต็มแล้ว (${SHORTLIST_MAX} คน) — เอาคนใดคนหนึ่งออกก่อนครับ`);
+    return;
+  } else {
+    setShortlist([...ids, id]);
+  }
+  renderScoutRows();
+}
+
+function renderShortlist() {
+  const host = $("#shortlistCard");
+  if (!host) return;
+  const ids = getShortlist();
+  if (!ids.length) {
+    host.classList.add("hidden");
+    host.innerHTML = "";
+    return;
+  }
+  host.classList.remove("hidden");
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const players = ids.map((id) => scoutPlayersCache.find((p) => Number(p.id) === id) || null);
+  const missing = players.some((p) => !p);
+  const metrics = [
+    { label: "ราคา", get: (p) => Number(p.now_cost ?? 0) / 10, fmt: (v) => `£${v.toFixed(1)}m`, better: "low" },
+    { label: "xMin", get: (p) => Number(p.xmins ?? 0), fmt: (v) => `${Math.round(v)}'`, better: "high" },
+    { label: "GW ถัดไป xPts", get: (p) => Number(p.next_gw_xpts ?? 0), fmt: (v) => v.toFixed(1), better: "high" },
+    { label: "รวม 6 GW xPts", get: (p) => Number(p.horizon_xpts ?? 0), fmt: (v) => v.toFixed(1), better: "high" },
+    { label: "xG/90", get: (p) => Number(p.xg90 ?? 0), fmt: (v) => v.toFixed(2), better: "high" },
+    { label: "xA/90", get: (p) => Number(p.xa90 ?? 0), fmt: (v) => v.toFixed(2), better: "high" },
+    { label: "xGI/90", get: (p) => Number(p.rolling?.eff_xgi90 ?? 0), fmt: (v) => v.toFixed(2), better: "high" },
+    { label: "Pts/£m", get: (p) => Number(p.pts_per_m ?? 0), fmt: (v) => v.toFixed(2), better: "high" },
+    { label: "Form", get: (p) => Number(p.form ?? 0), fmt: (v) => v.toFixed(1), better: "high" },
+    { label: "DefCon/90", get: (p) => Number(p.rolling?.eff_defcon90 ?? 0), fmt: (v) => v.toFixed(1), better: "high" },
+    { label: "ถือครอง", get: (p) => Number(p.selected_by_percent ?? 0), fmt: (v) => `${v}%`, better: null },
+  ];
+  const head = players
+    .map((p, i) =>
+      p
+        ? `<th><div><strong>${esc(p.web_name)}</strong></div><div class="muted" style="font-size:11px;">${esc(p.team_short)} • ${esc(p.pos_name)}</div><button class="btn-ghost shortlist-remove-btn" data-id="${ids[i]}" type="button" style="border:none;background:none;cursor:pointer;font-size:11px;color:var(--muted,#888);padding:2px 0;">✕ เอาออก</button></th>`
+        : `<th><span class="muted">#${ids[i]} (โหลดรายชื่อก่อน)</span><br><button class="btn-ghost shortlist-remove-btn" data-id="${ids[i]}" type="button" style="border:none;background:none;cursor:pointer;font-size:11px;padding:2px 0;">✕ เอาออก</button></th>`
+    )
+    .join("");
+  const rows = metrics
+    .map((m) => {
+      const vals = players.map((p) => (p ? m.get(p) : null));
+      const valid = vals.filter((v) => v != null);
+      const best = m.better && valid.length > 1 ? (m.better === "low" ? Math.min(...valid) : Math.max(...valid)) : null;
+      const cells = vals
+        .map((v) => {
+          if (v == null) return "<td>-</td>";
+          const isBest = best != null && v === best;
+          return `<td${isBest ? ' class="sl-best"' : ""}>${m.fmt(v)}</td>`;
+        })
+        .join("");
+      return `<tr><th scope="row" class="muted">${m.label}</th>${cells}</tr>`;
+    })
+    .join("");
+  host.innerHTML = `
+    <div class="section-toolbar">
+      <h2>🧾 Shortlist เทียบ ${ids.length}/${SHORTLIST_MAX} คน</h2>
+      <button id="shortlistClearBtn" class="btn btn-secondary btn-sm" type="button">🗑️ ล้างทั้งหมด</button>
+    </div>
+    ${missing ? '<p class="muted" style="font-size:12px;">บางคนยังไม่มีตัวเลข — กด 🔍 โหลดรายชื่อในตารางด้านบนก่อนครับ</p>' : ""}
+    <div class="table-wrap mt-8">
+      <table class="data-table compact sl-table">
+        <thead><tr><th></th>${head}</tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    <p class="muted" style="font-size:11px;margin-top:6px;">ตัวเลขที่ดีที่สุดของแต่ละแถวจะถูกไฮไลต์ (ราคาต่ำดีกว่า, ถือครองไม่ตัดสิน)</p>`;
+  host.querySelectorAll(".shortlist-remove-btn").forEach((btn) => {
+    btn.addEventListener("click", () => toggleShortlist(Number(btn.dataset.id)));
+  });
+  $("#shortlistClearBtn")?.addEventListener("click", () => {
+    setShortlist([]);
+    renderScoutRows();
   });
 }
 

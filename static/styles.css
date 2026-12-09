@@ -3493,3 +3493,8 @@ td.chip-pick { font-weight: 700; background: var(--emerald-dim); }
   .quick-toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
   .sw-update-banner { bottom: calc(76px + env(safe-area-inset-bottom)); }
 }
+
+/* Shortlist compare */
+.sl-table th, .sl-table td { text-align: center; }
+.sl-table tbody th { text-align: left; font-weight: 500; }
+.sl-table td.sl-best { font-weight: 700; color: #059669; background: rgba(5,150,105,0.08); }
