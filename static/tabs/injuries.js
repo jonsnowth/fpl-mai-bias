@@ -96,6 +96,8 @@ function renderInjuriesRows() {
 
   const sortBy = $("#injSortSelect")?.value || "latest";
   rows.sort((a, b) => {
+    const mine = Number(myIds.has(Number(b.id))) - Number(myIds.has(Number(a.id)));
+    if (mine) return mine;
     if (sortBy === "latest") {
       return String(b.news_added || "").localeCompare(String(a.news_added || ""));
     }

@@ -172,6 +172,9 @@ function sanitizeProfile(raw) {
   if (raw.savedSquads !== undefined) {
     clean.savedSquads = sanitizeSavedMap(raw.savedSquads);
   }
+  if (raw.lastLeagueId !== undefined) {
+    clean.lastLeagueId = raw.lastLeagueId === null ? null : parseInt(raw.lastLeagueId, 10) || null;
+  }
   if (raw.savedOverrides !== undefined) {
     clean.savedOverrides = sanitizeSavedMap(raw.savedOverrides);
   }

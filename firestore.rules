@@ -104,6 +104,7 @@ service cloud.firestore {
                'wcExcluded',
                'savedSquads',
                'savedOverrides',
+               'lastLeagueId',
                'scoutPresets',
                'updatedAt'
              ]) &&
@@ -118,6 +119,7 @@ service cloud.firestore {
              isValidOptionalList(data, 'wcExcluded', 30) &&
              isValidOptionalMap(data, 'savedSquads', 50) &&
              isValidOptionalMap(data, 'savedOverrides', 50) &&
+             isValidOptionalNullableInt(data, 'lastLeagueId', 1, 99999999) &&
              isValidOptionalList(data, 'scoutPresets', 10) &&
              isValidOptionalTimestamp(data, 'updatedAt');
     }

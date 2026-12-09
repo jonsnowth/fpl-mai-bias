@@ -1005,10 +1005,10 @@
           </div>
         </section>
 
-        <div class="mt-20">
-          <h3 style="margin:0 0 8px;font-size:15px;">📰 ข่าวตัวเจ็บ &amp; อัปเดตพรีเมียร์ลีกเรียลไทม์ (BBC Sport RSS)</h3>
-          <div id="ffsTeamNewsGrid" class="grid-2"></div>
-        </div>
+        <details class="tr-accordion mt-20">
+          <summary>📰 ข่าวตัวเจ็บ &amp; อัปเดตพรีเมียร์ลีกเรียลไทม์ (BBC Sport RSS)</summary>
+          <div id="ffsTeamNewsGrid" class="grid-2 mt-8"></div>
+        </details>
       </div>
     </main>
 
@@ -1221,21 +1221,6 @@
                 <span><i class="mw-dot mw-seg-mkt"></i>Market/Poisson <strong>30%</strong></span>
               </div>
             </section>
-
-            <section class="mw-side-card">
-              <h3>📊 Model Calibration &amp; Backtest</h3>
-              <div class="mw-kpi">
-                <strong id="mwKpiMae">–</strong>
-                <span>pts/นัด</span>
-              </div>
-              <div class="mw-kpi-label" id="mwKpiMaeLabel">MAE ของโมเดล: รอข้อมูลหลังจบ GW แรกที่เก็บ snapshot</div>
-              <div class="mw-compare">
-                <span>เทียบฟอร์ม 3 แหล่ง:</span>
-                <span class="mw-chip">FPL</span>
-                <span class="mw-chip">ClubElo</span>
-                <span class="mw-chip">Poisson</span>
-              </div>
-            </section>
           </aside>
         </div>
       </div>
@@ -1300,7 +1285,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=42" defer></script>
+  <script src="/app.js?v=43" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.
