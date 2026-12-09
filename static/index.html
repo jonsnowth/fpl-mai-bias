@@ -918,6 +918,18 @@
             <button id="liveLeagueBtn" class="btn btn-secondary btn-sm" type="button">🔴 แต้มสด Top 5</button>
           </div>
         </div>
+        <div class="rv-bar mt-12">
+          <span class="rv-bar-text">🎯 <strong>วิเคราะห์คู่แข่ง</strong> <span class="muted">— EO ในลีก, กัปตัน, ตัวอันตราย และคาดการณ์แต้มตัวต่อตัว GW หน้า</span></span>
+          <span class="rv-bar-actions">
+            <select id="rivalsScope" aria-label="กลุ่มคู่แข่งที่ใช้เทียบ">
+              <option value="near">อันดับใกล้คุณ ±5</option>
+              <option value="top">Top 10</option>
+              <option value="all">ทั้งหน้าแรก (≤25)</option>
+            </select>
+            <button id="rivalsBtn" class="btn btn-primary btn-sm" type="button">วิเคราะห์</button>
+          </span>
+        </div>
+        <div id="rivalsBox" class="card mt-12 hidden rv-box"></div>
         <div id="leagueDiffBox" class="card mt-12 hidden" style="padding:12px 14px;font-size:12.5px;"></div>
         <div class="row-between mt-12" style="gap:8px;align-items:center;">
           <span class="muted" style="font-size:12px;">แสดงอันดับของคุณ ±10 อันดับ (ถ้าอยู่ในรายการ)</span>
@@ -1292,7 +1304,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=52" defer></script>
+  <script src="/app.js?v=53" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.

@@ -178,6 +178,18 @@ def _live(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     return SERVICE._cached(f"live:{lid}", 30, lambda: SERVICE.get_live_team_points(lid))
 
 
+def _rivals(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
+    league_id, team_id = int(m.group(1)), q.get_int("team")
+    if not team_id:
+        raise HTTPError("กรุณาระบุ team (Team ID ของคุณ)", 400)
+    scope = q.get_str("scope", "near")
+    if scope not in ("near", "top", "all"):
+        raise HTTPError("scope ต้องเป็น near / top / all", 400)
+    return SERVICE._cached(
+        f"rivals:{league_id}:{team_id}:{scope}", 300, lambda: SERVICE.get_league_rivals(league_id, team_id, scope)
+    )
+
+
 def _players(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     def build() -> dict[str, Any]:
         return SERVICE.get_players_list(
@@ -223,6 +235,7 @@ GET_ROUTES: list[tuple[re.Pattern[str], Any]] = [
         (r"/api/creator/(\d+)", _creator),
         (r"/api/fixtures", _fixtures),
         (r"/api/standings", lambda h, m, q: SERVICE._cached("standings", 300, SERVICE.get_standings_data)),
+        (r"/api/league/(\d+)/rivals", _rivals),
         (r"/api/league/(\d+)", lambda h, m, q: SERVICE.get_league_standings(int(m.group(1)))),
         (r"/api/player-history/(\d+)", _player_history),
         (r"/api/gw-review/(\d+)", _gw_review),

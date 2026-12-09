@@ -4204,7 +4204,7 @@ function qrDataUrl(text, cellSize = 6) {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = 10;
+  const TAB_MODULE_V = 11;
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);
@@ -5224,6 +5224,9 @@ function bindEvents() {
     loadGwReview(tid);
   });
 
+  $("#rivalsBtn")?.addEventListener("click", () =>
+    loadTabModule("rivals").then((m) => m.load()).catch((err) => showError(err.message))
+  );
   $("#leagueShowAll")?.addEventListener("click", (e) => {
     const btn = e.currentTarget;
     btn.dataset.all = btn.dataset.all === "1" ? "0" : "1";

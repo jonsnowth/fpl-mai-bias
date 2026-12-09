@@ -3598,3 +3598,20 @@ td.chip-pick { font-weight: 700; background: var(--emerald-dim); }
   text-overflow: ellipsis;
   box-shadow: 0 2px 8px rgba(234, 88, 12, 0.25);
 }
+
+/* ==================== RIVAL ANALYSIS (tabs/rivals.js) ==================== */
+.rv-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-soft); font-size: 13px; }
+.rv-bar-actions { display: flex; gap: 8px; align-items: center; }
+.rv-box { padding: 14px; font-size: 13px; }
+.rv-box .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rv-sub { font-size: 11.5px; line-height: 1.45; }
+.rv-hero { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-top: 12px; padding: 12px;
+  border-radius: 10px; background: var(--bg-soft); }
+.rv-big { font-size: 24px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.rv-explain { flex: 1 1 260px; }
+.rv-note { margin-top: 8px; color: var(--amber); font-size: 12px; }
+.rv-h { margin: 14px 0 6px; font-size: 14px; }
+.rv-caps { display: flex; flex-wrap: wrap; gap: 6px; }
+.rv-cap { padding: 2px 8px; border-radius: 9999px; border: 1px solid var(--border); font-size: 12px; }
+.rv-mine td { background: rgba(16, 185, 129, 0.12); }

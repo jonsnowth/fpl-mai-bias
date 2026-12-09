@@ -23,6 +23,7 @@ GET_CASES = [
     ("/api/fixtures?horizon=8", "get_fixtures_data", {"horizon": 8}),
     ("/api/standings", "get_standings_data", None),
     ("/api/league/314", "get_league_standings", None),
+    ("/api/league/314/rivals?team=100&scope=top", "get_league_rivals", None),
     ("/api/player-history/5", "get_player_history", None),
     ("/api/gw-review/9?gw=12", "get_gw_review", None),
     ("/api/live/9", "get_live_team_points", None),
@@ -92,6 +93,8 @@ class TestRouteTable(unittest.TestCase):
     def test_errors_map_to_status_codes(self) -> None:
         self.assertEqual(self._req("/api/does-not-exist")[0], 404)
         self.assertEqual(self._req("/api/compare?id1=1")[0], 400)
+        self.assertEqual(self._req("/api/league/1/rivals")[0], 400)  # team is required
+        self.assertEqual(self._req("/api/league/1/rivals?team=1&scope=bad")[0], 400)
         self.assertEqual(self._req("/api/team/1?horizon=abc")[0], 400)
         self.svc.get_league_standings.side_effect = FPLAPIError("gone", status_code=404)
         self.assertEqual(self._req("/api/league/1"), (404, {"error": "gone"}))

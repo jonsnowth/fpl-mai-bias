@@ -7,6 +7,7 @@ from typing import Any
 
 from fpl_engine.client import FPLAPIError, get_gw_context
 from fpl_engine.model import get_fixture_matrix
+from fpl_engine.rivals import analyze_rivals
 
 
 class LeagueMixin:
@@ -104,7 +105,8 @@ class LeagueMixin:
             "away": build_table("away"),
         }
 
-    def get_league_standings(self, league_id: int) -> dict[str, Any]:
+    def _fetch_league_page(self, league_id: int) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        """(league info, first page of standings, max 25 rows)."""
         resp = self.client._get_session().get(
             f"https://fantasy.premierleague.com/api/leagues-classic/{league_id}/standings/",
             timeout=10,
@@ -112,8 +114,10 @@ class LeagueMixin:
         if resp.status_code != 200:
             raise FPLAPIError(f"ไม่พบข้อมูลลีก #{league_id}", status_code=404)
         raw = resp.json()
-        league = raw.get("league", {})
-        results = raw.get("standings", {}).get("results", [])[:25]
+        return raw.get("league", {}), raw.get("standings", {}).get("results", [])[:25]
+
+    def get_league_standings(self, league_id: int) -> dict[str, Any]:
+        league, results = self._fetch_league_page(league_id)
 
         def fetch_chips(entry_id: int) -> list[dict[str, Any]]:
             try:
@@ -145,4 +149,69 @@ class LeagueMixin:
                 }
                 for r in results
             ],
+        }
+
+    def get_league_rivals(self, league_id: int, team_id: int, scope: str = "near") -> dict[str, Any]:
+        """EO inside a mini-league and what it means for my next GW (see fpl_engine/rivals.py).
+
+        scope: "near" = up to 5 places above and below me (top 10 if I'm not on the first page),
+               "top"  = the top 10, "all" = the whole first page (max 25).
+        """
+        league, results = self._fetch_league_page(league_id)
+        bootstrap, _fixtures, gw_ctx, proj = self._load_projections()
+        current_gw, next_gw = gw_ctx["current_gw"], gw_ctx["next_gw"]
+
+        rows = [r for r in results if int(r.get("entry", 0) or 0)]
+        my_idx = next((i for i, r in enumerate(rows) if int(r["entry"]) == team_id), None)
+        if scope == "all":
+            chosen = rows
+        elif scope == "near" and my_idx is not None:
+            chosen = rows[max(0, my_idx - 5): my_idx + 6]
+        else:
+            scope = "top"
+            chosen = rows[:10]
+        chosen = [r for r in chosen if int(r["entry"]) != team_id]
+
+        def picks_of(entry_id: int) -> dict[str, Any] | None:
+            try:
+                return self.client.get_entry_picks(entry_id, current_gw)
+            except Exception:
+                return None  # new or private team: skip it rather than fail the whole league
+
+        my_data = self.client.get_entry_picks(team_id, current_gw)
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            rival_data = list(pool.map(picks_of, [int(r["entry"]) for r in chosen]))
+
+        rivals = [
+            {
+                "entry": int(r["entry"]),
+                "entry_name": r.get("entry_name", ""),
+                "player_name": r.get("player_name", ""),
+                "rank": r.get("rank"),
+                "total": r.get("total", 0),
+                "picks": (d or {}).get("picks", []),
+                "active_chip": (d or {}).get("active_chip"),
+            }
+            for r, d in zip(chosen, rival_data)
+        ]
+        players = proj["players"]
+        xpts = {eid: float(p["gw_xpts"].get(next_gw, 0.0)) for eid, p in players.items()}
+        meta = {
+            eid: {"web_name": p["web_name"], "team_short": p["team_short"], "pos": p["pos"], "pos_name": p["pos_name"]}
+            for eid, p in players.items()
+        }
+        my_row = rows[my_idx] if my_idx is not None else None
+        return {
+            "league_id": league_id,
+            "league_name": league.get("name", f"League #{league_id}"),
+            "team_id": team_id,
+            "scope": scope,
+            "in_league_page": my_idx is not None,
+            "my_rank": my_row.get("rank") if my_row else None,
+            "my_total": my_row.get("total") if my_row else None,
+            "picks_gw": current_gw,
+            "next_gw": next_gw,
+            "my_active_chip": my_data.get("active_chip"),
+            "skipped": sum(1 for r in rivals if not r["picks"]),
+            **analyze_rivals(my_data.get("picks", []), rivals, xpts, meta),
         }
