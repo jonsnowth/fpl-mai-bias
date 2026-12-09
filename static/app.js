@@ -93,8 +93,14 @@ const CLUB_KIT_COLORS = {
 
 const LIGHT_KIT_TEAMS = new Set(["TOT", "FUL", "LEE", "MCI", "COV", "WOL"]);
 
+// Photo shirts (static/shirts/XXX.png) for clubs we have; GKs and other clubs keep the SVG silhouette
+const SHIRT_IMG_TEAMS = new Set("ARS BOU AVL BRE BHA CHE COV CRY EVE FUL HUL IPS LEE LIV MCI MUN NEW NFO SUN TOT".split(" "));
+
 function renderKitSvg(teamShort, pos) {
   const isGk = Number(pos) === 1;
+  if (!isGk && SHIRT_IMG_TEAMS.has(teamShort)) {
+    return `<img class="kit-img" src="/shirts/${teamShort}.png" alt="" aria-hidden="true" decoding="async" draggable="false">`;
+  }
   const kit = isGk
     ? { body: "#22c55e", sleeve: "#15803d", collar: "#052e16" }
     : CLUB_KIT_COLORS[teamShort] || { body: "#475569", sleeve: "#334155", collar: "#e2e8f0" };

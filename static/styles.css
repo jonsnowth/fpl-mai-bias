@@ -4139,3 +4139,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .fxm-list-head, .fxm-row { grid-template-columns: 18px 36px minmax(0, 1fr) 46px 36px 38px; gap: 4px; font-size: 12px; }
   .fxm-label { font-size: 10px; }
 }
+
+/* Photo shirts: same box as the SVG kit, image fitted inside */
+.kit-img { width: 48px; height: 42px; object-fit: contain; display: block; margin: 0 auto; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.18)); user-select: none; }
+@media (max-width: 680px) { .kit-img { width: 32px; height: 28px; } }
+@media (max-width: 639px) { .player-node .kit-img { width: 28px; height: 25px; } }
