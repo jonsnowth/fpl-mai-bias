@@ -12,7 +12,7 @@ from fpl_engine.services.core import THAI_NAME_ALIASES
 
 
 class PlayersMixin:
-    def get_player_history(self, element_id: int) -> dict[str, Any]:
+    def get_player_history(self, element_id: int, model_weights: dict[str, float] | None = None) -> dict[str, Any]:
         """Last 6 matches (points vs underlying xGI) and next 5 fixtures with model xPts."""
         bootstrap = self.client.get_bootstrap()
         teams = {int(t["id"]): t.get("short_name", "") for t in bootstrap.get("teams", [])}
@@ -43,7 +43,7 @@ class PlayersMixin:
         ]
         proj_xpts: dict[int, float] = {}
         try:
-            _, _, _, proj = self._load_projections(horizon=6)
+            _, _, _, proj = self._load_projections(horizon=6, model_weights=model_weights)
             pp = proj["players"].get(element_id)
             if pp:
                 proj_xpts = {int(g): round(float(v), 2) for g, v in pp["gw_xpts"].items()}

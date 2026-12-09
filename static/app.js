@@ -2990,7 +2990,14 @@ function explainBlockHtml(p) {
   const upSum = ups.reduce((s, c) => s + c.v, 0);
   const downSum = downs.reduce((s, c) => s + c.v, 0);
   const maxAbs = Math.max(0.01, ...adj.map((c) => Math.abs(c.v)));
-  const wTag = (c) => (c.weight == null ? "" : `<span class="xpx-w">${Number(c.weight).toFixed(0)}%</span>`);
+  // Each row is the effect of YOUR weight vs the default weight for that window, not how well the player played
+  const MW_DEFAULT = { prev_max: 10, l5: 25, season: 30, l3: 10, l1: 5, l10: 20, venue: 30 };
+  const wTag = (c) => {
+    if (c.weight == null) return "";
+    const d = MW_DEFAULT[c.key];
+    const w = Number(c.weight).toFixed(0);
+    return `<span class="xpx-w" title="น้ำหนักที่คุณตั้ง ${w}% • ค่าเริ่มต้น ${d ?? "-"}%">${w}%</span>`;
+  };
   // Diverging bar: negatives grow left from the centre line, positives grow right
   const row = (c) => {
     const pct = Math.round((Math.abs(c.v) / maxAbs) * 50);
@@ -3020,18 +3027,18 @@ function explainBlockHtml(p) {
       </div>
       ${ex.headline ? `<div class="xpx-headline">${ex.headline}</div>` : ""}
       <div class="xpx-base">
-        <span>พื้นฐานโมเดล<small>นาทีที่คาดว่าจะลง × อัตราการทำแต้ม</small></span>
+        <span>พื้นฐานโมเดล (น้ำหนักค่าเริ่มต้น)<small>ฟอร์มทุกช่วง + คู่แข่ง + นาทีลงเล่น คิดรวมไว้ในนี้แล้ว</small></span>
         <strong>${baseVal.toFixed(2)}</strong>
       </div>
-      ${group("▲ ดันแต้มขึ้น", "up", ups, upSum)}
-      ${group("▼ ฉุดแต้มลง", "down", downs, downSum)}
+      ${group("▲ น้ำหนักที่คุณตั้ง ทำให้แต้มเพิ่ม", "up", ups, upSum)}
+      ${group("▼ น้ำหนักที่คุณตั้ง ทำให้แต้มลด", "down", downs, downSum)}
       ${flatHtml}
       <div class="xpx-sum">
         <span>${baseVal.toFixed(2)} ${upSum ? `<em class="up">+ ${upSum.toFixed(2)}</em>` : ""} ${downSum ? `<em class="down">− ${Math.abs(downSum).toFixed(2)}</em>` : ""}</span>
         <strong>= ${exTotal.toFixed(2)} xPts</strong>
       </div>
       ${notes}
-      <div class="xpx-foot">% = น้ำหนักที่ตั้งไว้ในโมเดล • ตัวเลขขวา = แต้มที่เพิ่ม/ลดจากพื้นฐาน</div>
+      <div class="xpx-foot">ค่าติดลบ ≠ นักเตะฟอร์มแย่ — แปลว่าคุณให้น้ำหนักช่วงนั้นน้อยกว่าค่าเริ่มต้น • ปรับน้ำหนักได้ที่ ตั้งค่า → โมเดล xPts</div>
     </div>`;
 }
 
@@ -4551,7 +4558,7 @@ function qrDataUrl(text, cellSize = 6) {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = 13;
+  const TAB_MODULE_V = 14;
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);

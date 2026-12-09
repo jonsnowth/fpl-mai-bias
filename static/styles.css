@@ -4198,3 +4198,4 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .fdr-s40 { background: #f43f5e !important; color: #fff1f2 !important; }
 .fdr-s45 { background: #be123c !important; color: #fff1f2 !important; }
 .fdr-s50 { background: #881337 !important; color: #ffe4e6 !important; }
+.xpx-w s { opacity: .6; font-weight: 600; margin-left: 2px; }

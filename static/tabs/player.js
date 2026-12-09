@@ -65,10 +65,13 @@ async function renderTrend(pid) {
   const box = document.getElementById("pdTrend");
   if (!box) return;
   try {
-    let d = cache.get(pid);
+    // Same model weights as the team view, so the forecast bars match the card's xPts
+    const mw = getModelWeightsParam();
+    const key = `${pid}|${mw}`;
+    let d = cache.get(key);
     if (!d) {
-      d = await apiGet(`/api/player-history/${pid}`);
-      cache.set(pid, d);
+      d = await apiGet(`/api/player-history/${pid}?mw=${encodeURIComponent(mw)}`);
+      cache.set(key, d);
     }
     const now = document.getElementById("pdTrend"); // modal may have been reopened for another player
     if (!now || document.getElementById("playerDetailModal")?.dataset.pid !== String(pid)) return;

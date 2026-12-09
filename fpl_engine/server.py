@@ -165,7 +165,8 @@ def _fixtures(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
 
 def _player_history(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     eid = int(m.group(1))
-    return SERVICE._cached(f"player_history:{eid}", 900, lambda: SERVICE.get_player_history(eid))
+    mw = q.mw()
+    return SERVICE._cached(f"player_history:{eid}:{_mw_key(mw)}", 900, lambda: SERVICE.get_player_history(eid, model_weights=mw))
 
 
 def _gw_review(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
