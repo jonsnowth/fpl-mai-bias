@@ -5,7 +5,8 @@ cd /d "%~dp0"
 REM Usage: double-click, or run:  deploy.bat "commit message"
 REM Order matters: backend (Render) must be live before Firebase Hosting goes out.
 set "MSG=%~1"
-if "%MSG%"=="" set "MSG=fix: load team once on open, show background transfer plan when ready, cache live points and GW review"
+if "%MSG%"=="" set /p "MSG=Commit message (Enter = auto): "
+if "%MSG%"=="" for /f "delims=" %%d in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd HH:mm"') do set "MSG=chore: deploy %%d"
 REM URL that only returns HTTP 200 once the NEW backend is live on Render
 set "CHECK_URL=https://fpl-mai-bias.onrender.com/api/chip-plan/100"
 
@@ -17,7 +18,13 @@ if errorlevel 1 goto fail
 
 echo [2/5] Committing...
 git add -A
-git commit -m "%MSG%"
+git diff --cached --quiet
+if errorlevel 1 (
+    git commit -m "%MSG%"
+    if errorlevel 1 goto fail
+) else (
+    echo     nothing new to commit - pushing what is already committed
+)
 
 echo [3/5] Pushing to GitHub (Render deploys automatically)...
 git push origin main
