@@ -152,7 +152,7 @@ function sanitizeProfile(raw) {
       raw.bankOverride === null ? null : Math.max(0, Math.min(200, Number(raw.bankOverride)));
   }
   if (raw.horizon !== undefined) {
-    clean.horizon = Math.max(3, Math.min(6, parseInt(raw.horizon, 10)));
+    clean.horizon = Math.max(1, Math.min(38, parseInt(raw.horizon, 10) || 5));
   }
   if (raw.theme === "light" || raw.theme === "dark") {
     clean.theme = raw.theme;

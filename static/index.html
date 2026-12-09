@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=29" />
+  <link rel="stylesheet" href="/styles.css?v=30" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -408,10 +408,73 @@
 
     <!-- ==================== TAB 2: TRANSFER PLANNER ==================== -->
     <main id="tab-transfers" class="tab-panel">
-      <!-- Chip Planner (rendered by lazy-extras.js after a team loads) -->
-      <div id="chipPlannerCard" class="card chip-planner-card" style="margin-bottom:14px;">
-        <span class="muted">🎯 Chip Planner — โหลดทีมก่อนเพื่อดูคำแนะนำ TC / BB / FH / WC</span>
+      <!-- สถานะทีม + มองล่วงหน้า (พิมพ์จำนวน GW ได้เอง) -->
+      <div class="card tr-statusbar">
+        <div id="trStats" class="tr-stats"><span class="muted">โหลดทีมเพื่อดู FT และเงินเหลือ</span></div>
+        <button id="trChipPill" class="tr-chip-pill hidden" type="button" data-tr-goto="chips"></button>
+        <label class="tr-horizon" for="horizonInput">มองล่วงหน้า
+          <input id="horizonInput" type="number" min="1" max="38" step="1" value="5" inputmode="numeric" aria-label="จำนวน GW ที่มองล่วงหน้า" />
+          <span>GW</span>
+        </label>
       </div>
+
+      <div id="transfersEmptyState" class="hero-empty">
+        <h2>คำนวณแผนเปลี่ยนตัว &amp; ราคาขายจริง</h2>
+        <p>กดปุ่มด้านล่างเพื่อคำนวณแผนเปลี่ยนตัวของทีมคุณ (ดึงข้อมูล Top 100) หรือทดลองดูทีมตัวอย่าง</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px;">
+          <button id="calcTransfersBtn" class="btn btn-primary" type="button">⚡ คำนวณแผนเปลี่ยนตัวของทีมฉัน</button>
+          <button class="btn btn-ghost demo-trigger-btn" type="button">⚡ ทดลองดูทีมตัวอย่าง (#100)</button>
+        </div>
+      </div>
+
+
+      <div id="transfersContent" class="hidden">
+        <div id="trLockBar" class="tr-lockbar hidden"></div>
+        <!-- คำตัดสินหลัก: ตัวเลือกที่ดีที่สุด (หรือที่ผู้ใช้กดเลือกด้านล่าง) -->
+        <div id="trHero" class="card tr-hero mt-12"></div>
+        <!-- เทียบ 3 ทาง: เก็บ FT / ใช้ FT / ติดลบ -->
+        <div id="trOptions" class="tr-options mt-12"></div>
+      </div>
+
+      <div class="sub-tabs-bar tr-subtabs mt-16">
+        <button class="sub-tab-btn active" data-tr-sub="alts" type="button">📋 ดีลอื่น</button>
+        <button class="sub-tab-btn" data-tr-sub="plan" type="button">🗓️ วางแผนหลาย GW</button>
+        <button class="sub-tab-btn" data-tr-sub="sandbox" type="button">🛠️ ลองเอง</button>
+        <button class="sub-tab-btn" data-tr-sub="wc" type="button">🃏 Wildcard / Free Hit</button>
+        <button class="sub-tab-btn" data-tr-sub="chips" type="button">🎯 ชิป</button>
+      </div>
+
+      <div id="tr-sub-alts" class="mt-12">
+        <div class="card">
+          <h3 style="margin:0;">ดีลทั้งหมด เรียงตามแต้มสุทธิ</h3>
+          <p class="muted" style="margin:4px 0 0;font-size:12px;">รวมดีลติดลบ -4 / -8 / -12 แล้ว • กด 🔒 / 🚫 เพื่อล็อกหรือแบนนักเตะ</p>
+          <div class="table-wrap mt-8">
+            <table class="data-table" id="altPlansTable">
+              <thead>
+                <tr>
+                  <th>ดีลเปลี่ยนตัว (ออก ➔ เข้า)</th>
+                  <th>โควตา</th>
+                  <th>เงินเหลือ</th>
+                  <th id="altNextGwTh">GW ถัดไป</th>
+                  <th>แต้มสุทธิรวม</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody><tr><td colspan="6" class="muted">โหลดทีมเพื่อดูดีลทั้งหมด</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+        <details class="tr-accordion mt-12">
+          <summary>🔁 หาตัวแทนให้นักเตะทีละคน</summary>
+          <div id="replacementBox" class="repl-box mt-8"></div>
+        </details>
+        <details class="tr-accordion mt-8">
+          <summary>🏦 จำลองเก็บ FT ไว้สัปดาห์หน้า</summary>
+          <div id="rollSimBox" class="card mt-8"></div>
+        </details>
+        <details class="tr-accordion mt-8">
+          <summary>🧮 เครื่องมือเสริม: คุ้มทุน -4 และนักเตะยอดนิยมที่ยังไม่มี</summary>
+          <div class="mt-8">
       <div class="card transfer-utility-bar">
         <div class="tu-item tu-hit">
           <strong class="tu-title">🧮 Hit (-4) Break-even</strong>
@@ -424,66 +487,16 @@
           <div id="templateGapList" class="muted tu-radar-list">โหลดทีมเพื่อดูนักเตะยอดนิยมที่ยังไม่มีในทีม</div>
         </div>
       </div>
-      <div id="transfersEmptyState" class="hero-empty">
-        <h2>คำนวณแผนเปลี่ยนตัว &amp; ราคาขายจริง</h2>
-        <p>กดปุ่มด้านล่างเพื่อคำนวณแผนเปลี่ยนตัวของทีมคุณ (ดึงข้อมูล Top 100) หรือทดลองดูทีมตัวอย่าง</p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px;">
-          <button id="calcTransfersBtn" class="btn btn-primary" type="button">⚡ คำนวณแผนเปลี่ยนตัวของทีมฉัน</button>
-          <button class="btn btn-ghost demo-trigger-btn" type="button">⚡ ทดลองดูทีมตัวอย่าง (#100)</button>
-        </div>
+          </div>
+        </details>
       </div>
 
-      <div id="transfersContent" class="hidden">
-        <div class="section-toolbar">
-          <div>
-            <h2>แผนเปลี่ยนตัว</h2>
-            <p class="muted" id="transferBaselineSummary"></p>
-          </div>
-          <div class="horizon-picker">
-            <label for="horizonSelect">มองล่วงหน้า</label>
-            <select id="horizonSelect">
-              <option value="3">3 สัปดาห์</option>
-              <option value="4">4 สัปดาห์</option>
-              <option value="5" selected>5 สัปดาห์</option>
-              <option value="6">6 สัปดาห์</option>
-            </select>
-          </div>
-        </div>
+      <div id="tr-sub-plan" class="mt-12 hidden">
+        <div id="mgwPlanner" class="card hidden"></div>
+        <div id="trHistory" class="card mt-12"><span class="muted">โหลดทีมเพื่อวางแผนหลาย GW</span></div>
+      </div>
 
-        <!-- Phase 2 (item 8): active lock/ban chips -->
-        <div id="trLockBar" class="tr-lockbar hidden"></div>
-
-        <!-- Phase 2 (item 7): 1-Transfer vs 2-Transfer (-4) vs Roll FT net gain -->
-        <div id="trCompareBox" class="card mt-12"></div>
-
-        <!-- Phase 2 (item 12): Roll FT simulation if saving FT for next GW -->
-        <details class="tr-accordion mt-12">
-          <summary>🎲 จำลอง Roll FT (รอง)</summary>
-          <div id="rollSimBox" class="card mt-8"></div>
-        </details>
-
-        <!-- Primary Decision: Free Transfer vs Roll FT -->
-        <div class="primary-plans-grid mt-12" id="primaryPlansGrid"></div>
-
-        <!-- Hit Economics (-4 / -8 / -12) -->
-        <div class="hit-section mt-16">
-          <div class="section-label">⚡ เช็กความคุ้มค่ากรณีติดลบ (-4 / -8 / -12 แต้ม)</div>
-          <div class="hit-plans-grid" id="hitPlansGrid"></div>
-        </div>
-
-        <!-- Sub-navigation for Sandbox vs Alternatives (No more stacked giant tables) -->
-        <div id="multiGwTimeline" class="card mt-12"></div>
-
-        <!-- 1. Multi-GW Transfer Planner (3 GW, FT max 5, bank tracking) -->
-        <div id="mgwPlanner" class="card mt-12 hidden"></div>
-
-        <div class="sub-tabs-bar mt-20">
-          <button class="sub-tab-btn" data-tr-sub="sandbox" type="button">🛠️ ลองจัดซื้อ-ขายเอง (Sandbox)</button>
-          <button class="sub-tab-btn active" data-tr-sub="alts" type="button">📋 ทางเลือกอื่นเพิ่มเติม</button>
-        </div>
-
-        <!-- Sub-panel A: Interactive Sandbox -->
-        <div id="tr-sub-sandbox" class="card mt-12 hidden">
+      <div id="tr-sub-sandbox" class="card mt-12 hidden">
           <div class="sandbox-header">
             <div>
               <h3>กระดานจำลองซื้อ-ขาย (คิดราคาขายจริงให้อัตโนมัติ)</h3>
@@ -549,81 +562,54 @@
               </div>
             </div>
           </div>
-        </div>
+              </div>
 
-        <!-- Sub-panel B: Top Alternatives -->
-        <div id="tr-sub-alts" class="card mt-12">
-          <h3>ทางเลือกอื่นที่น่าสนใจ</h3>
-          <!-- Phase 2 (item 9): replacement candidates with Affordable only filter -->
-          <details class="tr-accordion mt-8">
-            <summary>🔁 ตัวแทนเพิ่มเติม (Replacement)</summary>
-            <div id="replacementBox" class="repl-box mt-8"></div>
-          </details>
-          <details class="tr-accordion mt-8">
-            <summary>📊 ตารางทางเลือกอื่น</summary>
-          <div class="table-wrap mt-8">
-            <table class="data-table" id="altPlansTable">
-              <thead>
-                <tr>
-                  <th>ดีลเปลี่ยนตัว (ออก ➔ เข้า)</th>
-                  <th>โควตา</th>
-                  <th>เงินเหลือ</th>
-                  <th id="altNextGwTh">GW ถัดไป</th>
-                  <th>แต้มสุทธิรวม</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody></tbody>
-            </table>
+      <div id="tr-sub-wc" class="mt-12 hidden">
+        <div class="card wcx">
+          <div class="wcx-seg wcx-mode" role="group" aria-label="โหมด">
+            <button type="button" class="wcx-mode-btn is-active" data-wcx-mode="wildcard"><strong>🃏 Wildcard</strong><small>ทีมใหม่ถาวร • มองหลายนัด</small></button>
+            <button type="button" class="wcx-mode-btn" data-wcx-mode="freehit"><strong>🎯 Free Hit</strong><small>ทีมชั่วคราว • เน้นนัดเดียว</small></button>
           </div>
-          </details>
-        </div>
-      </div>
+          <select id="wcModeSelect" class="hidden" aria-hidden="true" tabindex="-1">
+            <option value="wildcard">Wildcard</option>
+            <option value="freehit">Free Hit</option>
+          </select>
 
-      <!-- Scout Table -->
-      
-    <!-- ==================== TAB 3: WILDCARD / FREE HIT ==================== -->
-    <div id="wcMergedSection" class="mt-20">
-      <div class="card">
-        <div class="wc-toolbar">
-          <div class="field">
-            <label for="wcModeSelect">โหมด</label>
-            <select id="wcModeSelect">
-              <option value="wildcard">Wildcard (สมดุล 5 นัด)</option>
-              <option value="freehit">Free Hit (เน้นนัดเดียว)</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="wcTargetGwSelect">เริ่มสัปดาห์</label>
-            <select id="wcTargetGwSelect"></select>
-          </div>
-          <div class="field">
-            <label for="wcBudgetInput">งบรวม (£m)</label>
-            <input id="wcBudgetInput" type="number" min="70" max="130" step="0.1" value="100.0" aria-label="งบทีมสำหรับ Wildcard/Free Hit (£m)" />
-          </div>
-          <div class="field">
-            <label>น้ำหนักฟอร์มที่ใช้จัดทีม</label>
-            <div class="form-preset-group" style="display:flex;gap:4px;flex-wrap:wrap;">
-              <button class="btn btn-primary btn-sm form-preset-btn" data-preset="balanced" type="button">สมดุล</button>
-              <button class="btn btn-secondary btn-sm form-preset-btn" data-preset="l1" type="button">เน้น 1 นัด</button>
-              <button class="btn btn-secondary btn-sm form-preset-btn" data-preset="l3" type="button">เน้น 3 นัด</button>
-              <button class="btn btn-secondary btn-sm form-preset-btn" data-preset="l5" type="button">เน้น 5 นัด</button>
+          <div class="wcx-fields">
+            <div class="field">
+              <label for="wcTargetGwSelect">เล่นชิปใน</label>
+              <select id="wcTargetGwSelect"></select>
+            </div>
+            <div class="field">
+              <label for="wcBudgetInput">งบรวม (£m)</label>
+              <div class="wcx-budget">
+                <input id="wcBudgetInput" type="number" min="70" max="130" step="0.1" value="100.0" aria-label="งบทีมสำหรับ Wildcard/Free Hit (£m)" />
+                <button id="wcUseTeamBudget" class="btn btn-ghost btn-sm" type="button" title="ใช้มูลค่าขายทีมปัจจุบัน + เงินเหลือ">ใช้งบทีมฉัน</button>
+              </div>
             </div>
           </div>
-          <div class="field">
-            <label>ธีมทีม (Preset: Wildcard / Free Hit)</label>
-            <div class="wc-preset-row">
-              <button class="btn btn-secondary btn-sm wc-preset-btn" data-wc-preset="differential" type="button">🎯 Differential</button>
-              <button class="btn btn-secondary btn-sm wc-preset-btn" data-wc-preset="template" type="button">🛡️ Template</button>
-              <button class="btn btn-secondary btn-sm wc-preset-btn" data-wc-preset="easy5" type="button">📅 Easy 5-GW</button>
-            </div>
-            <div id="wcPresetStatus" class="muted wc-preset-status"></div>
-          </div>
-          <button id="runWcBtn" class="btn btn-primary btn-lg" type="button">⚡ จัดทีมที่ดีที่สุด</button>
-          <button id="freeHitOptBtn" class="btn btn-secondary btn-lg" type="button" title="ตั้งโหมด Free Hit: optimize เฉพาะ GW ถัดไป (1 นัด) ด้วยงบ = มูลค่าทีมปัจจุบัน + เงินเหลือ">🎯 Free Hit (1 นัด)</button>
-        </div>
 
-        <details class="optional-drawer mt-12">
+          <div class="wcx-row">
+            <span class="wcx-label">น้ำหนักฟอร์ม</span>
+            <div class="wcx-seg wcx-chips">
+              <button class="btn btn-sm form-preset-btn is-active" data-preset="balanced" type="button">สมดุล</button>
+              <button class="btn btn-sm form-preset-btn" data-preset="l1" type="button">เน้น 1 นัด</button>
+              <button class="btn btn-sm form-preset-btn" data-preset="l3" type="button">เน้น 3 นัด</button>
+              <button class="btn btn-sm form-preset-btn" data-preset="l5" type="button">เน้น 5 นัด</button>
+            </div>
+          </div>
+
+          <div class="wcx-row">
+            <span class="wcx-label">ธีมทีม</span>
+            <div class="wcx-seg wcx-chips">
+              <button class="btn btn-sm wc-preset-btn" data-wc-preset="differential" type="button">🎯 Differential</button>
+              <button class="btn btn-sm wc-preset-btn" data-wc-preset="template" type="button">🛡️ Template</button>
+              <button class="btn btn-sm wc-preset-btn" data-wc-preset="easy5" type="button">📅 โปรแกรมง่าย 5 นัด</button>
+            </div>
+          </div>
+          <div id="wcPresetStatus" class="muted wc-preset-status"></div>
+
+  <details class="optional-drawer mt-12">
           <summary>⚙️ ตัวเลือกเสริม: ล็อก (Lock) หรือ ตัดนักเตะที่ไม่ต้องการออก</summary>
           <div class="drawer-body">
             <div class="lock-input-row">
@@ -638,7 +624,12 @@
             </div>
           </div>
         </details>
-      </div>
+
+          <div class="wcx-actions">
+            <span id="wcxSummary" class="muted"></span>
+            <button id="runWcBtn" class="btn btn-primary btn-lg" type="button">⚡ จัดทีม Wildcard</button>
+          </div>
+        </div>
 
       <div id="chipStrategyBox" class="card mt-12">
         <h3 style="margin:0 0 6px;">🎯 Chip Strategy Planner (แผนกด Chip ที่เหลืออยู่)</h3>
@@ -680,10 +671,14 @@
           </div>
         </aside>
       </div>
-    </div>
+          </div>
 
-
-</main>
+      <div id="tr-sub-chips" class="mt-12 hidden">
+        <div id="chipPlannerCard" class="card chip-planner-card">
+          <span class="muted">🎯 Chip Planner — โหลดทีมก่อนเพื่อดูคำแนะนำ TC / BB / FH / WC</span>
+        </div>
+      </div>
+    </main>
 
     <main id="tab-price" class="tab-panel">
       <!-- 3. Price Change Predictor -->
@@ -1305,7 +1300,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=39" defer></script>
+  <script src="/app.js?v=40" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.
@@ -1316,7 +1311,7 @@
         started = true;
         var s = document.createElement("script");
         s.type = "module";
-        s.src = "/firebase-sync.js?v=3";
+        s.src = "/firebase-sync.js?v=4";
         document.head.appendChild(s);
       }
       window.loadFplCloud = loadCloud;

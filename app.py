@@ -556,7 +556,7 @@ class FPLService:
         swaps = payload.get("swaps", [])
         ft_override = payload.get("ft")
         bank_override = payload.get("bank")
-        horizon = int(payload.get("horizon", 5))
+        horizon = max(1, min(38, int(payload.get("horizon", 5) or 5)))
 
         ctx = self._load_team_context(
             team_id,
@@ -1734,7 +1734,7 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
                 team_id = int(m_team.group(1))
                 ft_ov = q_int("ft")
                 bank_ov = q_int("bank")
-                horizon = q_int("horizon", 5) or 5
+                horizon = max(1, min(38, q_int("horizon", 5) or 5))
                 bias = q_bias()
                 mw = q_mw()
                 if force_refresh:
@@ -1770,7 +1770,7 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
                     team_id=team_id,
                     ft_override=q_int("ft"),
                     bank_override=q_int("bank"),
-                    horizon=q_int("horizon", 5) or 5,
+                    horizon=max(1, min(38, q_int("horizon", 5) or 5)),
                     model_weights=q_mw(),
                 )
                 return self._send_json(data)

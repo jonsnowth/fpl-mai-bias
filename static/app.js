@@ -199,12 +199,14 @@ window.onFplCloudAuthChange = function (user, saved) {
     if (saved.theme === "light" || saved.theme === "dark") {
       applyTheme(saved.theme, false);
     }
-    if (saved.horizon && saved.horizon >= 3 && saved.horizon <= 6) {
-      state.horizon = Number(saved.horizon);
-      $("#horizonSelect").value = String(state.horizon);
+    if (saved.horizon && saved.horizon >= 1 && saved.horizon <= 38) {
+      state.horizon = Math.round(Number(saved.horizon));
+      const hz = $("#horizonInput");
+      if (hz) hz.value = String(state.horizon);
     }
     if (saved.wcMode === "wildcard" || saved.wcMode === "freehit") {
       $("#wcModeSelect").value = saved.wcMode;
+      syncWcModeUi();
     }
     if (saved.wcBudget) {
       $("#wcBudgetInput").value = Number(saved.wcBudget).toFixed(1);
@@ -2341,57 +2343,33 @@ function trPlanPool(tr) {
     .sort((a, b) => Number(b.net_horizon_gain) - Number(a.net_horizon_gain));
 }
 
-// Item 12 estimate: value of holding one extra FT next GW = gross gain of the best deal that currently
-// needs a -4 hit (a free transfer would capture that gross instead of paying the hit). Approximate: the deal
-// may change next GW. Capped by FPL's 5-FT maximum.
+// Item 12 estimate: value of rolling the FT, on the same scale as "use the free deal now" so the two can be
+// compared directly. Both paths are taken to the same end point one GW later:
+//   roll: make the best -4 deal next GW with 2 FT → its gross gain minus this GW's share (the moves are late)
+//   use:  make the free deal now, then the rest of that -4 deal next GW with the new FT (also a GW late)
+// roll value = roll path − (use path − free deal) — i.e. what rolling is worth in "free deal" units.
+// Approximate: next GW's best deals may differ. One extra FT removes only one -4; FPL max is 5 FT.
 function rollFtValue(tr, pool) {
-  if (Number(tr.available_ft) >= 5) return { value: 0, note: "มี FT เต็ม 5 ใบแล้ว — ดองเพิ่มไม่ได้" };
-  const hitPlans = pool.filter((p) => p.hit_cost > 0);
-  if (!hitPlans.length) return { value: 0, note: "ไม่มีดีลที่ต้องใช้ -4 ในผลลัพธ์ — FT ปัจจุบันเพียงพอ" };
-  const best = hitPlans.reduce((a, b) => (Number(b.gross_horizon_gain) > Number(a.gross_horizon_gain) ? b : a));
-  const value = Math.max(0, Number(best.gross_horizon_gain || 0));
-  return { value, note: `อ้างอิงดีล ${best.num_transfers} ตัว (ถ้าทำได้ฟรีจะได้ ≈ ${value.toFixed(1)} แต้ม)` };
-}
-
-// Item 7: 1-Transfer vs 2-Transfer (-4) vs Roll FT comparison, by net horizon gain
-function renderTrCompareBox(tr, pool, roll) {
-  const box = $("#trCompareBox");
-  if (!box) return;
-  const one = pool.find((p) => p.num_transfers === 1 && p.hit_cost === 0) || null;
-  const two = pool.find((p) => p.hit_cost === 4) || null;
-  const dealText = (p) => (p ? p.swaps.map((s) => `${s.out.web_name} ➔ ${s.in.web_name}`).join(" | ") : "ไม่มีดีลที่ผ่านเงื่อนไข");
-  const rows = [
-    { name: "1-Transfer (ฟรี)", gain: one ? Number(one.net_horizon_gain) : null, deal: dealText(one), extra: one ? `FT ใช้ ${one.ft_used}` : "" },
-    { name: "2-Transfer (-4)", gain: two ? Number(two.net_horizon_gain) : null, deal: dealText(two), extra: two ? `${two.num_transfers} ดีล • หักแล้ว -4` : "" },
-    { name: "Roll FT (ดอง)", gain: roll.value, deal: "ไม่เปลี่ยนตัวสัปดาห์นี้", extra: "ประมาณการ GW ถัดไป" },
-  ];
-  const scored = rows.filter((r) => r.gain !== null);
-  const bestGain = scored.length ? Math.max(...scored.map((r) => r.gain)) : null;
-  const winner = rows.find((r) => r.gain !== null && r.gain === bestGain);
-  box.innerHTML = `
-    <div class="rs-head">
-      <strong>⚖️ เทียบ 1-Transfer vs -4 vs Roll FT (Net Gain ${tr.horizon} GW)</strong>
-      <span class="muted">Net = หักค่าปรับแล้ว • Roll FT = ประมาณการ</span>
-    </div>
-    <div class="table-wrap">
-      <table class="data-table compact tr-cmp-table">
-        <thead><tr><th>กลยุทธ์</th><th>ดีลที่เสนอ</th><th>Net gain</th><th>หมายเหตุ</th></tr></thead>
-        <tbody>
-          ${rows
-            .map((r) => {
-              const isWin = winner === r;
-              return `<tr class="${isWin ? "is-winner" : ""}">
-                <td><strong>${r.name}</strong>${isWin ? ` <span class="verdict-pill free">✅ แนะนำ</span>` : ""}</td>
-                <td class="muted">${r.deal}</td>
-                <td>${r.gain === null ? `<span class="muted">-</span>` : fmtGain(r.gain)}</td>
-                <td class="muted">${r.extra}</td>
-              </tr>`;
-            })
-            .join("")}
-        </tbody>
-      </table>
-    </div>
-    <div class="muted" style="font-size:11px;margin-top:6px;">ดีลที่เทียบมาจากแผนที่ backend คำนวณไว้ (Top) และผ่านเงื่อนไข Lock/Ban แล้ว</div>`;
+  if (Number(tr.available_ft) >= 5) return { value: 0, note: "มี FT เต็ม 5 ใบแล้ว — เก็บเพิ่มไม่ได้" };
+  const free = pool.find((p) => p.hit_cost === 0) || null;
+  const hit4 = pool.filter((p) => p.hit_cost === 4);
+  const g = (p, k) => Number(p?.[k] || 0);
+  const late = (p) => g(p, "gross_horizon_gain") - Math.max(0, g(p, "next_gw_gain")); // same deal, one GW later
+  let value;
+  let note;
+  if (hit4.length) {
+    const best = hit4.reduce((a, b) => (g(b, "gross_horizon_gain") > g(a, "gross_horizon_gain") ? b : a));
+    const restLater = free ? Math.max(0, late(best) - late(free)) : 0; // what next GW's new FT still adds on the "use" path
+    value = Math.max(0, late(best) - restLater);
+    note = `ถ้าเก็บไว้ สัปดาห์หน้าทำดีล ${best.num_transfers} ตัวได้ฟรี แต่ทุกดีลจะช้าไป 1 นัด`;
+  } else if (free) {
+    value = Math.max(0, late(free));
+    note = "ถ้าเก็บไว้ จะได้ทำดีลเดิมช้าไป 1 นัด";
+  } else {
+    value = 0;
+    note = "ไม่มีดีลที่ผ่านเงื่อนไข";
+  }
+  return { value, note };
 }
 
 // Item 12: Roll FT simulation — use a free transfer now vs save it for next GW
@@ -2512,6 +2490,125 @@ function applyReplacementSim(outId, inId) {
   applyPlanToSandbox({ swaps: [{ out: { id: outId }, in: { id: inId } }] });
 }
 
+// Last GW of the season minus the next GW, +1 (how far "มองล่วงหน้า" can go)
+function horizonMax() {
+  const next = Number(state.transferData?.gws?.[0] || state.overview?.gw_ctx?.next_gw || 1);
+  return Math.max(1, 39 - next);
+}
+
+// Three ways to play this GW, all scored by net xPts over the horizon (hits already deducted).
+// Roll FT is an estimate: the gross gain of the best deal that currently needs a hit.
+function trOptionList(tr, pool, roll) {
+  const free = pool.find((p) => p.hit_cost === 0) || null;
+  const hit = pool.find((p) => p.hit_cost > 0) || null;
+  const nextFt = tr.roll_ft_plan?.remaining_ft_next_gw;
+  return [
+    { key: "free", label: free && free.ft_used > 1 ? `ใช้ ${free.ft_used} FT` : "ใช้ FT ฟรี", gain: free ? Number(free.net_horizon_gain) : null, plan: free, sub: free ? "ไม่เสียแต้ม" : "ไม่มีดีลที่ผ่านเงื่อนไข" },
+    { key: "roll", label: "เก็บ FT", gain: Number(roll.value || 0), plan: null, sub: `สัปดาห์หน้ามี ${nextFt ?? "-"} FT • ประมาณการ` },
+    { key: "hit", label: hit ? `ติดลบ -${hit.hit_cost}` : "ติดลบ", gain: hit ? Number(hit.net_horizon_gain) : null, plan: hit, sub: hit ? (hit.hit_verdict === "WORTH_HIT" ? "คุ้มที่จะติดลบ" : "ไม่คุ้มติดลบ") : "ไม่มีดีลที่ผ่านเงื่อนไข" },
+  ];
+}
+
+function trSwapLinesHtml(plan) {
+  return plan.swaps
+    .map(
+      (s) => `
+      <div class="tr-swap">
+        <span class="tr-swap-out"><span class="pos-pill pos-${s.out.pos}">${s.out.pos_name || ""}</span> <strong>${s.out.web_name}</strong> <span class="muted">${fmtCost(s.out.selling_cost)}</span> ${priceRiskBadge(s.out.id, "out")} ${lockBanBtn(s.out.id, "out")}</span>
+        <span class="tr-swap-arrow" aria-hidden="true">➔</span>
+        <span class="tr-swap-in"><span class="pos-pill pos-${s.in.pos}">${s.in.pos_name || ""}</span> <strong>${s.in.web_name}</strong> <span class="muted">${fmtCost(s.in.now_cost)}</span> ${priceRiskBadge(s.in.id, "in")} ${lockBanBtn(s.in.id, "in")}</span>
+      </div>`
+    )
+    .join("");
+}
+
+function renderTrDecision(tr, pool, roll, nextGwLabel) {
+  const hero = $("#trHero");
+  const box = $("#trOptions");
+  if (!hero || !box) return;
+  const opts = trOptionList(tr, pool, roll);
+  const scored = opts.filter((o) => o.gain !== null);
+  const best = scored.length ? Math.max(...scored.map((o) => o.gain)) : 0;
+  const winner = scored.find((o) => o.gain === best) || opts[1];
+  let cur = opts.find((o) => o.key === state.trOption && o.gain !== null) || winner;
+  state.trHeroPlan = cur.plan;
+
+  const metric = (label, value, cls = "") => `<div class="tr-metric"><span>${label}</span><strong class="${cls}">${value}</strong></div>`;
+  const gainCls = (v) => (v > 0 ? "gain-pos" : v < 0 ? "gain-neg" : "");
+  let title;
+  let body;
+  let metrics;
+  if (cur.key === "roll") {
+    title = "เก็บ FT ไว้สัปดาห์หน้า";
+    body = `<p class="muted tr-hero-note">ไม่เปลี่ยนตัวสัปดาห์นี้ • ${roll.note}</p>`;
+    metrics = [
+      metric(`ค่า FT ที่เก็บไว้ (ประมาณ)`, fmtGain(cur.gain), gainCls(cur.gain)),
+      metric(nextGwLabel, fmtGain(0)),
+      metric("เงินเหลือ", fmtCost(tr.bank)),
+      metric("FT สัปดาห์หน้า", `${tr.roll_ft_plan?.remaining_ft_next_gw ?? "-"}`),
+    ];
+  } else {
+    const p = cur.plan;
+    const n = p.swaps.length;
+    title = n === 1 ? `${cur.label}: ${p.swaps[0].out.web_name} ➔ ${p.swaps[0].in.web_name}` : `${cur.label}: เปลี่ยน ${n} ตัว`;
+    body = `<div class="tr-swaps">${trSwapLinesHtml(p)}</div>`;
+    metrics = [
+      metric(`สุทธิ ${tr.horizon} GW${p.hit_cost ? ` (หัก -${p.hit_cost})` : ""}`, fmtGain(p.net_horizon_gain), gainCls(Number(p.net_horizon_gain))),
+      metric(nextGwLabel, fmtGain(p.next_gw_gain), gainCls(Number(p.next_gw_gain))),
+      metric("เงินหลังซื้อ", fmtCost(p.bank_after)),
+      metric("FT สัปดาห์หน้า", `${p.remaining_ft_next_gw}`),
+    ];
+  }
+  const isWin = cur === winner;
+  hero.classList.toggle("is-winner", isWin);
+  hero.innerHTML = `
+    <div class="tr-hero-label">${isWin ? "✅ คำแนะนำสัปดาห์นี้" : "👀 ตัวเลือกที่กำลังดู"} <span class="muted">• มองล่วงหน้า ${tr.horizon} GW</span></div>
+    <h2 class="tr-hero-title">${title}</h2>
+    ${body}
+    <div class="tr-metrics">${metrics.join("")}</div>
+    ${cur.plan ? `<div class="tr-hero-actions"><button type="button" class="btn btn-secondary btn-sm" data-tr-hero-sim="1">🛠️ ลองใน Sandbox</button>${isWin ? "" : `<button type="button" class="btn btn-ghost btn-sm" data-tr-opt="${winner.key}">กลับไปดูตัวที่แนะนำ</button>`}</div>` : ""}`;
+
+  box.innerHTML = opts
+    .map((o) => {
+      const cls = ["tr-opt", o === winner ? "is-winner" : "", o === cur ? "is-selected" : "", o.gain === null ? "is-empty" : ""].join(" ");
+      return `<button type="button" class="${cls}" data-tr-opt="${o.key}" aria-pressed="${o === cur}" ${o.gain === null ? "disabled" : ""}>
+        <span class="tr-opt-label">${o.label}${o === winner ? " • ดีที่สุด" : ""}</span>
+        <strong class="tr-opt-gain ${o.gain === null ? "" : gainCls(o.gain)}">${o.gain === null ? "–" : fmtGain(o.gain)}</strong>
+        <span class="tr-opt-sub">${o.sub}</span>
+      </button>`;
+    })
+    .join("");
+}
+
+function renderTrStatus(tr, nextGwLabel) {
+  const el = $("#trStats");
+  if (!el) return;
+  const stat = (label, value) => `<span class="tr-stat"><span>${label}</span><strong>${value}</strong></span>`;
+  el.innerHTML = [
+    stat("FT", tr.available_ft),
+    stat("เงินเหลือ", fmtCost(tr.bank)),
+    stat(`${nextGwLabel} ตั้งต้น`, tr.baseline.next_gw_xpts.toFixed(1)),
+    stat(`รวม ${tr.horizon} GW`, tr.baseline.horizon_xpts.toFixed(1)),
+  ].join("");
+  const hz = $("#horizonInput");
+  if (hz) {
+    hz.max = String(horizonMax());
+    if (document.activeElement !== hz) hz.value = String(state.horizon);
+  }
+}
+
+function renderTrHistory() {
+  const box = $("#trHistory");
+  if (!box) return;
+  const list = state.teamData?.manager?.transfer_history || [];
+  box.innerHTML = list.length
+    ? `<h3 style="margin:0 0 8px;">📜 เปลี่ยนตัวล่าสุด</h3><div class="tr-history">${list
+        .slice(0, 8)
+        .map((t) => `<div class="swap-line"><span class="muted">GW${t.gw}</span><span>${t.out_name} ➔ <strong>${t.in_name}</strong></span></div>`)
+        .join("")}</div>`
+    : `<span class="muted">ยังไม่มีประวัติการเปลี่ยนตัวในฤดูกาลนี้</span>`;
+}
+
 function rerenderTransfers() {
   if (state.transferData) renderTransfersTab(state.transferData);
 }
@@ -2526,29 +2623,15 @@ function renderTransfersTab(tr = state.transferData) {
   const altTh = $("#altNextGwTh");
   if (altTh) altTh.textContent = nextGwLabel;
 
-  $("#transferBaselineSummary").textContent =
-    `ตั้งต้น (${tr.available_ft} FT • เงินเหลือ ${fmtCost(tr.bank)}) — ${nextGwLabel}: ${tr.baseline.next_gw_xpts.toFixed(1)} แต้ม | รวม ${tr.horizon} สัปดาห์: ${tr.baseline.horizon_xpts.toFixed(1)} แต้ม`;
-
-  const tl = $("#multiGwTimeline");
-  if (tl) {
-    const g0 = Number(nextGw || 1);
-    const ft0 = Number(tr.available_ft || 1);
-    const roll1 = Math.min(5, ft0 + 1);
-    const roll2 = Math.min(5, roll1 + 1);
-    const thList = state.teamData?.manager?.transfer_history || [];
-    const thHtml = thList.length
-      ? `<div style="margin-top:8px;font-size:12px;"><strong>📜 ประวัติการเปลี่ยนตัวล่าสุด:</strong> ${thList.slice(0, 5).map((t) => `GW${t.gw}: ${t.out_name} ➔ ${t.in_name}`).join(" • ")}</div>`
-      : "";
-    tl.innerHTML = `
-      <div style="font-weight:700;margin-bottom:6px;">📅 Multi-GW Transfer Timeline (วางแผน 3 สัปดาห์ล่วงหน้า)</div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;font-size:12.5px;">
-        <div style="padding:8px;border-radius:8px;background:var(--bg-soft);"><strong>GW${g0} (ถัดไป)</strong><div>FT มี: <strong>${ft0}</strong> • Base: ${tr.baseline.next_gw_xpts.toFixed(1)} xPts</div></div>
-        <div style="padding:8px;border-radius:8px;background:var(--bg-soft);"><strong>GW${g0 + 1}</strong><div>ถ้าเก็บ FT: <strong>${roll1} FT</strong> • ถ้าใช้ 1: <strong>${Math.max(1, ft0)} FT</strong></div></div>
-        <div style="padding:8px;border-radius:8px;background:var(--bg-soft);"><strong>GW${g0 + 2}</strong><div>ถ้าเก็บต่อ: <strong>${roll2} FT</strong> (พร้อมมินิ-ไวลด์การ์ด)</div></div>
-      </div>${thHtml}`;
+  if (state.trOptionData !== tr) {
+    // new calculation → show the recommended option again
+    state.trOptionData = tr;
+    state.trOption = null;
   }
+  renderTrStatus(tr, nextGwLabel);
+  renderTrHistory();
 
-  // Phase 2 (item 8): every deal card is drawn from the lock/ban-filtered pool
+  // Phase 2 (item 8): every deal is drawn from the lock/ban-filtered pool
   refreshTrPriceMap();
   if (!priceWatchCache.length && !trPriceFetchTried) {
     // Net-transfer data for the rise/fall badges comes from the Price Watch feed; fetch once, then re-render
@@ -2556,73 +2639,14 @@ function renderTransfersTab(tr = state.transferData) {
     loadPriceWatch().then(() => rerenderTransfers());
   }
   const pool = trPlanPool(tr);
-  const hitPlans = {
-    hit_4: pool.find((p) => p.hit_cost === 4) || null,
-    hit_8: pool.find((p) => p.hit_cost === 8) || null,
-    hit_12: pool.find((p) => p.hit_cost === 12) || null,
-  };
-  const freePlan = pool.find((p) => p.hit_cost === 0) || null;
-  const allCards = [
-    {
-      title: "✨ แผนแนะนำ (ใช้ FT ฟรี)",
-      plan: freePlan,
-      cls: "recommended",
-      pillCls: "free",
-      shortBadge: "ไม่เสียแต้ม",
-    },
-    {
-      title: "🏦 ดอง FT ไว้สัปดาห์หน้า",
-      plan: tr.roll_ft_plan,
-      cls: "",
-      pillCls: "roll",
-      shortBadge: `เก็บเป็น ${tr.roll_ft_plan?.remaining_ft_next_gw || 2} FT`,
-    },
-    {
-      title: "ติดลบ -4 แต้ม",
-      plan: hitPlans.hit_4,
-      pillCls: hitPlans.hit_4?.hit_verdict === "WORTH_HIT" ? "worth" : "avoid",
-      shortBadge: hitPlans.hit_4?.hit_verdict === "WORTH_HIT" ? "✅ คุ้มติดลบ" : "❌ ไม่คุ้ม",
-    },
-    {
-      title: "ติดลบ -8 แต้ม",
-      plan: hitPlans.hit_8,
-      pillCls: hitPlans.hit_8?.hit_verdict === "WORTH_HIT" ? "worth" : "avoid",
-      shortBadge: hitPlans.hit_8?.hit_verdict === "WORTH_HIT" ? "✅ คุ้มติดลบ" : "❌ ไม่คุ้ม",
-    },
-    {
-      title: "ติดลบ -12 แต้ม",
-      plan: hitPlans.hit_12,
-      pillCls: hitPlans.hit_12?.hit_verdict === "WORTH_HIT" ? "worth" : "avoid",
-      shortBadge: hitPlans.hit_12?.hit_verdict === "WORTH_HIT" ? "✅ คุ้มติดลบ" : "❌ ไม่คุ้ม",
-    },
-  ];
-
-  // Phase 2 (items 7, 12): comparison summary + Roll FT simulation; (item 8) active lock/ban chips
   const rollInfo = rollFtValue(tr, pool);
   renderTrLockBar();
-  renderTrCompareBox(tr, pool, rollInfo);
+  renderTrDecision(tr, pool, rollInfo, nextGwLabel);
   renderRollSimBox(tr, pool, rollInfo);
-
-  $("#primaryPlansGrid").innerHTML = allCards
-    .slice(0, 2)
-    .map((c, i) => renderPlanCardHtml(c, i, nextGwLabel, tr.horizon))
-    .join("");
-
-  $("#hitPlansGrid").innerHTML = allCards
-    .slice(2)
-    .map((c, i) => renderPlanCardHtml(c, i + 2, nextGwLabel, tr.horizon))
-    .join("");
-
-  $$(".apply-plan-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const chosen = allCards[Number(btn.dataset.planIdx)]?.plan;
-      if (chosen) applyPlanToSandbox(chosen);
-    });
-  });
 
   // Top alternatives table
   const altBody = $("#altPlansTable tbody");
-  const altList = pool.slice(0, 8);
+  const altList = pool.slice(0, 12);
   altBody.innerHTML = altList
     .map((p, idx) => {
       const dealStr = p.swaps
@@ -2630,7 +2654,7 @@ function renderTransfersTab(tr = state.transferData) {
           (s) =>
             `<span class="tr-deal-pair"><strong>${s.out.web_name}</strong> ${priceRiskBadge(s.out.id, "out")} ${lockBanBtn(s.out.id, "out")} ➔ <strong>${s.in.web_name}</strong> ${priceRiskBadge(s.in.id, "in")} ${lockBanBtn(s.in.id, "in")}</span>`
         )
-        .join(" | ");
+        .join("");
       const hitStr = p.hit_cost > 0 ? `<span class="gain-neg">-${p.hit_cost}</span>` : `${p.ft_used} FT`;
       return `
         <tr>
@@ -2638,11 +2662,11 @@ function renderTransfersTab(tr = state.transferData) {
           <td>${hitStr}</td>
           <td>${fmtCost(p.bank_after)}</td>
           <td>${fmtGain(p.next_gw_gain)}</td>
-          <td>${fmtGain(p.net_horizon_gain)}</td>
+          <td><strong>${fmtGain(p.net_horizon_gain)}</strong></td>
           <td><button class="btn btn-ghost btn-sm alt-sim-btn" data-alt-idx="${idx}">ลองดีลนี้</button></td>
         </tr>`;
     })
-    .join("");
+    .join("") || `<tr><td colspan="6" class="muted">ไม่มีดีลที่ผ่านเงื่อนไข Lock/Ban</td></tr>`;
 
   $$(".alt-sim-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -3345,7 +3369,7 @@ async function runWildcardOptimizer() {
     renderPitchNodes(lu, "wc");
 
     $("#wcBreakdown").innerHTML = `
-      <div class="muted" style="margin-bottom:8px;">รวม 5 สัปดาห์: <strong style="color:var(--text)">${res.horizon_xpts.toFixed(1)} แต้ม</strong></div>
+      <div class="muted" style="margin-bottom:8px;">รวม ${(res.gw_breakdown || []).length || 5} สัปดาห์: <strong style="color:var(--text)">${res.horizon_xpts.toFixed(1)} แต้ม</strong></div>
       ${(res.gw_breakdown || [])
         .map((g) => `<div class="swap-line" style="margin-bottom:5px;"><span>GW${g.gw} (${g.formation})</span><strong>${g.xpts.toFixed(1)}</strong></div>`)
         .join("")}
@@ -3361,34 +3385,56 @@ async function runWildcardOptimizer() {
       )
       .join("");
   } catch (err) {
-    const eb = $("#errorBanner");
-    if (eb) {
-      eb.innerHTML = `<span>❌ โหลดทีมไม่สำเร็จ: ${err.message || "เกิดข้อผิดพลาด"}</span> <button type="button" id="retryLoadTeamBtn" class="btn btn-secondary btn-sm" style="margin-left:8px;">🔄 ลองใหม่</button>`;
-      eb.classList.remove("hidden");
-      $("#retryLoadTeamBtn")?.addEventListener("click", () => {
-        eb.classList.add("hidden");
-        loadTeam(teamId, useOverrides, saveCloud, true);
-      });
-    } else {
-      showError(`โหลดทีมไม่สำเร็จ: ${err.message}`);
-    }
+    showError(`จัดทีมไม่สำเร็จ: ${err.message || "เกิดข้อผิดพลาด"}`);
   } finally {
     hideLoading();
   }
 }
 
-/* ==================== FREE HIT MODE (1 GW) ==================== */
+/* ==================== WILDCARD / FREE HIT MODE SWITCH ==================== */
 
-// Free Hit = optimize the single next GW. The engine's freehit mode already scores only gws[0].
-// Budget = squad sell value + bank (current team value); falls back to 100.0m without a loaded team.
-async function runFreeHitOptimizer() {
+// Squad sell value + bank in tenths (the budget a WC/FH can actually spend); null without a team
+function teamBudgetTenths() {
   const mgr = state.teamData?.manager;
-  const budgetTenths = mgr ? Number(mgr.total_sellable_value || 0) + Number(mgr.bank || 0) : 1000;
-  $("#wcModeSelect").value = "freehit";
-  $("#wcBudgetInput").value = (budgetTenths > 0 ? budgetTenths / 10 : 100).toFixed(1);
-  const gwSel = $("#wcTargetGwSelect");
-  if (gwSel?.options.length) gwSel.value = gwSel.options[0].value;
-  await runWildcardOptimizer();
+  if (!mgr) return null;
+  const v = Number(mgr.total_sellable_value || 0) + Number(mgr.bank || 0);
+  return v > 0 ? v : null;
+}
+
+function syncWcModeUi() {
+  const mode = $("#wcModeSelect")?.value || "wildcard";
+  $$("[data-wcx-mode]").forEach((b) => {
+    const on = b.dataset.wcxMode === mode;
+    b.classList.toggle("is-active", on);
+    b.setAttribute("aria-pressed", String(on));
+  });
+  const run = $("#runWcBtn");
+  if (run) run.textContent = mode === "freehit" ? "⚡ จัดทีม Free Hit" : "⚡ จัดทีม Wildcard";
+  updateWcSummary();
+}
+
+function updateWcSummary() {
+  const el = $("#wcxSummary");
+  if (!el) return;
+  const mode = $("#wcModeSelect")?.value === "freehit" ? "Free Hit • คิดแต้มนัดเดียว" : "Wildcard • คิดแต้ม 5 นัด";
+  const gw = $("#wcTargetGwSelect")?.value;
+  const budget = parseFloat($("#wcBudgetInput")?.value || "0");
+  el.textContent = `${mode}${gw ? ` • เริ่ม GW${gw}` : ""} • งบ £${Number.isFinite(budget) ? budget.toFixed(1) : "-"}m`;
+}
+
+function setWcMode(mode) {
+  const sel = $("#wcModeSelect");
+  if (!sel || sel.value === mode) return syncWcModeUi();
+  sel.value = mode;
+  if (mode === "freehit") {
+    // Free Hit is played on the next GW with the money you actually have
+    const b = teamBudgetTenths();
+    if (b) $("#wcBudgetInput").value = (b / 10).toFixed(1);
+    const gwSel = $("#wcTargetGwSelect");
+    if (gwSel?.options.length) gwSel.value = gwSel.options[0].value;
+  }
+  sel.dispatchEvent(new Event("change"));
+  syncWcModeUi();
 }
 
 /* ==================== PRICE CHANGE PREDICTOR (Scout tab) ==================== */
@@ -5317,11 +5363,22 @@ function renderChipPlannerLazy() {
     .then(([x, plan]) => {
       if (seq !== chipPlanSeq || state.teamId !== teamId) return; // a newer team load took over
       x.renderChipPlanner(host, plan);
+      renderChipPill(plan);
     })
     .catch((err) => {
       if (seq !== chipPlanSeq) return;
       host.innerHTML = `<h2>🎯 Chip Planner</h2><span class="muted">โหลด Chip Planner ไม่สำเร็จ: ${err.message}</span>`;
     });
+}
+
+// Status-bar shortcut to the Chip Planner sub-tab: the soonest chip the plan recommends
+function renderChipPill(plan) {
+  const pill = $("#trChipPill");
+  if (!pill) return;
+  const short = { "3xc": "TC", bboost: "BB", freehit: "FH", wildcard: "WC" };
+  const next = [...(plan?.plan || [])].filter((p) => p?.gw).sort((a, b) => a.gw - b.gw)[0];
+  pill.textContent = next ? `🎯 ชิปแนะนำ: ${short[next.chip] || next.chip} ใน GW${next.gw}${plan.total_gain ? ` (+${Number(plan.total_gain).toFixed(1)})` : ""}` : "🎯 ชิป: ยังไม่ต้องใช้";
+  pill.classList.remove("hidden");
 }
 
 let setPieceCache = null;
@@ -5593,9 +5650,22 @@ function bindEvents() {
     if (e.key === "Enter") loadTeam($("#teamIdInput").value, false);
   });
 
-  $("#horizonSelect")?.addEventListener("change", (e) => {
-    state.horizon = Number(e.target.value);
+  $("#horizonInput")?.addEventListener("change", (e) => {
+    const maxH = horizonMax();
+    let v = Math.round(Number(e.target.value));
+    if (!Number.isFinite(v) || v < 1) v = 1;
+    if (v > maxH) {
+      v = maxH;
+      showQuickToast(`เหลือแค่ ${maxH} GW ในฤดูกาลนี้`);
+    }
+    e.target.value = String(v);
+    if (v === state.horizon) return;
+    state.horizon = v;
+    syncProfileToCloud({ horizon: v });
     if (state.teamId) loadTeam(state.teamId, true);
+  });
+  $("#horizonInput")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") e.target.blur();
   });
 
   // Sandbox filters
@@ -5605,6 +5675,22 @@ function bindEvents() {
 
   // Phase 2 (item 8/9): delegated handlers for lock/ban toggles, replacement picker, and sim buttons
   $("#tab-transfers")?.addEventListener("click", (e) => {
+    const optBtn = e.target.closest("[data-tr-opt]");
+    if (optBtn) {
+      state.trOption = optBtn.dataset.trOpt;
+      rerenderTransfers();
+      return;
+    }
+    if (e.target.closest("[data-tr-hero-sim]")) {
+      if (state.trHeroPlan) applyPlanToSandbox(state.trHeroPlan);
+      return;
+    }
+    const gotoBtn = e.target.closest("[data-tr-goto]");
+    if (gotoBtn) {
+      activateSubTab("data-tr-sub", gotoBtn.dataset.trGoto, "tr-sub-");
+      $(".tr-subtabs")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
     const simBtn = e.target.closest("[data-repl-sim-in]");
     if (simBtn) {
       applyReplacementSim(Number(simBtn.dataset.replOut), Number(simBtn.dataset.replSimIn));
@@ -5677,7 +5763,18 @@ function bindEvents() {
     syncProfileToCloud({ wcBudget: parseFloat(e.target.value || "100") })
   );
   $("#runWcBtn")?.addEventListener("click", runWildcardOptimizer);
-  $("#freeHitOptBtn")?.addEventListener("click", runFreeHitOptimizer);
+  $$("[data-wcx-mode]").forEach((b) => b.addEventListener("click", () => setWcMode(b.dataset.wcxMode)));
+  $("#wcUseTeamBudget")?.addEventListener("click", () => {
+    const b = teamBudgetTenths();
+    if (!b) return showQuickToast("โหลดทีมก่อนเพื่อใช้งบทีมของคุณ");
+    const inp = $("#wcBudgetInput");
+    inp.value = (b / 10).toFixed(1);
+    inp.dispatchEvent(new Event("change"));
+    updateWcSummary();
+  });
+  $("#wcBudgetInput")?.addEventListener("input", updateWcSummary);
+  $("#wcTargetGwSelect")?.addEventListener("change", updateWcSummary);
+  syncWcModeUi();
   $("#priceWatchRefreshBtn")?.addEventListener("click", () => loadPriceWatch(true));
 
   // FDR mode pills
@@ -6424,7 +6521,7 @@ function bindEvents() {
         const active = b.dataset.preset === presetKey;
         b.classList.toggle("is-active", active);
         // Team-tab mode tabs use the neutral .mode-tab style; solid primary is reserved for เซฟทีม
-        if (!b.closest(".mode-tabs")) {
+        if (!b.closest(".mode-tabs, .wcx-seg")) {
           b.classList.toggle("btn-primary", active);
           b.classList.toggle("btn-secondary", !active);
         }

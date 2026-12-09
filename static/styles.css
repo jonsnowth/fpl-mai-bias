@@ -3498,3 +3498,81 @@ td.chip-pick { font-weight: 700; background: var(--emerald-dim); }
 .sl-table th, .sl-table td { text-align: center; }
 .sl-table tbody th { text-align: left; font-weight: 500; }
 .sl-table td.sl-best { font-weight: 700; color: #059669; background: rgba(5,150,105,0.08); }
+
+/* ===== Transfers tab redesign: status bar, decision hero, 3 options ===== */
+.tr-statusbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; }
+.tr-stats { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 auto; }
+.tr-stat { display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 999px; font-size: 12.5px; background: var(--bg-soft); }
+.tr-stat span { color: var(--muted); }
+.tr-chip-pill { border: 1px solid rgba(124, 58, 237, 0.35); background: rgba(124, 58, 237, 0.08); color: var(--purple); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.tr-chip-pill:hover { background: rgba(124, 58, 237, 0.14); }
+.tr-horizon { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); margin-left: auto; }
+.tr-horizon input { width: 64px; text-align: center; font-weight: 700; padding: 6px 4px; }
+
+.tr-hero { border: 1px solid var(--border); padding: 16px 18px; }
+.tr-hero.is-winner { border: 2px solid #059669; }
+.tr-hero-label { font-size: 12.5px; font-weight: 600; color: #059669; }
+.tr-hero:not(.is-winner) .tr-hero-label { color: var(--muted); }
+.tr-hero-title { margin: 4px 0 10px; font-size: 1.25rem; line-height: 1.35; }
+.tr-hero-note { margin: 0 0 10px; font-size: 13px; }
+.tr-swaps { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.tr-swap { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--bg-soft); font-size: 13px; }
+.tr-swap-arrow { color: var(--muted); font-weight: 700; }
+.tr-swap-out strong { text-decoration: line-through; text-decoration-color: rgba(225, 29, 72, 0.5); }
+.tr-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.tr-metric { background: var(--bg-soft); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+.tr-metric span { font-size: 11.5px; color: var(--muted); }
+.tr-metric strong { font-size: 1.15rem; }
+.tr-hero-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+.tr-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tr-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text); font: inherit; cursor: pointer; min-width: 0; }
+.tr-opt:hover:not(:disabled) { border-color: var(--emerald); }
+.tr-opt.is-selected { border: 2px solid var(--emerald); padding: 9px 11px; }
+.tr-opt.is-winner .tr-opt-label { color: #059669; font-weight: 600; }
+.tr-opt.is-empty { opacity: 0.55; cursor: default; }
+.tr-opt-label { font-size: 12px; color: var(--muted); }
+.tr-opt-gain { font-size: 1.15rem; }
+.tr-opt-sub { font-size: 11px; color: var(--muted); }
+.tr-subtabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+.tr-subtabs .sub-tab-btn { white-space: nowrap; }
+.tr-history { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+
+/* ===== Wildcard / Free Hit panel ===== */
+.wcx { display: flex; flex-direction: column; gap: 14px; }
+.wcx-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.wcx-mode-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-soft); color: var(--text); font: inherit; cursor: pointer; text-align: left; }
+.wcx-mode-btn small { color: var(--muted); font-size: 12px; }
+.wcx-mode-btn.is-active { border: 2px solid var(--emerald); background: var(--emerald-dim); padding: 11px 13px; }
+.wcx-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.wcx-fields .field { display: flex; flex-direction: column; gap: 4px; }
+.wcx-fields label, .wcx-label { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.wcx-budget { display: flex; gap: 6px; align-items: center; }
+.wcx-budget input { flex: 1 1 auto; min-width: 0; }
+.wcx-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.wcx-row .wcx-label { min-width: 92px; }
+.wcx-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.wcx-chips .btn { background: var(--bg-soft); border: 1px solid var(--border); color: var(--text); }
+.wcx-chips .btn.is-active { background: var(--emerald-dim); border-color: var(--emerald); color: var(--emerald); font-weight: 700; }
+.wcx .wc-preset-status { margin-top: -6px; font-size: 12px; }
+.wcx .optional-drawer { margin-top: 0; }
+.wcx-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--border); padding-top: 12px; }
+.wcx-actions #wcxSummary { font-size: 12.5px; }
+
+@media (max-width: 640px) {
+  .tr-options { grid-template-columns: 1fr; }
+  .tr-opt { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 10px; }
+  .tr-opt-sub { flex-basis: 100%; }
+  .tr-swap { grid-template-columns: 1fr; gap: 4px; }
+  .tr-swap-arrow { transform: rotate(90deg); justify-self: start; }
+  .tr-horizon { margin-left: 0; }
+  .wcx-mode { grid-template-columns: 1fr; }
+  .wcx-actions .btn { width: 100%; }
+}
+#altPlansTable .tr-deal-pair { display: flex; margin: 2px 0; }
+.tr-metric strong span, .tr-opt-gain span { font-size: inherit; font-weight: inherit; }
+.tr-swap .tr-lb-btn, #altPlansTable .tr-lb-btn { min-height: 26px; padding: 2px 7px; font-size: 11px; }
+@media (max-width: 640px) {
+  .tr-swap { padding: 6px 8px; }
+  .tr-swap > span { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+}

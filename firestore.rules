@@ -11,7 +11,7 @@ rules_version = '2';
 //   - teamId:       int | null     (optional, 1..99999999)
 //   - ftOverride:   int | null     (optional, 0..5)
 //   - bankOverride: number | null  (optional, 0..200)
-//   - horizon:      int            (optional, 3..6)
+//   - horizon:      int            (optional, 1..38)
 //   - theme:        string         (optional, 'light' | 'dark')
 //   - wcMode:       string         (optional, 'wildcard' | 'freehit')
 //   - wcBudget:     number         (optional, 70..130)
@@ -110,7 +110,7 @@ service cloud.firestore {
              isValidOptionalNullableInt(data, 'teamId', 1, 99999999) &&
              isValidOptionalNullableInt(data, 'ftOverride', 0, 5) &&
              isValidOptionalNullableNumber(data, 'bankOverride', 0, 200) &&
-             isValidOptionalInt(data, 'horizon', 3, 6) &&
+             isValidOptionalInt(data, 'horizon', 1, 38) &&
              isValidOptionalEnum(data, 'theme', ['light', 'dark']) &&
              isValidOptionalEnum(data, 'wcMode', ['wildcard', 'freehit']) &&
              isValidOptionalNumber(data, 'wcBudget', 70, 130) &&
