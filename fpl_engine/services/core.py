@@ -256,6 +256,8 @@ class ServiceCore:
                 "horizon_xpts": p["horizon_xpts"],
                 "selected_by_percent": p["selected_by_percent"],
                 "status": p["status"],
+                "next_fx": ((p.get("upcoming_fixtures") or [{}])[0] or {}).get("label"),
+                "next_fdr": ((p.get("upcoming_fixtures") or [{}])[0] or {}).get("fdr"),
             }
             for p in players
         ]

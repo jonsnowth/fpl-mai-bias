@@ -1888,39 +1888,76 @@ function renderBest11FormCard() {
     return;
   }
   const formation = `${best.need[2]}-${best.need[3]}-${best.need[4]}`;
+  const xp = (p) => Number(p.next_gw_xpts || 0);
+  const captain = best.picked.reduce((a, b) => (xp(b) > xp(a) ? b : a), best.picked[0]);
+  const totalWithC = best.total + xp(captain);
+  const maxXp = Math.max(0.1, ...best.picked.map(xp));
+  const lu = state.teamData?.lineup;
+  const owned = new Set([...(lu?.starters || []), ...(lu?.bench || [])].map((p) => Number(p.id)));
+  const totalCost = best.picked.reduce((s, p) => s + Number(p.now_cost || 0), 0);
+  const doubt = (p) => (p.status === "d" ? ' <span title="Doubtful" style="color:#d97706;">⚠️</span>' : "");
+  const fxPill = (p) => (p.next_fx ? `<span class="node-fx ${fdrClass(p.next_fdr, false)}">${p.next_fx}</span>` : `<span class="muted">-</span>`);
+  best11Latest = best;
+
+  const b11Card = (p) => `
+    <div class="player-node b11-node${owned.has(Number(p.id)) ? " is-owned" : ""}" data-pid="${p.id}" title="${owned.has(Number(p.id)) ? "อยู่ในทีมของคุณ" : ""}">
+      ${p.id === captain.id ? `<span class="card-tags card-tags-right"><span class="cap-tag">C</span></span>` : ""}
+      <div class="kit-row"><div class="kit-wrap">${renderKitSvg(p.team_short, p.pos)}</div></div>
+      <div class="node-name">${p.web_name}</div>
+      <div class="node-footer" style="flex-direction:column;align-items:center;gap:3px;">
+        ${fxPill(p)}
+        <span class="node-xpts">${xp(p).toFixed(1)}</span>
+      </div>
+    </div>`;
+  const pitchRows = [1, 2, 3, 4]
+    .map((pos) => `<div class="pitch-row">${best.picked.filter((p) => Number(p.pos) === pos).map(b11Card).join("")}</div>`)
+    .join("");
   const rows = best.picked
     .map(
       (p) => `
-        <tr>
+        <tr${owned.has(Number(p.id)) ? ' class="is-owned"' : ""}>
           <td><span class="pos-pill pos-${p.pos}">${BEST11_POS_NAMES[Number(p.pos)]}</span></td>
-          <td><strong>${p.web_name}</strong>${p.status === "d" ? ' <span title="Doubtful" style="color:#d97706;">⚠️</span>' : ""}</td>
-          <td class="muted">${p.team_short}</td>
-          <td>${fmtCost(p.now_cost)}</td>
-          <td><strong>${Number(p.next_gw_xpts).toFixed(1)}</strong></td>
+          <td><strong>${p.web_name}</strong>${p.id === captain.id ? ' <span class="cap-tag">C</span>' : ""}${doubt(p)}<div class="muted b11-team">${p.team_short}${owned.has(Number(p.id)) ? " • ✓ มีในทีม" : ""}</div></td>
+          <td>${fxPill(p)}</td>
+          <td class="num">${fmtCost(p.now_cost)}</td>
+          <td class="num b11-xp"><span class="b11-bar" style="width:${Math.round((xp(p) / maxXp) * 100)}%"></span><strong>${xp(p).toFixed(1)}</strong></td>
         </tr>`
     )
     .join("");
-  const totalCost = best.picked.reduce((s, p) => s + Number(p.now_cost || 0), 0);
-  best11Latest = best;
 
   card.innerHTML = `
-    <div class="section-toolbar">
-      <div>
-        <h2 style="margin:0;">⭐ แนะนำ 11 ตัวที่ดีที่สุดในวีคนี้</h2>
-        <p class="muted" style="font-size:11.5px;margin:2px 0 0;">Formation ${formation} • เลือกจาก xPts GW ถัดไป • ไม่เกิน 3 คนต่อทีม • ไม่รวมนักเตะที่ไม่พร้อมลงสนาม</p>
+    <div class="b11-head">
+      <div class="b11-title">
+        <h2>⭐ แนะนำ 11 ตัวที่ดีที่สุดในวีคนี้</h2>
+        <span class="b11-pill">แผน ${formation}</span>
+        <span class="li-info" tabindex="0" title="เลือกจาก xPts GW ถัดไป • ไม่เกิน 3 คน/ทีม • ไม่รวมนักเตะไม่พร้อมลงสนาม">i</span>
       </div>
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-        <strong>รวม ${best.total.toFixed(1)} xPts</strong> <span class="muted">• ${fmtCost(totalCost)}</span>
-        <button id="best11ToSandboxBtn" class="btn btn-secondary btn-sm" type="button" title="จับคู่ 11 ตัวนี้กับทีมของคุณเป็นดีลใน Sandbox (ซื้อคนที่ยังไม่มี, ขายคนตำแหน่งเดียวกันที่ xPts ต่ำสุดนอก 11)">🛠️ Load into Sandbox</button>
+      <div class="b11-kpis">
+        <div class="b11-kpi"><strong>${best.total.toFixed(1)}</strong><span>xPts <small>(+C: ${totalWithC.toFixed(1)})</small></span></div>
+        <div class="b11-kpi"><strong>${fmtCost(totalCost)}</strong><span>งบรวม</span></div>
+        <button id="best11ToSandboxBtn" class="btn btn-primary btn-sm" type="button" title="จับคู่ 11 ตัวนี้กับทีมของคุณเป็นดีลใน Sandbox (ซื้อคนที่ยังไม่มี, ขายคนตำแหน่งเดียวกันที่ xPts ต่ำสุดนอก 11)">🛠️ โหลดลง Sandbox</button>
       </div>
     </div>
-    <div class="mt-12" style="overflow-x:auto;">
-      <table>
-        <thead><tr><th>ตำแหน่ง</th><th>ชื่อ</th><th>ทีม</th><th>ราคา</th><th>xPts GW ถัดไป</th></tr></thead>
-        <tbody>${rows}</tbody>
-        <tfoot><tr><td colspan="4"><strong>Total projected xPts (GW ถัดไป)</strong></td><td><strong>${best.total.toFixed(1)}</strong></td></tr></tfoot>
-      </table>
+    <div class="b11-switch" role="tablist">
+      <button type="button" class="is-active" data-b11-view="pitch">สนาม</button>
+      <button type="button" data-b11-view="table">ตาราง</button>
+    </div>
+    <div class="b11-body" data-view="pitch">
+      <div class="b11-pitch"><div class="football-pitch">${pitchRows}</div></div>
+      <div class="b11-table">
+        <table>
+          <thead><tr><th>ตำแหน่ง</th><th>นักเตะ</th><th>คู่แข่ง</th><th class="num">ราคา</th><th class="num">xPts</th></tr></thead>
+          <tbody>${rows}</tbody>
+          <tfoot><tr><td colspan="3">รวม 11 ตัว</td><td class="num">${fmtCost(totalCost)}</td><td class="num">${best.total.toFixed(1)}</td></tr></tfoot>
+        </table>
+      </div>
     </div>`;
+  card.querySelectorAll("[data-b11-view]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      card.querySelector(".b11-body").dataset.view = btn.dataset.b11View;
+      card.querySelectorAll("[data-b11-view]").forEach((b) => b.classList.toggle("is-active", b === btn));
+    })
+  );
   $("#best11ToSandboxBtn")?.addEventListener("click", loadBest11IntoSandbox);
 }
 
