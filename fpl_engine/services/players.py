@@ -1,0 +1,501 @@
+"""Player endpoints: scout list, history, compare, injuries, set pieces, model backtest."""
+
+from __future__ import annotations
+
+import difflib
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+from fpl_engine.client import FPLAPIError, get_gw_context
+from fpl_engine.backtest import evaluate as evaluate_backtest, merged_snapshots
+from fpl_engine.services.core import THAI_NAME_ALIASES
+
+
+class PlayersMixin:
+    def get_player_history(self, element_id: int) -> dict[str, Any]:
+        """Last 6 matches (points vs underlying xGI) and next 5 fixtures with model xPts."""
+        bootstrap = self.client.get_bootstrap()
+        teams = {int(t["id"]): t.get("short_name", "") for t in bootstrap.get("teams", [])}
+        el = next((e for e in bootstrap.get("elements", []) if int(e["id"]) == element_id), None)
+        if el is None:
+            raise ValueError(f"ไม่พบนักเตะ {element_id}")
+        summary = self.client.get_element_summary(element_id)
+
+        def f(v: Any) -> float:
+            try:
+                return round(float(v or 0), 2)
+            except (TypeError, ValueError):
+                return 0.0
+
+        past = [
+            {
+                "gw": int(h.get("round", 0) or 0),
+                "opponent": teams.get(int(h.get("opponent_team", 0) or 0), "?"),
+                "home": bool(h.get("was_home")),
+                "minutes": int(h.get("minutes", 0) or 0),
+                "points": int(h.get("total_points", 0) or 0),
+                "xg": f(h.get("expected_goals")),
+                "xa": f(h.get("expected_assists")),
+                "xgi": f(h.get("expected_goal_involvements")),
+                "bps": int(h.get("bps", 0) or 0),
+            }
+            for h in summary.get("history", [])[-6:]
+        ]
+        proj_xpts: dict[int, float] = {}
+        try:
+            _, _, _, proj = self._load_projections(horizon=6)
+            pp = proj["players"].get(element_id)
+            if pp:
+                proj_xpts = {int(g): round(float(v), 2) for g, v in pp["gw_xpts"].items()}
+        except Exception as exc:  # projections are a bonus; history alone is still useful
+            print(f"[player-history] projections unavailable: {exc}", flush=True)
+        upcoming = []
+        seen_gw: set[int] = set()
+        for fx in summary.get("fixtures", [])[:5]:
+            home = bool(fx.get("is_home"))
+            opp = int(fx.get("team_a") if home else fx.get("team_h") or 0)
+            gw = int(fx.get("event") or 0) or None
+            upcoming.append(
+                {
+                    "gw": gw,
+                    "opponent": teams.get(opp, "?"),
+                    "home": home,
+                    "difficulty": int(fx.get("difficulty", 3) or 3),
+                    # GW total, shown once per GW (a Double GW's second fixture gets None)
+                    "xpts": proj_xpts.get(gw) if gw and gw not in seen_gw else None,
+                }
+            )
+            if gw:
+                seen_gw.add(gw)
+        return {"id": element_id, "web_name": el.get("web_name"), "past": past, "upcoming": upcoming}
+
+    def get_set_piece_matrix(self) -> dict[str, Any]:
+        bootstrap = self.client.get_bootstrap()
+        teams_by_id = {int(t["id"]): t for t in bootstrap.get("teams", [])}
+        matrix: dict[int, dict[str, Any]] = {
+            tid: {
+                "team_id": tid,
+                "team_short": t.get("short_name", ""),
+                "team_name": t.get("name", ""),
+                "penalties": [],
+                "free_kicks": [],
+                "corners": [],
+            }
+            for tid, t in teams_by_id.items()
+        }
+        for el in bootstrap.get("elements", []):
+            tid = int(el.get("team", 0) or 0)
+            if tid not in matrix:
+                continue
+            name = el.get("web_name", "")
+            pen = el.get("penalties_order")
+            fk = el.get("direct_freekicks_order")
+            crn = el.get("corners_and_indirect_freekicks_order")
+            if pen is not None:
+                matrix[tid]["penalties"].append((int(pen), name))
+            if fk is not None:
+                matrix[tid]["free_kicks"].append((int(fk), name))
+            if crn is not None:
+                matrix[tid]["corners"].append((int(crn), name))
+
+        rows = []
+        for tid in sorted(matrix.keys(), key=lambda k: matrix[k]["team_short"]):
+            row = matrix[tid]
+            rows.append({
+                "team_id": row["team_id"],
+                "team_short": row["team_short"],
+                "team_name": row["team_name"],
+                "penalties": [n for _, n in sorted(row["penalties"])][:3],
+                "free_kicks": [n for _, n in sorted(row["free_kicks"])][:3],
+                "corners": [n for _, n in sorted(row["corners"])][:3],
+            })
+        return {"teams": rows}
+
+    def get_model_backtest(self) -> dict[str, Any]:
+        bootstrap = self.client.get_bootstrap()
+        pos_names = {1: "GKP", 2: "DEF", 3: "MID", 4: "FWD"}
+        buckets: dict[int, list[tuple[float, float]]] = {1: [], 2: [], 3: [], 4: []}
+        for el in bootstrap.get("elements", []):
+            mins = int(el.get("minutes", 0) or 0)
+            if mins < 270:
+                continue
+            pos = int(el.get("element_type", 3) or 3)
+            actual_ppg = float(el.get("points_per_game", 0) or 0)
+            pred = float(el.get("ep_next", 0) or el.get("form", 0) or 0)
+            if pos in buckets:
+                buckets[pos].append((pred, actual_ppg))
+
+        all_pairs = [p for pairs in buckets.values() for p in pairs]
+        mae = round(sum(abs(pr - ac) for pr, ac in all_pairs) / max(1, len(all_pairs)), 2)
+        within2 = round(100.0 * sum(1 for pr, ac in all_pairs if abs(pr - ac) <= 2.0) / max(1, len(all_pairs)), 1)
+        by_pos = []
+        for pos_id in (1, 2, 3, 4):
+            pairs = buckets[pos_id]
+            n = len(pairs)
+            p_avg = round(sum(pr for pr, _ in pairs) / max(1, n), 2)
+            a_avg = round(sum(ac for _, ac in pairs) / max(1, n), 2)
+            p_mae = round(sum(abs(pr - ac) for pr, ac in pairs) / max(1, n), 2)
+            by_pos.append({
+                "pos": pos_names[pos_id],
+                "count": n,
+                "pred_avg": p_avg,
+                "actual_avg": a_avg,
+                "mae": p_mae,
+            })
+        # Real backtest of this site's model, once pre-deadline snapshots exist (data/predictions/)
+        model_bt = None
+        snapshots = merged_snapshots()
+        finished = {int(e["id"]) for e in bootstrap.get("events", []) if e.get("finished")}
+        done = sorted(g for g in snapshots if g in finished)
+        if done:
+            actual: dict[int, dict[int, dict[str, int]]] = {}
+            for g in done:
+                live = self.client.get_event_live(g, finished=True)
+                actual[g] = {
+                    int(el["id"]): {
+                        "points": int(el.get("stats", {}).get("total_points", 0) or 0),
+                        "minutes": int(el.get("stats", {}).get("minutes", 0) or 0),
+                    }
+                    for el in live.get("elements", [])
+                }
+            model_bt = evaluate_backtest({g: snapshots[g] for g in done}, actual)
+
+        return {
+            # Reference only: FPL's own ep_next vs season points-per-game (not this site's model)
+            "source": "fpl_ep_next_vs_ppg",
+            "sample_size": len(all_pairs),
+            "mae": mae,
+            "within_2pts_pct": within2,
+            "by_position": by_pos,
+            "model_backtest": model_bt,
+            "snapshots_pending": sorted(g for g in snapshots if g not in finished),
+        }
+
+    @staticmethod
+    def _explain_player(p: dict[str, Any]) -> dict[str, Any]:
+        """Model-weight breakdown behind a player's next-GW xPts.
+
+        Components come from fpl_engine.model._weight_breakdown, which splits the
+        projection with the exact model_weights used for it: one row per weight
+        (label, weight %, xPts contribution) plus the model base. The rows sum back
+        to the player's next-GW xPts, so the card can be checked by arithmetic.
+        """
+        fxs = p.get("upcoming_fixtures") or []
+        fx = fxs[0] if fxs else {}
+        flags: list[str] = []
+
+        components: list[dict[str, Any]] = []
+        for c in p.get("weight_breakdown") or []:
+            components.append(
+                {
+                    "key": c.get("key"),
+                    "label": c.get("label"),
+                    "weight": c.get("weight"),
+                    "value": round(float(c.get("value") or 0.0), 2),
+                }
+            )
+        next_xpts = float(p.get("next_gw_xpts") or 0.0)
+        if not components:
+            # Default weights apply no multiplier, so the whole projection is the base.
+            components = [
+                {
+                    "key": "base",
+                    "label": "พื้นฐาน (นาที × อัตราการทำแต้ม)",
+                    "weight": None,
+                    "value": round(next_xpts, 2),
+                }
+            ]
+        total = round(sum(float(c["value"] or 0) for c in components), 2)
+        weighted_net = round(total - float(components[0]["value"] or 0), 2)
+
+        if p.get("status") and p.get("status") != "a":
+            flags.append(f"สถานะไม่สมบูรณ์ ({p.get('status')})" + (f": {p.get('news')}" if p.get("news") else ""))
+        chance = p.get("chance_of_playing")
+        if chance is not None and float(chance) < 100:
+            flags.append(f"โอกาสลงเล่น {float(chance):.0f}%")
+        if fx.get("is_blank"):
+            flags.append("ทีมไม่มีนัดใน GW นี้")
+        if next_xpts <= 1.0:
+            flags.append("xPts นัดหน้าต่ำมาก (สำรอง/โรเตชัน)")
+        if bool(fx.get("is_double")):
+            flags.append("GW นี้เตะ 2 นัด (DGW)")
+
+        blocked = (
+            bool(fx.get("is_blank"))
+            or (p.get("status") not in (None, "a"))
+            or (chance is not None and float(chance) < 75)
+            or next_xpts <= 1.0
+        )
+        if blocked:
+            headline = "ไม่แนะนำในสัปดาห์นี้ (มีเหตุต้องระวังด้านล่าง)"
+        elif weighted_net >= 0.2:
+            headline = f"น้ำหนักโมเดลบวกเพิ่ม {weighted_net:+.2f} xPts"
+        elif weighted_net <= -0.2:
+            headline = f"น้ำหนักโมเดลกดลง {weighted_net:+.2f} xPts"
+        else:
+            headline = "น้ำหนักโมเดลแทบไม่ขยับจากพื้นฐาน"
+        return {
+            "headline": headline,
+            "blocked": blocked,
+            "components": components,
+            "flags": flags,
+            "total": total,
+            "next_gw_xpts": round(next_xpts, 2),
+            "weighted_net": weighted_net,
+        }
+
+    def get_players_list(
+        self,
+        pos: int | None = None,
+        team_id: int | None = None,
+        max_cost: int | None = None,
+        query: str = "",
+        sort_by: str = "horizon",
+        limit: int = 60,
+        model_weights: dict[str, float] | None = None,
+    ) -> dict[str, Any]:
+        _, _, gw_ctx, proj = self._load_projections(horizon=6, model_weights=model_weights)
+        understat = self.client.get_understat_epl_players()
+        players = list(proj["players"].values())
+        q = query.strip().lower()
+        q = THAI_NAME_ALIASES.get(q, q)
+        # Typo tolerance (e.g. "haalnd"): fuzzy-match the query against name tokens, only for longer queries
+        close_tokens: set[str] = set()
+        if q and len(q) >= 4:
+            vocab = {w for p in players for w in f"{p['web_name']} {p['full_name']}".lower().split()}
+            close_tokens = set(difflib.get_close_matches(q, list(vocab), n=10, cutoff=0.72))
+
+        filtered = []
+        for p in players:
+            if pos is not None and p["pos"] != pos:
+                continue
+            if team_id is not None and p["team_id"] != team_id:
+                continue
+            if max_cost is not None and p["now_cost"] > max_cost:
+                continue
+            if q:
+                names_hit = q in p["web_name"].lower() or q in p["full_name"].lower() or q in p["team_short"].lower()
+                fuzzy_hit = bool(close_tokens) and any(t in close_tokens for t in f"{p['web_name']} {p['full_name']}".lower().split())
+                if not names_hit and not fuzzy_hit:
+                    continue
+            filtered.append(p)
+
+        key_map = {
+            "horizon": lambda p: p["horizon_xpts"],
+            "next": lambda p: p["next_gw_xpts"],
+            "xgi": lambda p: p["rolling"]["eff_xgi90"],
+            "defcon": lambda p: p["rolling"]["eff_defcon90"],
+            "form": lambda p: p["form"],
+            "cost": lambda p: p["now_cost"],
+            "value": lambda p: p["horizon_xpts"] / max(3.5, p["now_cost"] / 10.0),
+        }
+        sort_fn = key_map.get(sort_by, key_map["horizon"])
+        filtered.sort(key=sort_fn, reverse=True)
+
+        items = [
+            {
+                "id": p["id"],
+                "web_name": p["web_name"],
+                "full_name": p["full_name"],
+                "team_id": p["team_id"],
+                "team_short": p["team_short"],
+                "team_form_tier": p.get("team_form_tier", "mid"),
+                "team_form_wdl": p.get("team_form_wdl", ""),
+                "selected_by_percent": p.get("selected_by_percent", 0.0),
+                "penalties_order": p.get("penalties_order"),
+                "direct_freekicks_order": p.get("direct_freekicks_order"),
+                "cs_prob": p.get("cs_prob", 0.0),
+                "pos": p["pos"],
+                "pos_name": p["pos_name"],
+                "now_cost": p["now_cost"],
+                "cost_change_start": p.get("cost_change_start", 0),
+                "cost_change_event": p.get("cost_change_event", 0),
+                "status": p["status"],
+                "news": p["news"],
+                "selected_by_percent": p["selected_by_percent"],
+                "form": p["form"],
+                "total_points": p["total_points"],
+                "next_gw_xpts": p["next_gw_xpts"],
+                "horizon_xpts": p["horizon_xpts"],
+                "xmins": p["next_gw_xmins"],
+                "rolling": p["rolling"],
+                "net_transfers": p.get("transfers_in_event", 0) - p.get("transfers_out_event", 0),
+                "goals_minus_xg": round(float(p.get("goals_scored", 0)) - float(p.get("expected_goals", 0)), 2),
+                "shots_pg": (understat.get(p["full_name"].lower()) or understat.get(p["web_name"].lower()) or {}).get("shots_pg", round(float(p.get("threat", 0) or 0) / 18.0 / max(1, int(p.get("starts", 0) or 1)), 2)),
+                "shots_p90": (understat.get(p["full_name"].lower()) or understat.get(p["web_name"].lower()) or {}).get("shots_p90", round((float(p.get("threat", 0) or 0) / 18.0) / max(1.0, float(p.get("minutes", 0) or 0) / 90.0), 2) if int(p.get("minutes", 0) or 0) > 0 else 0.0),
+                "xg90": round(float(p["rolling"].get("eff_xg90", 0) or 0), 2),
+                "xa90": round(float(p["rolling"].get("eff_xa90", 0) or 0), 2),
+                "bps90": round(float(p.get("bps", 0)) / max(1.0, float(p.get("minutes", 0)) / 90.0), 1) if int(p.get("minutes", 0) or 0) > 0 else 0.0,
+                "pts_per_m": round(float(p["horizon_xpts"]) / max(3.5, float(p["now_cost"]) / 10.0), 2),
+                "goals": int(p.get("goals_scored", 0) or 0),
+                "assists": int(p.get("assists", 0) or 0),
+                "sot_p90": (understat.get(p["full_name"].lower()) or understat.get(p["web_name"].lower()) or {}).get("shots_p90", round((float(p.get("expected_goals", 0) or 0) * 3.1) / max(1.0, float(p.get("minutes", 0) or 0) / 90.0), 2) if int(p.get("minutes", 0) or 0) > 0 else 0.0),
+                "upcoming_fixtures": p["upcoming_fixtures"][:5],
+                "explain": self._explain_player(p),
+            }
+            for p in filtered[:limit]
+        ]
+        return {"gw_ctx": gw_ctx, "total_matched": len(filtered), "players": items}
+
+    def compare_players(self, id1: int, id2: int) -> dict[str, Any]:
+        _, _, gw_ctx, proj = self._load_projections(extra_ids=[id1, id2], horizon=6)
+        p1 = proj["players"].get(id1)
+        p2 = proj["players"].get(id2)
+        if not p1 or not p2:
+            raise FPLAPIError("ไม่พบข้อมูลนักเตะที่ต้องการเปรียบเทียบ", status_code=404)
+
+        score1 = p1["horizon_xpts"]
+        score2 = p2["horizon_xpts"]
+        winner = p1 if score1 >= score2 else p2
+        diff = round(abs(score1 - score2), 2)
+        verdict = (
+            f"แนะนำ {winner['web_name']} ({winner['team_short']}) เหนือกว่า +{diff} xPts ในช่วง {len(proj['gws'])} นัดถัดไป"
+        )
+        return {
+            "gw_ctx": gw_ctx,
+            "gws": proj["gws"],
+            "player1": p1,
+            "player2": p2,
+            "verdict": verdict,
+            "winner_id": winner["id"],
+        }
+
+    def get_injuries_report(
+        self,
+        min_eo: float = 0.0,
+        status_filter: str = "all",
+    ) -> dict[str, Any]:
+        """Return injured, doubtful, suspended, and yellow-card-risk players sorted by EO% (ownership)."""
+        bootstrap = self.client.get_bootstrap()
+        fixtures = self.client.get_fixtures()
+        ffs_news = self.client.get_ffs_team_news()
+        gw_ctx = get_gw_context(bootstrap)
+        next_gw = gw_ctx["next_gw"]
+        teams_by_id = {int(t["id"]): t for t in bootstrap.get("teams", [])}
+        pos_names = {1: "GK", 2: "DEF", 3: "MID", 4: "FWD"}
+
+        # Quick next-GW fixture label per team
+        next_fx_by_team: dict[int, list[str]] = {}
+        for fx in fixtures:
+            if fx.get("event") == next_gw:
+                th, ta = int(fx["team_h"]), int(fx["team_a"])
+                sh = teams_by_id.get(th, {}).get("short_name", "")
+                sa = teams_by_id.get(ta, {}).get("short_name", "")
+                next_fx_by_team.setdefault(th, []).append(f"{sa} (H)")
+                next_fx_by_team.setdefault(ta, []).append(f"{sh} (A)")
+
+        status_labels = {
+            "i": "เจ็บ (Injured)",
+            "d": "เช็กฟิต (Doubtful)",
+            "s": "ติดโทษแบน (Suspended)",
+            "u": "ย้าย/ไม่พร้อม (Unavailable)",
+            "n": "ไม่พร้อมลงเล่น",
+            "yc": "เสี่ยงโดนแบน (ใบเหลืองสะสม)",
+        }
+
+        items: list[dict[str, Any]] = []
+        for el in bootstrap.get("elements", []):
+            status = str(el.get("status", "a"))
+            news = str(el.get("news", "") or "").strip()
+            yc = int(el.get("yellow_cards", 0) or 0)
+            eo = float(el.get("selected_by_percent", 0) or 0)
+            is_yc_risk = (yc == 4 and next_gw <= 19) or (yc == 9 and next_gw <= 32)
+
+            if status == "a" and not news and not is_yc_risk:
+                continue
+            if eo < min_eo:
+                continue
+
+            eff_status = status if status != "a" else ("yc" if is_yc_risk else "d")
+            if status_filter != "all":
+                if status_filter == "out" and eff_status not in ("i", "s", "u", "n"):
+                    continue
+                elif status_filter == "doubt" and eff_status != "d":
+                    continue
+                elif status_filter == "yc" and not is_yc_risk:
+                    continue
+
+            tid = int(el["team"])
+            pos = int(el["element_type"])
+            team_full_name = teams_by_id.get(tid, {}).get("name", "").lower()
+            ffs_snippet = ""
+            for k, v in ffs_news.items():
+                if team_full_name and (team_full_name in k or k in team_full_name):
+                    ffs_snippet = v
+                    break
+            chance = el.get("chance_of_playing_next_round")
+            if chance is None:
+                chance = 0 if eff_status in ("i", "s", "u", "n") else (100 if eff_status == "yc" else 50)
+
+            news_added_raw = el.get("news_added")
+            news_updated_thai = "-"
+            news_age_th = ""
+            if news_added_raw:
+                try:
+                    dt_utc = datetime.fromisoformat(str(news_added_raw).replace("Z", "+00:00"))
+                    dt_bkk = dt_utc.astimezone(timezone(timedelta(hours=7)))
+                    news_updated_thai = dt_bkk.strftime("%d/%m/%Y %H:%M น.")
+                    diff_hours = (datetime.now(timezone.utc) - dt_utc).total_seconds() / 3600.0
+                    if diff_hours < 1:
+                        news_age_th = "เมื่อสักครู่"
+                    elif diff_hours < 24:
+                        news_age_th = f"{int(diff_hours)} ชม. ที่แล้ว"
+                    else:
+                        news_age_th = f"{int(diff_hours // 24)} วันที่แล้ว"
+                except ValueError:
+                    news_updated_thai = "-"
+
+            items.append(
+                {
+                    "id": int(el["id"]),
+                    "web_name": el["web_name"],
+                    "full_name": f"{el.get('first_name', '')} {el.get('second_name', '')}".strip(),
+                    "team_id": tid,
+                    "team_short": teams_by_id.get(tid, {}).get("short_name", ""),
+                    "pos": pos,
+                    "pos_name": pos_names.get(pos, ""),
+                    "now_cost": int(el["now_cost"]),
+                    "selected_by_percent": eo,
+                    "status": eff_status,
+                    "status_label": status_labels.get(eff_status, eff_status),
+                    "chance_of_playing": int(chance),
+                    "news": news or (f"สะสมใบเหลือง {yc} ใบ (อีก 1 ใบโดนแบน)" if is_yc_risk else "-"),
+                    "news_added": news_added_raw,
+                    "news_updated_thai": news_updated_thai,
+                    "news_added": str(el.get("news_added") or ""),
+                    "news_age_th": news_age_th,
+                    "source_name": "FPL + FFScout" if ffs_snippet else "FPL Official",
+                    "ffs_news": ffs_snippet,
+                    "source_url": "https://www.fantasyfootballscout.co.uk/team-news" if ffs_snippet else "https://www.premierinjuries.com/injury-table.php",
+                    "yellow_cards": yc,
+                    "is_yc_risk": is_yc_risk,
+                    "is_high_eo": eo >= 5.0,
+                    "next_fixture": " + ".join(next_fx_by_team.get(tid, ["BLANK"])),
+                }
+            )
+
+        items.sort(key=lambda x: (-x["selected_by_percent"], x["chance_of_playing"]))
+
+        high_eo_count = sum(1 for x in items if x["selected_by_percent"] >= 5.0)
+        out_count = sum(1 for x in items if x["chance_of_playing"] == 0)
+        doubt_count = sum(1 for x in items if 0 < x["chance_of_playing"] < 100)
+        fetched_at_thai = datetime.now(timezone(timedelta(hours=7))).strftime("%d/%m/%Y %H:%M น.")
+
+        return {
+            "gw_ctx": gw_ctx,
+            "fetched_at_thai": fetched_at_thai,
+            "trusted_sources": [
+                {"name": "FPL Official API (ข้อมูลหลัก)", "url": "https://fantasy.premierleague.com/"},
+                {"name": "Premier Injuries", "url": "https://www.premierinjuries.com/injury-table.php"},
+                {"name": "Fantasy Football Scout (Team News)", "url": "https://www.fantasyfootballscout.co.uk/team-news/"},
+            ],
+            "summary": {
+                "total": len(items),
+                "high_eo_count": high_eo_count,
+                "out_count": out_count,
+                "doubt_count": doubt_count,
+            },
+            "ffs_team_news": ffs_news,
+            "bbc_news": self.client.get_bbc_injury_news(),
+            "players": items[:120],
+        }

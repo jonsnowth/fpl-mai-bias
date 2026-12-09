@@ -1,0 +1,272 @@
+"""ServiceCore: response cache, projections and team-context loading shared by every mixin."""
+
+from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor
+import json
+import os
+import threading
+import time
+from typing import Any
+
+from fpl_engine.client import FPLClient, get_gw_context
+from fpl_engine.lru import LRUDict
+from fpl_engine.model import build_player_projections
+from fpl_engine.valuation import (
+    get_available_chips,
+    infer_free_transfers,
+    reconstruct_squad_valuations,
+)
+
+RESP_CACHE_MAX_ENTRIES = int(os.environ.get("RESP_CACHE_MAX_ENTRIES", "600"))
+RESP_CACHE_MAX_STALE_S = 6 * 3600  # never serve a stale-while-revalidate answer older than this
+
+
+# Common Thai spellings of EPL player names -> English search term (extend as needed)
+THAI_NAME_ALIASES = {
+    "ซาลาห์": "salah",
+    "ฮาลันด์": "haaland",
+    "ฮาแลนด์": "haaland",
+    "ซาก้า": "saka",
+    "ซอน": "son",
+    "มาร์มูช": "marmoush",
+    "ซาวินโญ่": "gabriel",
+}
+
+class ServiceCore:
+    """High-level orchestrator combining FPLClient, Valuation, Model, and Optimizer."""
+
+    def __init__(self, client: FPLClient | None = None) -> None:
+        self.client = client or FPLClient()
+        # Bounded: per-team keys (team_analysis:<id>, chip_plan:<id>, ...) would otherwise grow forever.
+        self._resp_cache: LRUDict = LRUDict(max_entries=RESP_CACHE_MAX_ENTRIES)
+        self._refreshing_keys: set[str] = set()
+
+    def _cached(self, key: str, ttl: int, fn: Any) -> Any:
+        now = time.time()
+        hit = self._resp_cache.get(key)
+        if hit and now - hit[0] > max(ttl, RESP_CACHE_MAX_STALE_S):
+            hit = None  # too old to serve even as stale: recompute synchronously
+        if hit:
+            if now - hit[0] < ttl:
+                return hit[1]
+            # Stale-while-revalidate: return stale immediately and refresh in background
+            if key not in self._refreshing_keys:
+                self._refreshing_keys.add(key)
+
+                def _bg_refresh() -> None:
+                    try:
+                        val = fn()
+                        self._resp_cache[key] = (time.time(), val)
+                    except Exception as exc:
+                        print(f"[cache bg refresh failed] {key}: {exc}", flush=True)
+                    finally:
+                        self._refreshing_keys.discard(key)
+
+                threading.Thread(target=_bg_refresh, daemon=True).start()
+            return hit[1]
+        val = fn()
+        self._resp_cache[key] = (now, val)
+        return val
+
+    def _invalidate_prefix(self, prefix: str) -> None:
+        """Drop all cached entries whose key starts with ``prefix``."""
+        for key in list(self._resp_cache.keys()):
+            if key.startswith(prefix):
+                self._resp_cache.pop(key, None)
+
+    def _get_top_candidate_ids(self, bootstrap: dict[str, Any], limit: int = 48) -> list[int]:
+        """Select top active players across positions to pre-fetch rolling match summaries."""
+        elements = bootstrap.get("elements", [])
+        by_score = sorted(
+            [e for e in elements if int(e.get("minutes", 0) or 0) > 0],
+            key=lambda e: (
+                float(e.get("ep_next", 0) or 0) * 1.4
+                + float(e.get("form", 0) or 0)
+                + float(e.get("total_points", 0) or 0) / 30.0
+            ),
+            reverse=True,
+        )
+        return [int(e["id"]) for e in by_score[:limit]]
+
+    def _load_projections(
+        self,
+        extra_ids: list[int] | None = None,
+        horizon: int = 6,
+        team_goal_bias: dict[int, float] | None = None,
+        include_candidates: bool = True,
+        model_weights: dict[str, float] | None = None,
+    ) -> tuple[dict[str, Any], list[dict[str, Any]], dict[str, Any], dict[str, Any]]:
+        def _compute() -> tuple[dict[str, Any], list[dict[str, Any]], dict[str, Any], dict[str, Any]]:
+            bootstrap = self.client.get_bootstrap()
+            fixtures = self.client.get_fixtures()
+            gw_ctx = get_gw_context(bootstrap)
+            target_ids = list(dict.fromkeys(list(extra_ids or [])))
+            if include_candidates:
+                target_ids = list(dict.fromkeys(target_ids + self._get_top_candidate_ids(bootstrap, limit=100)))
+            summaries = self.client.get_element_summaries_bulk(target_ids)
+            clubelo_map = self.client.get_clubelo_ratings()
+            market_odds = self.client.get_market_odds_epl()
+            proj = build_player_projections(
+                bootstrap,
+                fixtures,
+                summaries,
+                gw_ctx["next_gw"],
+                horizon=horizon,
+                team_goal_bias=team_goal_bias,
+                clubelo_map=clubelo_map,
+                market_odds=market_odds,
+                model_weights=model_weights,
+            )
+            proj["goal_sources_note"] = (
+                f"แหล่งข้อมูลทำนายประตู: FPL Official 40% • ClubElo 30% • "
+                f"{'The Odds API 30%' if market_odds else 'Poisson Prior 30%'}"
+            )
+            return bootstrap, fixtures, gw_ctx, proj
+
+        if not team_goal_bias:
+            mw_key = json.dumps(model_weights or {}, sort_keys=True)
+            return self._cached(f"base_proj:{horizon}:{include_candidates}:{mw_key}", 120, _compute)
+        return _compute()
+
+    def _load_team_context(
+        self,
+        team_id: int,
+        ft_override: int | None = None,
+        bank_override: int | None = None,
+        horizon: int = 5,
+        team_goal_bias: dict[int, float] | None = None,
+        include_candidates: bool = True,
+        model_weights: dict[str, float] | None = None,
+    ) -> dict[str, Any]:
+        bootstrap = self.client.get_bootstrap()
+        fixtures = self.client.get_fixtures()
+        gw_ctx = get_gw_context(bootstrap)
+        current_gw = gw_ctx["current_gw"]
+        unfinished_teams = set()
+        for fx in fixtures:
+            if fx.get("event") == current_gw and not (fx.get("finished") or fx.get("finished_provisional")):
+                unfinished_teams.add(int(fx["team_h"]))
+                unfinished_teams.add(int(fx["team_a"]))
+        next_gw = gw_ctx["next_gw"]
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            f_entry = pool.submit(self.client.get_entry, team_id)
+            f_hist = pool.submit(self.client.get_entry_history, team_id)
+            f_tr = pool.submit(self.client.get_entry_transfers, team_id)
+            f_picks = pool.submit(self.client.get_entry_picks, team_id, current_gw)
+            entry = f_entry.result()
+            history = f_hist.result()
+            transfers = f_tr.result()
+            picks_data = f_picks.result()
+
+        freehit_rollback = False
+        if picks_data.get("active_chip") == "freehit" and current_gw > 1:
+            picks_data = self.client.get_entry_picks(team_id, current_gw - 1)
+            freehit_rollback = True
+
+        picks = picks_data.get("picks", [])
+        squad_ids = [int(p["element"]) for p in picks]
+        elements_by_id = {int(e["id"]): e for e in bootstrap.get("elements", [])}
+
+        _, fixtures, _, proj = self._load_projections(
+            extra_ids=squad_ids,
+            horizon=max(6, horizon),
+            team_goal_bias=team_goal_bias,
+            include_candidates=include_candidates,
+            model_weights=model_weights,
+        )
+        players_map = proj["players"]
+
+        chips_history = history.get("chips", [])
+        history_current = history.get("current", [])
+
+        valuations = reconstruct_squad_valuations(picks, elements_by_id, transfers, chips_history)
+        valuations_by_id = {v["element"]: v for v in valuations}
+
+        inferred_ft = infer_free_transfers(history_current, chips_history, max_ft=gw_ctx["max_ft"])
+        available_ft = max(0, min(gw_ctx["max_ft"], ft_override)) if ft_override is not None else inferred_ft
+
+        entry_bank = int(picks_data.get("entry_history", {}).get("bank", 0) or 0)
+        bank = max(0, bank_override) if bank_override is not None else entry_bank
+
+        available_chips = get_available_chips(bootstrap.get("chips", []), chips_history, next_gw)
+        total_sellable_squad = sum(v["selling_cost"] for v in valuations)
+        total_market_squad = sum(v["now_cost"] for v in valuations)
+        official_market_value = int(
+            picks_data.get("entry_history", {}).get("value")
+            or entry.get("last_deadline_value")
+            or (total_market_squad + bank)
+        )
+        locked_profit_total = max(0, total_market_squad - total_sellable_squad)
+
+        return {
+            "bootstrap": bootstrap,
+            "fixtures": fixtures,
+            "gw_ctx": gw_ctx,
+            "proj": proj,
+            "players_map": players_map,
+            "entry": entry,
+            "history": history,
+            "transfers": transfers,
+            "picks": picks,
+            "squad_ids": squad_ids,
+            "valuations": valuations,
+            "valuations_by_id": valuations_by_id,
+            "inferred_ft": inferred_ft,
+            "available_ft": available_ft,
+            "entry_bank": entry_bank,
+            "bank": bank,
+            "available_chips": available_chips,
+            "total_sellable_value": max(0, official_market_value - locked_profit_total),
+            "total_market_value": official_market_value,
+            "prev_overall_rank": int(history_current[-2].get("overall_rank") or 0) if len(history_current) >= 2 else 0,
+            "rank_history": [
+                {"gw": int(h.get("event", 0)), "rank": int(h.get("overall_rank", 0) or 0), "pts": int(h.get("points", 0) or 0)}
+                for h in history_current
+                if h.get("overall_rank")
+            ],
+            "freehit_rollback": freehit_rollback,
+        }
+
+    def get_overview(self) -> dict[str, Any]:
+        bootstrap, fixtures, gw_ctx, proj = self._load_projections(horizon=6)
+        players = sorted(
+            proj["players"].values(),
+            key=lambda p: (p["next_gw_xpts"], p["horizon_xpts"]),
+            reverse=True,
+        )
+        search_index = [
+            {
+                "id": p["id"],
+                "web_name": p["web_name"],
+                "full_name": p["full_name"],
+                "team_id": p["team_id"],
+                "team_short": p["team_short"],
+                "team_form_tier": p.get("team_form_tier", "mid"),
+                "team_form_wdl": p.get("team_form_wdl", ""),
+                "selected_by_percent": p.get("selected_by_percent", 0.0),
+                "penalties_order": p.get("penalties_order"),
+                "direct_freekicks_order": p.get("direct_freekicks_order"),
+                "cs_prob": p.get("cs_prob", 0.0),
+                "pos": p["pos"],
+                "pos_name": p["pos_name"],
+                "now_cost": p["now_cost"],
+                "next_gw_xpts": p["next_gw_xpts"],
+                "horizon_xpts": p["horizon_xpts"],
+                "selected_by_percent": p["selected_by_percent"],
+                "status": p["status"],
+            }
+            for p in players
+        ]
+        teams = [
+            {"id": int(t["id"]), "name": t["name"], "short_name": t["short_name"]}
+            for t in bootstrap.get("teams", [])
+        ]
+        return {
+            "gw_ctx": gw_ctx,
+            "total_players": bootstrap.get("total_players", 0),
+            "teams": teams,
+            "top_spotlight": search_index[:12],
+            "players_index": search_index,
+        }

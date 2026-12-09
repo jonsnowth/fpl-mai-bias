@@ -25,6 +25,229 @@ CLIENT_ERRORS = ClientErrorLog()
 
 SERVICE = FPLService()
 
+NOT_FOUND_MSG = "ไม่พบ API endpoint ที่ร้องขอ"
+
+
+class Query:
+    """Typed access to the query string; bad numbers raise ValueError (-> HTTP 400)."""
+
+    def __init__(self, raw: str) -> None:
+        self.raw = raw
+        self._qs = parse_qs(raw)
+
+    def get_str(self, name: str, default: str = "") -> str:
+        return self._qs.get(name, [default])[0]
+
+    def get_int(self, name: str, default: int | None = None) -> int | None:
+        vals = self._qs.get(name)
+        if not vals or vals[0] == "":
+            return default
+        return int(vals[0])
+
+    def horizon(self, default: int = 5) -> int:
+        return max(1, min(38, self.get_int("horizon", default) or default))
+
+    @property
+    def force_refresh(self) -> bool:
+        return self.get_int("force_refresh", 0) == 1
+
+    def bias(self) -> dict[int, float] | None:
+        raw = self.get_str("bias").strip()
+        if not raw:
+            return None
+        out: dict[int, float] = {}
+        for pair in raw.split(","):
+            if ":" not in pair:
+                continue
+            k, v = pair.split(":", 1)
+            val = float(v)
+            if abs(val) > 0:
+                out[int(k)] = max(-2.0, min(3.0, val))
+        return out or None
+
+    def mw(self) -> dict[str, float] | None:
+        """Model weights `mw=prev_max,l5,season,l3,l1,l10,venue`; malformed -> None (defaults)."""
+        raw = self.get_str("mw").strip()
+        if not raw:
+            return None
+        try:
+            parts = [float(x) for x in raw.split(",")]
+        except ValueError:
+            return None
+        if len(parts) < 7:
+            return None
+        keys = ("prev_max", "l5", "season", "l3", "l1", "l10", "venue")
+        return dict(zip(keys, parts))
+
+
+def _mw_key(mw: dict[str, float] | None) -> str:
+    return json.dumps(mw or {}, sort_keys=True)
+
+
+class HTTPError(Exception):
+    def __init__(self, message: str, status: int) -> None:
+        super().__init__(message)
+        self.status = status
+
+
+# ---- GET handlers: (handler, path match, query) -> JSON-able data ----
+
+def _client_errors(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
+    if not ADMIN_TOKEN or h.headers.get("X-Admin-Token") != ADMIN_TOKEN:
+        raise HTTPError(NOT_FOUND_MSG, 404)
+    return CLIENT_ERRORS.summary()
+
+
+def _cache_stats(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
+    rss_mb = None
+    try:
+        with open("/proc/self/status", encoding="utf-8") as fh:
+            rss_mb = next(int(l.split()[1]) // 1024 for l in fh if l.startswith("VmRSS:"))
+    except (OSError, StopIteration, ValueError):
+        pass
+    rc, mc = SERVICE._resp_cache, SERVICE.client._mem_cache
+    return {
+        "rss_mb": rss_mb,
+        "resp_cache": {"entries": len(rc), "max": rc.max_entries, "evictions": rc.evictions},
+        "client_cache": {"entries": len(mc), "max": mc.max_entries, "evictions": mc.evictions},
+    }
+
+
+def _team(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
+    team_id = int(m.group(1))
+    ft_ov, bank_ov, horizon = q.get_int("ft"), q.get_int("bank"), q.horizon()
+    bias, mw = q.bias(), q.mw()
+    if q.force_refresh:
+        SERVICE._invalidate_prefix("base_proj:")
+    if ft_ov is None and bank_ov is None and not bias and not q.force_refresh:
+        return SERVICE._cached(
+            f"team_analysis:{team_id}:{horizon}:{_mw_key(mw)}",
+            60,
+            lambda: SERVICE.get_team_analysis(team_id=team_id, horizon=horizon, model_weights=mw),
+        )
+    return SERVICE.get_team_analysis(
+        team_id=team_id,
+        ft_override=ft_ov,
+        bank_override=bank_ov,
+        horizon=horizon,
+        team_goal_bias=bias,
+        model_weights=mw,
+    )
+
+
+def _transfers(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
+    if q.force_refresh:
+        SERVICE._invalidate_prefix("base_proj:")
+    return SERVICE.get_transfer_recommendations(
+        team_id=int(m.group(1)),
+        ft_override=q.get_int("ft"),
+        bank_override=q.get_int("bank"),
+        horizon=q.horizon(),
+        model_weights=q.mw(),
+    )
+
+
+def _chip_plan(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
+    team_id, mw = int(m.group(1)), q.mw()
+    return SERVICE._cached(f"chip_plan:{team_id}:{_mw_key(mw)}", 600, lambda: SERVICE.get_chip_plan(team_id, model_weights=mw))
+
+
+def _creator(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
+    cid = int(m.group(1))
+    # Each call rebuilds league-wide projections; the creators tab asks for ~17 at once.
+    return SERVICE._cached(f"creator:{cid}", 600, lambda: SERVICE.get_creator_team(cid))
+
+
+def _fixtures(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
+    horizon = q.get_int("horizon", 6) or 6
+    return SERVICE._cached(f"fixtures:{horizon}", 300, lambda: SERVICE.get_fixtures_data(horizon=horizon))
+
+
+def _player_history(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
+    eid = int(m.group(1))
+    return SERVICE._cached(f"player_history:{eid}", 900, lambda: SERVICE.get_player_history(eid))
+
+
+def _gw_review(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
+    team_id, gw = int(m.group(1)), q.get_int("gw")
+    return SERVICE._cached(f"gw_review:{team_id}:{gw}", 300, lambda: SERVICE.get_gw_review(team_id, gw))
+
+
+def _live(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
+    lid = int(m.group(1))
+    return SERVICE._cached(f"live:{lid}", 30, lambda: SERVICE.get_live_team_points(lid))
+
+
+def _players(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
+    def build() -> dict[str, Any]:
+        return SERVICE.get_players_list(
+            pos=q.get_int("pos"),
+            team_id=q.get_int("team"),
+            max_cost=q.get_int("max_cost"),
+            query=q.get_str("q"),
+            sort_by=q.get_str("sort", "horizon"),
+            limit=q.get_int("limit", 60) or 60,
+            model_weights=q.mw(),
+        )
+
+    if q.force_refresh:
+        SERVICE._invalidate_prefix("base_proj:")
+        return build()
+    return SERVICE._cached(f"players:{q.raw}", 120, build)
+
+
+def _compare(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
+    id1, id2 = q.get_int("id1"), q.get_int("id2")
+    if not id1 or not id2:
+        raise HTTPError("กรุณาระบุ id1 และ id2", 400)
+    return SERVICE.compare_players(id1, id2)
+
+
+def _injuries(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
+    min_eo_str = q.get_str("min_eo", "0")
+    return SERVICE.get_injuries_report(
+        min_eo=float(min_eo_str) if min_eo_str != "" else 0.0,
+        status_filter=q.get_str("status", "all"),
+    )
+
+
+GET_ROUTES: list[tuple[re.Pattern[str], Any]] = [
+    (re.compile(p), fn)
+    for p, fn in [
+        (r"/api/client-errors", _client_errors),
+        (r"/api/cache-stats", _cache_stats),
+        (r"/api/overview", lambda h, m, q: SERVICE._cached("overview", 300, SERVICE.get_overview)),
+        (r"/api/team/(\d+)", _team),
+        (r"/api/transfers/(\d+)", _transfers),
+        (r"/api/chip-plan/(\d+)", _chip_plan),
+        (r"/api/creator/(\d+)", _creator),
+        (r"/api/fixtures", _fixtures),
+        (r"/api/standings", lambda h, m, q: SERVICE._cached("standings", 300, SERVICE.get_standings_data)),
+        (r"/api/league/(\d+)", lambda h, m, q: SERVICE.get_league_standings(int(m.group(1)))),
+        (r"/api/player-history/(\d+)", _player_history),
+        (r"/api/gw-review/(\d+)", _gw_review),
+        (r"/api/live/(\d+)", _live),
+        (r"/api/players", _players),
+        (r"/api/compare", _compare),
+        (r"/api/injuries", _injuries),
+        (r"/api/set-pieces", lambda h, m, q: SERVICE._cached("set_pieces", 1800, SERVICE.get_set_piece_matrix)),
+        (r"/api/backtest", lambda h, m, q: SERVICE._cached("backtest", 1800, SERVICE.get_model_backtest)),
+    ]
+]
+
+POST_ROUTES: dict[str, Any] = {
+    "/api/simulate-transfers": lambda payload: SERVICE.simulate_transfers(payload),
+    "/api/optimize-squad": lambda payload: SERVICE.optimize_squad(payload),
+}
+
+
+def match_get_route(path: str) -> tuple[Any, re.Match] | None:
+    for pattern, fn in GET_ROUTES:
+        m = pattern.fullmatch(path)
+        if m:
+            return fn, m
+    return None
+
 
 class FPLRequestHandler(BaseHTTPRequestHandler):
     """HTTP Request Handler serving both REST API and static frontend files."""
@@ -73,220 +296,16 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
-        qs = parse_qs(parsed.query)
-
-        def q_int(name: str, default: int | None = None) -> int | None:
-            vals = qs.get(name)
-            if not vals or vals[0] == "":
-                return default
-            return int(vals[0])
-
-        def q_bias() -> dict[int, float] | None:
-            raw = qs.get("bias", [""])[0].strip()
-            if not raw:
-                return None
-            out: dict[int, float] = {}
-            for pair in raw.split(","):
-                if ":" not in pair:
-                    continue
-                k, v = pair.split(":", 1)
-                val = float(v)
-                if abs(val) > 0:
-                    out[int(k)] = max(-2.0, min(3.0, val))
-            return out or None
-
-        def q_mw() -> dict[str, float] | None:
-            raw = (qs.get("mw", [""])[0] or "").strip()
-            if not raw:
-                return None
-            try:
-                parts = [float(x) for x in raw.split(",")]
-                if len(parts) >= 7:
-                    return {
-                        "prev_max": parts[0],
-                        "l5": parts[1],
-                        "season": parts[2],
-                        "l3": parts[3],
-                        "l1": parts[4],
-                        "l10": parts[5],
-                        "venue": parts[6],
-                    }
-            except ValueError:
-                return None
-            return None
-
-        force_refresh = q_int("force_refresh", 0) == 1
-
-        try:
-            if path == "/api/client-errors":
-                if not ADMIN_TOKEN or self.headers.get("X-Admin-Token") != ADMIN_TOKEN:
-                    return self._send_error_json("ไม่พบ API endpoint ที่ร้องขอ", status=404)
-                return self._send_json(CLIENT_ERRORS.summary())
-
-            if path == "/api/cache-stats":
-                rss_mb = None
-                try:
-                    with open("/proc/self/status", encoding="utf-8") as fh:
-                        rss_mb = next(int(l.split()[1]) // 1024 for l in fh if l.startswith("VmRSS:"))
-                except (OSError, StopIteration, ValueError):
-                    pass
-                rc, mc = SERVICE._resp_cache, SERVICE.client._mem_cache
-                return self._send_json(
-                    {
-                        "rss_mb": rss_mb,
-                        "resp_cache": {"entries": len(rc), "max": rc.max_entries, "evictions": rc.evictions},
-                        "client_cache": {"entries": len(mc), "max": mc.max_entries, "evictions": mc.evictions},
-                    }
-                )
-
-            if path == "/api/overview":
-                return self._send_json(SERVICE._cached("overview", 300, SERVICE.get_overview))
-
-            m_team = re.fullmatch(r"/api/team/(\d+)", path)
-            if m_team:
-                team_id = int(m_team.group(1))
-                ft_ov = q_int("ft")
-                bank_ov = q_int("bank")
-                horizon = max(1, min(38, q_int("horizon", 5) or 5))
-                bias = q_bias()
-                mw = q_mw()
-                if force_refresh:
-                    SERVICE._invalidate_prefix("base_proj:")
-                if ft_ov is None and bank_ov is None and not bias and not force_refresh:
-                    mw_key = json.dumps(mw or {}, sort_keys=True)
-                    data = SERVICE._cached(
-                        f"team_analysis:{team_id}:{horizon}:{mw_key}",
-                        60,
-                        lambda: SERVICE.get_team_analysis(
-                            team_id=team_id,
-                            horizon=horizon,
-                            model_weights=mw,
-                        ),
-                    )
-                else:
-                    data = SERVICE.get_team_analysis(
-                        team_id=team_id,
-                        ft_override=ft_ov,
-                        bank_override=bank_ov,
-                        horizon=horizon,
-                        team_goal_bias=bias,
-                        model_weights=mw,
-                    )
-                return self._send_json(data)
-
-            m_tr = re.fullmatch(r"/api/transfers/(\d+)", path)
-            if m_tr:
-                team_id = int(m_tr.group(1))
-                if force_refresh:
-                    SERVICE._invalidate_prefix("base_proj:")
-                data = SERVICE.get_transfer_recommendations(
-                    team_id=team_id,
-                    ft_override=q_int("ft"),
-                    bank_override=q_int("bank"),
-                    horizon=max(1, min(38, q_int("horizon", 5) or 5)),
-                    model_weights=q_mw(),
-                )
-                return self._send_json(data)
-
-            m_cp = re.fullmatch(r"/api/chip-plan/(\d+)", path)
-            if m_cp:
-                team_id = int(m_cp.group(1))
-                mw = q_mw()
-                mw_key = json.dumps(mw or {}, sort_keys=True)
-                return self._send_json(
-                    SERVICE._cached(
-                        f"chip_plan:{team_id}:{mw_key}",
-                        600,
-                        lambda: SERVICE.get_chip_plan(team_id, model_weights=mw),
-                    )
-                )
-
-            m_cr = re.fullmatch(r"/api/creator/(\d+)", path)
-            if m_cr:
-                cid = int(m_cr.group(1))
-                # Each call rebuilds league-wide projections; the creators tab asks for ~17 at once.
-                return self._send_json(SERVICE._cached(f"creator:{cid}", 600, lambda: SERVICE.get_creator_team(cid)))
-
-            if path == "/api/fixtures":
-                horizon = q_int("horizon", 6) or 6
-                return self._send_json(SERVICE._cached(f"fixtures:{horizon}", 300, lambda: SERVICE.get_fixtures_data(horizon=horizon)))
-
-            if path == "/api/standings":
-                return self._send_json(SERVICE._cached("standings", 300, SERVICE.get_standings_data))
-
-            m_lg = re.fullmatch(r"/api/league/(\d+)", path)
-            if m_lg:
-                return self._send_json(SERVICE.get_league_standings(int(m_lg.group(1))))
-
-            m_ph = re.fullmatch(r"/api/player-history/(\d+)", path)
-            if m_ph:
-                eid = int(m_ph.group(1))
-                return self._send_json(SERVICE._cached(f"player_history:{eid}", 900, lambda: SERVICE.get_player_history(eid)))
-
-            m_rv = re.fullmatch(r"/api/gw-review/(\d+)", path)
-            if m_rv:
-                team_id = int(m_rv.group(1))
-                gw_q = q_int("gw")
-                return self._send_json(
-                    SERVICE._cached(
-                        f"gw_review:{team_id}:{gw_q}",
-                        300,
-                        lambda: SERVICE.get_gw_review(team_id, gw_q),
-                    )
-                )
-
-            m_lv = re.fullmatch(r"/api/live/(\d+)", path)
-            if m_lv:
-                lid = int(m_lv.group(1))
-                return self._send_json(SERVICE._cached(f"live:{lid}", 30, lambda: SERVICE.get_live_team_points(lid)))
-
-            if path == "/api/players":
-                def build_players() -> dict[str, Any]:
-                    return SERVICE.get_players_list(
-                        pos=q_int("pos"),
-                        team_id=q_int("team"),
-                        max_cost=q_int("max_cost"),
-                        query=qs.get("q", [""])[0],
-                        sort_by=qs.get("sort", ["horizon"])[0],
-                        limit=q_int("limit", 60) or 60,
-                        model_weights=q_mw(),
-                    )
-
-                if force_refresh:
-                    SERVICE._invalidate_prefix("base_proj:")
-                    return self._send_json(build_players())
-                return self._send_json(SERVICE._cached(f"players:{parsed.query}", 120, build_players))
-
-            if path == "/api/compare":
-                id1 = q_int("id1")
-                id2 = q_int("id2")
-                if not id1 or not id2:
-                    return self._send_error_json("กรุณาระบุ id1 และ id2", status=400)
-                return self._send_json(SERVICE.compare_players(id1, id2))
-
-            if path == "/api/injuries":
-                min_eo_str = qs.get("min_eo", ["0"])[0]
-                min_eo = float(min_eo_str) if min_eo_str != "" else 0.0
-                status_filter = qs.get("status", ["all"])[0]
-                return self._send_json(
-                    SERVICE.get_injuries_report(min_eo=min_eo, status_filter=status_filter)
-                )
-
-            if path == "/api/set-pieces":
-                return self._send_json(
-                    SERVICE._cached("set_pieces", 1800, SERVICE.get_set_piece_matrix)
-                )
-
-            if path == "/api/backtest":
-                return self._send_json(
-                    SERVICE._cached("backtest", 1800, SERVICE.get_model_backtest)
-                )
-
-            if path.startswith("/api/"):
-                return self._send_error_json("ไม่พบ API endpoint ที่ร้องขอ", status=404)
-
+        if not path.startswith("/api/"):
             return self._serve_static(path)
-
+        try:
+            hit = match_get_route(path)
+            if not hit:
+                return self._send_error_json(NOT_FOUND_MSG, status=404)
+            fn, m = hit
+            return self._send_json(fn(self, m, Query(parsed.query)))
+        except HTTPError as exc:
+            return self._send_error_json(str(exc), status=exc.status)
         except FPLAPIError as exc:
             return self._send_error_json(str(exc), status=exc.status_code)
         except ValueError as exc:
@@ -308,11 +327,10 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
             return self._send_json({"ok": True})
         try:
             payload = self._read_json_body()
-            if path == "/api/simulate-transfers":
-                return self._send_json(SERVICE.simulate_transfers(payload))
-            if path == "/api/optimize-squad":
-                return self._send_json(SERVICE.optimize_squad(payload))
-            return self._send_error_json("ไม่พบ API endpoint ที่ร้องขอ", status=404)
+            fn = POST_ROUTES.get(path)
+            if not fn:
+                return self._send_error_json(NOT_FOUND_MSG, status=404)
+            return self._send_json(fn(payload))
         except FPLAPIError as exc:
             return self._send_error_json(str(exc), status=exc.status_code)
         except (ValueError, KeyError, json.JSONDecodeError) as exc:
