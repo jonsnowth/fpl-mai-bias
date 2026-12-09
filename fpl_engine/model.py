@@ -752,6 +752,82 @@ def _form_recency_score(weights: dict[str, float]) -> float | None:
     return sum(weights.get(k, 0.0) * f for k, f in _FORM_RECENCY.items()) / total
 
 
+_FORM_LABELS: dict[str, str] = {
+    "l5": "ฟอร์ม 5 นัด",
+    "season": "ผลงานทั้งฤดูกาล",
+    "l3": "ฟอร์ม 3 นัด",
+    "l1": "นัดล่าสุด",
+    "l10": "ฟอร์ม 10 นัด",
+    "prev_max": "ผลงานสูงสุดฤดูกาลก่อน",
+    "venue": "เหย้า / เยือน",
+}
+
+
+def _weight_breakdown(
+    base_next: float,
+    final_next: float,
+    weights: dict[str, float],
+    form_mult: float,
+    venue_mult: float,
+    hot_boost: float,
+) -> list[dict[str, Any]]:
+    """Split next-GW xPts into exactly one contribution per model weight.
+
+    Each form window contributes ``base * delta_k * hot_boost``, where ``delta_k`` is
+    that window's share of the weighted recency score minus its share under the default
+    blend. Venue contributes ``base * form_mult * (venue_mult - 1)``. The parts sum back
+    to ``final_next``; when the multiplier is clamped the parts are scaled to keep the sum.
+    """
+    base = float(base_next or 0.0)
+    if base <= 0:
+        return []
+    total_w = sum(float(weights.get(k, 0.0)) for k in _FORM_RECENCY)
+    default_w = sum(float(MODEL_WEIGHT_DEFAULTS.get(k, 0.0)) for k in _FORM_RECENCY)
+    if total_w <= 0 or default_w <= 0:
+        return []
+    default_score = sum(MODEL_WEIGHT_DEFAULTS[k] * f for k, f in _FORM_RECENCY.items()) / default_w
+    if default_score <= 0:
+        return []
+
+    parts: dict[str, float] = {}
+    for key, recency in _FORM_RECENCY.items():
+        cur_share = float(weights.get(key, 0.0)) * recency / total_w
+        def_share = MODEL_WEIGHT_DEFAULTS[key] * recency / default_w
+        delta_k = (cur_share - def_share) / default_score
+        parts[key] = base * delta_k * hot_boost
+    parts["venue"] = base * form_mult * (float(venue_mult) - 1.0)
+
+    raw_total = base + sum(parts.values())
+    final = float(final_next or 0.0)
+    scale = (final / raw_total) if raw_total > 0 else 0.0
+
+    rounded = {key: round(val * scale, 2) for key, val in parts.items()}
+    base_rounded = round(base * scale, 2)
+    # Absorb 2-decimal rounding drift into the base row so the card always adds up exactly.
+    drift = round(final - base_rounded - sum(rounded.values()), 2)
+    base_rounded = round(base_rounded + drift, 2)
+
+    out: list[dict[str, Any]] = [
+        {
+            "key": "base",
+            "label": "พื้นฐาน (นาที × อัตราการทำแต้ม)",
+            "weight": None,
+            "value": base_rounded,
+        }
+    ]
+    # Heaviest weights first, so the card reads like a breakdown of influence.
+    for key in sorted(parts, key=lambda k: -float(weights.get(k, 0.0))):
+        out.append(
+            {
+                "key": key,
+                "label": _FORM_LABELS.get(key, key),
+                "weight": round(float(weights.get(key, 0.0)), 1),
+                "value": rounded[key],
+            }
+        )
+    return out
+
+
 def _venue_ratio(rates: tuple[float, ...] | None, has_rates: bool, base_xgi90: float) -> float | None:
     """Venue-specific xGI/90 relative to the player's blended xGI/90, clamped to +/-60%."""
     if not has_rates or not rates:
@@ -838,6 +914,7 @@ def build_player_projections(
             gw_xmins[gw] = xmins
 
         # Model-weight adjustment (skipped entirely for None / default weights)
+        weight_breakdown: list[dict[str, Any]] = []
         if model_weights:
             mw = _resolve_model_weights(model_weights)
             if mw != MODEL_WEIGHT_DEFAULTS:
@@ -850,7 +927,8 @@ def build_player_projections(
                 l3_xgi = float(rolling.get("last3_xgi", 0.0) or 0.0)
                 season_xgi90 = float(rolling.get("eff_xgi90", 0.0) or 0.0)
                 hot_ratio = _clamp((l3_xgi / max(0.15, season_xgi90 * 3.0)) - 1.0, -0.5, 0.8)
-                form_mult = 1.0 + form_delta * (1.0 + 0.5 * hot_ratio)
+                hot_boost = 1.0 + 0.5 * hot_ratio
+                form_mult = 1.0 + form_delta * hot_boost
 
                 # Venue: the built-in 30% venue blend is the default (venue=30). Changing the
                 # venue weight adds/removes weight on venue-specific xGI/90 for that fixture.
@@ -858,6 +936,8 @@ def build_player_projections(
                 home_ratio = _venue_ratio(rolling.get("home_rates"), bool(rolling.get("has_home_rates")), season_xgi90)
                 away_ratio = _venue_ratio(rolling.get("away_rates"), bool(rolling.get("has_away_rates")), season_xgi90)
 
+                base_next = gw_xpts[gw_list[0]] if gw_list else 0.0
+                venue_mult_next = 1.0
                 for gw in gw_list:
                     fxs_gw = by_team_gw[tid].get(gw, [])
                     venue_mult = 1.0
@@ -867,8 +947,19 @@ def build_player_projections(
                             ratio = home_ratio if fx.get("is_home") else away_ratio
                             deltas.append(venue_extra * ratio if ratio is not None else 0.0)
                         venue_mult = 1.0 + sum(deltas) / len(deltas)
+                    if gw == gw_list[0]:
+                        venue_mult_next = venue_mult
                     gw_mult = _clamp(form_mult * venue_mult, MW_MULT_MIN, MW_MULT_MAX)
                     gw_xpts[gw] = round(gw_xpts[gw] * gw_mult, 2)
+
+                weight_breakdown = _weight_breakdown(
+                    base_next=base_next,
+                    final_next=gw_xpts[gw_list[0]] if gw_list else 0.0,
+                    weights=mw,
+                    form_mult=form_mult,
+                    venue_mult=venue_mult_next,
+                    hot_boost=hot_boost,
+                )
 
         # Weighted horizon sum (slight 4% decay per future GW to respect uncertainty)
         weighted_horizon = sum(gw_xpts[gw] * (0.96 ** idx) for idx, gw in enumerate(gw_list))
@@ -921,6 +1012,7 @@ def build_player_projections(
             "weighted_horizon_xpts": round(weighted_horizon, 2),
             "upcoming_fixtures": upcoming_fixtures,
             "warnings": warnings,
+            "weight_breakdown": weight_breakdown,
             "net_transfers_event": int(el.get("transfers_in_event", 0) or 0)
             - int(el.get("transfers_out_event", 0) or 0),
         }

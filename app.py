@@ -774,6 +774,12 @@ class FPLService:
                     slot["last3_xgi"] = rolling["last3_xgi"]
         res["gw_ctx"] = gw_ctx
         res["target_gw"] = start_gw
+        # Same explain object as /api/players, built from the model_weights this request used.
+        for slot in (res.get("lineup", {}).get("starters", []) or []) + (res.get("lineup", {}).get("bench", []) or []):
+            eid = slot.get("id")
+            player = proj["players"].get(int(eid)) if eid is not None else None
+            if player:
+                slot["explain"] = self._explain_player(player)
         return res
 
     def get_fixtures_data(self, horizon: int = 6) -> dict[str, Any]:
@@ -1210,6 +1216,79 @@ class FPLService:
             "snapshots_pending": sorted(g for g in snapshots if g not in finished),
         }
 
+    @staticmethod
+    def _explain_player(p: dict[str, Any]) -> dict[str, Any]:
+        """Model-weight breakdown behind a player's next-GW xPts.
+
+        Components come from fpl_engine.model._weight_breakdown, which splits the
+        projection with the exact model_weights used for it: one row per weight
+        (label, weight %, xPts contribution) plus the model base. The rows sum back
+        to the player's next-GW xPts, so the card can be checked by arithmetic.
+        """
+        fxs = p.get("upcoming_fixtures") or []
+        fx = fxs[0] if fxs else {}
+        flags: list[str] = []
+
+        components: list[dict[str, Any]] = []
+        for c in p.get("weight_breakdown") or []:
+            components.append(
+                {
+                    "key": c.get("key"),
+                    "label": c.get("label"),
+                    "weight": c.get("weight"),
+                    "value": round(float(c.get("value") or 0.0), 2),
+                }
+            )
+        next_xpts = float(p.get("next_gw_xpts") or 0.0)
+        if not components:
+            # Default weights apply no multiplier, so the whole projection is the base.
+            components = [
+                {
+                    "key": "base",
+                    "label": "พื้นฐาน (นาที × อัตราการทำแต้ม)",
+                    "weight": None,
+                    "value": round(next_xpts, 2),
+                }
+            ]
+        total = round(sum(float(c["value"] or 0) for c in components), 2)
+        weighted_net = round(total - float(components[0]["value"] or 0), 2)
+
+        if p.get("status") and p.get("status") != "a":
+            flags.append(f"สถานะไม่สมบูรณ์ ({p.get('status')})" + (f": {p.get('news')}" if p.get("news") else ""))
+        chance = p.get("chance_of_playing")
+        if chance is not None and float(chance) < 100:
+            flags.append(f"โอกาสลงเล่น {float(chance):.0f}%")
+        if fx.get("is_blank"):
+            flags.append("ทีมไม่มีนัดใน GW นี้")
+        if next_xpts <= 1.0:
+            flags.append("xPts นัดหน้าต่ำมาก (สำรอง/โรเตชัน)")
+        if bool(fx.get("is_double")):
+            flags.append("GW นี้เตะ 2 นัด (DGW)")
+
+        blocked = (
+            bool(fx.get("is_blank"))
+            or (p.get("status") not in (None, "a"))
+            or (chance is not None and float(chance) < 75)
+            or next_xpts <= 1.0
+        )
+        if blocked:
+            headline = "ไม่แนะนำในสัปดาห์นี้ (มีเหตุต้องระวังด้านล่าง)"
+        elif weighted_net >= 0.2:
+            headline = f"น้ำหนักโมเดลบวกเพิ่ม {weighted_net:+.2f} xPts"
+        elif weighted_net <= -0.2:
+            headline = f"น้ำหนักโมเดลกดลง {weighted_net:+.2f} xPts"
+        else:
+            headline = "น้ำหนักโมเดลแทบไม่ขยับจากพื้นฐาน"
+        return {
+            "headline": headline,
+            "blocked": blocked,
+            "components": components,
+            "flags": flags,
+            "total": total,
+            "next_gw_xpts": round(next_xpts, 2),
+            "weighted_net": weighted_net,
+        }
+
     def get_players_list(
         self,
         pos: int | None = None,
@@ -1218,8 +1297,9 @@ class FPLService:
         query: str = "",
         sort_by: str = "horizon",
         limit: int = 60,
+        model_weights: dict[str, float] | None = None,
     ) -> dict[str, Any]:
-        _, _, gw_ctx, proj = self._load_projections(horizon=6)
+        _, _, gw_ctx, proj = self._load_projections(horizon=6, model_weights=model_weights)
         understat = self.client.get_understat_epl_players()
         players = list(proj["players"].values())
         q = query.strip().lower()
@@ -1287,6 +1367,7 @@ class FPLService:
                 "assists": int(p.get("assists", 0) or 0),
                 "sot_p90": (understat.get(p["full_name"].lower()) or understat.get(p["web_name"].lower()) or {}).get("shots_p90", round((float(p.get("expected_goals", 0) or 0) * 3.1) / max(1.0, float(p.get("minutes", 0) or 0) / 90.0), 2) if int(p.get("minutes", 0) or 0) > 0 else 0.0),
                 "upcoming_fixtures": p["upcoming_fixtures"][:5],
+                "explain": self._explain_player(p),
             }
             for p in filtered[:limit]
         ]
@@ -1755,6 +1836,7 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
                         query=qs.get("q", [""])[0],
                         sort_by=qs.get("sort", ["horizon"])[0],
                         limit=q_int("limit", 60) or 60,
+                        model_weights=q_mw(),
                     )
 
                 if force_refresh:

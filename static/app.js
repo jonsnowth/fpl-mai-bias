@@ -1812,13 +1812,24 @@ function loadBest11IntoSandbox() {
     showQuickToast("ไม่มีนักเตะในตำแหน่งเดียวกันให้ขายออกได้");
     return;
   }
-  state.sandboxOutIds = swaps.map((s) => s.out_id);
-  state.sandboxSwaps = swaps;
+  // Never hand the sandbox an illegal plan: repair budget / 3-per-club before rendering.
+  let finalSwaps = swaps;
+  let autoNote = "";
+  if (!sandboxSnapshot(swaps).valid) {
+    const fixed = repairSandboxSwaps(swaps);
+    if (fixed.swaps.length) {
+      finalSwaps = fixed.swaps;
+      const n = fixed.replaced + fixed.dropped;
+      autoNote = ` • ปรับให้ถูกกติกาอัตโนมัติ ${n} จุด${fixed.valid ? "" : " (ยังต้องเลือกเองบางจุด)"}`;
+    }
+  }
+  state.sandboxOutIds = finalSwaps.map((s) => s.out_id);
+  state.sandboxSwaps = finalSwaps;
   activateSubTab("data-tr-sub", "sandbox", "tr-sub-");
   switchToTab("transfers");
   renderSandbox();
   $("#sandboxBanner")?.scrollIntoView({ behavior: "smooth", block: "center" });
-  showQuickToast(`โหลด ${swaps.length} ดีลเข้า Sandbox แล้ว${skipped ? ` (ข้าม ${skipped} คนที่ไม่มีตำแหน่งให้ขาย)` : ""} • กด "คำนวณผลจำลอง" เพื่อตรวจกฎ`);
+  showQuickToast(`โหลด ${finalSwaps.length} ดีลเข้า Sandbox แล้ว${skipped ? ` (ข้าม ${skipped} คนที่ไม่มีตำแหน่งให้ขาย)` : ""}${autoNote}`);
 }
 
 // #13 Form vs Fixture: 4-quadrant SVG. X = fixture ease (5 = easiest), Y = xPts (GW ถัดไป)
@@ -2663,6 +2674,123 @@ function applyPlanToSandbox(plan) {
   $("#sandboxBanner")?.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
+// Sandbox rule check + one-click repair (budget, 3-per-club, same-position swaps).
+// Shared by the banner and by "Load into Sandbox" so a plan can never land in an illegal state.
+function sandboxSnapshot(swaps) {
+  const tr = state.transferData;
+  const empty = { valid: true, bank: 0, overClubIds: [], clubCounts: {}, numTrades: 0, sell: 0, buy: 0 };
+  if (!tr?.squad_table) return empty;
+  const list = Array.isArray(swaps) ? swaps : [];
+  const idxMap = new Map(state.playersIndex.map((p) => [Number(p.id), p]));
+  const squadById = new Map(tr.squad_table.map((p) => [Number(p.id), p]));
+  const outSet = new Set(list.map((s) => Number(s.out_id)));
+  let sell = 0;
+  let buy = 0;
+  list.forEach((s) => {
+    sell += Number(squadById.get(Number(s.out_id))?.selling_cost || 0);
+    buy += Number(idxMap.get(Number(s.in_id))?.now_cost || 0);
+  });
+  const clubCounts = {};
+  tr.squad_table.forEach((p) => {
+    if (outSet.has(Number(p.id))) return;
+    clubCounts[p.team_id] = (clubCounts[p.team_id] || 0) + 1;
+  });
+  list.forEach((s) => {
+    const inP = idxMap.get(Number(s.in_id));
+    if (inP) clubCounts[inP.team_id] = (clubCounts[inP.team_id] || 0) + 1;
+  });
+  const overClubIds = Object.keys(clubCounts)
+    .filter((id) => clubCounts[id] > 3)
+    .map(Number);
+  const bank = Number(tr.bank || 0) + sell - buy;
+  return { valid: bank >= 0 && overClubIds.length === 0, bank, overClubIds, clubCounts, numTrades: list.length, sell, buy };
+}
+
+// Greedy repair: break the offending club / overspend by swapping the weakest incoming
+// player for the best legal + affordable alternative in the same position; drop it if none.
+function repairSandboxSwaps(swaps) {
+  const tr = state.transferData;
+  if (!tr?.squad_table) return { swaps: [], replaced: 0, dropped: 0, valid: false };
+  const idxMap = new Map(state.playersIndex.map((p) => [Number(p.id), p]));
+  const squadById = new Map(tr.squad_table.map((p) => [Number(p.id), p]));
+  const squadIds = new Set(tr.squad_table.map((p) => Number(p.id)));
+  let cur = (Array.isArray(swaps) ? swaps : []).map((s) => ({ out_id: Number(s.out_id), in_id: Number(s.in_id) }));
+  const gainOf = (s) =>
+    Number(idxMap.get(Number(s.in_id))?.horizon_xpts || 0) - Number(squadById.get(Number(s.out_id))?.horizon_xpts || 0);
+  let replaced = 0;
+  let dropped = 0;
+
+  for (let guard = 0; guard < 40; guard++) {
+    const snap = sandboxSnapshot(cur);
+    if (snap.valid) break;
+    let target = null;
+    if (snap.overClubIds.length) {
+      const worst = [...snap.overClubIds].sort((a, b) => (snap.clubCounts[b] || 0) - (snap.clubCounts[a] || 0))[0];
+      const inWorst = cur.filter((s) => Number(idxMap.get(Number(s.in_id))?.team_id) === worst);
+      target = (inWorst.length ? [...inWorst].sort((a, b) => gainOf(a) - gainOf(b))[0] : null);
+    }
+    if (!target) target = [...cur].sort((a, b) => gainOf(a) - gainOf(b))[0] || null;
+    if (!target) break;
+
+    const outP = squadById.get(Number(target.out_id));
+    if (!outP) {
+      cur = cur.filter((s) => s !== target);
+      dropped++;
+      continue;
+    }
+    const rest = cur.filter((s) => s !== target);
+    const restSnap = sandboxSnapshot(rest);
+    // Removing the target gives back its sale money too.
+    const budgetForIn = restSnap.bank + Number(outP.selling_cost || 0);
+    const clubsForIn = { ...restSnap.clubCounts };
+    clubsForIn[outP.team_id] = (clubsForIn[outP.team_id] || 0) + 1;
+    const taken = new Set([...squadIds, ...cur.map((s) => Number(s.in_id))]);
+
+    const candidate = state.playersIndex
+      .filter((p) => Number(p.pos) === Number(outP.pos))
+      .filter((p) => !taken.has(Number(p.id)))
+      .filter((p) => !(state.trBanned || []).includes(Number(p.id)))
+      .filter((p) => Number(p.now_cost || 0) <= budgetForIn)
+      .filter((p) => (clubsForIn[Number(p.team_id)] || 0) < 3)
+      .sort((a, b) => Number(b.horizon_xpts || 0) - Number(a.horizon_xpts || 0))[0];
+
+    if (candidate) {
+      cur = cur.map((s) => (s === target ? { out_id: target.out_id, in_id: Number(candidate.id) } : s));
+      replaced++;
+    } else {
+      cur = rest;
+      dropped++;
+    }
+  }
+
+  return { swaps: cur, replaced, dropped, valid: sandboxSnapshot(cur).valid };
+}
+
+function fixSandboxRules() {
+  if (!state.transferData) return;
+  const before = sandboxSnapshot(state.sandboxSwaps);
+  if (before.valid) {
+    showQuickToast("Sandbox ถูกกติกาอยู่แล้ว ไม่ต้องแก้");
+    return;
+  }
+  const fixed = repairSandboxSwaps(state.sandboxSwaps);
+  if (!fixed.swaps.length) {
+    showQuickToast("แก้ไม่ได้อัตโนมัติ: ไม่มีตัวแทนที่พอดีงบและโควตาสโมสร ลองเลือกเองครับ");
+    return;
+  }
+  state.sandboxSwaps = fixed.swaps;
+  state.sandboxOutIds = fixed.swaps.map((s) => s.out_id);
+  renderSandbox();
+  const parts = [];
+  if (fixed.replaced) parts.push(`เปลี่ยนตัวเข้า ${fixed.replaced} คน`);
+  if (fixed.dropped) parts.push(`ตัดดีลที่ทำไม่ได้ ${fixed.dropped} ดีล`);
+  showQuickToast(
+    fixed.valid
+      ? `แก้ให้ถูกกติกาแล้ว: ${parts.join(" • ")}`
+      : `ยังไม่ผ่านทั้งชุด (${parts.join(" • ") || "ไม่มีอะไรให้แก้"}) ลองเลือกตัวใหม่ครับ`
+  );
+}
+
 function renderSandbox() {
   const tr = state.transferData;
   if (!tr) return;
@@ -2739,6 +2867,8 @@ function renderSandbox() {
     if (inp) clubCounts[inp.team_id] = (clubCounts[inp.team_id] || 0) + 1;
   });
   const overClub = Object.values(clubCounts).some((c) => c > 3);
+  const rules = sandboxSnapshot(state.sandboxSwaps);
+  const rulesBroken = state.sandboxSwaps.length > 0 && !rules.valid;
 
   $("#sandboxBanner").innerHTML = `
     <div class="sandbox-metrics">
@@ -2746,9 +2876,13 @@ function renderSandbox() {
       <span>โควตา: <strong>${Math.min(numTrades, tr.available_ft)} FT ${hitCost > 0 ? `(<span class="gain-neg">-${hitCost}</span>)` : "(ฟรี)"}</strong></span>
       <span>สโมสร: <strong class="${overClub ? "gain-neg" : "gain-pos"}">${overClub ? "เกิน 3 คน!" : "ผ่าน"}</strong></span>
     </div>
-    <button id="runSandboxBtn" class="btn btn-primary btn-sm" ${numTrades === 0 ? "disabled" : ""}>คำนวณผลจำลอง</button>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      ${rulesBroken ? `<button id="sandboxFixBtn" class="btn btn-primary btn-sm" type="button" title="ปรับดีลชุดนี้ให้ไม่ติดลบงบ และไม่เกิน 3 คนต่อสโมสร อัตโนมัติ">🛠️ แก้ให้ถูกกติกา</button>` : ""}
+      <button id="runSandboxBtn" class="btn btn-primary btn-sm" ${numTrades === 0 ? "disabled" : ""}>คำนวณผลจำลอง</button>
+    </div>
   `;
 
+  $("#sandboxFixBtn")?.addEventListener("click", fixSandboxRules);
   $("#runSandboxBtn")?.addEventListener("click", runSandboxSimulation);
 
   // Filter candidate picker
@@ -3473,7 +3607,7 @@ let fixtureMatrixPromise = null;
 function ensurePlayerListCache() {
   if (playerListCache) return Promise.resolve(playerListCache);
   if (!playerListPromise) {
-    playerListPromise = apiGet("/api/players?sort=horizon&limit=800")
+    playerListPromise = apiGet(`/api/players?sort=horizon&limit=800&mw=${encodeURIComponent(getModelWeightsParam())}`)
       .then((res) => {
         playerListCache = new Map((res.players || []).map((r) => [Number(r.id), r]));
         return playerListCache;
@@ -3564,6 +3698,47 @@ function playerDetailExtras(p, liveRow) {
 }
 
 // DOM: writes resolved values into the already-rendered player detail modal
+// "Why this pick" — components come from /api/players|/api/optimize-squad `explain`,
+// built from the exact model_weights the backend used; they sum to next-GW xPts.
+function explainBlockHtml(p) {
+  const ex = p?.explain;
+  const comps = Array.isArray(ex?.components) ? ex.components : [];
+  if (!comps.length) return "";
+  const total = Number(ex.total ?? p.xpts ?? 0);
+  const maxAbs = Math.max(0.01, ...comps.map((c) => Math.abs(Number(c.value) || 0)));
+  const rows = comps
+    .map((c) => {
+      const v = Number(c.value) || 0;
+      const isBase = c.key === "base";
+      const c2 = isBase ? "#64748b" : v > 0.004 ? "#059669" : v < -0.004 ? "#dc2626" : "#94a3b8";
+      const w = Math.round((Math.abs(v) / maxAbs) * 100);
+      const sign = isBase ? "" : v >= 0 ? "+" : "";
+      const weightTxt = c.weight == null ? "—" : `${Number(c.weight).toFixed(0)}%`;
+      return `<div style="display:flex;align-items:center;gap:7px;padding:3px 0;">
+        <span style="width:120px;flex:none;color:var(--muted,#64748b);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${c.label || c.key}</span>
+        <span style="width:34px;flex:none;text-align:right;font-size:10.5px;color:#94a3b8;font-weight:700;">${weightTxt}</span>
+        <span style="flex:1;height:7px;background:rgba(148,163,184,0.18);border-radius:99px;overflow:hidden;"><span style="display:block;height:100%;width:${w}%;background:${c2};"></span></span>
+        <strong style="width:44px;flex:none;text-align:right;color:${c2};">${sign}${v.toFixed(2)}</strong>
+      </div>`;
+    })
+    .join("");
+  const flags = (ex.flags || []).map((f) => `<div style="margin-top:4px;color:#b45309;">⚠️ ${f}</div>`).join("");
+  return `
+    <div style="background:var(--surface-2,rgba(148,163,184,0.12));border-radius:10px;padding:9px 11px;font-size:12px;">
+      <div style="display:flex;justify-content:space-between;gap:8px;font-weight:900;margin-bottom:6px;">
+        <span>🧭 ทำไมได้ ${total.toFixed(1)} xPts</span>
+        <span style="color:var(--muted,#94a3b8);font-weight:700;font-size:11.5px;">= ${total.toFixed(2)}</span>
+      </div>
+      <div style="font-size:11.5px;color:var(--muted,#64748b);margin-bottom:4px;">${ex.headline || ""}</div>
+      ${rows}
+      <div style="display:flex;justify-content:space-between;margin-top:6px;padding-top:5px;border-top:1px dashed rgba(148,163,184,0.25);font-weight:800;">
+        <span>รวมตามน้ำหนักโมเดล</span><span>${total.toFixed(2)} xPts</span>
+      </div>
+      ${flags}
+      <div style="margin-top:5px;color:var(--muted,#94a3b8);font-size:11px;">คอลัมน์ % คือน้ำหนักที่คุณตั้งไว้ และตัวเลขท้ายแถวคือแต้มที่น้ำหนักนั้นเพิ่ม/ลดจากพื้นฐานของโมเดล</div>
+    </div>`;
+}
+
 function paintPlayerDetailExtras(p, liveRow) {
   const ex = playerDetailExtras(p, liveRow);
   const setText = (id, v) => {
@@ -3846,6 +4021,7 @@ async function loadScoutTable(options) {
     });
     const maxCost = scoutMaxPriceTenths();
     if (maxCost != null) params.set("max_cost", String(maxCost));
+    params.set("mw", getModelWeightsParam());
     if (forceRefresh) params.set("force_refresh", "1");
     const res = await apiGet(`/api/players?${params.toString()}`);
     scoutPlayersCache = res.players || [];
@@ -4920,6 +5096,36 @@ function loadHtml2Canvas() {
   return loadHtml2Canvas.p;
 }
 
+// Share cards carry a QR to the team deep link (/ ?team=ID). ~57 KB, only fetched on first share.
+function loadQrLib() {
+  if (typeof window.qrcode === "function") return Promise.resolve(window.qrcode);
+  loadQrLib.p ||= new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "/vendor/qrcode-generator.js?v=1";
+    s.async = true;
+    s.onload = () => (typeof window.qrcode === "function" ? resolve(window.qrcode) : reject(new Error("qr lib missing")));
+    s.onerror = () => {
+      loadQrLib.p = null;
+      s.remove();
+      reject(new Error("qr lib load failed"));
+    };
+    document.head.appendChild(s);
+  });
+  return loadQrLib.p;
+}
+
+// Returns a PNG data URL for `text`, or "" when the lib/encoding fails (the card still exports without it).
+function qrDataUrl(text, cellSize = 6) {
+  try {
+    const qr = window.qrcode(0, "M"); // type 0 = auto-size, error correction M
+    qr.addData(text);
+    qr.make();
+    return qr.createDataURL(cellSize, 0);
+  } catch {
+    return "";
+  }
+}
+
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
   const TAB_MODULE_V = 6;
@@ -5507,6 +5713,17 @@ function bindEvents() {
     const totalNumDisplay = scoreHeadline.split(" ")[0];
     const topEv = eventIcons(topP);
 
+    // QR → deep link to this team, so a shared PNG can be scanned and opened (no typing).
+    const shareTeamId = state.teamId || Number($("#teamIdInput")?.value) || null;
+    const qr = await (async () => {
+      try {
+        await loadQrLib();
+        return { url: qrDataUrl(shareTeamId ? `${window.location.origin}/?team=${shareTeamId}` : `${window.location.origin}/`), id: shareTeamId };
+      } catch {
+        return { url: "", id: shareTeamId };
+      }
+    })();
+
     cardEl.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;padding:0 2px;white-space:nowrap;">
         <div style="display:inline-flex;align-items:center;gap:6px;color:#0f172a;">
@@ -5575,12 +5792,18 @@ function bindEvents() {
         </div>
       </div>
 
-      <div style="display:flex;flex-direction:column;gap:4px;font-weight:700;color:#64748b;padding:0 2px;white-space:nowrap;">
-        <div style="text-align:center;font-size:15.5px;">⚽ ยิง • 🅰️ แอสซิสต์ • 🧤 CS • 🛡️ DC</div>
-        <div style="display:flex;align-items:center;justify-content:space-between;font-size:16px;">
-          <span>🌐 fplnba.web.app</span>
-          <span>NO BIAS • GW${gwNum}</span>
+      <div style="display:flex;align-items:center;gap:10px;padding:0 2px;font-weight:700;color:#64748b;">
+        <img src="/logo.jpg" alt="" style="width:40px;height:40px;border-radius:10px;object-fit:cover;flex:none;border:1px solid #e2e8f0;" />
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;">
+          <div style="font-size:15.5px;">⚽ ยิง • 🅰️ แอสซิสต์ • 🧤 CS • 🛡️ DC</div>
+          <div style="display:flex;align-items:center;gap:6px;font-size:16px;color:#0f172a;white-space:nowrap;">
+            <span style="font-weight:900;">FPL ไร้อคติ</span>
+            <span style="color:#94a3b8;">•</span>
+            <span style="font-weight:700;color:#64748b;">fplnba.web.app</span>
+          </div>
+          <div style="font-size:13px;color:#94a3b8;white-space:nowrap;">${qr.id ? `สแกน QR เพื่อดูทีมนี้ • Team #${qr.id}` : "สแกน QR เพื่อเปิดเว็บ"} • GW${gwNum}</div>
         </div>
+        ${qr.url ? `<div style="flex:none;text-align:center;"><img src="${qr.url}" alt="" style="width:84px;height:84px;display:block;background:#fff;padding:4px;border-radius:9px;border:1px solid #e2e8f0;" /><div style="font-size:11px;color:#94a3b8;margin-top:3px;line-height:1.3;">สแกนดูทีม</div></div>` : ""}
       </div>
     `;
 
@@ -5596,6 +5819,21 @@ function bindEvents() {
       triggerBtn.disabled = true;
       triggerBtn.textContent = "⏳ กำลังสร้างรูป...";
     }
+    // Preload the card's images as Image() objects (with a cap) before rendering: html2canvas
+    // blocks forever on an <img> whose load event already fired. Cached, it renders instantly.
+    await Promise.all(
+      ["/logo.jpg", ...[qr.url ? qr.url : ""].filter(Boolean)].map(
+        (src) =>
+          new Promise((resolve) => {
+            const probe = new Image();
+            const done = () => resolve();
+            probe.onload = done;
+            probe.onerror = done;
+            probe.src = src;
+            setTimeout(done, 2500);
+          })
+      )
+    );
     document.body.appendChild(cardEl);
     try {
       if (document.fonts?.ready) {
@@ -5611,6 +5849,11 @@ function bindEvents() {
       dl.href = dataUrl;
       dl.download = filename;
       modal.classList.remove("hidden");
+      // The preview stays open until the user closes it, so free the button now.
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.textContent = prevBtnText;
+      }
       try {
         const blob = await canvasToPngBlob(out);
         const result = await deliverShareImage(blob, filename);
@@ -5733,6 +5976,7 @@ function bindEvents() {
         <h3 style="margin:0;">${p.full_name || p.web_name} <span class="muted">(${p.team_short})</span></h3>
         <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('playerDetailModal').classList.add('hidden')">✕ ปิด</button>
       </div>
+      <div id="pdExplain" style="margin:10px 0;"></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;">
         <div>ราคา: <strong>${fmtCost(p.now_cost)}</strong></div>
         <div>ถือครอง (Overall / ~Top10k): <strong>${p.selected_by_percent ?? 0}% / ${Math.min(99, Math.round(Number(p.selected_by_percent ?? 0) * 1.45))}%</strong></div>
@@ -5822,10 +6066,19 @@ function bindEvents() {
       renderPitchTab(state.teamData);
     });
     modal.classList.remove("hidden");
+    // Explain block: uses the scout record's own explain, or the cached /api/players row.
+    const paintExplain = () => {
+      const el = $("#pdExplain");
+      if (!el) return;
+      const cached = playerListCache?.get(Number(pid));
+      el.innerHTML = explainBlockHtml({ ...p, explain: p.explain || cached?.explain });
+    };
+    paintExplain();
     // Fill form / CS% / 6-GW fixtures once the /api/players and fixture-matrix caches are loaded
     Promise.all([ensurePlayerListCache(), ensureFixtureMatrix()]).then(() => {
       if (modal.classList.contains("hidden") || modal.dataset.pid !== String(pid)) return;
       paintPlayerDetailExtras(p, liveRow);
+      paintExplain();
     });
   });
   $("#playerDetailModal")?.addEventListener("click", (e) => {
