@@ -751,7 +751,7 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
 }
 
 function renderManagerMeta(mgr) {
-  $("#managerBar")?.classList.remove("hidden");
+  // #managerBar stays hidden: its stats moved to the live tab and the FT/bank overrides live in the settings popover
   const chipFullNames = { WC: "Wildcard", FH: "Free Hit", BB: "Bench Boost", TC: "Triple Captain" };
   const chipsHtml = (mgr.available_chips || [])
     .map((c) => {
@@ -1421,23 +1421,20 @@ function effectivePitchLineup(lu) {
 
 // #tab-pitch formation switcher: one click re-lays the pitch; projected xPts shown per formation
 function renderFormationSwitcher(baseLu, shownLu) {
-  const bar = $("#pitchFormationBar");
-  if (!bar || !baseLu) return;
+  const sel = $("#pitchFormationSelect");
+  if (!sel || !baseLu) return;
   const backendKey = formationOf(baseLu);
   const shownKey = formationOf(shownLu);
-  bar.innerHTML = PITCH_FORMATIONS.map((def) => {
+  sel.innerHTML = PITCH_FORMATIONS.map((def) => {
     const proj = def.key === backendKey ? { total: Number(baseLu.starting_xpts_with_captain || 0) } : projectFormation(baseLu, def);
-    const active = def.key === shownKey ? " is-active" : "";
     const val = proj ? proj.total.toFixed(1) : "-";
-    return `<button type="button" class="fs-btn${active}" data-formation="${def.key}" ${proj ? "" : "disabled"} title="จัดแผน ${def.key} (xPts นัดถัดไป, +กัปตัน)">
-      <span>${def.key}</span><strong>${val}</strong></button>`;
-  }).join("") + `<span class="muted fs-note">xPts นัดถัดไป (+กัปตัน)</span>`;
-  if (!bar.dataset.bound) {
-    bar.dataset.bound = "1";
-    bar.addEventListener("click", (e) => {
-      const btn = e.target.closest(".fs-btn[data-formation]");
-      if (!btn || btn.disabled || !state.teamData?.lineup) return;
-      const key = btn.dataset.formation;
+    return `<option value="${def.key}" ${proj ? "" : "disabled"} ${def.key === shownKey ? "selected" : ""}>แผน ${def.key} · ${val}</option>`;
+  }).join("");
+  if (!sel.dataset.bound) {
+    sel.dataset.bound = "1";
+    sel.addEventListener("change", () => {
+      if (!state.teamData?.lineup) return;
+      const key = sel.value;
       state.pitchFormation = key === formationOf(state.teamData.lineup) ? null : key;
       renderPitchTab(state.teamData);
     });
@@ -2094,9 +2091,9 @@ function renderPitchTab(data) {
 
   const lu = effectivePitchLineup(data.lineup);
   renderFormationSwitcher(data.lineup, lu);
-  $("#pitchTitle").textContent = `แผน ${formationOf(lu)}${state.savedSquadTid && state.savedSquadTid === Number(state.teamId) ? " · 💾 ทีมที่เซฟไว้" : ""}`;
+  $("#pitchSavedTag")?.classList.toggle("hidden", !(state.savedSquadTid && state.savedSquadTid === Number(state.teamId)));
   $("#readinessScore").textContent = `พร้อม ${data.readiness_score}/10`;
-  $("#pitchSub").textContent = `คาดว่าลงสนาม ${data.playable_starters}/11 คน • สำรองรวม ${lu.bench_xpts.toFixed(1)} แต้ม`;
+  $("#pitchSub").textContent = `ลง ${data.playable_starters}/11 • สำรอง ${lu.bench_xpts.toFixed(1)}`;
   $("#totalXiXpts").textContent = lu.starting_xpts_with_captain.toFixed(1);
 
   const gradeBanner = $("#teamGradeBanner");
@@ -2112,7 +2109,8 @@ function renderPitchTab(data) {
         : grade === "B+"
         ? "👍 ทีมโอเคเลย แต่ลองเช็กกัปตันหรือตัวสำรองอีกนิด"
         : "⚠️ ระวังตัวเจ็บ/โรเตชัน ลองเช็กแผนเปลี่ยนตัวด่วน!";
-    gradeBanner.innerHTML = `<span><strong>เกรดทีมสัปดาห์นี้: <span style="color:var(--emerald);font-size:15px;">${grade}</span></strong> • ${roast}</span>`;
+    gradeBanner.textContent = `เกรด ${grade}`;
+    gradeBanner.title = `เกรดทีมสัปดาห์นี้: ${grade} • ${roast}`;
     gradeBanner.classList.remove("hidden");
   }
 
@@ -2252,12 +2250,9 @@ function renderPitchNodes(lu, prefix) {
   } else if ($("#totalXiXpts") && lu.starting_xpts_with_captain !== undefined) {
     $("#totalXiXpts").textContent = Number(lu.starting_xpts_with_captain).toFixed(1);
   }
-  if (prefix === "pitch") {
-    const titleEl = $("#pitchTitle");
-    if (titleEl && lu.gw) titleEl.textContent = `แผน ${formationOf(lu)}`;
-  }
 
   const subsPreview = prefix === "pitch" ? autoSubPreview(lu) : new Map();
+  const capMult = Number(lu.starters?.find((p) => p.is_captain)?.multiplier) === 3 ? 3 : 2;
   const cardHtml = (p, benchRole = "", subFor = "") => {
     nodeCardData.set(`${prefix}:${p.id}`, p);
     const fx = (gwOffset > 0 && p.upcoming_fixtures?.[gwOffset]) ? p.upcoming_fixtures[gwOffset] : (p.fixture || {});
@@ -2312,7 +2307,7 @@ function renderPitchNodes(lu, prefix) {
         ${subFor ? `<div class="autosub-badge" title="ประมาณการก่อนแมตช์: ${subFor} มีโอกาสไม่ได้ลงเล่น">🔄 Auto-Sub ลงแทน ${subFor}</div>` : ""}
         <div class="node-footer" style="flex-direction:column;align-items:center;gap:3px;">
           <span class="node-fx ${fdrCls}">${venueIcon}${fx.label || "-"}</span>
-          ${statMode === "xpts" ? `<span class="node-xpts">${cardXpts.toFixed(1)}</span>` : statMode === "xg" ? `<span class="node-xpts" style="font-size:11px;">${last3Xg}/${last3Xgi}</span>` : statMode === "xmin" ? `<span class="node-xpts ${xmCls}" style="font-size:11px;">${xm}'</span>` : `<span class="wdl-row" style="gap:2px;">${wdlHtml}</span>`}
+          ${statMode === "xpts" ? (p.is_captain && !benchRole ? `<span class="node-xpts node-xpts-cap" title="กัปตัน: ${cardXpts.toFixed(1)} × ${capMult}">${(cardXpts * capMult).toFixed(1)} <small>(×${capMult})</small></span>` : `<span class="node-xpts">${cardXpts.toFixed(1)}</span>`) : statMode === "xg" ? `<span class="node-xpts" style="font-size:11px;">${last3Xg}/${last3Xgi}</span>` : statMode === "xmin" ? `<span class="node-xpts ${xmCls}" style="font-size:11px;">${xm}'</span>` : `<span class="wdl-row" style="gap:2px;">${wdlHtml}</span>`}
         </div>
       </div>`;
   };
@@ -3984,20 +3979,12 @@ const updateHitCalc = () => {
 $("#hitNewXpts")?.addEventListener("input", updateHitCalc);
 $("#hitOldXpts")?.addEventListener("input", updateHitCalc);
 updateHitCalc(); // populate result from default input values
-// Pitch legend (i) popover: toggle on click, close on outside click
+// Share dropdown on the pitch toolbar: close after picking an item or clicking outside
 {
-  const legendWrap = $("#pitchLegendWrap");
-  const legendBtn = $("#pitchLegendBtn");
-  legendBtn?.addEventListener("click", (e) => {
-    e.stopPropagation();
-    const open = legendWrap.classList.toggle("is-open");
-    legendBtn.setAttribute("aria-expanded", String(open));
-  });
+  const shareMenu = $("#pitchShareMenu");
+  shareMenu?.querySelector(".ptb-share-pop")?.addEventListener("click", () => shareMenu.removeAttribute("open"));
   document.addEventListener("click", (e) => {
-    if (legendWrap && !legendWrap.contains(e.target)) {
-      legendWrap.classList.remove("is-open");
-      legendBtn?.setAttribute("aria-expanded", "false");
-    }
+    if (shareMenu?.open && !shareMenu.contains(e.target)) shareMenu.removeAttribute("open");
   });
 }
 

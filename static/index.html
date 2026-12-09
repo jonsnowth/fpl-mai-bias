@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=31" />
+  <link rel="stylesheet" href="/styles.css?v=32" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -229,73 +229,69 @@
 
       <div id="pitchContent" class="pitch-layout hidden">
         <section class="pitch-column">
-          <!-- Row 1: GW + formation title + readiness (left), EP box (right) -->
-          <div class="pitch-header-row pitch-summary-row">
-            <div class="pitch-summary-left">
+          <!-- Row 1: GW + chips (left) | readiness, grade, xPts (right) -->
+          <div class="pitch-top-header">
+            <div class="pth-left">
               <div class="gw-switcher">
                 <button type="button" id="prevGwPitchBtn" class="btn btn-secondary btn-sm" title="GW ก่อนหน้า">◀</button>
                 <select id="pitchGwSelect" class="btn btn-secondary btn-sm gw-select" aria-label="เลือก Gameweek"></select>
                 <button type="button" id="nextGwPitchBtn" class="btn btn-secondary btn-sm" title="GW ถัดไป">▶</button>
               </div>
-              <div id="pitchChips" class="manager-meta" style="margin-bottom:8px;"></div>
-              <div class="title-with-badge">
-                <h2 id="pitchTitle">แผน 3-4-3</h2>
-                <span class="readiness-pill" id="readinessScore">พร้อม –/10</span>
+              <div id="pitchChips" class="pth-chips"></div>
+            </div>
+            <div class="pth-right">
+              <div class="pth-summary">
+                <span id="readinessScore" class="pth-pill" title="ความพร้อมของ 11 ตัวจริง (ตัวเจ็บ/แบน/โรเตชั่น)">พร้อม –/10</span>
+                <span id="teamGradeBanner" class="pth-pill pth-grade hidden"></span>
+              </div>
+              <div class="pth-xpts" title="แต้มคาดหวังของ 11 ตัวจริง รวมกัปตัน">
+                <span>xPts</span> <strong id="totalXiXpts">–</strong> <small>(+C)</small>
               </div>
             </div>
-            <div class="xpts-total-box">
-              <span>แต้มคาดหวัง (+กัปตัน)</span>
-              <strong id="totalXiXpts">–</strong>
+          </div>
+
+          <!-- Row 2: formation + mode (left) | display, actions (right) -->
+          <div class="pitch-toolbar">
+            <div class="ptb-left">
+              <select id="pitchFormationSelect" class="btn btn-secondary btn-sm ptb-select" aria-label="เลือกแผนการเล่น" title="สลับแผน (xPts นัดถัดไป +กัปตัน)"></select>
+              <div class="form-preset-group mode-tabs ptb-seg" role="group" aria-label="โหมดน้ำหนักฟอร์ม" title="เลือกน้ำหนักฟอร์มที่ใช้คำนวณ xPts">
+                <button class="btn btn-sm form-preset-btn mode-tab is-active" data-preset="balanced" type="button">สมดุล</button>
+                <button class="btn btn-sm form-preset-btn mode-tab" data-preset="l1" type="button">1 นัด</button>
+                <button class="btn btn-sm form-preset-btn mode-tab" data-preset="l3" type="button">3 นัด</button>
+                <button class="btn btn-sm form-preset-btn mode-tab" data-preset="l5" type="button">5 นัด</button>
+              </div>
+            </div>
+            <div class="ptb-right">
+              <select id="pitchStatSelect" class="btn btn-secondary btn-sm metric-select ptb-select" aria-label="เลือกค่าที่แสดงบนการ์ด">
+                <option value="xpts">แสดง: xPts</option>
+                <option value="xg">แสดง: xG / xGI</option>
+                <option value="xmin">แสดง: xMin</option>
+                <option value="form">แสดง: ฟอร์ม</option>
+              </select>
+              <button type="button" id="autoBenchBtn" class="btn btn-secondary btn-sm" title="จัดลำดับตัวสำรองอัตโนมัติ">🪑 จัดสำรอง</button>
+              <button type="button" id="saveSquadBtn" class="btn btn-primary btn-sm">💾 เซฟทีม</button>
+              <details class="ptb-share" id="pitchShareMenu">
+                <summary class="btn btn-secondary btn-sm" title="แชร์ทีม">📤 แชร์ ▾</summary>
+                <div class="ptb-share-pop">
+                  <button id="exportPitchBtn" type="button" title="แชร์รูปทีมเป็น PNG">📸 แชร์รูปทีม</button>
+                  <button id="shareTeamBtn" type="button" title="คัดลอกลิงก์แชร์ทีม">🔗 แชร์ลิงก์</button>
+                </div>
+              </details>
+              <button type="button" id="resetSavedSquadBtn" class="btn btn-secondary btn-sm ptb-icon hidden" title="คืนค่าทีมจริง" aria-label="คืนค่าทีมจริง">↩️</button>
             </div>
           </div>
-
-          <!-- Summary line: pitchSub + grade banner -->
-          <div class="pitch-summary-line">
-            <p id="pitchSub" class="muted"></p>
-            <div id="teamGradeBanner" class="team-grade-banner hidden"></div>
-          </div>
-
-          <!-- Row 2: Filters (mode tabs left, metric right) -->
-          <div class="pitch-filter-row">
-            <div class="form-preset-group mode-tabs" role="group" aria-label="โหมดน้ำหนักฟอร์ม" title="เลือกน้ำหนักฟอร์มที่ใช้คำนวณ xPts">
-              <button class="btn btn-sm form-preset-btn mode-tab is-active" data-preset="balanced" type="button">สมดุล</button>
-              <button class="btn btn-sm form-preset-btn mode-tab" data-preset="l1" type="button">เน้น 1 นัด</button>
-              <button class="btn btn-sm form-preset-btn mode-tab" data-preset="l3" type="button">เน้น 3 นัด</button>
-              <button class="btn btn-sm form-preset-btn mode-tab" data-preset="l5" type="button">เน้น 5 นัด</button>
-            </div>
-            <select id="pitchStatSelect" class="btn btn-secondary btn-sm metric-select" aria-label="เลือกค่าที่แสดงบนการ์ด">
-              <option value="xpts">📊 แสดง: xPts</option>
-              <option value="xg">⚽ แสดง: xG / xGI</option>
-              <option value="xmin">⏱️ แสดง: xMin</option>
-              <option value="form">🔥 แสดง: ฟอร์มการเล่น</option>
-            </select>
-          </div>
-
-          <!-- Row 3: Actions -->
-          <div class="pitch-action-row">
-            <button type="button" id="autoBenchBtn" class="btn btn-outline-accent btn-sm">🪑 จัดสำรองอัตโนมัติ</button>
-            <button type="button" id="saveSquadBtn" class="btn btn-primary btn-sm">💾 เซฟทีม</button>
-            <button type="button" id="resetSavedSquadBtn" class="btn btn-tertiary btn-sm hidden">↩️ คืนค่าทีมจริง</button>
-            <button id="exportPitchBtn" class="btn btn-tertiary btn-sm" type="button" title="แชร์รูปทีมเป็น PNG">📸 แชร์รูปทีม</button>
-            <button id="shareTeamBtn" class="btn btn-tertiary btn-sm" type="button" title="คัดลอกลิงก์แชร์ทีม">🔗 แชร์ลิงก์</button>
-          </div>
-
-          <!-- Formation switcher (1-click re-layout with projected xPts) -->
-          <details class="tr-accordion">
-            <summary>📐 สลับแผนการเล่น</summary>
-            <div id="pitchFormationBar" class="formation-switcher"></div>
-          </details>
 
           <div class="football-pitch" id="pitchGraphic">
-            <!-- Legend (i) popover: top-right inside pitch -->
-            <div class="legend-wrap" id="pitchLegendWrap">
-              <button type="button" id="pitchLegendBtn" class="legend-trigger" aria-label="คำอธิบายสัญลักษณ์บนการ์ด" aria-expanded="false" aria-controls="pitchLegendPop" title="คำอธิบายสัญลักษณ์">i</button>
-              <div id="pitchLegendPop" class="legend-pop" role="tooltip">
-                <div><span class="legend-ico">🛡️</span> Shield (EO ≥30%)</div>
-                <div><span class="legend-ico">⚔️</span> Diff (EO &lt;10%)</div>
-                <div><span class="legend-ico">🎯</span> จุดโทษ #1</div>
-                <div><span class="legend-ico">⚡</span> ฟรีคิก #1</div>
-              </div>
+            <!-- Legend + playable / bench summary strip at the top of the pitch -->
+            <div class="pitch-legend-bar">
+              <span class="plb-icons">
+                <span title="โอกาสคลีนชีต (กองหลัง/ผู้รักษาประตู)"><b>CS</b> คลีนชีต</span>
+                <span title="ผู้ยิงจุดโทษ / ฟรีคิกมือ 1">🎯⚡ ประตู</span>
+                <span title="Shield (EO ≥30%) / Differential (EO &lt;10%)">🛡️⚔️ EO</span>
+                <span title="ฟอร์มทีม 3 นัดล่าสุด (โหมดแสดง: ฟอร์ม)">🔥 ฟอร์ม</span>
+                <span title="เสี่ยงโดนพัก/ลงเล่นไม่ครบ">⚠️ โรเตชั่น</span>
+              </span>
+              <span class="plb-sub"><span id="pitchSavedTag" class="hidden">💾 ทีมที่เซฟไว้ •</span> <span id="pitchSub"></span></span>
             </div>
             <div class="pitch-row" id="pitchRowGK"></div>
             <div class="pitch-row" id="pitchRowDEF"></div>
@@ -1308,7 +1304,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=55" defer></script>
+  <script src="/app.js?v=56" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.

@@ -3642,3 +3642,161 @@ td.chip-pick { font-weight: 700; background: var(--emerald-dim); }
   #liveManagerStats strong { font-size: 12px !important; }
   #liveManagerStats .muted { font-size: 10.5px; }
 }
+
+/* ==================== PITCH VIEW: compact 2-row header ==================== */
+.pitch-top-header,
+.pitch-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.pitch-top-header { padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
+.pitch-toolbar { margin-bottom: 10px; }
+.pth-left, .pth-right, .ptb-left, .ptb-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.pth-right, .ptb-right { margin-left: auto; justify-content: flex-end; }
+.pth-chips { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.pth-chips > span { gap: 4px !important; }
+.pth-chips .chip-badge { padding: 3px 7px !important; font-size: 11px !important; border-radius: 7px !important; }
+.pth-summary {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-soft);
+  overflow: hidden;
+}
+.pth-pill {
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text);
+  white-space: nowrap;
+  cursor: help;
+}
+.pth-grade { border-left: 1px solid var(--border); color: var(--emerald); }
+.pth-xpts {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 4px 12px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+.pth-xpts span { font-size: 11px; font-weight: 700; color: var(--muted); }
+.pth-xpts strong { font-size: 18px; color: var(--text); line-height: 1.1; }
+.pth-xpts small { font-size: 10.5px; color: var(--muted); }
+
+.ptb-select { font-weight: 700; }
+/* Segmented control: grey/white, no orange */
+.pitch-toolbar .ptb-seg {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 0;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+}
+.pitch-toolbar .ptb-seg .mode-tab {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 7px;
+  padding: 4px 10px;
+  box-shadow: none;
+}
+.pitch-toolbar .ptb-seg .mode-tab.is-active {
+  background: var(--bg-card);
+  color: var(--text);
+  border: none;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.15);
+}
+.pitch-toolbar #autoBenchBtn { background: var(--bg-card); color: var(--text); border: 1px solid var(--border); }
+.ptb-icon { padding-left: 9px; padding-right: 9px; }
+.ptb-share { position: relative; }
+.ptb-share > summary { list-style: none; cursor: pointer; }
+.ptb-share > summary::-webkit-details-marker { display: none; }
+.ptb-share-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  min-width: 150px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
+}
+.ptb-share-pop button {
+  text-align: left;
+  border: none;
+  background: none;
+  padding: 7px 10px;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--text);
+  cursor: pointer;
+}
+.ptb-share-pop button:hover { background: var(--bg-soft); }
+
+/* Translucent legend strip at the top of the pitch */
+.pitch-legend-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  flex-wrap: wrap;
+  margin: -4px -2px 2px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 11px;
+}
+.plb-icons { display: inline-flex; gap: 10px; flex-wrap: wrap; }
+.plb-icons > span { cursor: help; white-space: nowrap; }
+.plb-icons b { color: #6ee7b7; font-size: 10px; }
+.plb-sub { font-weight: 800; white-space: nowrap; }
+#pitchSub { margin: 0; font-size: 11px; }
+
+/* Defenders: a bit more breathing room */
+#pitchRowDEF { gap: 10px; }
+.node-xpts-cap small { font-size: 0.72em; opacity: 0.8; font-weight: 700; }
+
+@media (max-width: 639px) {
+  .pth-right, .ptb-right { margin-left: 0; }
+  .pitch-toolbar .ptb-seg .mode-tab { padding: 4px 7px; }
+  .plb-icons { gap: 7px; font-size: 10px; }
+  #pitchRowDEF { gap: 5px; }
+}
+
+/* Phones: keep the top-bar actions inside the card (signed-in state was overflowing) */
+@media (max-width: 639px) {
+  .topbar-actions { flex-wrap: wrap; gap: 6px; min-width: 0; max-width: 100%; }
+  .topbar-team-name { max-width: 130px; }
+  .user-profile-box { padding: 3px 6px; gap: 5px; }
+  .user-profile-box .user-info { display: none; }
+  .user-profile-box .btn { min-height: 32px; padding: 3px 8px; }
+}
+@media (max-width: 640px) {
+  .pitch-top-header .btn, .pitch-toolbar .btn { min-height: 32px; padding: 4px 8px; font-size: 12px; }
+  .pth-chips .chip-badge { min-height: 0; padding: 2px 6px !important; font-size: 10.5px !important; }
+  .gw-select { min-width: 64px; }
+  .pitch-toolbar .ptb-seg .mode-tab { min-height: 28px; padding: 3px 7px; font-size: 11.5px; }
+  .ptb-right { gap: 4px; }
+}
