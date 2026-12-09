@@ -155,7 +155,8 @@ class LeagueMixin:
         """EO inside a mini-league and what it means for my next GW (see fpl_engine/rivals.py).
 
         scope: "near" = up to 5 places above and below me (top 10 if I'm not on the first page),
-               "top"  = the top 10, "all" = the whole first page (max 25).
+               "top"  = the top 10, "all" = the whole first page (max 25),
+               "above" = everyone ranked above me on the first page (top 10 if I'm first or not on it).
         """
         league, results = self._fetch_league_page(league_id)
         bootstrap, _fixtures, gw_ctx, proj = self._load_projections()
@@ -167,6 +168,8 @@ class LeagueMixin:
             chosen = rows
         elif scope == "near" and my_idx is not None:
             chosen = rows[max(0, my_idx - 5): my_idx + 6]
+        elif scope == "above" and my_idx:
+            chosen = rows[:my_idx]
         else:
             scope = "top"
             chosen = rows[:10]

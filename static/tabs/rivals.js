@@ -1,12 +1,12 @@
 /* FPL ไร้อคติ — Rival analysis card in the mini-league tab (lazy-loaded via loadTabModule("rivals")).
- * Data: GET /api/league/{league_id}/rivals?team={team_id}&scope=near|top|all  (fpl_engine/rivals.py)
+ * Data: GET /api/league/{league_id}/rivals?team={team_id}&scope=near|top|all|above  (fpl_engine/rivals.py)
  * Exposes window.FPLTabs.rivals = { load }.
  */
 (function () {
 "use strict";
 
 let reqSeq = 0;
-const SCOPE_TH = { near: "อันดับใกล้คุณ ±5", top: "Top 10", all: "ทั้งหน้าแรก (≤25)" };
+const SCOPE_TH = { near: "อันดับใกล้คุณ ±5", top: "Top 10", all: "ทั้งหน้าแรก (≤25)", above: "อันดับสูงกว่าคุณ" };
 
 const esc = (v) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

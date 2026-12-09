@@ -183,8 +183,8 @@ def _rivals(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     if not team_id:
         raise HTTPError("กรุณาระบุ team (Team ID ของคุณ)", 400)
     scope = q.get_str("scope", "near")
-    if scope not in ("near", "top", "all"):
-        raise HTTPError("scope ต้องเป็น near / top / all", 400)
+    if scope not in ("near", "top", "all", "above"):
+        raise HTTPError("scope ต้องเป็น near / top / all / above", 400)
     return SERVICE._cached(
         f"rivals:{league_id}:{team_id}:{scope}", 300, lambda: SERVICE.get_league_rivals(league_id, team_id, scope)
     )
