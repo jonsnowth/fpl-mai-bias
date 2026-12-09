@@ -179,7 +179,11 @@ function renderCreatorResult(res) {
   const m = res.manager;
   const chipStr = res.active_chip ? ` • ใช้ Chip: ${res.active_chip.toUpperCase()}` : "";
   $("#creatorTeamTitle").textContent = `${m.team_name} (${m.player_name})`;
-  $("#creatorTeamSub").textContent = `อันดับโลก #${Number(m.overall_rank || 0).toLocaleString()}${chipStr}`;
+  const tid = Number(res.__teamId || m.id || 0);
+  const profileLink = tid
+    ? ` • <a href="https://fantasy.premierleague.com/entry/${tid}/history" target="_blank" rel="noopener">🔗 โปรไฟล์ FPL</a>`
+    : "";
+  $("#creatorTeamSub").innerHTML = `Team ID <strong>${tid || "-"}</strong> • อันดับโลก #${Number(m.overall_rank || 0).toLocaleString()}${chipStr}${profileLink}`;
   $("#creatorGwBadge").textContent = `ข้อมูล GW${res.gw}`;
   $("#creatorPtsBadge").textContent = `${Number(m.overall_points).toLocaleString()} pts`;
   $("#creatorFetchMeta").innerHTML = `🕒 <strong>ดึงข้อมูลล่าสุดเมื่อ: ${res.fetched_at_thai} (เวลาไทย)</strong> • แสดงทีม GW${res.gw}`;
@@ -201,6 +205,7 @@ async function loadCreatorTeam(teamId) {
   try {
     setCreatorStatus(`⏳ กำลังดึงทีมล่าสุดของ #${id}...`);
     const res = await apiGet(`/api/creator/${id}`);
+    res.__teamId = id;
     creatorCache.set(id, res);
     renderCreatorResult(res);
     return res;
