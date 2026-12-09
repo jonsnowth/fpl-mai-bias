@@ -6571,9 +6571,10 @@ function bindEvents() {
               const gap = Number(r.total || 0) - leaderPts;
               const gapHtml = gap < 0 ? ` <span class="muted" style="font-size:11.5px;">(${gap})</span>` : "";
               const nameAttr = (r.entry_name || "").replace(/"/g, "&quot;");
+              const isMine = Number(r.entry) === Number(state.teamId);
               return `
-          <tr>
-            <td><strong>#${r.rank}</strong></td>
+          <tr${isMine ? ' class="league-my-row" style="background:rgba(16,185,129,0.14);font-weight:700;"' : ""}>
+            <td><strong>#${r.rank}</strong>${isMine ? ' <span title="ทีมของคุณ">⭐</span>' : ""}</td>
             <td><strong class="rival-name-link" data-entry="${r.entry}" data-name="${nameAttr}" title="คลิกเพื่อเทียบ Diff" style="cursor:pointer;">${r.entry_name}</strong> <span class="muted">(${r.player_name})</span></td>
             <td>${r.event_total}</td>
             <td><strong>${r.total}</strong>${gapHtml}</td>
