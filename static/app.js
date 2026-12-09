@@ -2658,38 +2658,57 @@ function explainBlockHtml(p) {
   if (!comps.length) return "";
   const total = Number(p.xpts ?? ex.total ?? 0);
   const exTotal = Number(ex.total ?? total);
-  const totalNote = Math.abs(exTotal - total) > 0.05 ? `<div style="margin-top:4px;color:#b45309;">ผลรวมองค์ประกอบ ${exTotal.toFixed(2)} ต่างจากค่าบนการ์ด ${total.toFixed(2)} (ค่าการ์ดรวมการปรับ xMin ล่าสุด)</div>` : "";
-  const maxAbs = Math.max(0.01, ...comps.map((c) => Math.abs(Number(c.value) || 0)));
-  const rows = comps
-    .map((c) => {
-      const v = Number(c.value) || 0;
-      const isBase = c.key === "base";
-      const c2 = isBase ? "#64748b" : v > 0.004 ? "#059669" : v < -0.004 ? "#dc2626" : "#94a3b8";
-      const w = Math.round((Math.abs(v) / maxAbs) * 100);
-      const sign = isBase ? "" : v >= 0 ? "+" : "";
-      const weightTxt = c.weight == null ? "—" : `${Number(c.weight).toFixed(0)}%`;
-      return `<div style="display:flex;align-items:center;gap:7px;padding:3px 0;">
-        <span style="width:120px;flex:none;color:var(--muted,#64748b);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${c.label || c.key}</span>
-        <span style="width:34px;flex:none;text-align:right;font-size:10.5px;color:#94a3b8;font-weight:700;">${weightTxt}</span>
-        <span style="flex:1;height:7px;background:rgba(148,163,184,0.18);border-radius:99px;overflow:hidden;"><span style="display:block;height:100%;width:${w}%;background:${c2};"></span></span>
-        <strong style="width:44px;flex:none;text-align:right;color:${c2};">${sign}${v.toFixed(2)}</strong>
-      </div>`;
-    })
-    .join("");
-  const flags = totalNote + (ex.flags || []).map((f) => `<div style="margin-top:4px;color:#b45309;">⚠️ ${f}</div>`).join("");
+  const base = comps.find((c) => c.key === "base");
+  const baseVal = Number(base?.value) || 0;
+  const adj = comps.filter((c) => c.key !== "base").map((c) => ({ ...c, v: Number(c.value) || 0 }));
+  const ups = adj.filter((c) => c.v > 0.004).sort((a, b) => b.v - a.v);
+  const downs = adj.filter((c) => c.v < -0.004).sort((a, b) => a.v - b.v);
+  const flat = adj.filter((c) => Math.abs(c.v) <= 0.004);
+  const upSum = ups.reduce((s, c) => s + c.v, 0);
+  const downSum = downs.reduce((s, c) => s + c.v, 0);
+  const maxAbs = Math.max(0.01, ...adj.map((c) => Math.abs(c.v)));
+  const wTag = (c) => (c.weight == null ? "" : `<span class="xpx-w">${Number(c.weight).toFixed(0)}%</span>`);
+  // Diverging bar: negatives grow left from the centre line, positives grow right
+  const row = (c) => {
+    const pct = Math.round((Math.abs(c.v) / maxAbs) * 50);
+    const pos = c.v > 0;
+    return `<div class="xpx-row">
+      <span class="xpx-label">${c.label || c.key}${wTag(c)}</span>
+      <span class="xpx-bar"><span class="xpx-fill ${pos ? "up" : "down"}" style="${pos ? "left:50%" : `right:50%`};width:${pct}%;"></span></span>
+      <strong class="xpx-val ${pos ? "up" : "down"}">${pos ? "+" : "−"}${Math.abs(c.v).toFixed(2)}</strong>
+    </div>`;
+  };
+  const group = (title, cls, list, sum) =>
+    list.length
+      ? `<div class="xpx-group"><div class="xpx-gtitle ${cls}"><span>${title}</span><span>${sum >= 0 ? "+" : "−"}${Math.abs(sum).toFixed(2)}</span></div>${list.map(row).join("")}</div>`
+      : "";
+  const flatHtml = flat.length
+    ? `<div class="xpx-flat">ไม่มีผล: ${flat.map((c) => `${c.label || c.key}${c.weight == null ? "" : ` (${Number(c.weight).toFixed(0)}%)`}`).join(" • ")}</div>`
+    : "";
+  const notes = [
+    Math.abs(exTotal - total) > 0.05 ? `ผลรวมองค์ประกอบ ${exTotal.toFixed(2)} ต่างจากค่าบนการ์ด ${total.toFixed(2)} (ค่าการ์ดรวมการปรับ xMin ล่าสุด)` : "",
+    ...(ex.flags || []).map((f) => `⚠️ ${f}`),
+  ].filter(Boolean).map((t) => `<div class="xpx-note">${t}</div>`).join("");
   return `
-    <div style="background:var(--surface-2,rgba(148,163,184,0.12));border-radius:10px;padding:9px 11px;font-size:12px;">
-      <div style="display:flex;justify-content:space-between;gap:8px;font-weight:900;margin-bottom:6px;">
-        <span>🧭 ทำไมได้ ${total.toFixed(1)} xPts</span>
-        <span style="color:var(--muted,#94a3b8);font-weight:700;font-size:11.5px;">= ${total.toFixed(2)}</span>
+    <div class="xpx">
+      <div class="xpx-head">
+        <span>🧭 ทำไมได้</span>
+        <strong>${total.toFixed(1)} <small>xPts</small></strong>
       </div>
-      <div style="font-size:11.5px;color:var(--muted,#64748b);margin-bottom:4px;">${ex.headline || ""}</div>
-      ${rows}
-      <div style="display:flex;justify-content:space-between;margin-top:6px;padding-top:5px;border-top:1px dashed rgba(148,163,184,0.25);font-weight:800;">
-        <span>รวมตามน้ำหนักโมเดล</span><span>${total.toFixed(2)} xPts</span>
+      ${ex.headline ? `<div class="xpx-headline">${ex.headline}</div>` : ""}
+      <div class="xpx-base">
+        <span>พื้นฐานโมเดล<small>นาทีที่คาดว่าจะลง × อัตราการทำแต้ม</small></span>
+        <strong>${baseVal.toFixed(2)}</strong>
       </div>
-      ${flags}
-      <div style="margin-top:5px;color:var(--muted,#94a3b8);font-size:11px;">คอลัมน์ % คือน้ำหนักที่คุณตั้งไว้ และตัวเลขท้ายแถวคือแต้มที่น้ำหนักนั้นเพิ่ม/ลดจากพื้นฐานของโมเดล</div>
+      ${group("▲ ดันแต้มขึ้น", "up", ups, upSum)}
+      ${group("▼ ฉุดแต้มลง", "down", downs, downSum)}
+      ${flatHtml}
+      <div class="xpx-sum">
+        <span>${baseVal.toFixed(2)} ${upSum ? `<em class="up">+ ${upSum.toFixed(2)}</em>` : ""} ${downSum ? `<em class="down">− ${Math.abs(downSum).toFixed(2)}</em>` : ""}</span>
+        <strong>= ${exTotal.toFixed(2)} xPts</strong>
+      </div>
+      ${notes}
+      <div class="xpx-foot">% = น้ำหนักที่ตั้งไว้ในโมเดล • ตัวเลขขวา = แต้มที่เพิ่ม/ลดจากพื้นฐาน</div>
     </div>`;
 }
 
