@@ -3581,3 +3581,20 @@ td.chip-pick { font-weight: 700; background: var(--emerald-dim); }
 @media (max-width: 640px) {
   .btn, .fs-btn { min-height: 40px; }
 }
+
+/* Team name in the top bar, next to the Google login button */
+.topbar-team-name {
+  display: inline-flex;
+  align-items: center;
+  max-width: 180px;
+  padding: 5px 11px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #ea580c, #f97316);
+  color: #fff;
+  font-weight: 800;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 2px 8px rgba(234, 88, 12, 0.25);
+}

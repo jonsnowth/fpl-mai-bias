@@ -776,9 +776,13 @@ function renderManagerMeta(mgr) {
 
   const kpiCard = "display:inline-flex;flex-direction:column;justify-content:center;padding:5px 11px;border-radius:10px;background:var(--bg-card);color:var(--text);border:1px solid var(--border);line-height:1.25;";
   // Manager stats moved to the live-points tab; the header keeps only the team name and chips
-  $("#managerMeta").innerHTML = `
-    <span style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:12px;background:linear-gradient(135deg,#ea580c,#f97316);color:#ffffff;font-weight:800;font-size:13.5px;box-shadow:0 2px 8px rgba(234,88,12,0.25);">👤 ${mgr.team_name}</span>
-  `;
+  // Team name sits in the top bar, beside the Google login button (stays visible while scrolling)
+  const topName = $("#topbarTeamName");
+  if (topName) {
+    topName.innerHTML = `👤 ${mgr.team_name}`;
+    topName.classList.remove("hidden");
+  }
+  $("#managerMeta").innerHTML = "";
   // Chips (WC/FH/BB/TC) live on the pitch tab, next to the lineup they affect
   const pitchChips = $("#pitchChips");
   if (pitchChips) pitchChips.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">${chipsHtml}</span>`;
