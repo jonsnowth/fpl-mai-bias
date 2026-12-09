@@ -4055,3 +4055,87 @@ td.chip-pick { font-weight: 700; background: var(--emerald-dim); }
   .tr-opt-sub { font-size: 9.5px; line-height: 1.3; }
   .tr-opt-best { display: block; width: fit-content; margin-top: 2px; }
 }
+
+/* Android (Chrome / Xiaomi / Samsung browsers) can auto-enlarge text in some blocks ("font boosting"),
+   which pushed fixed-width rows off-screen on some phones. Keep text at the sizes the CSS asks for. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* Transfer top tabs: never squeeze a tab narrower than its label */
+.tr-toptabs .sub-tab-btn { flex: 0 0 auto; }
+@media (max-width: 639px) {
+  /* 4 tabs as a 2x2 grid: every label fully visible, no sideways scrolling */
+  .tr-toptabs { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; overflow: visible; }
+  .tr-toptabs .sub-tab-btn { white-space: normal; text-align: center; padding: 7px 6px; font-size: 12.5px; line-height: 1.25; min-width: 0; }
+  .tr-statusbar { gap: 6px 10px; }
+  .tr-chip-pill { padding: 5px 10px; font-size: 12px; }
+  .tr-horizon input { display: none; }
+}
+
+/* Scout table on phones: the sticky name column was wider than the screen, so swiping
+   only slid the stat columns underneath it. Cap it and let its contents wrap. */
+@media (max-width: 639px) {
+  #scoutTable th:first-child,
+  #scoutTable td:first-child {
+    width: 150px; min-width: 150px; max-width: 150px;
+    white-space: normal; line-height: 1.35;
+  }
+  #scoutTable td:first-child strong.scout-player-name { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+  #scoutTable td:first-child .quick-cmp-btn,
+  #scoutTable td:first-child .shortlist-add-btn { font-size: 0 !important; padding: 1px 5px !important; margin-top: 2px; }
+  #scoutTable td:first-child .quick-cmp-btn::before { content: "⚔️"; font-size: 12px; }
+  #scoutTable td:first-child .shortlist-add-btn::before { content: "➕"; font-size: 12px; }
+  #scoutTable td:first-child .shortlist-add-btn[data-on="1"]::before { content: "✅"; }
+  #scoutTable td:first-child [class*="badge"],
+  #scoutTable td:first-child .muted { font-size: 10.5px !important; }
+  #scoutTable th, #scoutTable td { white-space: nowrap; }
+}
+@media (max-width: 639px) {
+  #scoutTable td:first-child .avail-badge { font-size: 9.5px !important; padding: 0 4px; white-space: nowrap; }
+  #scoutTable td:first-child span[title="Goals - xG"] { display: none; }
+  #scoutTable td:first-child .quick-cmp-btn, #scoutTable td:first-child .shortlist-add-btn { min-height: 0; line-height: 1.4; }
+}
+
+/* ==================== FORM vs FIXTURE: zoomed axes, collision-free labels, tooltip, quadrant list ==================== */
+.fxm-wrap { position: relative; max-width: 720px; }
+.fxm-label {
+  font-size: 9px; font-weight: 700; fill: var(--text); cursor: pointer;
+  paint-order: stroke; stroke: rgba(255, 255, 255, 0.9); stroke-width: 3px; stroke-linejoin: round;
+}
+[data-theme="dark"] .fxm-label { stroke: rgba(15, 23, 42, 0.9); }
+.fxm-leader { stroke: var(--muted); stroke-width: 0.7; opacity: 0.6; }
+.fxm-dot { cursor: pointer; outline: none; }
+.fxm-dot:hover { transform: none; }
+.fxm-pt { fill-opacity: 0.9; stroke: #fff; stroke-width: 1.2; transition: r 0.15s; }
+.fxm-hit { fill: transparent; }
+.fxm-owned { fill: none; stroke: #f97316; stroke-width: 2; }
+.fxm-dot.is-hl .fxm-pt { r: 7.5; stroke: #0f172a; stroke-width: 2; }
+.fxm-tip {
+  position: absolute; z-index: 5; max-width: 240px; padding: 7px 10px; border-radius: 10px; font-size: 12px; line-height: 1.45;
+  background: var(--bg-card); border: 1px solid var(--border); box-shadow: 0 8px 22px rgba(15, 23, 42, 0.18); pointer-events: none;
+}
+.fxm-tip-own { color: #ea580c; font-weight: 800; }
+.fxm-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-top: 14px; padding: 3px; border-radius: 11px; background: var(--bg-soft); border: 1px solid var(--border); }
+.fxm-tabs button {
+  border: none; background: transparent; padding: 7px 4px; border-radius: 8px; font: inherit; font-size: 12px;
+  font-weight: 700; color: var(--muted); cursor: pointer; line-height: 1.25;
+}
+.fxm-tabs button b { color: var(--qc); }
+.fxm-tabs button.is-active { background: var(--bg-card); color: var(--text); box-shadow: inset 0 -2px 0 var(--qc), 0 1px 3px rgba(15, 23, 42, 0.12); }
+.fxm-list { margin-top: 6px; }
+.fxm-list-head, .fxm-row {
+  display: grid; grid-template-columns: 22px 40px minmax(0, 1fr) 54px 44px 44px; align-items: center; gap: 6px;
+}
+.fxm-list-head { font-size: 11px; color: var(--muted); font-weight: 700; padding: 4px 8px; }
+.fxm-row {
+  width: 100%; text-align: left; padding: 7px 8px; border: none; border-bottom: 1px solid var(--border);
+  background: transparent; font: inherit; font-size: 12.5px; color: var(--text); cursor: pointer;
+}
+.fxm-row:hover, .fxm-row.is-active { background: var(--bg-soft); }
+.fxm-row.is-owned { box-shadow: inset 3px 0 0 #f97316; }
+.fxm-rank { color: var(--muted); font-weight: 800; }
+.fxm-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fxm-num { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 639px) {
+  .fxm-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fxm-list-head, .fxm-row { grid-template-columns: 18px 36px minmax(0, 1fr) 46px 36px 38px; gap: 4px; font-size: 12px; }
+  .fxm-label { font-size: 10px; }
+}
