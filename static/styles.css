@@ -4187,3 +4187,14 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .cmx-grid { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 4px; }
   .cmx-col { flex: 0 0 46%; scroll-snap-align: start; }
 }
+
+/* FDR: 9 shades (every 0.5) from deep green (easiest) through neutral to deep red (hardest) */
+.fdr-s10 { background: #065f46 !important; color: #ecfdf5 !important; }
+.fdr-s15 { background: #059669 !important; color: #ecfdf5 !important; }
+.fdr-s20 { background: #10b981 !important; color: #052e16 !important; }
+.fdr-s25 { background: #6ee7b7 !important; color: #064e3b !important; }
+.fdr-s30 { background: #cbd5e1 !important; color: #1e293b !important; }
+.fdr-s35 { background: #fda4af !important; color: #881337 !important; }
+.fdr-s40 { background: #f43f5e !important; color: #fff1f2 !important; }
+.fdr-s45 { background: #be123c !important; color: #fff1f2 !important; }
+.fdr-s50 { background: #881337 !important; color: #ffe4e6 !important; }

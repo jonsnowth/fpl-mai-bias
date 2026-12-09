@@ -58,8 +58,10 @@ function fmtGain(val) {
 
 function fdrClass(fdr, isBlank) {
   if (isBlank) return "fdr-blank";
-  const r = Math.round(Number(fdr || 3));
-  return `fdr-${Math.max(1, Math.min(5, r))}`;
+  const v = Math.max(1, Math.min(5, Number(fdr || 3)));
+  // Base class (1-5) plus a finer 9-step shade (s10..s50, every 0.5) for fractional FDRs
+  const step = Math.round(v * 2) * 5;
+  return `fdr-${Math.round(v)} fdr-s${step}`;
 }
 
 /* Original club-tone jersey palette (all 20 PL clubs covered, copyright-free silhouettes) */
