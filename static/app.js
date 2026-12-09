@@ -2896,6 +2896,7 @@ function renderScoutRows() {
   const getVal = (p, k) => {
     if (k === "eff_xgi90" || k === "eff_defcon90") return Number(p.rolling?.[k] ?? 0);
     if (k === "ga") return Number(p.goals ?? 0) + Number(p.assists ?? 0);
+    if ((k === "xg90_home" || k === "xg90_away") && p[k] == null) return -1;
     return Number(p[k] ?? 0);
   };
   const watchSet = getWatchlistSet();
@@ -2915,7 +2916,7 @@ function renderScoutRows() {
     scoutSortDesc ? getVal(b, scoutSortKey) - getVal(a, scoutSortKey) : getVal(a, scoutSortKey) - getVal(b, scoutSortKey)
   );
   if (!rows.length) {
-    $("#scoutTable tbody").innerHTML = `<tr><td colspan="16" class="muted" style="text-align:center;padding:18px;">ไม่พบนักเตะในเงื่อนไขนี้ (หากเลือก ⭐ Watchlist ให้กดดาว ☆ หน้าชื่อนักเตะเพื่อเพิ่มก่อนครับ)<div class="mt-sm"><button class="btn btn-secondary btn-sm" type="button" data-reset-filters="scout">🔄 ล้างตัวกรอง</button></div></td></tr>`;
+    $("#scoutTable tbody").innerHTML = `<tr><td colspan="19" class="muted" style="text-align:center;padding:18px;">ไม่พบนักเตะในเงื่อนไขนี้ (หากเลือก ⭐ Watchlist ให้กดดาว ☆ หน้าชื่อนักเตะเพื่อเพิ่มก่อนครับ)<div class="mt-sm"><button class="btn btn-secondary btn-sm" type="button" data-reset-filters="scout">🔄 ล้างตัวกรอง</button></div></td></tr>`;
     return;
   }
   $("#scoutTable tbody").innerHTML = rows
@@ -2931,8 +2932,11 @@ function renderScoutRows() {
         <td>${fmtCost(p.now_cost)}</td>
         <td>${Math.round(Number(p.xmins ?? 0))}'</td>
         <td><strong>${p.next_gw_xpts.toFixed(1)}</strong></td>
+        <td><strong>${Number(p.xpts_3gw ?? 0).toFixed(1)}</strong></td>
         <td><strong>${p.horizon_xpts.toFixed(1)}</strong></td>
         <td>${Number(p.xg90 ?? 0).toFixed(2)}</td>
+        <td>${p.xg90_home == null ? '<span class="muted">-</span>' : Number(p.xg90_home).toFixed(2)}</td>
+        <td>${p.xg90_away == null ? '<span class="muted">-</span>' : Number(p.xg90_away).toFixed(2)}</td>
         <td>${Number(p.xa90 ?? 0).toFixed(2)}</td>
         <td>${p.rolling.eff_xgi90.toFixed(2)}</td>
         <td>${Number(p.shots_p90 ?? 0).toFixed(2)}</td>
@@ -3083,7 +3087,7 @@ async function loadScoutTable(options) {
   const forceRefresh = options?.forceRefresh === true;
   const tbody = $("#scoutTable tbody");
   if (tbody && (!scoutPlayersCache.length || forceRefresh)) {
-    tbody.innerHTML = `<tr><td colspan="16" class="muted" style="text-align:center;padding:18px;">⏳ กำลังโหลดรายชื่อนักเตะ...</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="19" class="muted" style="text-align:center;padding:18px;">⏳ กำลังโหลดรายชื่อนักเตะ...</td></tr>`;
   }
   try {
     const params = new URLSearchParams({

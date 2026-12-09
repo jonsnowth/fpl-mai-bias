@@ -283,6 +283,7 @@ class PlayersMixin:
         key_map = {
             "horizon": lambda p: p["horizon_xpts"],
             "next": lambda p: p["next_gw_xpts"],
+            "3gw": lambda p: sum(v for _gw, v in sorted((p.get("gw_xpts") or {}).items())[:3]),
             "xgi": lambda p: p["rolling"]["eff_xgi90"],
             "defcon": lambda p: p["rolling"]["eff_defcon90"],
             "form": lambda p: p["form"],
@@ -324,6 +325,9 @@ class PlayersMixin:
                 "shots_pg": (understat.get(p["full_name"].lower()) or understat.get(p["web_name"].lower()) or {}).get("shots_pg", round(float(p.get("threat", 0) or 0) / 18.0 / max(1, int(p.get("starts", 0) or 1)), 2)),
                 "shots_p90": (understat.get(p["full_name"].lower()) or understat.get(p["web_name"].lower()) or {}).get("shots_p90", round((float(p.get("threat", 0) or 0) / 18.0) / max(1.0, float(p.get("minutes", 0) or 0) / 90.0), 2) if int(p.get("minutes", 0) or 0) > 0 else 0.0),
                 "xg90": round(float(p["rolling"].get("eff_xg90", 0) or 0), 2),
+                "xpts_3gw": round(sum(v for _gw, v in sorted((p.get("gw_xpts") or {}).items())[:3]), 2),
+                "xg90_home": round(float(p["rolling"]["home_rates"][0]), 2) if p["rolling"].get("has_home_rates") else None,
+                "xg90_away": round(float(p["rolling"]["away_rates"][0]), 2) if p["rolling"].get("has_away_rates") else None,
                 "xa90": round(float(p["rolling"].get("eff_xa90", 0) or 0), 2),
                 "bps90": round(float(p.get("bps", 0)) / max(1.0, float(p.get("minutes", 0)) / 90.0), 1) if int(p.get("minutes", 0) or 0) > 0 else 0.0,
                 "pts_per_m": round(float(p["horizon_xpts"]) / max(3.5, float(p["now_cost"]) / 10.0), 2),
