@@ -228,7 +228,7 @@ GET_ROUTES: list[tuple[re.Pattern[str], Any]] = [
     for p, fn in [
         (r"/api/client-errors", _client_errors),
         (r"/api/cache-stats", _cache_stats),
-        (r"/api/overview", lambda h, m, q: SERVICE._cached("overview", 300, SERVICE.get_overview)),
+        (r"/api/overview", lambda h, m, q: SERVICE._cached(f"overview:{_mw_key(q.mw())}", 300, lambda: SERVICE.get_overview(model_weights=q.mw()))),
         (r"/api/team/(\d+)", _team),
         (r"/api/transfers/(\d+)", _transfers),
         (r"/api/chip-plan/(\d+)", _chip_plan),
@@ -388,7 +388,7 @@ def run_server(host: str | None = None, port: int | None = None) -> None:
 
     def _warm_up() -> None:
         for name, fn in [
-            ("overview", SERVICE.get_overview),
+            (f"overview:{_mw_key(None)}", SERVICE.get_overview),
             ("fixtures:6", lambda: SERVICE.get_fixtures_data(horizon=6)),
             ("players:40", lambda: SERVICE.get_players_list(limit=40)),
             ("standings", SERVICE.get_standings_data),

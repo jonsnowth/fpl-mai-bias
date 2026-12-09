@@ -229,8 +229,9 @@ class ServiceCore:
             "freehit_rollback": freehit_rollback,
         }
 
-    def get_overview(self) -> dict[str, Any]:
-        bootstrap, fixtures, gw_ctx, proj = self._load_projections(horizon=6)
+    def get_overview(self, model_weights: dict[str, float] | None = None) -> dict[str, Any]:
+        # Same model weights as the team view, so xPts agree across every tab
+        bootstrap, fixtures, gw_ctx, proj = self._load_projections(horizon=6, model_weights=model_weights)
         players = sorted(
             proj["players"].values(),
             key=lambda p: (p["next_gw_xpts"], p["horizon_xpts"]),

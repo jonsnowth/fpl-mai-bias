@@ -430,6 +430,28 @@ function initSwUpdateBanner() {
 
 /* ==================== INIT & OVERVIEW ==================== */
 
+// The overview (players index, poll, matrix, Best XI) must use the same model weights as the team view,
+// or the same player shows two different xPts. Re-fetch it whenever the weights in use have changed.
+let overviewApplier = null;
+let overviewSyncing = null;
+function syncOverviewWeights() {
+  const mw = getModelWeightsParam();
+  if (!overviewApplier || state.overviewMw === mw || overviewSyncing === mw) return;
+  overviewSyncing = mw;
+  apiGet(`/api/overview?mw=${encodeURIComponent(mw)}`)
+    .then((ov) => {
+      if (getModelWeightsParam() !== mw) return;
+      state.overviewMw = mw;
+      playerListCache = null;
+      playerListPromise = null;
+      overviewApplier(ov);
+    })
+    .catch(() => {})
+    .finally(() => {
+      if (overviewSyncing === mw) overviewSyncing = null;
+    });
+}
+
 async function initApp() {
   initDisplayAndPwa();
   bindEvents();
@@ -447,7 +469,9 @@ async function initApp() {
 
   try {
     showLoading("กำลังโหลดข้อมูลนักเตะและโปรแกรมพรีเมียร์ลีก...");
-    const overview = await apiGet("/api/overview");
+    overviewApplier = applyOverview;
+    state.overviewMw = getModelWeightsParam();
+    const overview = await apiGet(`/api/overview?mw=${encodeURIComponent(state.overviewMw)}`);
     applyOverview(overview);
     // Firebase loads lazily after first render; run the cloud-backed inits once it is ready.
     whenCloudReady().then(() => {
@@ -2362,6 +2386,7 @@ function renderFormFixtureMatrix() {
 let captainMatrixFixturesRequested = false;
 
 function renderPitchTab(data) {
+  syncOverviewWeights();
   $("#pitchEmptyState").classList.add("hidden");
   $("#pitchContent").classList.remove("hidden");
   ensureAvailabilityIndex(); // one-time /api/injuries load; re-renders this tab when ready
@@ -2433,43 +2458,62 @@ function renderPitchTab(data) {
         if (state.teamData?.lineup) renderPitchTab(state.teamData);
       });
     }
-    const capCandidates = [...(lu.starters || [])]
-      .sort((a, b) => Number(b.xpts || 0) - Number(a.xpts || 0))
-      .slice(0, 5);
+    // Per-GW captain ranking from my whole squad: top 3 by that GW's xPts (blank GW = 0, DGW summed by the model)
+    const squad = [...(lu.starters || []), ...(lu.bench || [])].filter((p) => !OUT_STATUSES.has(String(p.status)));
     const nextGw = Number(lu.gw || state.overview?.gw_ctx?.next_gw || 1);
-    const gws = [0, 1, 2, 3, 4].map((i) => `GW${nextGw + i}`);
+    const gwList = [0, 1, 2, 3, 4].map((i) => nextGw + i);
+    const fxFor = (p, gw) => {
+      const fx = (p.upcoming_fixtures || []).filter((f) => Number(f.gw) === gw);
+      if (!fx.length) return { label: "ไม่มีแข่ง", cls: "fdr-blank" };
+      return { label: fx.map((f) => f.label).join(" + "), cls: fdrClass(fx[0].fdr, fx[0].is_blank), dbl: fx.length > 1 };
+    };
+    const ranks = gwList.map((gw) =>
+      squad
+        .map((p) => ({ p, x: Number(p.gw_xpts?.[gw] ?? p.gw_xpts?.[String(gw)] ?? 0) }))
+        .filter((r) => r.x > 0)
+        .sort((a, b) => b.x - a.x)
+        .slice(0, 3)
+    );
+    // How many of the 5 GWs each player tops: the "set-and-forget" captain
+    const topCount = new Map();
+    ranks.forEach((r) => r[0] && topCount.set(r[0].p.id, (topCount.get(r[0].p.id) || 0) + 1));
+    const [bestId, bestN] = [...topCount.entries()].sort((a, b) => b[1] - a[1])[0] || [];
+    const bestName = squad.find((p) => p.id === bestId)?.web_name;
+    const medal = ["🥇", "🥈", "🥉"];
     cmBox.innerHTML = `
-      <div style="font-size:12.5px;font-weight:800;margin-bottom:6px;">🎯 Captain Matrix (5 นัด) &amp; ความเสี่ยง EO</div>
-      <table class="data-table compact" style="font-size:11.5px;">
-        <thead><tr><th>นักเตะ</th><th>EO Risk</th>${gws.map((g) => `<th>${g}</th>`).join("")}</tr></thead>
-        <tbody>
-          ${capCandidates
-            .map((p) => {
-              const eo = Number(p.selected_by_percent || 0);
-              const eoRisk = (eo * 0.06).toFixed(1);
-              const teamCells =
-                (state.fixturesData?.teams?.find((t) => t.short_name === p.team_short || Number(t.team_id ?? t.id) === Number(p.team))?.cells || []).map(
-                  (c) => ({ fdr: c.overall_fdr, label: c.label, is_blank: c.is_blank })
-                );
-              const upcoming = p.upcoming_fixtures?.length
-                ? p.upcoming_fixtures
-                : state.playersIndex?.find((x) => Number(x.id) === Number(p.id))?.upcoming_fixtures ||
-                  state.overview?.fdr_rows?.find((r) => r.team === p.team_short || r.team_id === p.team)?.fixtures ||
-                  teamCells;
-              const fxs = upcoming.slice(0, 5);
-              const cells = [0, 1, 2, 3, 4]
-                .map((i) => {
-                  const fx = fxs[i] || (i === 0 ? p.fixture : null);
-                  if (!fx) return `<td class="muted">-</td>`;
-                  const cls = fdrClass(fx.fdr, fx.is_blank);
-                  return `<td><span class="node-fx ${cls}" style="font-size:10.5px;">${fx.label || "-"}</span></td>`;
-                })
-                .join("");
-              return `<tr><td><strong>${p.web_name}</strong></td><td class="muted">-${eoRisk}%/ประตู</td>${cells}</tr>`;
-            })
-            .join("")}
-        </tbody>
-      </table>`;
+      <div class="cmx-head">
+        <div class="cmx-title">🎯 Captain Matrix • ใครน่ากัปตันที่สุดแต่ละวีค</div>
+        ${bestName ? `<div class="cmx-sub">กัปตันยืนพื้น: <strong>${bestName}</strong> (อันดับ 1 ใน ${bestN}/5 วีค)</div>` : ""}
+      </div>
+      <div class="cmx-grid">
+        ${gwList
+          .map((gw, gi) => {
+            const r = ranks[gi];
+            const lead = r[0] && r[1] ? r[0].x - r[1].x : 0;
+            return `
+          <div class="cmx-col${gi === 0 ? " is-next" : ""}">
+            <div class="cmx-gw">GW${gw}${gi === 0 ? " <span>ถัดไป</span>" : ""}</div>
+            ${
+              r.length
+                ? r
+                    .map((c, k) => {
+                      const fx = fxFor(c.p, gw);
+                      return `
+              <div class="cmx-pick${k === 0 ? " is-top" : ""}">
+                <div class="cmx-name">${medal[k]} <strong>${c.p.web_name}</strong></div>
+                <div class="cmx-meta"><span class="node-fx ${fx.cls}">${fx.label}</span>${fx.dbl ? ' <b class="cmx-dgw">DGW</b>' : ""}</div>
+                <div class="cmx-x">${c.x.toFixed(1)} <small>xPts • C ${(c.x * 2).toFixed(1)}</small></div>
+              </div>`;
+                    })
+                    .join("")
+                : `<div class="muted" style="font-size:11px;">ไม่มีข้อมูล</div>`
+            }
+            ${r[1] ? `<div class="cmx-lead">${lead < 0.3 ? "⚖️ สูสี" : `นำ +${lead.toFixed(1)}`}</div>` : ""}
+          </div>`;
+          })
+          .join("")}
+      </div>
+      <div class="muted cmx-foot">จากนักเตะทั้ง 15 คนในทีมคุณ • xPts ต่อวีคจากโมเดล • C = แต้มเมื่อเป็นกัปตัน (×2) • "สูสี" = ห่างอันดับ 2 ไม่ถึง 0.3</div>`;
   }
   renderCaptaincyPoll();
 
@@ -4034,10 +4078,11 @@ function renderBiasGrid() {
     return;
   }
 
-  const squadTeamIds = new Set();
+  // How many of my players sit on each team (both sides stay editable; this only marks them)
+  const ownedByTeam = new Map();
   if (state.teamData?.lineup) {
     [...(state.teamData.lineup.starters || []), ...(state.teamData.lineup.bench || [])].forEach((p) =>
-      squadTeamIds.add(Number(p.team_id))
+      ownedByTeam.set(Number(p.team_id), (ownedByTeam.get(Number(p.team_id)) || 0) + 1)
     );
   }
 
@@ -4045,14 +4090,18 @@ function renderBiasGrid() {
     const delta = Number(state.teamBias[tid] || 0);
     const val = Math.max(0.1, Number(predGoals)).toFixed(2);
     const baseVal = Math.max(0.1, Number(predGoals) - delta);
-    const isDimmed = squadTeamIds.size > 0 && !squadTeamIds.has(Number(tid));
+    const owned = ownedByTeam.get(Number(tid)) || 0;
     const kit = CLUB_KIT_COLORS[shortName] || { body: "#334155" };
     const isLight = LIGHT_KIT_TEAMS.has(shortName);
     const fg = isLight ? "#0f172a" : "#ffffff";
     const valCls = delta > 0 ? "gain-pos" : delta < 0 ? "gain-neg" : "";
     return `
-      <div class="bias-side ${sideCls} ${isDimmed ? "dimmed" : ""}" data-hover-tid="${tid}">
-        <span class="bias-team-pill" style="background:${kit.body};color:${fg};">${shortName}</span>
+      <div class="bias-side ${sideCls} ${owned ? "is-owned" : ""} ${delta ? "is-biased" : ""}" data-hover-tid="${tid}">
+        <span class="bias-team-id">
+          <span class="bias-team-pill" style="background:${kit.body};color:${fg};">${shortName}</span>
+          ${owned ? `<span class="bias-own-badge" title="นักเตะของคุณในทีมนี้">👤${owned}</span>` : ""}
+          ${delta ? `<span class="bias-delta ${valCls}">${delta > 0 ? "+" : ""}${delta.toFixed(2)}</span>` : ""}
+        </span>
         <div class="bias-stepper">
           <button class="bias-step-btn" type="button" data-bias-tid="${tid}" data-delta="-0.25">−</button>
           <input class="bias-num-input ${valCls}" type="number" step="0.25" min="0.1" max="5.0" value="${val}" data-bias-input-tid="${tid}" data-base-goal="${baseVal.toFixed(2)}" title="พิมพ์แก้ประตูคาดหวัง (ทีละ 0.25)" />
@@ -4061,17 +4110,26 @@ function renderBiasGrid() {
       </div>`;
   };
 
-  grid.innerHTML = matches
+  const mineFirst = [...matches].sort(
+    (a, b) =>
+      (ownedByTeam.get(Number(b.home_id)) || 0) + (ownedByTeam.get(Number(b.away_id)) || 0) -
+      ((ownedByTeam.get(Number(a.home_id)) || 0) + (ownedByTeam.get(Number(a.away_id)) || 0))
+  );
+  grid.innerHTML = mineFirst
     .map((m) => {
+      const mine = (ownedByTeam.get(Number(m.home_id)) || 0) + (ownedByTeam.get(Number(m.away_id)) || 0);
+      const hg = Math.max(0.1, Number(m.pred_home));
+      const ag = Math.max(0.1, Number(m.pred_away));
+      const homeShare = Math.round((hg / (hg + ag)) * 100);
       const hasMatchBias = Math.abs(Number(state.teamBias[m.home_id] || 0)) > 0 || Math.abs(Number(state.teamBias[m.away_id] || 0)) > 0;
       return `
-      <div class="bias-match-row">
+      <div class="bias-match-row ${mine ? "is-mine" : ""}">
         ${renderSide(m.home_id, m.home_short, m.pred_home, "home")}
         <div class="bias-mid-col">
-          <span class="bias-vs">vs</span>
-          ${hasMatchBias ? `<button class="bias-row-reset" type="button" data-reset-h="${m.home_id}" data-reset-a="${m.away_id}" title="รีเซ็ตคู่นี้">↺</button>` : ""}
+          ${hasMatchBias ? `<button class="bias-row-reset" type="button" data-reset-h="${m.home_id}" data-reset-a="${m.away_id}" title="รีเซ็ตคู่นี้">↺</button>` : `<span class="bias-vs">vs</span>`}
         </div>
         ${renderSide(m.away_id, m.away_short, m.pred_away, "away")}
+        <div class="bias-share" title="สัดส่วนประตูคาดหวัง ${homeShare}% : ${100 - homeShare}%"><i style="width:${homeShare}%"></i></div>
       </div>`;
     })
     .join("");

@@ -4144,3 +4144,46 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .kit-img { width: 48px; height: 42px; object-fit: contain; display: block; margin: 0 auto; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.18)); user-select: none; }
 @media (max-width: 680px) { .kit-img { width: 32px; height: 28px; } }
 @media (max-width: 639px) { .player-node .kit-img { width: 28px; height: 25px; } }
+
+/* ==================== BIAS MODE redesign: both sides editable, my teams marked ==================== */
+.bias-match-row { position: relative; padding: 8px 10px 10px !important; border-radius: 12px !important; background: var(--bg-card) !important; overflow: hidden; }
+.bias-match-row.is-mine { border-color: rgba(249, 115, 22, 0.35) !important; }
+.bias-side { opacity: 1 !important; filter: none !important; }
+.bias-team-id { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; min-width: 0; }
+.bias-side.away .bias-team-id { flex-direction: row-reverse; }
+.bias-own-badge { font-size: 10.5px; font-weight: 800; color: #c2410c; background: rgba(249, 115, 22, 0.12); border-radius: 999px; padding: 1px 6px; }
+.bias-delta { font-size: 10.5px; font-weight: 800; border-radius: 999px; padding: 1px 6px; background: var(--bg-soft); }
+.bias-side.is-biased .bias-num-input { border-color: currentColor; }
+.bias-share { position: absolute; left: 10px; right: 10px; bottom: 3px; height: 3px; border-radius: 3px; background: rgba(100, 116, 139, 0.25); grid-column: 1 / -1; }
+.bias-share i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #f97316, #fb923c); }
+.bias-row-reset { font-size: 13px; }
+@media (max-width: 639px) {
+  .bias-match-row { padding: 7px 6px 10px !important; }
+  .bias-own-badge, .bias-delta { font-size: 9.5px; padding: 0 4px; }
+}
+
+/* ==================== Captain Matrix: per-GW top-3 captain ranking ==================== */
+.cmx-head { margin-bottom: 8px; }
+.cmx-title { font-size: 13px; font-weight: 800; }
+.cmx-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.cmx-sub strong { color: #ea580c; }
+.cmx-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.cmx-col { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 12px; padding: 6px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cmx-col.is-next { border-color: rgba(249, 115, 22, 0.5); }
+.cmx-gw { font-size: 12px; font-weight: 800; text-align: center; }
+.cmx-gw span { font-size: 9.5px; font-weight: 700; color: #ea580c; }
+.cmx-pick { background: var(--bg-card); border-radius: 8px; padding: 4px 6px; min-width: 0; }
+.cmx-pick.is-top { box-shadow: inset 0 0 0 1.5px #f97316; }
+.cmx-pick:not(.is-top) { opacity: 0.85; }
+.cmx-name { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmx-meta { margin: 2px 0; white-space: nowrap; overflow: hidden; }
+.cmx-meta .node-fx { font-size: 9.5px; }
+.cmx-dgw { font-size: 9px; color: #7c3aed; }
+.cmx-x { font-size: 13px; font-weight: 800; color: #ea580c; }
+.cmx-x small { font-size: 9.5px; font-weight: 600; color: var(--muted); }
+.cmx-lead { font-size: 10.5px; text-align: center; color: var(--muted); font-weight: 700; }
+.cmx-foot { font-size: 10.5px; margin-top: 6px; }
+@media (max-width: 639px) {
+  .cmx-grid { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 4px; }
+  .cmx-col { flex: 0 0 46%; scroll-snap-align: start; }
+}

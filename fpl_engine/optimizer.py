@@ -123,10 +123,11 @@ def optimize_lineup(
     captain = ranked_starters[0] if ranked_starters else None
     vice = ranked_starters[1] if len(ranked_starters) > 1 else captain
 
-    safe_pick = next(
-        (p for p in ranked_starters if p["selected_by_percent"] >= 15.0),
-        captain,
-    )
+    # Safe = the most-owned option among those within 0.75 xPts of the top pick (the "template" captain),
+    # so a 0.02 xPts edge never makes a 48%-owned player "safer" than a 77%-owned one.
+    top_x = captain["gw_xpts"].get(target_gw, 0.0) if captain else 0.0
+    near_top = [p for p in ranked_starters if p["gw_xpts"].get(target_gw, 0.0) >= top_x - 0.75]
+    safe_pick = max(near_top, key=lambda p: p["selected_by_percent"]) if near_top else captain
     upside_pool = sorted(
         best_starters,
         key=lambda p: (
