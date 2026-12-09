@@ -47,3 +47,58 @@ class TestBacktest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RemoteSnapshotTests(unittest.TestCase):
+    def test_remote_loads_gw_files_and_skips_failures(self) -> None:
+        from fpl_engine import backtest as bt
+
+        listing = [
+            {"name": "gw14.json", "download_url": "https://x/gw14.json"},
+            {"name": "gw15.json", "download_url": "https://x/gw15.json"},
+            {"name": "README.md", "download_url": "https://x/README.md"},
+        ]
+        files = {"https://x/gw14.json": {"gw": 14, "players": {}}, "https://x/gw15.json": "not-a-dict-json"}
+
+        def fake(url, timeout):
+            if "contents" in url:
+                return listing
+            if url not in files or isinstance(files[url], str):
+                raise ValueError("bad")
+            return files[url]
+
+        got = bt.load_remote_snapshots(fetch=fake)
+        self.assertEqual(list(got), [14])
+
+    def test_remote_failure_returns_empty(self) -> None:
+        from fpl_engine import backtest as bt
+
+        def boom(url, timeout):
+            raise OSError("offline")
+
+        self.assertEqual(bt.load_remote_snapshots(fetch=boom), {})
+
+    def test_merged_keeps_local_and_adds_missing(self) -> None:
+        from fpl_engine import backtest as bt
+
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "gw14.json").write_text(json.dumps({"gw": 14, "src": "local"}), encoding="utf-8")
+            merged = bt.merged_snapshots(Path(d), remote={14: {"gw": 14, "src": "remote"}, 15: {"gw": 15, "src": "remote"}})
+            self.assertEqual(merged[14]["src"], "local")
+            self.assertEqual(merged[15]["src"], "remote")
+
+    def test_remote_skips_gws_already_local(self) -> None:
+        from fpl_engine import backtest as bt
+
+        calls: list[str] = []
+        listing = [{"name": "gw14.json", "download_url": "https://x/gw14.json"}, {"name": "gw15.json", "download_url": "https://x/gw15.json"}]
+
+        def fake(url, timeout):
+            calls.append(url)
+            if "contents" in url:
+                return listing
+            return {"gw": int(url[-7:-5])}
+
+        got = bt.load_remote_snapshots(fetch=fake, skip={14})
+        self.assertEqual(list(got), [15])
+        self.assertFalse(any(u.endswith("gw14.json") for u in calls))

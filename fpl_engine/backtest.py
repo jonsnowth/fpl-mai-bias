@@ -7,6 +7,8 @@ so both can be scored on exactly the same players and GWs.
 from __future__ import annotations
 
 import json
+import os
+import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +25,64 @@ def load_snapshots(directory: Path = SNAPSHOT_DIR) -> dict[int, dict[str, Any]]:
         except (OSError, ValueError, KeyError):
             continue
     return out
+
+
+# Public repo that the snapshot workflow commits to. Snapshots are read from here at runtime, so a
+# new GW appears as soon as the workflow pushes it, without waiting for a Render redeploy.
+SNAPSHOT_REPO = os.environ.get("SNAPSHOT_REPO", "jonsnowth/fpl-mai-bias")
+SNAPSHOT_BRANCH = os.environ.get("SNAPSHOT_BRANCH", "main")
+SNAPSHOT_REMOTE_MAX = 60
+
+
+def _http_json(url: str, timeout: float) -> Any:
+    req = urllib.request.Request(url, headers={"User-Agent": "fplnba-backtest/1.0", "Accept": "application/vnd.github+json"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def load_remote_snapshots(timeout: float = 8.0, fetch: Any = None, skip: set[int] | None = None) -> dict[int, dict[str, Any]]:
+    """Fetch gw<N>.json files from the public GitHub repo. Any failure returns {} (never raises).
+
+    ``fetch`` is injectable for tests: fetch(url, timeout) -> parsed JSON.
+    """
+    get = fetch or _http_json
+    out: dict[int, dict[str, Any]] = {}
+    try:
+        listing = get(
+            f"https://api.github.com/repos/{SNAPSHOT_REPO}/contents/data/predictions?ref={SNAPSHOT_BRANCH}",
+            timeout,
+        )
+    except Exception:
+        return out
+    if not isinstance(listing, list):
+        return out
+    skip = skip or set()
+    for item in listing[:SNAPSHOT_REMOTE_MAX]:
+        name = str(item.get("name", ""))
+        url = item.get("download_url")
+        if not (name.startswith("gw") and name.endswith(".json") and url):
+            continue
+        try:
+            gw = int(name[2:-5])
+        except ValueError:
+            continue
+        if gw in skip:  # snapshots never change once written, so a local copy is final
+            continue
+        try:
+            d = get(str(url), timeout)
+            out[int(d["gw"])] = d
+        except Exception:
+            continue
+    return out
+
+
+def merged_snapshots(directory: Path = SNAPSHOT_DIR, remote: dict[int, dict[str, Any]] | None = None) -> dict[int, dict[str, Any]]:
+    """Local files and the public repo's copies combined. Only GWs missing locally are fetched."""
+    local = load_snapshots(directory)
+    if os.environ.get("SNAPSHOT_REMOTE", "1") == "0":
+        return local
+    rem = remote if remote is not None else load_remote_snapshots(skip=set(local))
+    return {**rem, **local}
 
 
 def _stats(pairs: list[tuple[float, float]]) -> dict[str, Any]:

@@ -30,7 +30,7 @@ from fpl_engine.client import FPLAPIError, FPLClient, get_gw_context
 from fpl_engine.lru import LRUDict
 from fpl_engine.error_log import ClientErrorLog
 from fpl_engine.review import review_gameweek
-from fpl_engine.backtest import evaluate as evaluate_backtest, load_snapshots
+from fpl_engine.backtest import evaluate as evaluate_backtest, merged_snapshots
 from fpl_engine.model import build_player_projections, get_fixture_matrix
 from fpl_engine.optimizer import (
     optimize_lineup,
@@ -1189,7 +1189,7 @@ class FPLService:
             })
         # Real backtest of this site's model, once pre-deadline snapshots exist (data/predictions/)
         model_bt = None
-        snapshots = load_snapshots()
+        snapshots = merged_snapshots()
         finished = {int(e["id"]) for e in bootstrap.get("events", []) if e.get("finished")}
         done = sorted(g for g in snapshots if g in finished)
         if done:
