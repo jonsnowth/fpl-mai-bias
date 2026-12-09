@@ -461,6 +461,31 @@ async function initApp() {
 }
 
 // Thai explanation of the timing advice (same thresholds as fpl_engine/client.py: 0 / 6 / 24 hours)
+// Phase 3 #1: checklist before the deadline (built only from data already on the page)
+function renderDeadlineChecklist(data, lu) {
+  const box = $("#deadlineChecklist");
+  if (!box) return;
+  const hours = Number(state.overview?.gw_ctx?.hours_until_deadline);
+  const items = [];
+  if (Number.isFinite(hours)) {
+    items.push({ ok: hours >= 24, text: hours > 0 ? `ปิดรับทีมใน ${Math.floor(hours)} ชม.` : "ปิดรับทีมแล้ว" });
+  }
+  const risky = (lu?.starters || []).filter((p) => p.news || Number(p.xmins || 0) < 60);
+  items.push({
+    ok: risky.length === 0,
+    text: risky.length
+      ? `ตัวจริงที่ควรเช็ก: ${risky.map((p) => p.web_name).join(", ")}`
+      : "ตัวจริงทุกคนไม่มีข่าวเจ็บและคาดว่าลงเล่น",
+  });
+  const pending = (state.sandboxSwaps || []).length;
+  if (pending) items.push({ ok: !!state.savedSquadTid, text: state.savedSquadTid ? "มีดีลใน Sandbox และเซฟไว้แล้ว" : `มีดีลใน Sandbox ${pending} รายการที่ยังไม่ได้เซฟ` });
+  if (!items.length) { box.classList.add("hidden"); return; }
+  box.innerHTML = `<strong>✅ เช็กก่อน deadline</strong>` + items
+    .map((it) => `<div style="margin-top:4px;color:${it.ok ? "var(--emerald)" : "#b45309"};">${it.ok ? "✔" : "⚠"} ${it.text}</div>`)
+    .join("");
+  box.classList.remove("hidden");
+}
+
 function deadlineAdviceTooltip(gwCtx) {
   const hours = gwCtx.hours_until_deadline;
   const lines = [`Deadline ของ GW${gwCtx.next_gw}`];
@@ -2081,6 +2106,7 @@ function renderPitchTab(data) {
   $("#pitchTitle").textContent = `แผน ${formationOf(lu)}${state.savedSquadTid && state.savedSquadTid === Number(state.teamId) ? " · 💾 ทีมที่เซฟไว้" : ""}`;
   $("#readinessScore").textContent = `พร้อม ${data.readiness_score}/10`;
   $("#pitchSub").textContent = `คาดว่าลงสนาม ${data.playable_starters}/11 คน • สำรองรวม ${lu.bench_xpts.toFixed(1)} แต้ม`;
+  renderDeadlineChecklist(data, lu);
   $("#totalXiXpts").textContent = lu.starting_xpts_with_captain.toFixed(1);
 
   const gradeBanner = $("#teamGradeBanner");
