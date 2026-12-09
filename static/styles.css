@@ -3800,3 +3800,9 @@ td.chip-pick { font-weight: 700; background: var(--emerald-dim); }
   .pitch-toolbar .ptb-seg .mode-tab { min-height: 28px; padding: 3px 7px; font-size: 11.5px; }
   .ptb-right { gap: 4px; }
 }
+/* Android readability: pitch-card text was 7.5–8px on phones */
+@media (max-width: 639px) {
+  .player-node .node-fx { font-size: 9px !important; }
+  .card-tags { font-size: 9px; }
+  .player-node .card-tags .cap-tag { font-size: 8.5px !important; }
+}
