@@ -3806,3 +3806,7 @@ td.chip-pick { font-weight: 700; background: var(--emerald-dim); }
   .card-tags { font-size: 9px; }
   .player-node .card-tags .cap-tag { font-size: 8.5px !important; }
 }
+@media (max-width: 639px) {
+  #playerDetailModal { padding: 10px !important; }
+  #playerDetailBody { padding: 14px 14px !important; max-height: calc(100dvh - 20px) !important; }
+}
