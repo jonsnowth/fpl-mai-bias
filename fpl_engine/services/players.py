@@ -341,8 +341,8 @@ class PlayersMixin:
         ]
         return {"gw_ctx": gw_ctx, "total_matched": len(filtered), "players": items}
 
-    def compare_players(self, id1: int, id2: int) -> dict[str, Any]:
-        _, _, gw_ctx, proj = self._load_projections(extra_ids=[id1, id2], horizon=6)
+    def compare_players(self, id1: int, id2: int, model_weights: dict[str, float] | None = None) -> dict[str, Any]:
+        _, _, gw_ctx, proj = self._load_projections(extra_ids=[id1, id2], horizon=6, model_weights=model_weights)
         p1 = proj["players"].get(id1)
         p2 = proj["players"].get(id2)
         if not p1 or not p2:

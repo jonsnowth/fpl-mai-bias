@@ -689,7 +689,8 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
     params.set("bias", biasPairs.join(","));
   }
 
-  params.set("mw", getModelWeightsParam());
+  const teamMw = getModelWeightsParam();
+  params.set("mw", teamMw);
   try {
     showLoading(`กำลังโหลดทีม #${teamId}...`);
     // force_refresh is sent on the URL only
@@ -707,6 +708,9 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
     }
     if (seq !== teamLoadSeq) return; // a newer load (other team or settings) took over
     state.teamData = teamData;
+    state.teamMw = teamMw;
+    // Saved weights arrived while this request was in flight: load again with them
+    if (getModelWeightsParam() !== teamMw) setTimeout(() => loadTeam(teamId, false, false), 0);
     state.transferData = null;
     $("#transfersContent")?.classList.add("hidden");
     $("#transfersEmptyState")?.classList.remove("hidden");
@@ -3864,6 +3868,11 @@ async function initModelWeights() {
     if (saved.venue !== undefined) $("#mwVenue").value = saved.venue;
   }
   updateModelWeightSummary();
+  // The team / overview may have loaded before the saved weights arrived (default inputs):
+  // reload whatever was computed with different weights so every page shows the same xPts.
+  const mw = getModelWeightsParam();
+  if (state.teamId && state.teamMw && state.teamMw !== mw) loadTeam(state.teamId, false, false);
+  syncOverviewWeights();
 }
 
 /* ==================== ITEM 27: BYPASS CACHE & RECALCULATE ==================== */
@@ -4076,10 +4085,13 @@ async function refreshTeamWithBias() {
   if (biasPairs.length > 0) {
     params.set("bias", biasPairs.join(","));
   }
+  const teamMw = getModelWeightsParam();
+  params.set("mw", teamMw);
 
   try {
     const teamData = await apiGet(`/api/team/${state.teamId}?${params.toString()}`);
     state.teamData = teamData;
+    state.teamMw = teamMw;
     renderPitchTab(teamData);
     if (statusEl) {
       statusEl.textContent = biasPairs.length > 0 ? `ปรับแล้ว ${biasPairs.length} ทีม` : "กด +/− คำนวณทันที";
@@ -4579,7 +4591,7 @@ function qrDataUrl(text, cellSize = 6) {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = 14;
+  const TAB_MODULE_V = 15;
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);
@@ -4651,7 +4663,7 @@ function renderChipPlannerLazy() {
       host.insertAdjacentHTML("beforeend", `<div class="muted" style="font-size:11.5px;margin-top:4px;">ครั้งแรกหลังระบบอัปเดตอาจใช้เวลาถึง 1 นาที ครั้งต่อไปจะเร็วขึ้นมาก</div>`);
     }
   }, 8000);
-  Promise.all([loadLazyExtras(), apiGet(`/api/chip-plan/${teamId}`)])
+  Promise.all([loadLazyExtras(), apiGet(`/api/chip-plan/${teamId}?mw=${encodeURIComponent(getModelWeightsParam())}`)])
     .then(([x, plan]) => {
       if (seq !== chipPlanSeq || state.teamId !== teamId) return; // a newer team load took over
       x.renderChipPlanner(host, plan);

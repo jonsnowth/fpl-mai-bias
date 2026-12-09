@@ -86,7 +86,7 @@ class TestRouteTable(unittest.TestCase):
         self.svc.simulate_transfers.return_value = {"sim": 1}
         self.svc.optimize_squad.return_value = {"opt": 1}
         self.assertEqual(self._req("/api/simulate-transfers", {"a": 1}), (200, {"sim": 1}))
-        self.svc.simulate_transfers.assert_called_once_with({"a": 1})
+        self.svc.simulate_transfers.assert_called_once_with({"a": 1}, model_weights=None)
         self.assertEqual(self._req("/api/optimize-squad", {}), (200, {"opt": 1}))
         self.assertEqual(self._req("/api/nope", {})[0], 404)
 

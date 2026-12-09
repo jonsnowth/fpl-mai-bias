@@ -82,7 +82,7 @@ class TransfersMixin:
         recs["squad_table"] = squad_table
         return recs
 
-    def simulate_transfers(self, payload: dict[str, Any]) -> dict[str, Any]:
+    def simulate_transfers(self, payload: dict[str, Any], model_weights: dict[str, float] | None = None) -> dict[str, Any]:
         team_id = int(payload["team_id"])
         swaps = payload.get("swaps", [])
         ft_override = payload.get("ft")
@@ -94,11 +94,14 @@ class TransfersMixin:
             ft_override=int(ft_override) if ft_override is not None else None,
             bank_override=int(bank_override) if bank_override is not None else None,
             horizon=horizon,
+            model_weights=model_weights,
         )
         # Ensure all incoming player IDs have summaries loaded too
         in_ids = [int(s["in_id"]) for s in swaps if s.get("in_id")]
         if in_ids:
-            _, _, _, proj = self._load_projections(extra_ids=ctx["squad_ids"] + in_ids, horizon=max(6, horizon))
+            _, _, _, proj = self._load_projections(
+                extra_ids=ctx["squad_ids"] + in_ids, horizon=max(6, horizon), model_weights=model_weights
+            )
             players_map = proj["players"]
             gws = proj["gws"][:horizon]
         else:

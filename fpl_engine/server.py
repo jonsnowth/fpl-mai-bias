@@ -67,17 +67,22 @@ class Query:
 
     def mw(self) -> dict[str, float] | None:
         """Model weights `mw=prev_max,l5,season,l3,l1,l10,venue`; malformed -> None (defaults)."""
-        raw = self.get_str("mw").strip()
-        if not raw:
-            return None
-        try:
-            parts = [float(x) for x in raw.split(",")]
-        except ValueError:
-            return None
-        if len(parts) < 7:
-            return None
-        keys = ("prev_max", "l5", "season", "l3", "l1", "l10", "venue")
-        return dict(zip(keys, parts))
+        return parse_mw(self.get_str("mw"))
+
+
+def parse_mw(raw: Any) -> dict[str, float] | None:
+    """`prev_max,l5,season,l3,l1,l10,venue` string -> weights dict; empty or malformed -> None (defaults)."""
+    raw = str(raw or "").strip()
+    if not raw:
+        return None
+    try:
+        parts = [float(x) for x in raw.split(",")]
+    except ValueError:
+        return None
+    if len(parts) < 7:
+        return None
+    keys = ("prev_max", "l5", "season", "l3", "l1", "l10", "venue")
+    return dict(zip(keys, parts))
 
 
 def _mw_key(mw: dict[str, float] | None) -> str:
@@ -186,8 +191,11 @@ def _rivals(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     scope = q.get_str("scope", "near")
     if scope not in ("near", "top", "all", "above"):
         raise HTTPError("scope ต้องเป็น near / top / all / above", 400)
+    mw = q.mw()
     return SERVICE._cached(
-        f"rivals:{league_id}:{team_id}:{scope}", 300, lambda: SERVICE.get_league_rivals(league_id, team_id, scope)
+        f"rivals:{league_id}:{team_id}:{scope}:{_mw_key(mw)}",
+        300,
+        lambda: SERVICE.get_league_rivals(league_id, team_id, scope, model_weights=mw),
     )
 
 
@@ -213,7 +221,7 @@ def _compare(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     id1, id2 = q.get_int("id1"), q.get_int("id2")
     if not id1 or not id2:
         raise HTTPError("กรุณาระบุ id1 และ id2", 400)
-    return SERVICE.compare_players(id1, id2)
+    return SERVICE.compare_players(id1, id2, model_weights=q.mw())
 
 
 def _injuries(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
@@ -250,7 +258,7 @@ GET_ROUTES: list[tuple[re.Pattern[str], Any]] = [
 ]
 
 POST_ROUTES: dict[str, Any] = {
-    "/api/simulate-transfers": lambda payload: SERVICE.simulate_transfers(payload),
+    "/api/simulate-transfers": lambda payload: SERVICE.simulate_transfers(payload, model_weights=parse_mw(payload.get("mw"))),
     "/api/optimize-squad": lambda payload: SERVICE.optimize_squad(payload),
 }
 

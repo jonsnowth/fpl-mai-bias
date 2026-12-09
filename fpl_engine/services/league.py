@@ -151,7 +151,9 @@ class LeagueMixin:
             ],
         }
 
-    def get_league_rivals(self, league_id: int, team_id: int, scope: str = "near") -> dict[str, Any]:
+    def get_league_rivals(
+        self, league_id: int, team_id: int, scope: str = "near", model_weights: dict[str, float] | None = None
+    ) -> dict[str, Any]:
         """EO inside a mini-league and what it means for my next GW (see fpl_engine/rivals.py).
 
         scope: "near" = up to 5 places above and below me (top 10 if I'm not on the first page),
@@ -159,7 +161,7 @@ class LeagueMixin:
                "above" = everyone ranked above me on the first page (top 10 if I'm first or not on it).
         """
         league, results = self._fetch_league_page(league_id)
-        bootstrap, _fixtures, gw_ctx, proj = self._load_projections()
+        bootstrap, _fixtures, gw_ctx, proj = self._load_projections(model_weights=model_weights)
         current_gw, next_gw = gw_ctx["current_gw"], gw_ctx["next_gw"]
 
         rows = [r for r in results if int(r.get("entry", 0) or 0)]

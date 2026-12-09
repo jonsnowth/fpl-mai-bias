@@ -139,7 +139,7 @@ async function load() {
   box.classList.remove("hidden");
   box.innerHTML = `<span class="muted">⏳ กำลังดึงทีมคู่แข่งและคำนวณ EO... (ครั้งแรกอาจใช้เวลา 10–30 วินาที)</span>`;
   try {
-    const r = await apiGet(`/api/league/${leagueId}/rivals?team=${teamId}&scope=${scope}`);
+    const r = await apiGet(`/api/league/${leagueId}/rivals?team=${teamId}&scope=${scope}&mw=${encodeURIComponent(getModelWeightsParam())}`);
     if (seq !== reqSeq) return;
     render(box, r);
   } catch (err) {

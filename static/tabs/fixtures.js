@@ -147,7 +147,7 @@ async function runCompare() {
   showError("");
   try {
     showLoading("กำลังเปรียบเทียบสถิติ...");
-    const res = await apiGet(`/api/compare?id1=${id1}&id2=${id2}`);
+    const res = await apiGet(`/api/compare?id1=${id1}&id2=${id2}&mw=${encodeURIComponent(getModelWeightsParam())}`);
     const p1 = res.player1;
     const p2 = res.player2;
     const box = $("#compareResult");

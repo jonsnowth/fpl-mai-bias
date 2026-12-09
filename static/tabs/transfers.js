@@ -801,6 +801,7 @@ async function runSandboxSimulation() {
       ft: ftVal !== "" ? parseInt(ftVal, 10) : null,
       bank: bankVal !== "" ? Math.round(parseFloat(bankVal) * 10) : null,
       horizon: state.horizon,
+      mw: getModelWeightsParam(),
     });
     const box = $("#sandboxSimResult");
     box.classList.remove("hidden");
