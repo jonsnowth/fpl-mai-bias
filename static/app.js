@@ -715,11 +715,24 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
     state.sandboxSwaps = [];
     const savedSquad = forceRefresh ? null : getSavedSquad(teamId);
     if (savedSquad?.starters?.length === 11) {
+      // The save keeps who starts / sits / captains, but numbers (xPts, fixtures, status) come from the
+      // fresh load, so the saved team never shows stale xPts from an older model or weights.
+      const fresh = new Map(
+        [...(teamData.lineup.starters || []), ...(teamData.lineup.bench || [])].map((p) => [Number(p.id), p])
+      );
+      const refresh = (p) => {
+        const f = fresh.get(Number(p.id));
+        return f ? { ...p, ...f, is_captain: p.is_captain ?? f.is_captain, is_vice_captain: p.is_vice_captain ?? f.is_vice_captain } : p;
+      };
+      const starters = savedSquad.starters.map(refresh);
+      const bench = (savedSquad.bench || teamData.lineup.bench).map(refresh);
+      const cap = starters.find((p) => p.is_captain) || null;
+      const xi = starters.reduce((sum, p) => sum + Number(p.xpts || 0), 0);
       teamData.lineup = {
         ...teamData.lineup,
-        starters: savedSquad.starters,
-        bench: savedSquad.bench || teamData.lineup.bench,
-        starting_xpts_with_captain: savedSquad.starting_xpts_with_captain ?? teamData.lineup.starting_xpts_with_captain,
+        starters,
+        bench,
+        starting_xpts_with_captain: Math.round((xi + Number(cap?.xpts || 0)) * 100) / 100,
       };
       state.savedSquadTid = Number(teamId);
       state.sandboxSwaps = Array.isArray(savedSquad.sandboxSwaps) ? savedSquad.sandboxSwaps : [];
