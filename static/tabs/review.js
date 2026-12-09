@@ -83,7 +83,9 @@ async function load(tid, gw) {
   if (!card || !tid) return;
   const seq = ++reqSeq;
   try {
-    const r = await apiGet(`/api/gw-review/${tid}${gw ? `?gw=${gw}` : ""}`);
+    const url = `/api/gw-review/${tid}${gw ? `?gw=${gw}` : ""}`;
+    // A finished GW's review never changes; reuse it for 10 min across tab switches (shared helper in app.js)
+    const r = await (typeof cachedApiGet === "function" ? cachedApiGet(url, 10 * 60 * 1000) : apiGet(url));
     if (seq !== reqSeq) return; // a newer request (other GW / other team) took over
     render(card, r, tid);
   } catch (err) {

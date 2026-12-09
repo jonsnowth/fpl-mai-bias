@@ -195,6 +195,7 @@ window.onFplCloudAuthChange = function (user, saved) {
   renderScoutPresetSelect();
   if (!user || !saved) return;
   isApplyingCloudData = true;
+  const prevHorizon = state.horizon;
   try {
     if (saved.theme === "light" || saved.theme === "dark") {
       applyTheme(saved.theme, false);
@@ -215,7 +216,10 @@ window.onFplCloudAuthChange = function (user, saved) {
     if (Array.isArray(saved.wcExcluded)) state.wcExcluded = saved.wcExcluded;
     renderWcTags();
 
-    if (saved.teamId) {
+    const savedId = Number(saved.teamId || 0);
+    const urlId = urlTeamId();
+    if (savedId && !(urlId && urlId !== savedId)) {
+      // (a shared ?team= link for another team keeps that team on screen)
       $("#teamIdInput").value = saved.teamId;
       const hasOverride =
         (saved.ftOverride !== undefined && saved.ftOverride !== null) ||
@@ -226,7 +230,10 @@ window.onFplCloudAuthChange = function (user, saved) {
       if (saved.bankOverride !== undefined && saved.bankOverride !== null) {
         $("#bankOverrideInput").value = Number(saved.bankOverride).toFixed(1);
       }
-      loadTeam(saved.teamId, hasOverride, false);
+      // The same team may already be loading from the ?team= link; only reload when the saved
+      // settings change what the server would return.
+      const sameTeam = state.teamId === savedId;
+      if (!sameTeam || hasOverride || state.horizon !== prevHorizon) loadTeam(saved.teamId, hasOverride, false);
     }
   } finally {
     isApplyingCloudData = false;
@@ -247,6 +254,36 @@ async function apiGet(url) {
     throw new Error(data.error || `HTTP ${res.status}`);
   }
   return data;
+}
+
+// GET with a short-lived cache: repeat calls inside ttlMs reuse the last answer, and calls made while
+// the same request is still in flight share it instead of hitting Render twice.
+const apiCache = new Map(); // url -> { at, data } | { promise }
+function cachedApiGet(url, ttlMs) {
+  const hit = apiCache.get(url);
+  if (hit?.promise) return hit.promise;
+  if (hit && Date.now() - hit.at < ttlMs) return Promise.resolve(hit.data);
+  const promise = apiGet(url)
+    .then((data) => {
+      apiCache.set(url, { at: Date.now(), data });
+      return data;
+    })
+    .catch((err) => {
+      apiCache.delete(url);
+      throw err;
+    });
+  apiCache.set(url, { promise });
+  return promise;
+}
+function clearApiCache(prefix = "") {
+  [...apiCache.keys()].forEach((k) => {
+    if (k.startsWith(prefix)) apiCache.delete(k);
+  });
+}
+// ?team=<id> in the address (shared links) — it wins over the team saved in the cloud profile
+function urlTeamId() {
+  const v = new URLSearchParams(window.location.search).get("team");
+  return v && /^\d+$/.test(v) ? Number(v) : null;
 }
 
 async function apiPost(url, payload) {
@@ -407,9 +444,9 @@ async function initApp() {
       initDevTextOverrides();
       initModelWeights();
     });
-    const urlTeam = new URLSearchParams(window.location.search).get("team");
-    if (urlTeam && /^\d+$/.test(urlTeam)) {
-      loadTeam(Number(urlTeam));
+    const urlTeam = urlTeamId();
+    if (urlTeam && urlTeam !== state.teamId) {
+      loadTeam(urlTeam);
     }
   } catch (err) {
     showError(err.message);
@@ -508,8 +545,7 @@ function getModelWeightsParam() {
 
 let transfersLoadedForTeam = null;
 
-async function loadTransfersForTeam(teamId) {
-  if (!teamId) return;
+function transfersUrl(teamId, forceRefresh = false) {
   const params = new URLSearchParams({ horizon: String(state.horizon) });
   const ftVal = $("#ftOverrideInput").value;
   const bankVal = $("#bankOverrideInput").value;
@@ -520,25 +556,40 @@ async function loadTransfersForTeam(teamId) {
     .filter(([, v]) => Math.abs(Number(v)) > 0)
     .map(([k, v]) => `${k}:${Number(v).toFixed(2)}`);
   if (biasPairs.length > 0) params.set("bias", biasPairs.join(","));
+  return `/api/transfers/${teamId}?${params.toString()}${forceRefresh ? "&force_refresh=1" : ""}`;
+}
 
+// While the plan is being computed the empty state says so, instead of offering to start it again.
+function setTransfersPending(on) {
+  const btn = $("#calcTransfersBtn");
+  if (!btn) return;
+  if (!btn.dataset.label) btn.dataset.label = btn.textContent;
+  btn.textContent = on ? "⏳ กำลังคำนวณแผนให้อยู่ (ครั้งแรกอาจนานถึง 1 นาที)..." : btn.dataset.label;
+  btn.disabled = !!on;
+}
+
+// Background or on-demand: both share one request (cachedApiGet), and the tab is drawn as soon as it lands.
+function fetchTransfers(teamId, { forceRefresh = false } = {}) {
+  const url = transfersUrl(teamId, forceRefresh);
+  setTransfersPending(true);
+  return cachedApiGet(url, 5 * 60 * 1000)
+    .then((tr) => {
+      if (state.teamId !== teamId || !tr) return null; // another team was loaded meanwhile
+      state.transferData = tr;
+      transfersLoadedForTeam = teamId;
+      renderTransfersTab(tr);
+      return tr;
+    })
+    .finally(() => setTransfersPending(false));
+}
+
+async function loadTransfersForTeam(teamId) {
+  if (!teamId) return;
   try {
     showLoading("กำลังคำนวณแผนเปลี่ยนตัว (Top 100)...");
-    const transferData = await apiGet(`/api/transfers/${teamId}?${params.toString()}`);
-    state.transferData = transferData;
-    transfersLoadedForTeam = teamId;
-    renderTransfersTab(transferData);
+    await fetchTransfers(teamId);
   } catch (err) {
-    const eb = $("#errorBanner");
-    if (eb) {
-      eb.innerHTML = `<span>❌ โหลดทีมไม่สำเร็จ: ${err.message || "เกิดข้อผิดพลาด"}</span> <button type="button" id="retryLoadTeamBtn" class="btn btn-secondary btn-sm" style="margin-left:8px;">🔄 ลองใหม่</button>`;
-      eb.classList.remove("hidden");
-      $("#retryLoadTeamBtn")?.addEventListener("click", () => {
-        eb.classList.add("hidden");
-        loadTeam(teamId, useOverrides, saveCloud, true);
-      });
-    } else {
-      showError(`โหลดทีมไม่สำเร็จ: ${err.message}`);
-    }
+    showError(`คำนวณแผนเปลี่ยนตัวไม่สำเร็จ: ${err.message || "เกิดข้อผิดพลาด"}`);
   } finally {
     hideLoading();
   }
@@ -556,6 +607,9 @@ function saveTeamXptsSnapshot(lu) {
   });
   state.xptsSnapshots[gw] = snap;
 }
+
+let teamLoadSeq = 0;
+let teamLoadInFlight = null;
 
 async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRefresh = false) {
   if (!teamId) {
@@ -592,9 +646,22 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
     showLoading(`กำลังโหลดทีม #${teamId}...`);
     // force_refresh is sent on the URL only
     const forceParam = forceRefresh ? "&force_refresh=1" : "";
-    const teamData = await apiGet(`/api/team/${teamId}?${params.toString()}${forceParam}`);
+    const reqUrl = `/api/team/${teamId}?${params.toString()}${forceParam}`;
+    if (teamLoadInFlight === reqUrl) return; // identical load already running — it will render
+    const seq = ++teamLoadSeq;
+    teamLoadInFlight = reqUrl;
+    if (forceRefresh) clearApiCache();
+    let teamData;
+    try {
+      teamData = await apiGet(reqUrl);
+    } finally {
+      if (teamLoadInFlight === reqUrl) teamLoadInFlight = null;
+    }
+    if (seq !== teamLoadSeq) return; // a newer load (other team or settings) took over
     state.teamData = teamData;
     state.transferData = null;
+    $("#transfersContent")?.classList.add("hidden");
+    $("#transfersEmptyState")?.classList.remove("hidden");
     transfersLoadedForTeam = null;
     state.sandboxOutIds = [];
     state.sandboxSwaps = [];
@@ -629,16 +696,8 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
       loadGwReview(teamId);
     }
     setTimeout(() => {
-      if (state.teamId === teamId && !state.transferData) {
-        apiGet(`/api/transfers/${teamId}?horizon=${state.horizon}&mw=${encodeURIComponent(getModelWeightsParam())}${forceRefresh ? "&force_refresh=1" : ""}`)
-          .then((tr) => {
-            if (state.teamId === teamId && tr) {
-              state.transferData = tr;
-              transfersLoadedForTeam = teamId;
-              try { renderSandbox(); } catch {}
-            }
-          })
-          .catch(() => {});
+      if (state.teamId === teamId && !state.transferData && seq === teamLoadSeq) {
+        fetchTransfers(teamId, { forceRefresh }).catch(() => {}); // the button still works if this fails
       }
     }, 1500);
   } catch (err) {
@@ -867,7 +926,7 @@ function loadGwReview(tid, gw) {
     .catch((err) => console.error("GW review:", err));
 }
 
-async function loadLivePoints(tid) {
+async function loadLivePoints(tid, { force = false } = {}) {
   if (!tid) return;
   $("#welcomeCard")?.classList.add("hidden");
   $("#livePointsCard")?.classList.remove("hidden");
@@ -876,7 +935,10 @@ async function loadLivePoints(tid) {
   strip.classList.remove("hidden");
   strip.innerHTML = `<span class="muted">🔴 กำลังดึงคะแนนสด GW ปัจจุบัน...</span>`;
   try {
-    const res = await apiGet(`/api/live/${tid}`);
+    // Live points change every few minutes at most; tab switches reuse the last answer for 60 s
+    const liveUrl = `/api/live/${tid}`;
+    if (force) clearApiCache(liveUrl);
+    const res = await cachedApiGet(liveUrl, 60 * 1000);
     state.lastLiveData = res;
     const all = res.players || [];
     const nameCounts = {};
@@ -5287,7 +5349,7 @@ function qrDataUrl(text, cellSize = 6) {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = 6;
+  const TAB_MODULE_V = 7;
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);
@@ -6401,7 +6463,9 @@ function bindEvents() {
   $("#refreshLiveBtn")?.addEventListener("click", () => {
     const tid = state.teamId || Number($("#teamIdInput")?.value);
     if (!tid) return showError("กรุณากรอกเลข FPL Team ID และโหลดทีมก่อนครับ");
-    loadLivePoints(tid);
+    loadLivePoints(tid, { force: true });
+    clearApiCache(`/api/gw-review/${tid}`);
+    loadGwReview(tid);
   });
 
   $("#leagueSelect")?.addEventListener("change", () => {
