@@ -461,31 +461,6 @@ async function initApp() {
 }
 
 // Thai explanation of the timing advice (same thresholds as fpl_engine/client.py: 0 / 6 / 24 hours)
-// Phase 3 #1: checklist before the deadline (built only from data already on the page)
-function renderDeadlineChecklist(data, lu) {
-  const box = $("#deadlineChecklist");
-  if (!box) return;
-  const hours = Number(state.overview?.gw_ctx?.hours_until_deadline);
-  const items = [];
-  if (Number.isFinite(hours)) {
-    items.push({ ok: hours >= 24, text: hours > 0 ? `ปิดรับทีมใน ${Math.floor(hours)} ชม.` : "ปิดรับทีมแล้ว" });
-  }
-  const risky = (lu?.starters || []).filter((p) => p.news || Number(p.xmins || 0) < 60);
-  items.push({
-    ok: risky.length === 0,
-    text: risky.length
-      ? `ตัวจริงที่ควรเช็ก: ${risky.map((p) => p.web_name).join(", ")}`
-      : "ตัวจริงทุกคนไม่มีข่าวเจ็บและคาดว่าลงเล่น",
-  });
-  const pending = (state.sandboxSwaps || []).length;
-  if (pending) items.push({ ok: !!state.savedSquadTid, text: state.savedSquadTid ? "มีดีลใน Sandbox และเซฟไว้แล้ว" : `มีดีลใน Sandbox ${pending} รายการที่ยังไม่ได้เซฟ` });
-  if (!items.length) { box.classList.add("hidden"); return; }
-  box.innerHTML = `<strong>✅ เช็กก่อน deadline</strong>` + items
-    .map((it) => `<div style="margin-top:4px;color:${it.ok ? "var(--emerald)" : "#b45309"};">${it.ok ? "✔" : "⚠"} ${it.text}</div>`)
-    .join("");
-  box.classList.remove("hidden");
-}
-
 function deadlineAdviceTooltip(gwCtx) {
   const hours = gwCtx.hours_until_deadline;
   const lines = [`Deadline ของ GW${gwCtx.next_gw}`];
@@ -800,13 +775,17 @@ function renderManagerMeta(mgr) {
       : "";
 
   const kpiCard = "display:inline-flex;flex-direction:column;justify-content:center;padding:5px 11px;border-radius:10px;background:var(--bg-card);color:var(--text);border:1px solid var(--border);line-height:1.25;";
+  // Manager stats moved to the live-points tab; the header keeps only the team name and chips
   $("#managerMeta").innerHTML = `
     <span style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:12px;background:linear-gradient(135deg,#ea580c,#f97316);color:#ffffff;font-weight:800;font-size:13.5px;box-shadow:0 2px 8px rgba(234,88,12,0.25);">👤 ${mgr.team_name}</span>
+    <span style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">${chipsHtml}</span>
+  `;
+  const liveStats = $("#liveManagerStats");
+  if (liveStats) liveStats.innerHTML = `
     <div style="${kpiCard}"><span class="muted" style="font-size:11px;">แต้มรวม • อันดับโลก</span><span style="display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--text);"><strong>${Number(mgr.overall_points).toLocaleString()}</strong> <span class="muted">(#${currRank.toLocaleString()})</span> ${rankBadge}</span></div>
     <div style="${kpiCard}"><span class="muted" style="font-size:11px;">💎 มูลค่าทีม</span><strong style="font-size:13px;color:var(--emerald-bright);">${fmtCost(mgr.total_market_value || mgr.total_sellable_value)}</strong></div>
     <div style="${kpiCard}"><span class="muted" style="font-size:11px;">💰 ขายจริง</span><strong style="font-size:13px;color:var(--text);">${fmtCost(mgr.total_sellable_value)}</strong></div>
     <div style="${kpiCard}"><span class="muted" style="font-size:11px;">💵 เงินสด</span><strong style="font-size:13px;color:#10b981;">${fmtCost(mgr.bank ?? mgr.entry_bank ?? 0)}</strong></div>
-    <span style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">${chipsHtml}</span>
   `;
 
   const wcBudget = $("#wcBudgetInput");
@@ -2106,7 +2085,6 @@ function renderPitchTab(data) {
   $("#pitchTitle").textContent = `แผน ${formationOf(lu)}${state.savedSquadTid && state.savedSquadTid === Number(state.teamId) ? " · 💾 ทีมที่เซฟไว้" : ""}`;
   $("#readinessScore").textContent = `พร้อม ${data.readiness_score}/10`;
   $("#pitchSub").textContent = `คาดว่าลงสนาม ${data.playable_starters}/11 คน • สำรองรวม ${lu.bench_xpts.toFixed(1)} แต้ม`;
-  renderDeadlineChecklist(data, lu);
   $("#totalXiXpts").textContent = lu.starting_xpts_with_captain.toFixed(1);
 
   const gradeBanner = $("#teamGradeBanner");
