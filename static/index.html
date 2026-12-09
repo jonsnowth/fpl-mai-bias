@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=35" />
+  <link rel="stylesheet" href="/styles.css?v=36" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -387,10 +387,13 @@
         </div>
       </div>
       <div id="livePointsCard" class="card hidden">
-        <div class="section-toolbar">
-          <h2>🔴 คะแนนสด GW ปัจจุบัน</h2>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button id="refreshLiveBtn" class="btn btn-primary btn-sm" type="button">🔄 รีเฟรชคะแนนสด</button>
+        <div class="live-hero">
+          <div id="liveHero" class="live-hero-main">
+            <span class="live-badge"><i></i>LIVE</span>
+            <h2 class="live-hero-title">คะแนนสด GW ปัจจุบัน</h2>
+          </div>
+          <div class="live-hero-actions">
+            <button id="refreshLiveBtn" class="btn btn-secondary btn-sm" type="button">🔄 รีเฟรช</button>
             <button id="exportLiveBtn" class="btn btn-secondary btn-sm" type="button">📸 แชร์รูป</button>
           </div>
         </div>
@@ -1304,7 +1307,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=57" defer></script>
+  <script src="/app.js?v=58" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.

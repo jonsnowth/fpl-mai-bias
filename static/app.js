@@ -975,8 +975,13 @@ async function loadLivePoints(tid, { force = false } = {}) {
   $("#livePointsCard")?.classList.remove("hidden");
   const strip = $("#livePointsStrip");
   if (!strip) return;
+  const refreshBtn = $("#refreshLiveBtn");
+  if (refreshBtn) {
+    refreshBtn.disabled = true;
+    refreshBtn.innerHTML = `<span class="live-spin"></span> กำลังโหลด`;
+  }
   strip.classList.remove("hidden");
-  strip.innerHTML = `<span class="muted">🔴 กำลังดึงคะแนนสด GW ปัจจุบัน...</span>`;
+  if (!state.lastLiveData || force) strip.innerHTML = `<span class="muted">🔴 กำลังดึงคะแนนสด GW ปัจจุบัน...</span>`;
   try {
     // Live points change every few minutes at most; tab switches reuse the last answer for 60 s
     const liveUrl = `/api/live/${tid}`;
@@ -993,6 +998,18 @@ async function loadLivePoints(tid, { force = false } = {}) {
     const bench = all.filter((p) => p.mult === 0);
     const rows = { 1: [], 2: [], 3: [], 4: [] };
     starters.forEach((p) => (rows[p.pos] || rows[3]).push(p));
+    const shownPts = (p) => Number(p.pts || 0) * Math.max(1, Number(p.mult) || 0);
+    const benchPts = bench.reduce((s, p) => s + Number(p.pts || 0), 0);
+    const played = starters.filter((p) => Number(p.minutes || 0) > 0).length;
+
+    const evIconsOf = (p) => {
+      const evIcons = [];
+      if (Number(p.goals_scored || 0) > 0) evIcons.push("⚽".repeat(Math.min(3, Number(p.goals_scored))));
+      if (Number(p.assists || 0) > 0) evIcons.push("🅰️".repeat(Math.min(3, Number(p.assists))));
+      if (Number(p.clean_sheets || 0) > 0 && Number(p.pos) <= 3) evIcons.push("🧤");
+      if (Number(p.defensive_contribution || 0) >= 10) evIcons.push("🛡️");
+      return evIcons.join("");
+    };
 
     const liveCard = (p) => {
       const badge =
@@ -1001,25 +1018,15 @@ async function loadLivePoints(tid, { force = false } = {}) {
           : p.is_vice
           ? `<span class="cap-badge badge-vc">VC</span>`
           : `<span class="cap-spacer"></span>`;
-      const ptsShown = p.pts * Math.max(1, p.mult);
+      const ptsShown = shownPts(p);
       const bonusVal = Number(p.bonus ?? p.est_bonus ?? 0);
       const bonusBadge = bonusVal > 0 ? ` <span style="color:#d97706;font-weight:700;">(+${bonusVal}B)</span>` : "";
-      const evIcons = [];
-      if (Number(p.goals_scored || 0) > 0) evIcons.push("⚽".repeat(Math.min(3, Number(p.goals_scored))));
-      if (Number(p.assists || 0) > 0) evIcons.push("🅰️".repeat(Math.min(3, Number(p.assists))));
-      if (Number(p.clean_sheets || 0) > 0 && Number(p.pos) <= 3) evIcons.push("🧤");
-      if (Number(p.defensive_contribution || 0) >= 10) evIcons.push("🛡️");
-      const ev = evIcons.join("");
-      // BPS progress (item 5): scale 0-30. Bonus tier is only what the backend reports (no opponent BPS in this view).
-      const bpsVal = Number(p.bps || 0);
-      const bpsPct = Math.max(0, Math.min(100, Math.round((bpsVal / 30) * 100)));
-      const bpsBar = `
-          <div class="bps-track" title="BPS ${bpsVal} (สเกล 0–30; โบนัสจริงเทียบกับคู่แข่งในแมตช์เดียวกัน)">
-            <span class="bps-fill${bonusVal > 0 ? " is-bonus" : ""}" style="width:${bpsPct}%"></span>
-          </div>
-          <div class="bps-tiers"><span class="${bonusVal >= 1 ? "on" : ""}">+1</span><span class="${bonusVal >= 2 ? "on" : ""}">+2</span><span class="${bonusVal >= 3 ? "on" : ""}">+3</span></div>`;
+      const ev = evIconsOf(p);
+      // Score pill tiers: >=8 strong green (gold ring for a big captain haul), 4-7 light blue, <=3 grey
+      const tier = ptsShown >= 8 ? "hi" : ptsShown >= 4 ? "mid" : "lo";
+      const capRing = p.mult >= 2 && tier === "hi" ? " is-cap" : "";
       return `
-        <div class="player-node" data-pid="${p.id}" style="cursor:pointer;" aria-label="${p.web_name}: ${ptsShown} pts">
+        <div class="player-node live-node" data-pid="${p.id}" style="cursor:pointer;" aria-label="${p.web_name}: ${ptsShown} pts">
           <div class="kit-row">
             <span class="cap-spacer"></span>
             <div class="kit-wrap">${renderKitSvg(p.team_short || "", p.pos)}</div>
@@ -1027,19 +1034,25 @@ async function loadLivePoints(tid, { force = false } = {}) {
           </div>
           <div class="node-name">${nameCounts[p.web_name] > 1 ? `${p.web_name} (${p.team_short})` : p.web_name}</div>
           <div class="node-footer">
-            <span class="node-xpts" style="font-size:16px;font-weight:900;">${ptsShown}</span>
+            <span class="live-pts live-pts-${tier}${capRing}">${ptsShown}</span>
           </div>
-          <div class="node-xg-row" style="font-size:10px;font-weight:700;opacity:0.75;color:var(--text);">${p.minutes}' &bull; BPS ${p.bps}</div>${ev || bonusBadge ? `
-          <div class="node-ev-row" style="font-size:11px;line-height:1.2;margin-top:2px;">${ev || ""}${bonusBadge || ""}</div>` : ""}
+          <div class="node-xg-row live-meta">${p.minutes}' &bull; BPS ${p.bps}</div>
+          <div class="node-ev-row live-ev">${ev || ""}${bonusBadge || ""}</div>
         </div>`;
     };
 
-    const autoSubHtml = (res.auto_subs || []).length
-      ? `<div class="muted" style="font-size:12px;margin-bottom:8px;">🔄 Auto-Sub: ${res.auto_subs.join(" • ")}</div>`
-      : "";
+    // Hero: badge + big total + one sub line
+    const hero = $("#liveHero");
+    if (hero) {
+      const now = new Date();
+      const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      hero.innerHTML = `
+        <span class="live-badge"><i></i>LIVE • GW${res.gw}</span>
+        <div class="live-hero-score"><strong>${res.total_live_pts}</strong><span>แต้ม</span></div>
+        <div class="live-hero-sub">ลงสนามแล้ว ${played}/${starters.length || 11} • สำรอง ${benchPts} แต้ม • อัปเดตล่าสุด ${hhmm}</div>`;
+    }
 
-    // Live Points vs Safety comparison (item 6). Reference xPts = XI expectation for the next GW (the only per-XI
-    // expectation the backend returns), so the live-vs-xPts ratio is an approximation across GWs.
+    // Insights panel (right column on desktop)
     const xi = state.teamData?.lineup;
     const safety = safetyScoreOf(xi?.starters || []);
     const sameGw = Number(xi?.gw) === Number(res.gw);
@@ -1048,40 +1061,74 @@ async function loadLivePoints(tid, { force = false } = {}) {
     const livePct = refXpts > 0 ? Math.min(100, Math.round((liveNum / refXpts) * 100)) : 0;
     const liveTone = refXpts > 0 && liveNum >= refXpts ? "#16a34a" : "#f97316";
     const safetyTone = safety >= 70 ? "#16a34a" : safety >= 45 ? "#0ea5e9" : "#f97316";
-    const compareHtml = `
-      <div class="live-compare">
-        <div class="lc-row">
-          <span>Safety Score</span>
-          <div class="lc-track"><span class="lc-fill" style="width:${safety}%;background:${safetyTone};"></span></div>
-          <strong>${safety}/100</strong>
+    const top = [...starters].sort((a, b) => shownPts(b) - shownPts(a))[0];
+    const posNames = { 1: "GK", 2: "DEF", 3: "MID", 4: "FWD" };
+    const posSum = [1, 2, 3, 4].map((pos) => ({ pos, pts: (rows[pos] || []).reduce((s, p) => s + shownPts(p), 0), n: (rows[pos] || []).length }));
+    const posMax = Math.max(1, ...posSum.map((x) => x.pts));
+    const autoSubHtml = (res.auto_subs || []).length
+      ? `<div class="li-card li-autosub">🔄 Auto-Sub: ${res.auto_subs.join(" • ")}</div>`
+      : "";
+    const insightsHtml = `
+      <div class="li-card">
+        <div class="li-row">
+          <span class="li-label">Safety Score <span class="li-info" tabindex="0" title="Safety = EO ของ 11 ตัวจริง (คิดสูงสุด 40%/คน) ยิ่งสูง ยิ่งเสี่ยงอันดับตกน้อย">i</span></span>
+          <strong>${safety}<small>/100</small></strong>
         </div>
-        <div class="lc-row">
-          <span>แต้มสด vs xPts XI</span>
-          <div class="lc-track"><span class="lc-fill" style="width:${livePct}%;background:${liveTone};"></span></div>
-          <strong>${refXpts > 0 ? `${liveNum}/${refXpts.toFixed(1)}` : "-"}</strong>
+        <div class="lc-track"><span class="lc-fill" style="width:${safety}%;background:${safetyTone};"></span></div>
+        ${refXpts > 0 ? `
+        <div class="li-row" style="margin-top:8px;">
+          <span class="li-label">แต้มสด vs xPts XI</span>
+          <strong>${liveNum}<small>/${refXpts.toFixed(1)}</small></strong>
         </div>
-        <div class="muted lc-foot">Safety = EO ของ XI (cap 40%/คน) • ${refXpts > 0 ? `xPts XI GW${res.gw} (โดยประมาณ)` : xi?.gw ? `ไม่เทียบ: xPts ของ GW${xi.gw} (นัดถัดไป) ไม่ใช่แต้มสด GW${res.gw}` : "โหลดทีมเพื่อดูค่าเทียบ"}</div>
-      </div>`;
+        <div class="lc-track"><span class="lc-fill" style="width:${livePct}%;background:${liveTone};"></span></div>` : ""}
+      </div>
+      ${top ? `
+      <div class="li-card li-top">
+        <div class="li-label">⭐ Top Performer</div>
+        <div class="li-top-row">
+          <div><strong>${top.web_name}</strong><span class="muted"> ${top.team_short || ""}</span><div class="li-top-ev">${evIconsOf(top) || `${top.minutes}'`}</div></div>
+          <span class="live-pts live-pts-${shownPts(top) >= 8 ? "hi" : shownPts(top) >= 4 ? "mid" : "lo"}">${shownPts(top)}</span>
+        </div>
+      </div>` : ""}
+      <div class="li-card">
+        <div class="li-label">แต้มตามตำแหน่ง</div>
+        <div class="li-pos">
+          ${posSum.map((x) => `<div class="li-pos-row"><span>${posNames[x.pos]}<small> ×${x.n}</small></span><div class="lc-track"><span class="lc-fill" style="width:${Math.round((x.pts / posMax) * 100)}%;background:#38bdf8;"></span></div><strong>${x.pts}</strong></div>`).join("")}
+        </div>
+      </div>
+      ${autoSubHtml}`;
+
     strip.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
-        <strong>🔴 คะแนนสด GW${res.gw}: <span style="color:var(--emerald);font-size:18px;">${res.total_live_pts} แต้ม</span></strong>
-      </div>
-      ${autoSubHtml}
-      ${compareHtml}
-      <div class="football-pitch">
-        <div class="pitch-row">${rows[1].map(liveCard).join("")}</div>
-        <div class="pitch-row">${rows[2].map(liveCard).join("")}</div>
-        <div class="pitch-row">${rows[3].map(liveCard).join("")}</div>
-        <div class="pitch-row">${rows[4].map(liveCard).join("")}</div>
-      </div>
-      <div class="bench-dock">
-        <div class="bench-label">ตัวสำรอง</div>
-        <div class="bench-row">${bench.map(liveCard).join("")}</div>
+      <div class="live-grid">
+        <div class="live-main">
+          <div class="football-pitch">
+            <div class="pitch-legend-bar">
+              <span class="plb-icons">
+                <span>⚽ ประตู</span><span>🅰️ แอสซิสต์</span><span>🧤 คลีนชีต</span><span>🛡️ DefCon</span><span style="color:#fbbf24;">(+B) โบนัส</span>
+              </span>
+              <span class="plb-sub">นาที • BPS</span>
+            </div>
+            <div class="pitch-row">${rows[1].map(liveCard).join("")}</div>
+            <div class="pitch-row">${rows[2].map(liveCard).join("")}</div>
+            <div class="pitch-row">${rows[3].map(liveCard).join("")}</div>
+            <div class="pitch-row">${rows[4].map(liveCard).join("")}</div>
+          </div>
+          <div class="bench-dock">
+            <div class="bench-label">ตัวสำรอง • รวม ${benchPts} แต้ม</div>
+            <div class="bench-row">${bench.map(liveCard).join("")}</div>
+          </div>
+        </div>
+        <aside class="live-insights">${insightsHtml}</aside>
       </div>`;
     await renderLiveXptsVsActual(res);
   } catch (err) {
     $("#liveXptsActualCard")?.classList.add("hidden");
     strip.innerHTML = `<span class="muted">❌ ${err.message}</span>`;
+  } finally {
+    if (refreshBtn) {
+      refreshBtn.disabled = false;
+      refreshBtn.innerHTML = "🔄 รีเฟรช";
+    }
   }
 }
 
