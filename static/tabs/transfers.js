@@ -83,14 +83,16 @@ function priceRiskBadge(id, side) {
 }
 
 // Item 8: lock (OUT side: never propose selling) / ban (IN side: never propose buying) toggle
-function lockBanBtn(id, side) {
+function lockBanBtn(id, side, long = false) {
   const n = Number(id);
   if (side === "out") {
     const on = state.trLocked.includes(n);
-    return `<button type="button" class="tr-lb-btn lock${on ? " is-on" : ""}" data-tr-lock="${n}" title="ล็อก: ไม่แนะนำให้ขายนักเตะนี้">${on ? "🔒 ล็อกแล้ว" : "🔒 ล็อก"}</button>`;
+    const txt = on ? "🔒 ล็อกแล้ว" : long ? "🔒 ไม่ขายคนนี้" : "🔒 ล็อก";
+    return `<button type="button" class="tr-lb-btn lock${on ? " is-on" : ""}" data-tr-lock="${n}" title="ล็อก: ไม่แนะนำให้ขายนักเตะนี้">${txt}</button>`;
   }
   const on = state.trBanned.includes(n);
-  return `<button type="button" class="tr-lb-btn ban${on ? " is-on" : ""}" data-tr-ban="${n}" title="แบน: ไม่แนะนำให้ซื้อนักเตะนี้">${on ? "🚫 แบนแล้ว" : "🚫 แบน"}</button>`;
+  const txt = on ? "🚫 แบนแล้ว" : long ? "🚫 ไม่เอาคนนี้" : "🚫 แบน";
+  return `<button type="button" class="tr-lb-btn ban${on ? " is-on" : ""}" data-tr-ban="${n}" title="แบน: ไม่แนะนำให้ซื้อนักเตะนี้">${txt}</button>`;
 }
 
 // A player is either locked (sell-blocked) or banned (buy-blocked), never both
@@ -286,9 +288,31 @@ function trOptionList(tr, pool, roll) {
   const nextFt = tr.roll_ft_plan?.remaining_ft_next_gw;
   return [
     { key: "free", label: free && free.ft_used > 1 ? `ใช้ ${free.ft_used} FT` : "ใช้ FT ฟรี", gain: free ? Number(free.net_horizon_gain) : null, plan: free, sub: free ? "ไม่เสียแต้ม" : "ไม่มีดีลที่ผ่านเงื่อนไข" },
-    { key: "roll", label: "เก็บ FT", gain: Number(roll.value || 0), plan: null, sub: `สัปดาห์หน้ามี ${nextFt ?? "-"} FT • ประมาณการ` },
-    { key: "hit", label: hit ? `ติดลบ -${hit.hit_cost}` : "ติดลบ", gain: hit ? Number(hit.net_horizon_gain) : null, plan: hit, sub: hit ? (hit.hit_verdict === "WORTH_HIT" ? "คุ้มที่จะติดลบ" : "ไม่คุ้มติดลบ") : "ไม่มีดีลที่ผ่านเงื่อนไข" },
+    { key: "roll", label: "เก็บ FT", gain: Number(roll.value || 0), plan: null, sub: `สัปดาห์หน้ามี ${nextFt ?? "-"} FT • มูลค่าคาดการณ์`, tip: `มูลค่าคาดการณ์ของการเก็บ FT: ${roll.note}` },
+    { key: "hit", label: hit ? `ติดลบ -${hit.hit_cost}` : "ติดลบ", gain: hit ? Number(hit.net_horizon_gain) : null, plan: hit, sub: hit ? `สุทธิหลังหัก -${hit.hit_cost}${hit.hit_verdict === "WORTH_HIT" ? " • คุ้ม" : " • ไม่คุ้ม"}` : "ไม่มีดีลที่ผ่านเงื่อนไข" },
   ];
+}
+
+// Step 2: OUT card ➔ IN card per swap, with the budget difference on the arrow
+function trMatchupHtml(plan) {
+  return plan.swaps
+    .map((s) => {
+      const diff = Number(s.out.selling_cost || 0) - Number(s.in.now_cost || 0);
+      const side = (p, cost, kind) => `
+        <div class="trm-card trm-${kind}">
+          <div class="trm-tag">${kind === "out" ? "ขายออก (OUT)" : "ซื้อเข้า (IN)"}</div>
+          <div class="trm-name"><span class="pos-pill pos-${p.pos}">${p.pos_name || ""}</span> <strong>${p.web_name}</strong></div>
+          <div class="trm-meta"><span class="trm-cost">${fmtCost(cost)}</span> ${priceRiskBadge(p.id, kind)}</div>
+          <div class="trm-act">${lockBanBtn(p.id, kind, true)}</div>
+        </div>`;
+      return `
+      <div class="trm-row">
+        ${side(s.out, s.out.selling_cost, "out")}
+        <div class="trm-arrow"><span>➔</span><small class="${diff < 0 ? "gain-neg" : "gain-pos"}">${diff < 0 ? "-" : "+"}${fmtCost(Math.abs(diff))}</small></div>
+        ${side(s.in, s.in.now_cost, "in")}
+      </div>`;
+    })
+    .join("");
 }
 
 function trSwapLinesHtml(plan) {
@@ -324,7 +348,7 @@ function renderTrDecision(tr, pool, roll, nextGwLabel) {
     title = "เก็บ FT ไว้สัปดาห์หน้า";
     body = `<p class="muted tr-hero-note">ไม่เปลี่ยนตัวสัปดาห์นี้ • ${roll.note}</p>`;
     metrics = [
-      metric(`ค่า FT ที่เก็บไว้ (ประมาณ)`, fmtGain(cur.gain), gainCls(cur.gain)),
+      metric(`มูลค่า FT ที่เก็บ (ประมาณ)`, fmtGain(cur.gain), gainCls(cur.gain)),
       metric(nextGwLabel, fmtGain(0)),
       metric("เงินเหลือ", fmtCost(tr.bank)),
       metric("FT สัปดาห์หน้า", `${tr.roll_ft_plan?.remaining_ft_next_gw ?? "-"}`),
@@ -333,7 +357,7 @@ function renderTrDecision(tr, pool, roll, nextGwLabel) {
     const p = cur.plan;
     const n = p.swaps.length;
     title = n === 1 ? `${cur.label}: ${p.swaps[0].out.web_name} ➔ ${p.swaps[0].in.web_name}` : `${cur.label}: เปลี่ยน ${n} ตัว`;
-    body = `<div class="tr-swaps">${trSwapLinesHtml(p)}</div>`;
+    body = `<div class="trm-list">${trMatchupHtml(p)}</div>`;
     metrics = [
       metric(`สุทธิ ${tr.horizon} GW${p.hit_cost ? ` (หัก -${p.hit_cost})` : ""}`, fmtGain(p.net_horizon_gain), gainCls(Number(p.net_horizon_gain))),
       metric(nextGwLabel, fmtGain(p.next_gw_gain), gainCls(Number(p.next_gw_gain))),
@@ -342,19 +366,42 @@ function renderTrDecision(tr, pool, roll, nextGwLabel) {
     ];
   }
   const isWin = cur === winner;
-  hero.classList.toggle("is-winner", isWin);
+
+  // Step 3: next-best deals of the same strategy (ranks 2-5)
+  const sameKind = cur.key === "free" ? (p) => p.hit_cost === 0 : cur.key === "hit" ? (p) => p.hit_cost > 0 : () => false;
+  const alts = pool.filter((p) => sameKind(p) && p !== cur.plan).slice(0, 4);
+  state.trAltDeals = alts;
+  const altHtml = alts.length
+    ? `<div class="tr-alts">
+        <div class="tr-alts-head">ดีลทางเลือกอื่น <span class="muted">(อันดับ 2–${alts.length + 1} ของ “${cur.label}”)</span></div>
+        ${alts
+          .map(
+            (p, i) => `<div class="tr-alt-row">
+              <span class="tr-alt-rank">#${i + 2}</span>
+              <span class="tr-alt-deal">${p.swaps.map((s) => `${s.out.web_name} <span class="muted">➔</span> <strong>${s.in.web_name}</strong>`).join("<br>")}</span>
+              <span class="tr-alt-gain ${gainCls(Number(p.net_horizon_gain))}">${fmtGain(p.net_horizon_gain)}</span>
+              <button type="button" class="btn btn-ghost btn-sm" data-tr-alt-sim="${i}">ลองใน Sandbox</button>
+            </div>`
+          )
+          .join("")}
+      </div>`
+    : "";
+
   hero.innerHTML = `
-    <div class="tr-hero-label">${isWin ? "✅ คำแนะนำสัปดาห์นี้" : "👀 ตัวเลือกที่กำลังดู"} <span class="muted">• มองล่วงหน้า ${tr.horizon} GW</span></div>
+    <div class="tr-hero-label">${isWin ? "✅ คำแนะนำสัปดาห์นี้" : "👀 ตัวเลือกที่กำลังดู"} <span class="muted">• มองล่วงหน้า ${tr.horizon} GW</span>${isWin ? "" : ` <button type="button" class="btn btn-ghost btn-sm" data-tr-opt="${winner.key}">กลับไปดูตัวที่แนะนำ</button>`}</div>
     <h2 class="tr-hero-title">${title}</h2>
     ${body}
-    <div class="tr-metrics">${metrics.join("")}</div>
-    ${cur.plan ? `<div class="tr-hero-actions"><button type="button" class="btn btn-secondary btn-sm" data-tr-hero-sim="1">🛠️ ลองใน Sandbox</button>${isWin ? "" : `<button type="button" class="btn btn-ghost btn-sm" data-tr-opt="${winner.key}">กลับไปดูตัวที่แนะนำ</button>`}</div>` : ""}`;
+    <div class="tr-hero-foot">
+      <div class="tr-metrics">${metrics.join("")}</div>
+      ${cur.plan ? `<button type="button" class="btn btn-primary tr-hero-cta" data-tr-hero-sim="1">🛠️ ลองดีลนี้ใน Sandbox</button>` : ""}
+    </div>
+    ${altHtml}`;
 
   box.innerHTML = opts
     .map((o) => {
       const cls = ["tr-opt", o === winner ? "is-winner" : "", o === cur ? "is-selected" : "", o.gain === null ? "is-empty" : ""].join(" ");
       return `<button type="button" class="${cls}" data-tr-opt="${o.key}" aria-pressed="${o === cur}" ${o.gain === null ? "disabled" : ""}>
-        <span class="tr-opt-label">${o.label}${o === winner ? " • ดีที่สุด" : ""}</span>
+        <span class="tr-opt-label">${o.label}${o === winner ? ' <span class="tr-opt-best">ดีที่สุด</span>' : ""}${o.tip ? ` <span class="li-info" title="${o.tip}">i</span>` : ""}</span>
         <strong class="tr-opt-gain ${o.gain === null ? "" : gainCls(o.gain)}">${o.gain === null ? "–" : fmtGain(o.gain)}</strong>
         <span class="tr-opt-sub">${o.sub}</span>
       </button>`;
@@ -365,18 +412,13 @@ function renderTrDecision(tr, pool, roll, nextGwLabel) {
 function renderTrStatus(tr, nextGwLabel) {
   const el = $("#trStats");
   if (!el) return;
-  const stat = (label, value) => `<span class="tr-stat"><span>${label}</span><strong>${value}</strong></span>`;
-  el.innerHTML = [
-    stat("FT", tr.available_ft),
-    stat("เงินเหลือ", fmtCost(tr.bank)),
-    stat(`${nextGwLabel} ตั้งต้น`, tr.baseline.next_gw_xpts.toFixed(1)),
-    stat(`รวม ${tr.horizon} GW`, tr.baseline.horizon_xpts.toFixed(1)),
-  ].join("");
+  el.innerHTML = `<span><b>FT</b> ${tr.available_ft}</span><i>•</i><span>เงินเหลือ <b>${fmtCost(tr.bank)}</b></span><i>•</i><span>ฐานทีม ${nextGwLabel}: <b>${tr.baseline.next_gw_xpts.toFixed(1)}</b> / ${tr.horizon} GW: <b>${tr.baseline.horizon_xpts.toFixed(1)}</b></span>`;
   const hz = $("#horizonInput");
   if (hz) {
     hz.max = String(horizonMax());
     if (document.activeElement !== hz) hz.value = String(state.horizon);
   }
+  $$(".tr-hz-seg [data-hz]").forEach((b) => b.classList.toggle("is-active", Number(b.dataset.hz) === Number(state.horizon)));
 }
 
 function renderTrHistory() {
@@ -1223,6 +1265,21 @@ function bindTransfersEvents() {
     }
     if (e.target.closest("[data-tr-hero-sim]")) {
       if (state.trHeroPlan) applyPlanToSandbox(state.trHeroPlan);
+      return;
+    }
+    const altSim = e.target.closest("[data-tr-alt-sim]");
+    if (altSim) {
+      const p = state.trAltDeals?.[Number(altSim.dataset.trAltSim)];
+      if (p) applyPlanToSandbox(p);
+      return;
+    }
+    const hzBtn = e.target.closest(".tr-hz-seg [data-hz]");
+    if (hzBtn) {
+      const hz = $("#horizonInput");
+      if (hz) {
+        hz.value = hzBtn.dataset.hz;
+        hz.dispatchEvent(new Event("change"));
+      }
       return;
     }
     const gotoBtn = e.target.closest("[data-tr-goto]");

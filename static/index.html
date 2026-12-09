@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=37" />
+  <link rel="stylesheet" href="/styles.css?v=38" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -410,43 +410,49 @@
 
     <!-- ==================== TAB 2: TRANSFER PLANNER ==================== -->
     <main id="tab-transfers" class="tab-panel">
-      <!-- สถานะทีม + มองล่วงหน้า (พิมพ์จำนวน GW ได้เอง) -->
+      <!-- Top tabs -->
+      <div class="sub-tabs-bar tr-subtabs tr-toptabs">
+        <button class="sub-tab-btn active" data-tr-sub="rec" type="button">⚡ แนะนำสัปดาห์นี้</button>
+        <button class="sub-tab-btn" data-tr-sub="plan" type="button">📅 วางแผนหลาย GW</button>
+        <button class="sub-tab-btn" data-tr-sub="sandbox" type="button">🛠️ จำลองเอง</button>
+        <button class="sub-tab-btn" data-tr-sub="chips" type="button">🎯 แผนใช้ชิป</button>
+      </div>
+
+      <!-- Status + horizon (one compact row) -->
       <div class="card tr-statusbar">
         <div id="trStats" class="tr-stats"><span class="muted">โหลดทีมเพื่อดู FT และเงินเหลือ</span></div>
         <button id="trChipPill" class="tr-chip-pill hidden" type="button" data-tr-goto="chips"></button>
-        <label class="tr-horizon" for="horizonInput">มองล่วงหน้า
-          <input id="horizonInput" type="number" min="1" max="38" step="1" value="5" inputmode="numeric" aria-label="จำนวน GW ที่มองล่วงหน้า" />
+        <div class="tr-horizon">
+          <span>มองล่วงหน้า:</span>
+          <div class="tr-hz-seg" role="group" aria-label="จำนวน GW ที่มองล่วงหน้า">
+            <button type="button" data-hz="1">1</button><button type="button" data-hz="3">3</button><button type="button" data-hz="5">5</button>
+          </div>
           <span>GW</span>
-        </label>
-      </div>
-
-      <div id="transfersEmptyState" class="hero-empty">
-        <h2>คำนวณแผนเปลี่ยนตัว &amp; ราคาขายจริง</h2>
-        <p>กดปุ่มด้านล่างเพื่อคำนวณแผนเปลี่ยนตัวของทีมคุณ (ดึงข้อมูล Top 100) หรือทดลองดูทีมตัวอย่าง</p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px;">
-          <button id="calcTransfersBtn" class="btn btn-primary" type="button">⚡ คำนวณแผนเปลี่ยนตัวของทีมฉัน</button>
-          <button class="btn btn-ghost demo-trigger-btn" type="button">⚡ ทดลองดูทีมตัวอย่าง (#100)</button>
+          <input id="horizonInput" type="number" min="1" max="38" step="1" value="5" inputmode="numeric" aria-label="จำนวน GW ที่มองล่วงหน้า (กำหนดเอง)" title="กำหนดเอง" />
         </div>
       </div>
 
+      <div id="tr-sub-rec" class="mt-12">
+        <div id="transfersEmptyState" class="hero-empty">
+          <h2>คำนวณแผนเปลี่ยนตัว &amp; ราคาขายจริง</h2>
+          <p>กดปุ่มด้านล่างเพื่อคำนวณแผนเปลี่ยนตัวของทีมคุณ (ดึงข้อมูล Top 100) หรือทดลองดูทีมตัวอย่าง</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px;">
+            <button id="calcTransfersBtn" class="btn btn-primary" type="button">⚡ คำนวณแผนเปลี่ยนตัวของทีมฉัน</button>
+            <button class="btn btn-ghost demo-trigger-btn" type="button">⚡ ทดลองดูทีมตัวอย่าง (#100)</button>
+          </div>
+        </div>
 
-      <div id="transfersContent" class="hidden">
-        <div id="trLockBar" class="tr-lockbar hidden"></div>
-        <!-- คำตัดสินหลัก: ตัวเลือกที่ดีที่สุด (หรือที่ผู้ใช้กดเลือกด้านล่าง) -->
-        <div id="trHero" class="card tr-hero mt-12"></div>
-        <!-- เทียบ 3 ทาง: เก็บ FT / ใช้ FT / ติดลบ -->
-        <div id="trOptions" class="tr-options mt-12"></div>
-      </div>
+        <div id="transfersContent" class="hidden">
+          <div id="trLockBar" class="tr-lockbar hidden"></div>
+          <!-- Step 1: strategy cards -->
+          <div id="trOptions" class="tr-options"></div>
+          <!-- Step 2: matchup card for the selected strategy + Step 3: alternative deals -->
+          <div id="trHero" class="card tr-hero"></div>
+        </div>
 
-      <div class="sub-tabs-bar tr-subtabs mt-16">
-        <button class="sub-tab-btn active" data-tr-sub="alts" type="button">📋 ดีลอื่น</button>
-        <button class="sub-tab-btn" data-tr-sub="plan" type="button">🗓️ วางแผนหลาย GW</button>
-        <button class="sub-tab-btn" data-tr-sub="sandbox" type="button">🛠️ ลองเอง</button>
-        <button class="sub-tab-btn" data-tr-sub="wc" type="button">🃏 Wildcard / Free Hit</button>
-        <button class="sub-tab-btn" data-tr-sub="chips" type="button">🎯 ชิป</button>
-      </div>
-
-      <div id="tr-sub-alts" class="mt-12">
+        <details class="tr-accordion mt-16">
+          <summary>📋 ดีลทั้งหมดทุกกลยุทธ์ &amp; เครื่องมือเพิ่มเติม</summary>
+          <div class="mt-8">
         <div class="card">
           <h3 style="margin:0;">ดีลทั้งหมด เรียงตามแต้มสุทธิ</h3>
           <p class="muted" style="margin:4px 0 0;font-size:12px;">รวมดีลติดลบ -4 / -8 / -12 แล้ว • กด 🔒 / 🚫 เพื่อล็อกหรือแบนนักเตะ</p>
@@ -489,6 +495,8 @@
           <div id="templateGapList" class="muted tu-radar-list">โหลดทีมเพื่อดูนักเตะยอดนิยมที่ยังไม่มีในทีม</div>
         </div>
       </div>
+          </div>
+        </details>
           </div>
         </details>
       </div>
@@ -566,7 +574,11 @@
           </div>
               </div>
 
-      <div id="tr-sub-wc" class="mt-12 hidden">
+      <div id="tr-sub-chips" class="mt-12 hidden">
+        <div id="chipPlannerCard" class="card chip-planner-card">
+          <span class="muted">🎯 Chip Planner — โหลดทีมก่อนเพื่อดูคำแนะนำ TC / BB / FH / WC</span>
+        </div>
+      <div id="trWcSection" class="mt-12">
         <div class="card wcx">
           <div class="wcx-seg wcx-mode" role="group" aria-label="โหมด">
             <button type="button" class="wcx-mode-btn is-active" data-wcx-mode="wildcard"><strong>🃏 Wildcard</strong><small>ทีมใหม่ถาวร • มองหลายนัด</small></button>
@@ -674,11 +686,6 @@
         </aside>
       </div>
           </div>
-
-      <div id="tr-sub-chips" class="mt-12 hidden">
-        <div id="chipPlannerCard" class="card chip-planner-card">
-          <span class="muted">🎯 Chip Planner — โหลดทีมก่อนเพื่อดูคำแนะนำ TC / BB / FH / WC</span>
-        </div>
       </div>
     </main>
 
@@ -1307,7 +1314,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=59" defer></script>
+  <script src="/app.js?v=60" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.
