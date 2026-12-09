@@ -310,10 +310,10 @@ def _build_plan_record(
         verdict_label = "ใช้ Free Transfer (ไม่เสียแต้ม)"
     elif (net_gain >= 1.5 and next_gain >= 1.0) or (baseline_playable < 11 and net_gain >= -0.5):
         verdict = "WORTH_HIT"
-        verdict_label = f"คุ้มค่าติดลบ -{hit_cost} แต้ม"
+        verdict_label = f"คุ้มค่า: ค่าปรับ -{hit_cost} • สุทธิหลังหัก {net_gain:+.1f} แต้ม"
     else:
         verdict = "AVOID_HIT"
-        verdict_label = f"ไม่คุ้มติดลบ -{hit_cost} แต้ม (แนะนำรอใช้ FT ฟรี)"
+        verdict_label = f"ไม่คุ้ม: ค่าปรับ -{hit_cost} • สุทธิหลังหัก {net_gain:+.1f} แต้ม (แนะนำรอใช้ FT ฟรี)"
 
     if num_transfers == 0:
         rem_ft_next = min(max_ft, available_ft + 1)

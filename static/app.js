@@ -1031,7 +1031,8 @@ async function loadLivePoints(tid, { force = false } = {}) {
     // expectation the backend returns), so the live-vs-xPts ratio is an approximation across GWs.
     const xi = state.teamData?.lineup;
     const safety = safetyScoreOf(xi?.starters || []);
-    const refXpts = Number(xi?.starting_xpts_with_captain || 0);
+    const sameGw = Number(xi?.gw) === Number(res.gw);
+    const refXpts = sameGw ? Number(xi?.starting_xpts_with_captain || 0) : 0;
     const liveNum = Number(res.total_live_pts || 0);
     const livePct = refXpts > 0 ? Math.min(100, Math.round((liveNum / refXpts) * 100)) : 0;
     const liveTone = refXpts > 0 && liveNum >= refXpts ? "#16a34a" : "#f97316";
@@ -1048,7 +1049,7 @@ async function loadLivePoints(tid, { force = false } = {}) {
           <div class="lc-track"><span class="lc-fill" style="width:${livePct}%;background:${liveTone};"></span></div>
           <strong>${refXpts > 0 ? `${liveNum}/${refXpts.toFixed(1)}` : "-"}</strong>
         </div>
-        <div class="muted lc-foot">Safety = EO ของ XI (cap 40%/คน) • xPts อ้างอิงนัดถัดไป (โดยประมาณ) ${refXpts > 0 ? "" : "— โหลดทีมเพื่อดูค่าเทียบ"}</div>
+        <div class="muted lc-foot">Safety = EO ของ XI (cap 40%/คน) • ${refXpts > 0 ? `xPts XI GW${res.gw} (โดยประมาณ)` : xi?.gw ? `ไม่เทียบ: xPts ของ GW${xi.gw} (นัดถัดไป) ไม่ใช่แต้มสด GW${res.gw}` : "โหลดทีมเพื่อดูค่าเทียบ"}</div>
       </div>`;
     strip.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
@@ -2917,6 +2918,10 @@ function renderSandbox() {
   const squadMap = new Map(tr.squad_table.map((p) => [p.id, p]));
   const idxMap = new Map(state.playersIndex.map((p) => [p.id, p]));
   const outSet = new Set(state.sandboxOutIds);
+  // F8: both sides sum the same horizon_xpts field; say so in the headers
+  const sbHLabel = `xPts รวม ${tr.horizon ?? state.horizon} GW`;
+  document.querySelector("#sandboxSquadTable thead th:nth-child(5)")?.replaceChildren(sbHLabel);
+  document.querySelector("#sandboxCandTable thead th:nth-child(3)")?.replaceChildren(sbHLabel);
 
   $("#sandboxSquadTable tbody").innerHTML = tr.squad_table
     .map((p) => {
@@ -3100,7 +3105,7 @@ async function runSandboxSimulation() {
           <div class="muted">กัปตัน: ${lu.starters.find((x) => x.is_captain)?.web_name || "-"}</div>
         </div>
       </div>`;
-    switchToTab("pitch");
+    box.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
   } catch (err) {
     const eb = $("#errorBanner");
     if (eb) {
@@ -3826,7 +3831,7 @@ function playerDetailExtras(p, liveRow) {
   if (totalMins !== null) minParts.push(`รวม ${totalMins}'`);
   else if (sampled > 0) minParts.push(`เฉลี่ย ${Number(rolling.rolling_mins_avg || 0).toFixed(0)}'/นัด (${sampled} นัดล่าสุด)`);
   if (liveRow) minParts.push(`GW นี้ ${Number(liveRow.minutes || 0)}'`);
-  const minutes = minParts.join(" • ") || "-";
+  const minutes = minParts.join(" • ") || (Number(p.xmins || 0) > 0 ? `xMin ${Math.round(Number(p.xmins))}' (คาดการณ์)` : "-");
 
   const fixturesHtml =
     fixtures
@@ -3844,7 +3849,9 @@ function explainBlockHtml(p) {
   const ex = p?.explain;
   const comps = Array.isArray(ex?.components) ? ex.components : [];
   if (!comps.length) return "";
-  const total = Number(ex.total ?? p.xpts ?? 0);
+  const total = Number(p.xpts ?? ex.total ?? 0);
+  const exTotal = Number(ex.total ?? total);
+  const totalNote = Math.abs(exTotal - total) > 0.05 ? `<div style="margin-top:4px;color:#b45309;">ผลรวมองค์ประกอบ ${exTotal.toFixed(2)} ต่างจากค่าบนการ์ด ${total.toFixed(2)} (ค่าการ์ดรวมการปรับ xMin ล่าสุด)</div>` : "";
   const maxAbs = Math.max(0.01, ...comps.map((c) => Math.abs(Number(c.value) || 0)));
   const rows = comps
     .map((c) => {
@@ -3862,7 +3869,7 @@ function explainBlockHtml(p) {
       </div>`;
     })
     .join("");
-  const flags = (ex.flags || []).map((f) => `<div style="margin-top:4px;color:#b45309;">⚠️ ${f}</div>`).join("");
+  const flags = totalNote + (ex.flags || []).map((f) => `<div style="margin-top:4px;color:#b45309;">⚠️ ${f}</div>`).join("");
   return `
     <div style="background:var(--surface-2,rgba(148,163,184,0.12));border-radius:10px;padding:9px 11px;font-size:12px;">
       <div style="display:flex;justify-content:space-between;gap:8px;font-weight:900;margin-bottom:6px;">
@@ -3911,7 +3918,8 @@ function canvasToPngBlob(canvas) {
 // Resolves with "previewed" once the modal is closed.
 function deliverShareImage(blob, filename) {
   return new Promise((resolve) => {
-    document.getElementById("sharePreviewModal")?.remove();
+    document.getElementById("sharePreviewModal")?.classList.add("hidden");
+    document.getElementById("sharePreviewOverlay")?.remove();
 
     const url = URL.createObjectURL(blob);
     let closed = false;
@@ -3929,7 +3937,7 @@ function deliverShareImage(blob, filename) {
     })();
 
     const overlay = document.createElement("div");
-    overlay.id = "sharePreviewModal";
+    overlay.id = "sharePreviewOverlay";
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-modal", "true");
     overlay.setAttribute("aria-label", "พรีวิวรูปแชร์ทีม");
@@ -5886,7 +5894,12 @@ function bindEvents() {
 
   // Compare & Scout
   $("#runCompareBtn")?.addEventListener("click", runCompare);
-  $("#scoutSort")?.addEventListener("change", loadScoutTable);
+  $("#scoutSort")?.addEventListener("change", () => {
+    const keyByOption = { horizon: "horizon_xpts", next: "next_gw_xpts", xgi: "eff_xgi90", defcon: "eff_defcon90", value: "pts_per_m" };
+    scoutSortKey = keyByOption[$("#scoutSort")?.value] || "horizon_xpts";
+    scoutSortDesc = true;
+    loadScoutTable();
+  });
   $("#scoutPos")?.addEventListener("change", loadScoutTable);
   $("#scoutMaxPrice")?.addEventListener("change", loadScoutTable);
   $("#scoutMaxEo")?.addEventListener("input", renderScoutRows);
@@ -6273,6 +6286,9 @@ function bindEvents() {
       if (sr) p = { ...sr, xpts: Number(sr.next_gw_xpts ?? 0) };
     }
     if (!p) return;
+    // Same record the pitch card was drawn from, so xPts / xMin / last-3 numbers match what the card shows
+    const cardRec = nodeCardData.get(`${node.dataset.prefix}:${pid}`);
+    if (cardRec) p = { ...p, ...cardRec };
     const modal = $("#playerDetailModal");
     const body = $("#playerDetailBody");
     if (!modal || !body) return;
