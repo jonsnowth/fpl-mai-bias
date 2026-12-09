@@ -233,7 +233,8 @@ window.onFplCloudAuthChange = function (user, saved) {
       // The same team may already be loading from the ?team= link; only reload when the saved
       // settings change what the server would return.
       const sameTeam = state.teamId === savedId;
-      if (!sameTeam || hasOverride || state.horizon !== prevHorizon) loadTeam(saved.teamId, hasOverride, false);
+      const needSaved = !!getSavedSquad(savedId) && state.savedSquadTid !== savedId;
+      if (!sameTeam || hasOverride || state.horizon !== prevHorizon || needSaved) loadTeam(saved.teamId, hasOverride, false);
     }
   } finally {
     isApplyingCloudData = false;
@@ -609,6 +610,16 @@ function saveTeamXptsSnapshot(lu) {
 }
 
 let teamLoadSeq = 0;
+
+// Saved squad for a team (lineup + sandbox deals), stored in the signed-in user's cloud profile.
+function getSavedSquad(tid) {
+  if (!tid) return null;
+  return state.cloudProfile?.savedSquads?.[tid] || null;
+}
+function getSavedOverrides(tid) {
+  if (!tid) return null;
+  return state.cloudProfile?.savedOverrides?.[tid] || null;
+}
 let teamLoadInFlight = null;
 
 async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRefresh = false) {
@@ -665,13 +676,30 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
     transfersLoadedForTeam = null;
     state.sandboxOutIds = [];
     state.sandboxSwaps = [];
+    const savedSquad = forceRefresh ? null : getSavedSquad(teamId);
+    if (savedSquad?.starters?.length === 11) {
+      teamData.lineup = {
+        ...teamData.lineup,
+        starters: savedSquad.starters,
+        bench: savedSquad.bench || teamData.lineup.bench,
+        starting_xpts_with_captain: savedSquad.starting_xpts_with_captain ?? teamData.lineup.starting_xpts_with_captain,
+      };
+      state.savedSquadTid = Number(teamId);
+      state.sandboxSwaps = Array.isArray(savedSquad.sandboxSwaps) ? savedSquad.sandboxSwaps : [];
+      state.sandboxOutIds = state.sandboxSwaps.map((x) => x.out_id);
+    }
 
     if (!useOverrides && !forceRefresh) {
       $("#ftOverrideInput").value = teamData.manager.available_ft;
       $("#bankOverrideInput").value = (teamData.manager.bank / 10).toFixed(1);
     }
-    const hasCloudSavedSquad = !!state.cloudProfile?.savedSquads?.[state.teamId];
+    const hasCloudSavedSquad = !!getSavedSquad(state.teamId);
     $("#resetSavedSquadBtn")?.classList.toggle("hidden", !(hasCloudSavedSquad && !forceRefresh));
+    const savedOv = forceRefresh || useOverrides ? null : getSavedOverrides(teamId);
+    if (savedOv) {
+      if (savedOv.ft !== undefined && savedOv.ft !== null && $("#ftOverrideInput")) $("#ftOverrideInput").value = savedOv.ft;
+      if (savedOv.bank !== undefined && savedOv.bank !== null && $("#bankOverrideInput")) $("#bankOverrideInput").value = savedOv.bank;
+    }
     saveTeamXptsSnapshot(teamData.lineup);
     $("#wcBudgetInput").value = (teamData.manager.total_sellable_value / 10).toFixed(1);
 
@@ -5058,12 +5086,14 @@ $("#saveSquadBtn")?.addEventListener("click", () => {
       starters: lu.starters,
       bench: lu.bench,
       starting_xpts_with_captain: lu.starting_xpts_with_captain,
+      sandboxSwaps: (state.sandboxSwaps || []).map((x) => ({ out_id: x.out_id, in_id: x.in_id })),
       savedAt: Date.now(),
     };
     const overrides = {
       ft: $("#ftOverrideInput")?.value ?? "",
       bank: $("#bankOverrideInput")?.value ?? "",
     };
+    state.savedSquadTid = Number(tid);
     const savedSquads = { ...(state.cloudProfile?.savedSquads || {}), [tid]: payload };
     const savedOverrides = { ...(state.cloudProfile?.savedOverrides || {}), [tid]: overrides };
     state.cloudProfile = { ...(state.cloudProfile || {}), savedSquads, savedOverrides };
@@ -5083,6 +5113,7 @@ $("#saveSquadBtn")?.addEventListener("click", () => {
 $("#resetSavedSquadBtn")?.addEventListener("click", () => {
   const tid = state.teamId || Number($("#teamIdInput")?.value);
   if (tid) {
+    if (state.savedSquadTid === Number(tid)) state.savedSquadTid = null;
     const savedSquads = { ...(state.cloudProfile?.savedSquads || {}) };
     const savedOverrides = { ...(state.cloudProfile?.savedOverrides || {}) };
     delete savedSquads[tid];
