@@ -1484,7 +1484,7 @@ function renderChipAdvisor(data) {
   const strip = weeks.map((w) => `GW${w.gw} B${w.blanks}/D${w.doubles}`).join(" · ");
   box.innerHTML = `
     <div class="eo-head"><h3>🧠 Chip Strategy Advisor</h3></div>
-    <p class="muted" style="font-size:11px;margin:4px 0 8px;">คะแนน 0–100 จาก xPts ประมาณการ + Blank/Double ใน 5 GW (B = ตัวที่ Blank, D = ตัวที่ Double)</p>
+    <p class="muted to-tip" style="font-size:11px;margin:4px 0 8px;">คะแนน 0–100 จาก xPts ประมาณการ + Blank/Double ใน 5 GW (B = ตัวที่ Blank, D = ตัวที่ Double)</p>
     <div class="adv-list">${rows}</div>
     <div class="muted adv-foot">${strip}</div>`;
 }
@@ -2400,7 +2400,7 @@ function renderFormFixtureMatrix() {
     <div class="section-toolbar">
       <div>
         <h2 style="margin:0;">🧭 Form vs Fixture (4 Quadrant)</h2>
-        <p class="muted" style="font-size:11.5px;margin:2px 0 0;">X = Fixture Ease ${FORM_MATRIX_HORIZON} GW ข้างหน้า (ขวา = ง่าย) • Y = xPts GW ถัดไป (บน = สูง) • Top ${points.length} นักเตะ • แตะจุดเพื่อดูรายละเอียด</p>
+        <p class="muted to-tip" style="font-size:11.5px;margin:2px 0 0;">X = Fixture Ease ${FORM_MATRIX_HORIZON} GW ข้างหน้า (ขวา = ง่าย) • Y = xPts GW ถัดไป (บน = สูง) • Top ${points.length} นักเตะ • แตะจุดเพื่อดูรายละเอียด</p>
       </div>
       ${fxmControlsHtml()}
     </div>
@@ -2424,7 +2424,7 @@ function renderFormFixtureMatrix() {
       </svg>
       <div class="fxm-tip hidden" role="tooltip"></div>
     </div>
-    <div class="muted fxm-foot">เส้นแบ่ง: Ease ${xMid} (FDR กลาง) และ xPts มัธยฐาน ${yMid.toFixed(1)} • แกนซูมตามข้อมูลที่กรอง • วงแหวนส้ม = นักเตะในทีมคุณ${
+    <div class="muted fxm-foot to-tip">เส้นแบ่ง: Ease ${xMid} (FDR กลาง) และ xPts มัธยฐาน ${yMid.toFixed(1)} • แกนซูมตามข้อมูลที่กรอง • วงแหวนส้ม = นักเตะในทีมคุณ${
       fxmFilter.labels === "auto" && labels.length < labelSource.length ? ` • ซ่อนป้าย ${labelSource.length - labels.length} ชื่อที่จะชนกัน` : ""
     }</div>
     <div class="fxm-tabs" role="tablist">
@@ -2751,7 +2751,7 @@ function renderPitchNodes(lu, prefix) {
           <div class="kit-wrap">${renderKitSvg(p.team_short, p.pos)}</div>
         </div>
         <div class="node-name">${nameCounts[p.web_name] > 1 ? `${p.web_name} (${p.team_short})` : p.web_name}</div>
-        ${benchRole ? `<div class="muted" style="font-size:11px;font-weight:700;color:#ea580c;text-align:center;">${benchRole}</div>` : ""}
+        ${benchRole ? `<div class="muted" style="font-size:11px;font-weight:700;color:var(--text-2);text-align:center;">${benchRole}</div>` : ""}
         ${subFor ? `<div class="autosub-badge" title="ประมาณการก่อนแมตช์: ${subFor} มีโอกาสไม่ได้ลงเล่น">🔄 Auto-Sub ลงแทน ${subFor}</div>` : ""}
         <div class="node-footer" style="flex-direction:column;align-items:center;gap:3px;">
           <span class="node-fx ${fdrCls}">${venueIcon}${fx.label || "-"}</span>
@@ -6409,7 +6409,8 @@ const GLOSSARY = {
     tip = document.createElement("div");
     tip.className = "gl-tip";
     tip.setAttribute("role", "tooltip");
-    tip.innerHTML = `<strong>${key}</strong> ${GLOSSARY[key] || GLOSSARY[Object.keys(GLOSSARY).find((k) => k.toLowerCase() === key.toLowerCase())] || ""}`;
+    if (el.dataset.tip != null) tip.textContent = el.dataset.tip;
+    else tip.innerHTML = `<strong>${key}</strong> ${GLOSSARY[key] || GLOSSARY[Object.keys(GLOSSARY).find((k) => k.toLowerCase() === key.toLowerCase())] || ""}`;
     document.body.appendChild(tip);
     const r = el.getBoundingClientRect();
     const w = tip.offsetWidth;
@@ -6421,11 +6422,12 @@ const GLOSSARY = {
   document.addEventListener(
     "click",
     (e) => {
-      const t = e.target.closest?.(".gl-term");
+      const t = e.target.closest?.(".gl-term, .info-tip[data-tip]");
       if (t) {
         e.stopPropagation();
         e.preventDefault();
-        return tip && tip.dataset.for === t.dataset.gl ? hide() : (show(t), (tip.dataset.for = t.dataset.gl));
+        const k = t.dataset.gl || t.dataset.tip;
+        return tip && tip.dataset.for === k ? hide() : (show(t), (tip.dataset.for = k));
       }
       hide();
     },
@@ -6436,4 +6438,39 @@ const GLOSSARY = {
     if (e.key === "Enter" && document.activeElement?.classList?.contains("gl-term")) show(document.activeElement);
   });
   window.addEventListener("scroll", hide, { passive: true });
+
+  // Long helper text marked .to-tip → hidden, replaced by an ⓘ next to the nearest heading
+  const headingFor = (el) => {
+    for (let n = el.previousElementSibling; n; n = n.previousElementSibling) {
+      if (/^H[2-4]$/.test(n.tagName)) return n;
+      const h = n.querySelector?.("h2,h3,h4");
+      if (h) return h;
+    }
+    return el.parentElement?.querySelector(":scope > h2, :scope > h3, :scope > h4") || null;
+  };
+  const convert = () =>
+    document.querySelectorAll(".to-tip:not([data-tipped])").forEach((el) => {
+      const text = el.textContent.replace(/\s+/g, " ").trim();
+      if (!text) return; // dynamic text not filled yet
+      el.dataset.tipped = "1";
+      const h = headingFor(el);
+      if (!h) return;
+      el.classList.add("tip-hidden");
+      const prev = h.querySelector(":scope > .info-tip[data-tip]");
+      if (prev) return void (prev.dataset.tip += "\n\n" + text);
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "info-tip";
+      b.dataset.tip = text;
+      b.setAttribute("aria-label", "คำอธิบาย");
+      b.textContent = "i";
+      h.appendChild(b);
+      el.classList.add("tip-hidden");
+    });
+  let tt = 0;
+  new MutationObserver(() => {
+    clearTimeout(tt);
+    tt = setTimeout(convert, 200);
+  }).observe(document.body, { childList: true, subtree: true });
+  convert();
 })();

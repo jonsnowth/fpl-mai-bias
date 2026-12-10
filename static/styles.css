@@ -4610,3 +4610,30 @@ body:has(#tab-live.active #welcomeCard:not(.hidden)) #topbarSearchBox{display:no
 .mwx-guest .mwx-preset{display:none}
 .mwx-row input[type=number],.mwx-sum,.mw-legend{font-variant-numeric:tabular-nums}
 .mwx-tag,.mwx-badge{background:var(--surface-2)!important;color:var(--text-2)!important;border:1px solid var(--line)!important}
+
+/* ==================== Cleanup: legacy orange → semantic ==================== */
+/* --emerald was orange under a green name; it is now the positive green it claims to be */
+:root{--emerald:#059669;--emerald-bright:#10b981;--emerald-dim:rgba(5,150,105,.12)}
+[data-theme="dark"]{--emerald:#34d399;--emerald-bright:#6ee7b7;--emerald-dim:rgba(52,211,153,.14)}
+/* Selection / focus / active states → neutral */
+input:focus,select:focus{border-color:var(--info)!important}
+.pill-btn.active,.wc-preset-btn.is-active,.wcx-chips .btn.is-active,.minimal-pill.btn-secondary:hover,
+.fdr-team-btn.active,.fdr-team-btn:hover{background:var(--surface-2)!important;color:var(--text)!important;border-color:var(--ink)!important}
+.formation-switcher .fs-btn.is-active,.wcx-mode-btn.is-active,.plan-card.recommended{border-color:var(--ink)!important;box-shadow:0 0 0 1px var(--ink) inset!important;background:var(--surface)!important}
+.tr-opt:hover:not(:disabled){border-color:var(--line-strong)!important}
+.tr-opt.is-selected .tr-opt-label{color:var(--text)!important}
+.tr-hero,.tr-hero.is-winner{border-top-color:var(--ink)!important}
+.bn-btn:focus-visible,.fdr-team-btn:focus-visible{outline-color:var(--info)!important}
+/* Accent numbers → ink (orange is for hero score + primary CTA only) */
+.xpx-head strong,.cmx-sub strong,.cmx-x,.adv-score,.eo-big,.xpts-pop-total,.formation-switcher .fs-btn strong,.mw-kpi strong,.mw-pct strong,.tu-result,.pth-grade{color:var(--ink)!important}
+.cmx-gw span{color:var(--text-2)!important}
+.cmx-col.is-next{border-color:var(--line-strong)!important}
+.cmx-pick.is-top{box-shadow:inset 0 0 0 1.5px var(--pos)!important}
+.wl-feat:hover{border-color:var(--line-strong)!important}
+.gloss dt{color:var(--ink)!important}
+.mw-sum-badge,.mwx-mini{background:var(--surface-2)!important;color:var(--text)!important;border-color:var(--line-strong)!important}
+.readiness-pill,.xpts-total-box,.chip-badge.avail,.stat-box.pts,.sim-result,.verdict-box,.plan-footer,.cp-total{background:var(--surface-2)!important;color:var(--text)!important;border-color:var(--line)!important}
+.xpts-total-box span,.xpts-total-box strong{color:var(--text)!important}
+.tip-hidden{display:none!important}
+h2>.info-tip,h3>.info-tip,h4>.info-tip{margin-left:6px;vertical-align:2px;font-family:inherit}
+.gl-tip{white-space:pre-line}
