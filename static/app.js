@@ -108,7 +108,7 @@ const SHIRT_IMG_TEAMS = new Set("ARS BOU AVL BRE BHA CHE COV CRY EVE FUL HUL IPS
 function renderKitSvg(teamShort, pos) {
   const isGk = Number(pos) === 1;
   if (!isGk && SHIRT_IMG_TEAMS.has(teamShort)) {
-    return `<img class="kit-img" src="/shirts/${teamShort}.png" alt="" aria-hidden="true" decoding="async" draggable="false">`;
+    return `<img class="kit-img" src="/shirts/${teamShort}.png?v=2" alt="" aria-hidden="true" decoding="async" draggable="false">`;
   }
   const kit = isGk
     ? { body: "#22c55e", sleeve: "#15803d", collar: "#052e16" }
