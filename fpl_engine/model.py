@@ -393,7 +393,7 @@ def _form_window_index(
 ) -> dict[str, float]:
     """Each form window's real output relative to the player's season average (1.0 = same).
 
-    Signal = 60% xGI/90 + 40% FPL points/90, each as a ratio to the season rate. The ratio
+    Signal = 60% xGI/90 + 40% FPL points/90 (DEF 25/75, GK points only), each as a ratio to the season rate. The ratio
     is shrunk toward 1.0 by sample size (minutes / (minutes + 90)) so one match can't swing
     it wildly, and clamped to 0.4-2.0. These drive the model-weight form adjustment: giving
     more weight to a window where the player did badly now lowers his xPts.
@@ -403,11 +403,13 @@ def _form_window_index(
         return {}
     season_xgi90 = max(0.08, float(el.get("expected_goal_involvements_per_90", 0) or 0))
     season_pts90 = max(1.0, float(el.get("total_points", 0) or 0) * 90.0 / season_mins)
+    # Defenders/keepers barely register xGI, so their signal leans on points
+    w_xgi = {1: 0.0, 2: 0.25}.get(int(el.get("element_type", 3) or 3), 0.6)
 
     def ratio(mins: float, xgi: float, pts: float) -> float:
         if mins < 45:
             return 1.0
-        raw = 0.6 * ((xgi * 90.0 / mins) / season_xgi90) + 0.4 * ((pts * 90.0 / mins) / season_pts90)
+        raw = w_xgi * ((xgi * 90.0 / mins) / season_xgi90) + (1.0 - w_xgi) * ((pts * 90.0 / mins) / season_pts90)
         raw = _clamp(raw, 0.4, 2.0)
         shrink = mins / (mins + 90.0)
         return round(1.0 + (raw - 1.0) * shrink, 3)
@@ -419,7 +421,11 @@ def _form_window_index(
             sum(float(h.get("total_points", 0) or 0) for h in ms),
         )
 
+    home = [h for h in completed if h.get("was_home")][-5:]
+    away = [h for h in completed if not h.get("was_home")][-5:]
     out = {
+        "home": from_matches(home),
+        "away": from_matches(away),
         "l1": from_matches(l1),
         "l3": from_matches(l3),
         "l5": from_matches(l5),
@@ -1003,13 +1009,15 @@ def build_player_projections(
                 window_index = rolling.get("window_index") or {}
                 form_share = FORM_SHARE_BY_POS.get(pos, 0.6)
                 form_mult = _form_mult(mw, window_index, form_share)
-                season_xgi90 = float(rolling.get("eff_xgi90", 0.0) or 0.0)
 
                 # Venue: the built-in 30% venue blend is the default (venue=30). Changing the
                 # venue weight adds/removes weight on venue-specific xGI/90 for that fixture.
                 venue_extra = mw["venue"] / 100.0 - MODEL_WEIGHT_DEFAULTS["venue"] / 100.0
-                home_ratio = _venue_ratio(rolling.get("home_rates"), bool(rolling.get("has_home_rates")), season_xgi90)
-                away_ratio = _venue_ratio(rolling.get("away_rates"), bool(rolling.get("has_away_rates")), season_xgi90)
+                # Venue signal = home/away real output (xGI + points vs. season, sample-shrunk),
+                # applied only to the form-driven share of xPts. Raw xGI alone made defenders
+                # with ~0.05 xGI/90 swing +/-60% on noise.
+                home_ratio = (float(window_index["home"]) - 1.0) * form_share if "home" in window_index else None
+                away_ratio = (float(window_index["away"]) - 1.0) * form_share if "away" in window_index else None
 
                 base_next = gw_xpts[gw_list[0]] if gw_list else 0.0
                 venue_mult_next = 1.0
