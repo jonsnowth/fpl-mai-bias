@@ -4451,3 +4451,10 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .gloss dt{font-weight:800;color:#f97316}
 .gloss dd{margin:0}
 @media (max-width:560px){.gloss{grid-template-columns:1fr;gap:0}.gloss dd{margin-bottom:6px}}
+
+.price-flag{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);z-index:3;padding:1px 6px;border-radius:999px;font-size:9.5px;font-weight:800;white-space:nowrap;color:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.price-flag.fall{background:#dc2626}
+.price-flag.rise{background:#059669}
+.gl-term{text-decoration:underline dotted;text-decoration-color:rgba(249,115,22,.7);text-underline-offset:3px;cursor:help}
+.gl-tip{position:absolute;z-index:10000;max-width:260px;padding:8px 11px;border-radius:10px;background:#0f172a;color:#f8fafc;font-size:12.5px;line-height:1.45;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.gl-tip strong{color:#fbbf24;margin-right:4px}

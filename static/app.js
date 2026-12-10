@@ -2744,6 +2744,7 @@ function renderPitchNodes(lu, prefix) {
     return `
       <div class="player-node ${venueCls}${subFor ? " autosub-in" : ""}" data-team-id="${p.team_id}" data-pid="${p.id}" data-prefix="${prefix}" style="cursor:pointer;" aria-label="${p.full_name || p.web_name}: ${cardXpts.toFixed(1)} xPts">
         <span class="card-tags card-tags-left">${eoTag}${spTag}</span>
+        ${p.price_alert === "falling" ? `<span class="price-flag fall" title="ราคาอาจลงคืนนี้ (คนขายออกเยอะ) — ถ้าจะขาย ขายก่อนเดดไลน์ราคา">📉 ราคาจะลง</span>` : p.price_alert === "rising" ? `<span class="price-flag rise" title="ราคาอาจขึ้นคืนนี้ (คนซื้อเข้าเยอะ) — มูลค่าขายจะเพิ่ม">📈 ราคาจะขึ้น</span>` : ""}
         ${capBadge || rotBadge ? `<span class="card-tags card-tags-right">${rotBadge}${capBadge}</span>` : ""}
         <div class="kit-row">
           <div class="kit-wrap">${renderKitSvg(p.team_short, p.pos)}</div>
@@ -6316,4 +6317,99 @@ document.addEventListener("click", (e) => {
 (() => {
   const btn = $("#resetSavedSquadBtn");
   if (btn) new MutationObserver(updateSimBadge).observe(btn, { attributes: true, attributeFilter: ["class"] });
+})();
+
+/* ==================== TAP-TO-EXPLAIN GLOSSARY ==================== */
+// FPL jargon anywhere in the page gets a dotted underline; tapping it shows a short Thai explanation.
+const GLOSSARY = {
+  xPts: "แต้มที่คาดว่าจะได้ (Expected Points) จากสถิติและความยากของคู่แข่ง",
+  FT: "Free Transfer — สิทธิ์ย้ายตัวฟรี สัปดาห์ละ 1 เก็บสะสมได้สูงสุด 5",
+  DefCon: "Defensive Contribution — สกัด/บล็อก/แย่งบอลถึงเกณฑ์ ได้ +2 แต้ม",
+  FDR: "ความยากของคู่แข่ง 1 (ง่าย) ถึง 5 (ยาก)",
+  BPS: "คะแนนวัดผลงานในเกม 3 อันดับแรกของแต่ละนัดได้โบนัส +3/+2/+1",
+  xMin: "นาทีที่คาดว่าจะได้ลงเล่น",
+  xGI: "โอกาสมีส่วนกับประตู (xG + xA) จากคุณภาพการยิง/จ่ายจริง",
+  xG: "โอกาสยิงเป็นประตู (Expected Goals) จากคุณภาพการยิง",
+  EO: "สัดส่วนผู้เล่นที่ถือนักเตะคนนี้ — สูง = ตัวหลัก ต่ำ = ตัวต่าง",
+  DGW: "Double Gameweek — สัปดาห์ที่ทีมเตะ 2 นัด",
+  BGW: "Blank Gameweek — สัปดาห์ที่ทีมไม่มีนัดเตะ",
+  Sandbox: "สนามทดลองซื้อขายบนเว็บ ไม่กระทบทีมจริงใน FPL",
+  Wildcard: "ชิปจัดทีมใหม่ทั้งหมดโดยไม่เสียแต้ม",
+  "Free Hit": "ชิปเปลี่ยนทั้งทีมแค่สัปดาห์เดียว แล้วทีมเดิมกลับมา",
+  "Bench Boost": "ชิปนับแต้มตัวสำรองทั้ง 4 คนด้วย",
+};
+(function initGlossaryTips() {
+  const terms = Object.keys(GLOSSARY).sort((a, b) => b.length - a.length);
+  const re = new RegExp(`(^|[^A-Za-z])(${terms.map((t) => t.replace(/ /g, "\\s")).join("|")})(?![A-Za-z])`, "g");
+  const SKIP = "script,style,textarea,input,select,option,button,a,svg,.gl-term,.gl-tip,[contenteditable],.sub-tab-btn,.tab-btn,summary";
+  function wrap(root) {
+    if (!root || root.nodeType !== 1 || root.closest?.(SKIP)) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (n.nodeValue.length > 1 && ((re.lastIndex = 0), re.test(n.nodeValue)) && !n.parentElement.closest(SKIP) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
+    });
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach((n) => {
+      re.lastIndex = 0;
+      const html = n.nodeValue
+        .replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c])
+        .replace(re, (m, pre, term) => `${pre}<span class="gl-term" tabindex="0" data-gl="${term.replace(/\s+/g, " ")}">${term}</span>`);
+      const span = document.createElement("span");
+      span.innerHTML = html;
+      n.replaceWith(...span.childNodes);
+    });
+    re.lastIndex = 0;
+  }
+  let pending = new Set();
+  let timer = null;
+  const flush = () => {
+    timer = null;
+    const list = [...pending];
+    pending = new Set();
+    list.forEach((el) => el.isConnected && wrap(el));
+  };
+  new MutationObserver((recs) => {
+    recs.forEach((r) => r.addedNodes.forEach((n) => n.nodeType === 1 ? pending.add(n) : n.parentElement && pending.add(n.parentElement)));
+    if (pending.size && !timer) timer = setTimeout(flush, 250);
+  }).observe(document.body, { childList: true, subtree: true });
+  setTimeout(() => wrap(document.body), 500);
+
+  let tip = null;
+  const hide = () => {
+    tip?.remove();
+    tip = null;
+  };
+  const show = (el) => {
+    hide();
+    const key = el.dataset.gl;
+    tip = document.createElement("div");
+    tip.className = "gl-tip";
+    tip.setAttribute("role", "tooltip");
+    tip.innerHTML = `<strong>${key}</strong> ${GLOSSARY[key] || GLOSSARY[Object.keys(GLOSSARY).find((k) => k.toLowerCase() === key.toLowerCase())] || ""}`;
+    document.body.appendChild(tip);
+    const r = el.getBoundingClientRect();
+    const w = tip.offsetWidth;
+    const left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+    const below = r.bottom + tip.offsetHeight + 12 < window.innerHeight;
+    tip.style.left = `${left + window.scrollX}px`;
+    tip.style.top = `${(below ? r.bottom + 6 : r.top - tip.offsetHeight - 6) + window.scrollY}px`;
+  };
+  document.addEventListener(
+    "click",
+    (e) => {
+      const t = e.target.closest?.(".gl-term");
+      if (t) {
+        e.stopPropagation();
+        e.preventDefault();
+        return tip && tip.dataset.for === t.dataset.gl ? hide() : (show(t), (tip.dataset.for = t.dataset.gl));
+      }
+      hide();
+    },
+    true
+  );
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") hide();
+    if (e.key === "Enter" && document.activeElement?.classList?.contains("gl-term")) show(document.activeElement);
+  });
+  window.addEventListener("scroll", hide, { passive: true });
 })();
