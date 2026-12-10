@@ -3870,35 +3870,76 @@ function updateModelTabAdminUI(isAdmin) {
   const badge = $("#modelAdminBadge");
   const actions = $("#modelAdminActions");
   if (badge) {
-    badge.textContent = isAdmin
-      ? "🛠️ สิทธิ์แอดมิน: แก้ไขและบันทึกน้ำหนักโมเดลได้"
-      : "🔒 ดูได้อย่างเดียว (เฉพาะแอดมินที่สามารถแก้ไขจูนสดได้)";
+    badge.textContent = isAdmin ? "🛡️ สิทธิ์แอดมิน" : "🔒 ดูอย่างเดียว";
+    badge.classList.toggle("is-admin", Boolean(isAdmin));
+    badge.title = isAdmin ? "แก้ไขและบันทึกน้ำหนักโมเดลได้" : "เฉพาะแอดมินที่แก้ไขจูนสดได้";
   }
   if (actions) actions.classList.toggle("hidden", !isAdmin);
   ["#mwPrevMax", "#mwL5", "#mwSeason", "#mwL3", "#mwL1", "#mwL10", "#mwVenue"].forEach((sel) => {
     const el = $(sel);
     if (el) el.disabled = !isAdmin;
   });
+  $$("[data-mw-for]").forEach((r) => (r.disabled = !isAdmin));
+  updateModelWeightSummary();
 }
 
 // Form horizon inputs, ordered shortest -> longest window
 const MW_FORM_HORIZON_IDS = ["mwL1", "mwL3", "mwL5", "mwL10", "mwSeason"];
 
-// Updates the live "รวมทั้งหมด" badge and each horizon's normalized % of form weight
+// Live summary: total (5 horizons + prev season, must be 100 to save), stacked bar,
+// each horizon's share of the form weight, and the sliders kept in step with the number boxes.
 function updateModelWeightSummary() {
   const values = MW_FORM_HORIZON_IDS.map((id) => {
     const n = Number($(`#${id}`)?.value);
     return Number.isFinite(n) && n > 0 ? n : 0;
   });
-  const total = values.reduce((sum, n) => sum + n, 0);
+  const horizons = values.reduce((sum, n) => sum + n, 0);
+  const prev = Math.max(0, Number($("#mwPrevMax")?.value) || 0);
+  const total = Math.round((horizons + prev) * 100) / 100;
 
   const badge = $("#mwFormSumBadge");
-  if (badge) badge.textContent = `รวมทั้งหมด: ${Math.round(total * 100) / 100} ส่วน`;
+  if (badge) {
+    badge.textContent = `รวมทั้งหมด: ${total} ส่วน`;
+    badge.title = `5 ช่วงฟอร์ม ${horizons} + ฤดูกาลก่อน ${prev}`;
+    badge.classList.toggle("is-off", total !== 100);
+  }
+  const fix = $("#mwNormalizeBtn");
+  if (fix) fix.classList.toggle("hidden", total === 100 || horizons <= 0 || !$("#mwL1") || $("#mwL1").disabled);
 
   MW_FORM_HORIZON_IDS.forEach((id, i) => {
+    const pct = horizons > 0 ? Math.round((values[i] / horizons) * 1000) / 10 : 0;
     const out = $(`[data-mw-pct="${id}"]`);
-    if (out)     out.textContent = total > 0 ? `${Math.round((values[i] / total) * 1000) / 10}%` : "–";
+    if (out) out.textContent = horizons > 0 ? `${pct}%` : "–";
+    const seg = $(`[data-mw-seg="${id}"]`);
+    if (seg) {
+      seg.style.flexGrow = String(values[i]);
+      seg.title = `${pct}%`;
+    }
   });
+  $$("[data-mw-for]").forEach((r) => {
+    const v = $(`#${r.dataset.mwFor}`)?.value;
+    if (v !== undefined && v !== "" && r.value !== String(v)) r.value = v;
+  });
+}
+
+function setMwDirty(on) {
+  $("#mwDirty")?.classList.toggle("hidden", !on);
+}
+
+// Scales the 5 horizons proportionally so they plus ฤดูกาลก่อน add up to exactly 100
+function normalizeMwTo100() {
+  const prev = Math.max(0, Number($("#mwPrevMax")?.value) || 0);
+  const target = Math.max(0, 100 - prev);
+  const vals = MW_FORM_HORIZON_IDS.map((id) => Math.max(0, Number($(`#${id}`)?.value) || 0));
+  const sum = vals.reduce((x, y) => x + y, 0);
+  if (sum <= 0) return;
+  const scaled = vals.map((v) => Math.floor((v / sum) * target));
+  let left = target - scaled.reduce((x, y) => x + y, 0);
+  const order = vals.map((v, i) => [(v / sum) * target - scaled[i], i]).sort((x, y) => y[0] - x[0]);
+  for (let k = 0; left > 0; k = (k + 1) % order.length, left--) scaled[order[k][1]] += 1;
+  MW_FORM_HORIZON_IDS.forEach((id, i) => ($(`#${id}`).value = scaled[i]));
+  updateModelWeightSummary();
+  setMwDirty(true);
 }
 
 async function initModelWeights() {
@@ -3913,6 +3954,7 @@ async function initModelWeights() {
     if (saved.venue !== undefined) $("#mwVenue").value = saved.venue;
   }
   updateModelWeightSummary();
+  setMwDirty(false);
   // The team / overview may have loaded before the saved weights arrived (default inputs):
   // reload whatever was computed with different weights so every page shows the same xPts.
   const mw = getModelWeightsParam();
@@ -3998,7 +4040,7 @@ function saveCustomMwPresets(presets) {
 function renderMwPresetSelect(selectedValue = "") {
   const sel = $("#mwPresetSelect");
   if (!sel) return;
-  sel.innerHTML = "";
+  sel.innerHTML = '<option value="">📁 เลือกพรีเซ็ต (โหลดทันที)</option>';
   const addGroup = (label, names, prefix) => {
     if (!names.length) return;
     const group = document.createElement("optgroup");
@@ -4034,11 +4076,9 @@ function getSelectedMwPreset() {
 
 function loadSelectedMwPreset() {
   const sel = getSelectedMwPreset();
-  if (!sel) {
-    setMwPresetStatus("เลือกพรีเซ็ตก่อนโหลด");
-    return;
-  }
+  if (!sel) return;
   writeModelWeightInputs(sel.values);
+  setMwDirty(true);
   setMwPresetStatus(`โหลดพรีเซ็ต "${sel.name}" แล้ว`);
   if (state.teamId) loadTeam(state.teamId);
 }
@@ -4527,7 +4567,7 @@ async function loadModelBacktest() {
     }
     box.innerHTML = `
       ${honest}
-      <details class="tr-accordion mt-12"><summary>อ้างอิง: ค่า ep_next ของ FPL เทียบแต้มเฉลี่ยต่อนัดทั้งฤดู (ไม่ใช่โมเดลเรา)</summary>
+      <details class="tr-accordion mt-12"><summary>อ้างอิง: ep_next ของ FPL</summary>
         <div class="table-wrap mt-8">
           <table class="data-table compact">
             <thead><tr><th>ตำแหน่ง</th><th>จำนวน</th><th>ep_next เฉลี่ย</th><th>แต้ม/นัด เฉลี่ย</th><th>คลาดเคลื่อน (±)</th></tr></thead>
@@ -5902,10 +5942,22 @@ function bindEvents() {
   $("#copyCreatorSelect")?.addEventListener("change", runCopyCreatorCompare);
 
   // Model weights: live summary badge + normalized % on input/change
-  MW_FORM_HORIZON_IDS.forEach((id) => {
-    $(`#${id}`)?.addEventListener("input", updateModelWeightSummary);
+  ["mwPrevMax", "mwVenue", ...MW_FORM_HORIZON_IDS].forEach((id) => {
+    $(`#${id}`)?.addEventListener("input", () => {
+      updateModelWeightSummary();
+      setMwDirty(true);
+    });
     $(`#${id}`)?.addEventListener("change", updateModelWeightSummary);
   });
+  $$("[data-mw-for]").forEach((r) =>
+    r.addEventListener("input", () => {
+      const box = $(`#${r.dataset.mwFor}`);
+      if (box) box.value = r.value;
+      updateModelWeightSummary();
+      setMwDirty(true);
+    })
+  );
+  $("#mwNormalizeBtn")?.addEventListener("click", normalizeMwTo100);
   updateModelWeightSummary();
 
   // Item 27: bypass cache & recalculate team + scout
@@ -5913,7 +5965,7 @@ function bindEvents() {
 
   // Item 28: local model weight presets
   renderMwPresetSelect();
-  $("#mwPresetLoadBtn")?.addEventListener("click", loadSelectedMwPreset);
+  $("#mwPresetSelect")?.addEventListener("change", loadSelectedMwPreset);
   $("#mwPresetSaveBtn")?.addEventListener("click", saveCurrentAsMwPreset);
   $("#mwPresetDeleteBtn")?.addEventListener("click", deleteSelectedMwPreset);
 
@@ -5934,7 +5986,7 @@ function bindEvents() {
     };
     const formSum = payload.prev_max + payload.l5 + payload.season + payload.l3 + payload.l1 + payload.l10;
     if (Math.round(formSum) !== 100) {
-      $("#modelAdminBadge").textContent = `⚠️ ผลรวมน้ำหนักฟอร์มทั้ง 6 ช่องต้องเท่ากับ 100% (ตอนนี้ ${formSum}%)`;
+      setMwPresetStatus(`⚠️ รวมทั้งหมดต้องเท่ากับ 100 (ตอนนี้ ${formSum}) • กด "ปรับเป็น 100"`);
       return;
     }
     const saveBtn = $("#modelSaveBtn");
@@ -5953,10 +6005,11 @@ function bindEvents() {
       }
     }
     if (ok) {
-      $("#modelAdminBadge").textContent = "✅ บันทึกค่าโมเดลลงคลาวด์แล้ว!";
+      setMwPresetStatus("✅ บันทึกค่าโมเดลลงคลาวด์แล้ว");
+      setMwDirty(false);
       if (state.teamId) loadTeam(state.teamId);
     } else {
-      $("#modelAdminBadge").textContent = "❌ บันทึกไม่สำเร็จ (กรุณาเช็กสิทธิ์แอดมิน)";
+      setMwPresetStatus("❌ บันทึกไม่สำเร็จ (กรุณาเช็กสิทธิ์แอดมิน)");
     }
   });
   $("#modelResetBtn")?.addEventListener("click", async () => {
@@ -5970,7 +6023,8 @@ function bindEvents() {
     $("#mwVenue").value = 30;
     updateModelWeightSummary();
     await window.FPLCloud?.saveModelWeights?.(defaults);
-    $("#modelAdminBadge").textContent = "↺ คืนค่าเริ่มต้นแล้ว";
+    setMwPresetStatus("↺ คืนค่าเริ่มต้นแล้ว");
+    setMwDirty(false);
   });
 }
 

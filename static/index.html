@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=48" />
+  <link rel="stylesheet" href="/styles.css?v=49" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -1129,133 +1129,94 @@
 
     <!-- ==================== TAB 7: xPts MODEL & WEIGHTS ==================== -->
     <main id="tab-model" class="tab-panel">
-      <div class="card" id="backtestCard" style="margin-bottom:14px;">
-        <div class="section-toolbar">
-          <h2>📊 ความแม่นยำของโมเดล xPts (Backtest)</h2>
-        </div>
-        <div id="backtestBody" class="muted" style="font-size:13px;">กำลังโหลดผลทดสอบย้อนหลัง...</div>
-        <div id="backtestChartHost" class="mt-12"></div>
-      </div>
-      <div class="card">
-        <header class="mw-header">
-          <div>
-            <h2>🧮 โครงสร้างสูตรคำนวณ xPts &amp; น้ำหนักโมเดล</h2>
-            <p class="muted" id="modelAdminBadge">🔒 ดูได้อย่างเดียว (เฉพาะแอดมินที่สามารถแก้ไขจูนสดได้)</p>
+      <div class="card mwx">
+        <header class="mwx-head">
+          <div class="mwx-title">
+            <h2>🎛️ โครงสร้างสูตร xPts &amp; น้ำหนักโมเดล</h2>
+            <span class="mwx-badge" id="modelAdminBadge">🔒 ดูอย่างเดียว</span>
           </div>
-          <div id="modelAdminActions" class="mw-header-actions hidden">
-            <button id="modelResetBtn" class="btn btn-ghost btn-sm" type="button">คืนค่าเริ่มต้น</button>
-            <button id="modelSaveBtn" class="btn btn-primary btn-sm" type="button">💾 บันทึกค่าโมเดล</button>
+          <div class="mwx-actions">
+            <details class="mwx-more">
+              <summary class="btn btn-ghost btn-sm">⚙️ เครื่องมือเพิ่มเติม ▾</summary>
+              <div class="mwx-more-menu">
+                <button id="modelBypassBtn" class="btn btn-ghost btn-sm" type="button" title="ข้ามแคชและคำนวณทีม/สกาวท์ใหม่จากข้อมูลล่าสุด">♻️ Bypass Cache &amp; Recalculate</button>
+              </div>
+            </details>
+            <span id="modelAdminActions" class="mwx-admin hidden">
+              <button id="modelResetBtn" class="btn btn-secondary btn-sm" type="button">↺ คืนค่าเริ่มต้น</button>
+              <button id="modelSaveBtn" class="btn btn-primary btn-sm mwx-save" type="button">💾 บันทึกค่าโมเดล</button>
+              <span id="mwDirty" class="mwx-dirty hidden">● ยังไม่บันทึก</span>
+            </span>
           </div>
         </header>
 
-        <div class="mw-tools mt-12">
-          <div class="mw-preset-bar">
-            <label for="mwPresetSelect">พรีเซ็ตน้ำหนัก (เก็บในเครื่อง)</label>
-            <select id="mwPresetSelect" aria-label="เลือกพรีเซ็ตน้ำหนัก"></select>
-            <button id="mwPresetLoadBtn" class="btn btn-secondary btn-sm" type="button">📥 โหลด</button>
-            <button id="mwPresetSaveBtn" class="btn btn-secondary btn-sm" type="button">💾 บันทึกเป็นพรีเซ็ต</button>
-            <button id="mwPresetDeleteBtn" class="btn btn-ghost btn-sm" type="button">🗑️ ลบ</button>
-            <span id="mwPresetStatus" class="muted mw-preset-status" aria-live="polite"></span>
-          </div>
-          <details class="tr-accordion">
-            <summary>⚙️ เครื่องมือเพิ่มเติม</summary>
-            <button id="modelBypassBtn" class="btn btn-ghost btn-sm" type="button" title="ข้ามแคชและคำนวณทีม/สกาวท์ใหม่จากข้อมูลล่าสุด">♻️ Bypass Cache &amp; Recalculate</button>
-          </details>
+        <div class="mwx-preset">
+          <select id="mwPresetSelect" aria-label="เลือกพรีเซ็ตน้ำหนัก (โหลดทันที)"></select>
+          <button id="mwPresetSaveBtn" class="btn btn-ghost btn-sm" type="button">+ บันทึกเป็นพรีเซ็ต</button>
+          <button id="mwPresetDeleteBtn" class="mwx-del" type="button" title="ลบพรีเซ็ตที่เลือก" aria-label="ลบพรีเซ็ตที่เลือก">🗑️</button>
+          <span id="mwPresetStatus" class="muted mw-preset-status" aria-live="polite"></span>
         </div>
 
-        <div class="mw-layout mt-12">
-          <div class="mw-col-main">
-            <section class="mw-panel">
-              <div class="mw-panel-head">
-                <h3>⏳ น้ำหนักช่วงเวลาฟอร์ม (ส่วน)</h3>
-                <span class="mw-sum-badge" id="mwFormSumBadge">รวมทั้งหมด: 0 ส่วน</span>
+        <div class="mwx-grid">
+          <div class="mwx-left">
+            <section class="mwx-card">
+              <div class="mwx-card-head">
+                <h3>⏳ น้ำหนักช่วงเวลาฟอร์ม</h3>
+                <div class="mwx-sum">
+                  <span id="mwFormSumBadge">รวมทั้งหมด: 0 ส่วน</span>
+                  <button id="mwNormalizeBtn" class="mwx-mini hidden" type="button" title="ปรับ 5 ช่วงตามสัดส่วนให้รวมกับฤดูกาลก่อนเป็น 100">ปรับเป็น 100</button>
+                </div>
               </div>
-              <div class="mw-horizon-grid">
-                <div class="mw-card">
-                  <label for="mwL1">นัดล่าสุด (1 นัด)</label>
-                  <input id="mwL1" type="number" min="0" max="100" step="1" value="5" disabled aria-label="น้ำหนักฟอร์มนัดล่าสุด 1 นัด (ส่วน)" />
-                  <span class="mw-hint">น้ำหนักนัดล่าสุดเพียวๆ</span>
-                  <span class="mw-pct">คิดเป็น <strong data-mw-pct="mwL1">–</strong> ของน้ำหนักฟอร์ม</span>
-                </div>
-                <div class="mw-card">
-                  <label for="mwL3">3 นัดล่าสุด</label>
-                  <input id="mwL3" type="number" min="0" max="100" step="1" value="10" disabled aria-label="น้ำหนักฟอร์ม 3 นัดล่าสุด (ส่วน)" />
-                  <span class="mw-hint">เน้นฟอร์มสด 3 นัด</span>
-                  <span class="mw-pct">คิดเป็น <strong data-mw-pct="mwL3">–</strong> ของน้ำหนักฟอร์ม</span>
-                </div>
-                <div class="mw-card">
-                  <label for="mwL5">5 นัดล่าสุด</label>
-                  <input id="mwL5" type="number" min="0" max="100" step="1" value="25" disabled aria-label="น้ำหนักฟอร์ม 5 นัดล่าสุด (ส่วน)" />
-                  <span class="mw-hint">เน้นฟอร์มระยะสั้น 5 นัด</span>
-                  <span class="mw-pct">คิดเป็น <strong data-mw-pct="mwL5">–</strong> ของน้ำหนักฟอร์ม</span>
-                </div>
-                <div class="mw-card">
-                  <label for="mwL10">10 นัดล่าสุด</label>
-                  <input id="mwL10" type="number" min="0" max="100" step="1" value="20" disabled aria-label="น้ำหนักฟอร์ม 10 นัดล่าสุด (ส่วน)" />
-                  <span class="mw-hint">ฟอร์มระยะกลาง 10 นัด</span>
-                  <span class="mw-pct">คิดเป็น <strong data-mw-pct="mwL10">–</strong> ของน้ำหนักฟอร์ม</span>
-                </div>
-                <div class="mw-card">
-                  <label for="mwSeason">ทั้งฤดูกาล</label>
-                  <input id="mwSeason" type="number" min="0" max="100" step="1" value="30" disabled aria-label="น้ำหนักฟอร์มทั้งฤดูกาล (ส่วน)" />
-                  <span class="mw-hint">อิงค่าเฉลี่ยทั้งฤดูกาล</span>
-                  <span class="mw-pct">คิดเป็น <strong data-mw-pct="mwSeason">–</strong> ของน้ำหนักฟอร์ม</span>
-                </div>
+              <div class="mwx-stack" id="mwStack" role="img" aria-label="สัดส่วนน้ำหนักฟอร์ม 5 ช่วง">
+                <span class="c1" data-mw-seg="mwL1"></span><span class="c2" data-mw-seg="mwL3"></span><span class="c3" data-mw-seg="mwL5"></span><span class="c4" data-mw-seg="mwL10"></span><span class="c5" data-mw-seg="mwSeason"></span>
+              </div>
+              <div class="mwx-rows">
+                <div class="mwx-row"><div class="mwx-lbl"><i class="mwx-dot c1"></i><label for="mwL1">นัดล่าสุด</label><small>1 นัดเพียวๆ</small></div><input type="range" min="0" max="100" step="1" data-mw-for="mwL1" disabled aria-label="สไลเดอร์นัดล่าสุด" /><input id="mwL1" class="mwx-num" type="number" min="0" max="100" step="1" value="5" disabled aria-label="น้ำหนักฟอร์มนัดล่าสุด (ส่วน)" /><strong class="mwx-pct" data-mw-pct="mwL1">–</strong></div>
+                <div class="mwx-row"><div class="mwx-lbl"><i class="mwx-dot c2"></i><label for="mwL3">3 นัดล่าสุด</label><small>ฟอร์มสด</small></div><input type="range" min="0" max="100" step="1" data-mw-for="mwL3" disabled aria-label="สไลเดอร์ 3 นัด" /><input id="mwL3" class="mwx-num" type="number" min="0" max="100" step="1" value="10" disabled aria-label="น้ำหนักฟอร์ม 3 นัดล่าสุด (ส่วน)" /><strong class="mwx-pct" data-mw-pct="mwL3">–</strong></div>
+                <div class="mwx-row"><div class="mwx-lbl"><i class="mwx-dot c3"></i><label for="mwL5">5 นัดล่าสุด</label><small>ระยะสั้น</small></div><input type="range" min="0" max="100" step="1" data-mw-for="mwL5" disabled aria-label="สไลเดอร์ 5 นัด" /><input id="mwL5" class="mwx-num" type="number" min="0" max="100" step="1" value="25" disabled aria-label="น้ำหนักฟอร์ม 5 นัดล่าสุด (ส่วน)" /><strong class="mwx-pct" data-mw-pct="mwL5">–</strong></div>
+                <div class="mwx-row"><div class="mwx-lbl"><i class="mwx-dot c4"></i><label for="mwL10">10 นัดล่าสุด</label><small>ระยะกลาง</small></div><input type="range" min="0" max="100" step="1" data-mw-for="mwL10" disabled aria-label="สไลเดอร์ 10 นัด" /><input id="mwL10" class="mwx-num" type="number" min="0" max="100" step="1" value="20" disabled aria-label="น้ำหนักฟอร์ม 10 นัดล่าสุด (ส่วน)" /><strong class="mwx-pct" data-mw-pct="mwL10">–</strong></div>
+                <div class="mwx-row"><div class="mwx-lbl"><i class="mwx-dot c5"></i><label for="mwSeason">ทั้งฤดูกาล</label><small>ค่าเฉลี่ยทั้งซีซั่น</small></div><input type="range" min="0" max="100" step="1" data-mw-for="mwSeason" disabled aria-label="สไลเดอร์ทั้งฤดูกาล" /><input id="mwSeason" class="mwx-num" type="number" min="0" max="100" step="1" value="30" disabled aria-label="น้ำหนักฟอร์มทั้งฤดูกาล (ส่วน)" /><strong class="mwx-pct" data-mw-pct="mwSeason">–</strong></div>
               </div>
             </section>
 
-            <section class="mw-panel">
-              <div class="mw-panel-head">
-                <h3>🎚️ ตัวแปรปรับบริบทและฤดูกาลก่อน (%)</h3>
-              </div>
-              <div class="mw-sub-grid">
-                <div class="mw-card">
-                  <label for="mwPrevMax">ฟอร์มฤดูกาลก่อนสูงสุด (%)</label>
-                  <input id="mwPrevMax" type="number" min="0" max="40" step="1" value="10" disabled aria-label="ฟอร์มฤดูกาลก่อนสูงสุด (%)" />
-                  <span class="mw-hint">ลดลงเรื่อยๆ จนเหลือ 0% เมื่อเล่นครบ 1,800 นาที</span>
-                </div>
-                <div class="mw-card">
-                  <label for="mwVenue">น้ำหนักเหย้า/เยือนรายตัว (%)</label>
-                  <input id="mwVenue" type="number" min="0" max="60" step="5" value="30" disabled aria-label="น้ำหนักเหย้า/เยือนรายตัว (%)" />
-                  <span class="mw-hint">ผสมฟอร์มเฉพาะเกมเหย้าหรือเยือน 5 นัดหลัง</span>
-                </div>
+            <section class="mwx-card">
+              <div class="mwx-card-head"><h3>🎚️ ตัวแปรปรับบริบทและฤดูกาลก่อน</h3></div>
+              <div class="mwx-rows">
+                <div class="mwx-row mwx-row2"><div class="mwx-lbl"><label for="mwPrevMax">ฟอร์มฤดูกาลก่อนสูงสุด</label><small>ลดลงจนเหลือ 0% เมื่อเล่นครบ 1,800 นาที</small></div><input type="range" min="0" max="100" step="1" data-mw-for="mwPrevMax" disabled aria-label="สไลเดอร์ฟอร์มฤดูกาลก่อน" /><span class="mwx-unit"><input id="mwPrevMax" class="mwx-num" type="number" min="0" max="100" step="1" value="10" disabled aria-label="ฟอร์มฤดูกาลก่อนสูงสุด (%)" />%</span></div>
+                <div class="mwx-row mwx-row2"><div class="mwx-lbl"><label for="mwVenue">น้ำหนักเหย้า/เยือนรายตัว</label><small>ผสมฟอร์มเฉพาะเกมเหย้าหรือเยือน</small></div><input type="range" min="0" max="100" step="5" data-mw-for="mwVenue" disabled aria-label="สไลเดอร์เหย้า/เยือน" /><span class="mwx-unit"><input id="mwVenue" class="mwx-num" type="number" min="0" max="100" step="5" value="30" disabled aria-label="น้ำหนักเหย้า/เยือนรายตัว (%)" />%</span></div>
               </div>
             </section>
           </div>
 
-          <aside class="mw-col-side">
-            <section class="mw-side-card mw-formula-card">
-              <h3>สูตร xPts ต่อ 1 นัด</h3>
-              <div class="mw-pills">
-                <span class="mw-pill">⏱️ ลงสนาม (1-2)</span>
-                <span class="mw-op">+</span>
-                <span class="mw-pill">⚽ ยิงประตู</span>
-                <span class="mw-op">+</span>
-                <span class="mw-pill">🅰️ แอสซิสต์</span>
-                <span class="mw-op">+</span>
-                <span class="mw-pill">🧤 คลีนชีท</span>
-                <span class="mw-op">+</span>
-                <span class="mw-pill">🛡️ เกมรับ (+2)</span>
-                <span class="mw-op">+</span>
-                <span class="mw-pill">⭐ โบนัส</span>
-                <span class="mw-op">-</span>
-                <span class="mw-pill mw-pill-neg">🟨 ใบเหลือง/เสียประตู</span>
+          <aside class="mwx-right">
+            <section class="mwx-card">
+              <h3>📐 สูตร xPts ต่อ 1 นัด</h3>
+              <div class="mwx-fgroup plus">
+                <span class="mwx-fsign">+</span>
+                <span class="mw-pill">⏱️ ลงสนาม (1-2)</span><span class="mw-pill">⚽ ยิงประตู</span><span class="mw-pill">🅰️ แอสซิสต์</span><span class="mw-pill">🧤 คลีนชีท</span><span class="mw-pill">🛡️ เกมรับ (+2)</span><span class="mw-pill">⭐ โบนัส</span>
               </div>
-              <p class="mw-note">รวมคะแนนที่คาดว่าจะได้จากการลงสนาม ทำประตู แอสซิสต์ คลีนชีท และการเสียประตู/ใบเหลือง ต่อ 1 นัด</p>
+              <div class="mwx-fgroup minus">
+                <span class="mwx-fsign">−</span>
+                <span class="mw-pill mw-pill-neg">🥅 เสียประตู (GK/DEF)</span><span class="mw-pill mw-pill-neg">🟨 ใบเหลือง</span>
+              </div>
             </section>
 
-            <section class="mw-side-card">
-              <h3>แหล่งทำนายประตูก่อนเตะ</h3>
+            <section class="mwx-card">
+              <div class="mwx-card-head"><h3>🎯 แหล่งทำนายประตูก่อนเตะ</h3><span class="mwx-tag">🔒 สัดส่วนคงที่</span></div>
               <div class="mw-bar" role="img" aria-label="FPL 40%, ClubElo 30%, Market/Poisson 30%">
-                <span class="mw-seg mw-seg-fpl"></span>
-                <span class="mw-seg mw-seg-elo"></span>
-                <span class="mw-seg mw-seg-mkt"></span>
+                <span class="mw-seg mw-seg-fpl"></span><span class="mw-seg mw-seg-elo"></span><span class="mw-seg mw-seg-mkt"></span>
               </div>
               <div class="mw-legend">
                 <span><i class="mw-dot mw-seg-fpl"></i>FPL <strong>40%</strong></span>
                 <span><i class="mw-dot mw-seg-elo"></i>ClubElo <strong>30%</strong></span>
                 <span><i class="mw-dot mw-seg-mkt"></i>Market/Poisson <strong>30%</strong></span>
               </div>
+            </section>
+
+            <section class="mwx-card" id="backtestCard">
+              <h3>📊 ความแม่นยำของโมเดล (Backtest)</h3>
+              <div id="backtestBody" class="muted" style="font-size:13px;">กำลังโหลดผลทดสอบย้อนหลัง...</div>
+              <div id="backtestChartHost"></div>
             </section>
           </aside>
         </div>
@@ -1321,7 +1282,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=79" defer></script>
+  <script src="/app.js?v=80" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.
