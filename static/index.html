@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=65" />
+  <link rel="stylesheet" href="/styles.css?v=66" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -830,11 +830,17 @@
         <div class="section-toolbar">
           <h2 id="fdrHeading">ตารางแข่ง 6 สัปดาห์หน้า</h2>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <div style="display:flex;align-items:center;gap:4px;">
-              <span class="muted">GW</span>
-              <select id="fdrStartGwSelect" style="width:auto;"></select>
-              <span class="muted">ถึง</span>
-              <select id="fdrEndGwSelect" style="width:auto;"></select>
+            <div class="fx-ctrl">
+              <div class="fx-step" role="group" aria-label="เลื่อนช่วง GW">
+                <button id="fdrPrevBtn" type="button" aria-label="เลื่อนไป GW ก่อนหน้า">‹</button>
+                <span id="fdrRangeLabel" class="num">GW–</span>
+                <button id="fdrNextBtn" type="button" aria-label="เลื่อนไป GW ถัดไป">›</button>
+              </div>
+              <div class="seg fx-len" id="fdrLenPills" role="group" aria-label="จำนวนนัด">
+                <button type="button" data-len="3">3 นัด</button><button type="button" data-len="5">5 นัด</button><button type="button" data-len="6">6 นัด</button><button type="button" data-len="10">10 นัด</button>
+              </div>
+              <select id="fdrStartGwSelect" class="tip-hidden" aria-hidden="true" tabindex="-1"></select>
+              <select id="fdrEndGwSelect" class="tip-hidden" aria-hidden="true" tabindex="-1"></select>
             </div>
             <div style="display:flex;align-items:center;gap:6px;">
               <span class="muted" style="font-size:12px;">โหมด FDR</span>
@@ -846,9 +852,9 @@
             </div>
           </div>
         </div>
-        <div id="fixtureSwingBox" class="mt-12" style="padding:10px 12px;border-radius:10px;background:var(--bg-soft);border:1px solid var(--border);font-size:12.5px;"></div>
-        <div id="bdgwSeasonStrip" class="bdgw-strip mt-12 hidden"></div>
-        <div class="table-wrap mt-12">
+        <div id="fixtureSwingBox" class="fx-swing mt-8"></div>
+        <div id="bdgwSeasonStrip" class="bdgw-strip mt-8 hidden"></div>
+        <div class="table-wrap mt-8">
           <table class="data-table fdr-table" id="fdrTable">
             <thead></thead>
             <tbody></tbody>
@@ -1320,7 +1326,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=99" defer></script>
+  <script src="/app.js?v=100" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.

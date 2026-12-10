@@ -97,12 +97,22 @@ function renderFdrTable() {
       if (doubles > 0) bdgw.push(`GW${gw}: Double ${doubles} ทีม`);
     });
     const bdgwHtml = bdgw.length
-      ? `<div style="margin-top:6px;"><strong>⚡ Blank / Double GW Detector:</strong> ${bdgw.join(" • ")}</div>`
+      ? `<div class="fx-swing-bd"><strong>⚡ ในช่วงนี้:</strong> ${bdgw.join(" • ")}</div>`
       : "";
-    swingBox.innerHTML = (swings.length
-      ? `<strong>🔄 Fixture Swing (ทีมที่โปรแกรมกำลังเปลี่ยนจาก ยาก ➔ ง่าย):</strong> ${swings.map((s) => `<span style="margin-left:8px;"><strong>${s.short}</strong> <span class="muted">(FDR ถัดไป ${s.next4.toFixed(1)})</span></span>`).join(" • ")}`
-      : `<span class="muted">ยังไม่มีทีมที่โปรแกรมสวิงชัดเจนในช่วงนี้</span>`) + bdgwHtml;
+    swingBox.innerHTML =
+      `<span class="fx-swing-l">🔄 Fixture Swing</span>` +
+      (swings.length
+        ? `<div class="fx-swing-row">${swings.map((s) => `<span class="fx-swing-pill" title="FDR เฉลี่ย 4 นัดถัดไป ${s.next4.toFixed(1)} (ง่ายขึ้นจาก 2 นัดแรก)"><b>${s.short}</b> <span class="num">${s.next4.toFixed(1)}</span></span>`).join("")}</div>`
+        : `<span class="muted">ยังไม่มีทีมที่โปรแกรมเปลี่ยนจากยากเป็นง่ายในช่วงนี้</span>`) +
+      bdgwHtml;
   }
+
+  const lbl = $("#fdrRangeLabel");
+  if (lbl) lbl.textContent = `GW${lo}${hi > lo ? ` – GW${hi}` : ""}`;
+  const firstGw = data.gws[0], lastGw = data.gws[data.gws.length - 1];
+  if ($("#fdrPrevBtn")) $("#fdrPrevBtn").disabled = lo <= firstGw;
+  if ($("#fdrNextBtn")) $("#fdrNextBtn").disabled = hi >= lastGw;
+  $$("#fdrLenPills button").forEach((b) => b.classList.toggle("active", Number(b.dataset.len) === gws.length));
 
   $("#fdrTable tbody").innerHTML = sortedTeams
     .map((t) => {

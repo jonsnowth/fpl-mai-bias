@@ -1999,10 +1999,14 @@ function renderBdgwSeasonStrip(data) {
       <span>GW${gw}</span><b>${blanks ? `B${blanks}` : "–"}</b><b>${doubles ? `D${doubles}` : "–"}</b></div>`;
   });
   box.classList.remove("hidden");
+  const wasOpen = !!box.querySelector("details[open]");
   box.innerHTML = `
-    <div class="bdgw-head"><strong>📆 Blank / Double GW</strong>
-      <span class="muted">GW${data.gws[0]}–GW${data.gws[data.gws.length - 1]} • Blank ${blankGws} GW • Double ${doubleGws} GW</span></div>
-    <div class="bdgw-chips">${chips.join("")}</div>`;
+    <details class="bdgw-acc"${wasOpen ? " open" : ""}>
+      <summary class="bdgw-head"><strong>📅 Blank / Double GW</strong>
+        <span class="muted">• Blank <b class="num">${blankGws}</b> GW • Double <b class="num">${doubleGws}</b> GW</span>
+        <span class="bdgw-chev" aria-hidden="true">⌄</span></summary>
+      <div class="bdgw-chips">${chips.join("")}</div>
+    </details>`;
 }
 
 // ⭐ Best 11 (this GW): exact max-xPts XI under FPL rules via min-cost flow.
@@ -4868,7 +4872,7 @@ function qrDataUrl(text, cellSize = 6) {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = 19;
+  const TAB_MODULE_V = 20;
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);
@@ -5988,6 +5992,38 @@ function bindEvents() {
   };
   $("#fdrStartGwSelect")?.addEventListener("change", onFdrGwRangeChange("start"));
   $("#fdrEndGwSelect")?.addEventListener("change", onFdrGwRangeChange("end"));
+  // Stepper + length pills drive the hidden start/end selects, so renderFdrTable reads the same values
+  const fdrWindow = () => {
+    const gws = state.fixturesData?.gws || [];
+    const s = $("#fdrStartGwSelect"), e = $("#fdrEndGwSelect");
+    if (!gws.length || !s || !e) return null;
+    const i = Math.max(0, gws.indexOf(Number(s.value)));
+    const j = Math.max(i, gws.indexOf(Number(e.value)));
+    return { gws, s, e, i, j };
+  };
+  const fdrApply = (w, i, j) => {
+    w.s.value = String(w.gws[i]);
+    w.e.value = String(w.gws[j]);
+    renderFdrTable();
+  };
+  const fdrShift = (d) => {
+    const w = fdrWindow();
+    if (!w) return;
+    const span = w.j - w.i;
+    const i = Math.min(Math.max(0, w.i + d), w.gws.length - 1 - span);
+    fdrApply(w, i, i + span);
+  };
+  $("#fdrPrevBtn")?.addEventListener("click", () => fdrShift(-1));
+  $("#fdrNextBtn")?.addEventListener("click", () => fdrShift(1));
+  $$("#fdrLenPills button").forEach((b) =>
+    b.addEventListener("click", () => {
+      const w = fdrWindow();
+      if (!w) return;
+      const len = Math.min(Number(b.dataset.len), w.gws.length);
+      const i = Math.min(w.i, w.gws.length - len);
+      fdrApply(w, i, i + len - 1);
+    })
+  );
 
   $("#scoutLoadBtn")?.addEventListener("click", loadScoutTable);
   $$("#scoutTable th[data-sort]").forEach((th) => {
