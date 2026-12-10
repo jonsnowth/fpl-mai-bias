@@ -1,0 +1,26 @@
+name: Keep warm
+
+# Every 10 minutes: keeps the Render free instance awake (it sleeps after ~15 min idle) and
+# pre-computes the heavy endpoints so the first real visitor gets cached answers. Read-only.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: keep-warm
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Warm API
+        run: |
+          B=https://fpl-mai-bias.onrender.com
+          for u in /api/players /api/fixtures /api/injuries /api/standings /api/team/100; do
+            curl -s -o /dev/null --compressed --max-time 90 -w "%{http_code} %{time_total}s  $u\n" "$B$u" || echo "fail $u"
+          done
