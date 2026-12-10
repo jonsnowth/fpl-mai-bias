@@ -106,6 +106,7 @@ service cloud.firestore {
                'savedOverrides',
                'lastLeagueId',
                'scoutPresets',
+               'savedTeams',
                'updatedAt'
              ]) &&
              isValidOptionalNullableInt(data, 'teamId', 1, 99999999) &&
@@ -121,6 +122,7 @@ service cloud.firestore {
              isValidOptionalMap(data, 'savedOverrides', 50) &&
              isValidOptionalNullableInt(data, 'lastLeagueId', 1, 99999999) &&
              isValidOptionalList(data, 'scoutPresets', 10) &&
+             isValidOptionalList(data, 'savedTeams', 8) &&
              isValidOptionalTimestamp(data, 'updatedAt');
     }
 

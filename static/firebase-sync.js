@@ -32,6 +32,7 @@ const googleProvider = new GoogleAuthProvider();
 
 let currentUser = null;
 let saveTimer = null;
+let pendingSave = {}; // partial updates queued within the debounce window (merged, so none is dropped)
 
 function setSyncStatus(text, stateClass = "") {
   const el = document.getElementById("cloudSyncStatus");
@@ -172,6 +173,12 @@ function sanitizeProfile(raw) {
   if (raw.savedSquads !== undefined) {
     clean.savedSquads = sanitizeSavedMap(raw.savedSquads);
   }
+  if (Array.isArray(raw.savedTeams)) {
+    clean.savedTeams = raw.savedTeams
+      .filter((x) => x && Number(x.id) > 0)
+      .slice(0, 8)
+      .map((x) => ({ id: Math.min(99999999, parseInt(x.id, 10)), name: String(x.name || "").slice(0, 60) }));
+  }
   if (raw.lastLeagueId !== undefined) {
     clean.lastLeagueId = raw.lastLeagueId === null ? null : parseInt(raw.lastLeagueId, 10) || null;
   }
@@ -213,17 +220,20 @@ function saveUserProfile(partialData) {
   const uid = currentUser.uid;
   const clean = sanitizeProfile(partialData);
   if (Object.keys(clean).length === 0) return;
+  pendingSave = { ...pendingSave, ...clean };
 
   setSyncStatus(isOffline() ? `${OFFLINE_STATUS} — รอเชื่อมต่อเพื่อบันทึก` : "กำลังบันทึก...", isOffline() ? "error" : "saving");
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
+    const batch = pendingSave;
+    pendingSave = {};
     // If the backend has not acknowledged after 10s (typical while offline), tell the user it is pending.
     const pendingNote = setTimeout(() => {
       setSyncStatus(`${OFFLINE_STATUS} — ยังบันทึกไม่เสร็จ รอการเชื่อมต่อ`, "error");
     }, 10000);
     try {
       await withTimeout(
-        setDoc(doc(db, "users", uid), { ...clean, updatedAt: serverTimestamp() }, { merge: true }),
+        setDoc(doc(db, "users", uid), { ...batch, updatedAt: serverTimestamp() }, { merge: true }),
         15000
       );
       setSyncStatus("☁️ บันทึกแล้ว", "saved");

@@ -3,7 +3,7 @@
 // Startup cleanup: drop every localStorage key except the theme/font preferences.
 (function cleanupLocalStorageOnStartup() {
   try {
-    const keep = new Set(["fpl_theme", "fpl_font", "fpl_font_scale"]);
+    const keep = new Set(["fpl_theme", "fpl_font", "fpl_font_scale", "fpl_saved_teams"]);
     const keys = [];
     for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
     keys.forEach((k) => {
@@ -34,7 +34,14 @@ const state = {
   replOutId: null, // Phase 2 item 9: squad player whose replacements are listed
   replAffordable: true, // Phase 2 item 9: "Affordable only" for replacement candidates
   teamBias: {},
-  savedTeams: [], // Multi-Team Switcher list, in memory only: [{ id, name }]
+  savedTeams: (() => {
+    try {
+      const a = JSON.parse(localStorage.getItem("fpl_saved_teams") || "[]");
+      return Array.isArray(a) ? a.filter((x) => x && Number(x.id) > 0).slice(0, 8) : [];
+    } catch {
+      return [];
+    }
+  })(), // Multi-Team Switcher list (localStorage + cloud profile): [{ id, name }]
   xptsSnapshots: {}, // in memory only: { [gw]: { [playerId]: xpts } }
   watchlist: new Set(), // in memory only
   customCreators: [], // in memory only
@@ -202,6 +209,15 @@ window.onFplCloudAuthChange = function (user, saved) {
   state.cloudProfile = user && saved ? saved : null;
   renderScoutPresetSelect();
   if (!user || !saved) return;
+  if (Array.isArray(saved.savedTeams) && saved.savedTeams.length) {
+    // union: cloud list + teams added on this device before sign-in
+    const seen = new Set();
+    state.savedTeams = [...state.savedTeams, ...saved.savedTeams]
+      .filter((x) => x && Number(x.id) > 0 && !seen.has(Number(x.id)) && seen.add(Number(x.id)))
+      .slice(0, 8);
+    try { localStorage.setItem("fpl_saved_teams", JSON.stringify(state.savedTeams)); } catch {}
+    renderSavedTeamsPills();
+  }
   isApplyingCloudData = true;
   const prevHorizon = state.horizon;
   try {
@@ -957,11 +973,21 @@ function renderManagerMeta(mgr) {
   try {
     const list = state.savedTeams.filter((x) => Number(x.id) !== Number(mgr.team_id));
     list.unshift({ id: Number(mgr.team_id), name: mgr.team_name || `Team #${mgr.team_id}` });
-    state.savedTeams = list.slice(0, 5);
+    state.savedTeams = list.slice(0, 8);
+    persistSavedTeams();
     renderSavedTeamsPills();
   } catch {
     // ignore
   }
+}
+
+function persistSavedTeams() {
+  try {
+    localStorage.setItem("fpl_saved_teams", JSON.stringify(state.savedTeams));
+  } catch {
+    // storage unavailable
+  }
+  syncProfileToCloud({ savedTeams: state.savedTeams });
 }
 
 function renderSavedTeamsPills() {
