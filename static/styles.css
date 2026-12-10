@@ -4804,3 +4804,25 @@ h2>.info-tip,h3>.info-tip,h4>.info-tip{margin-left:6px;vertical-align:2px;font-f
   #standingsTable th,#standingsTable td{padding:6px 5px!important;font-size:12px}
 }
 @media (max-width:560px){.std-cols-panel{position:fixed;left:12px;right:12px;top:auto;bottom:84px;width:auto;max-height:60vh}}
+
+/* ==================== Fixture Ticker: dual-thumb GW range slider ==================== */
+.gw-range{flex:1 1 280px;min-width:240px;max-width:520px;padding:22px 13px 0}
+.gw-range-track{position:relative;height:6px;border-radius:99px;background:var(--line)}
+.gw-range-na{position:absolute;left:0;top:0;bottom:0;border-radius:99px 0 0 99px;
+  background:repeating-linear-gradient(45deg,var(--line),var(--line) 3px,var(--surface-2) 3px,var(--surface-2) 6px)}
+.gw-range-fill{position:absolute;top:0;bottom:0;border-radius:99px;background:var(--ink)}
+.gw-range-tag{position:absolute;bottom:14px;transform:translateX(-50%);font-size:11.5px;font-weight:800;color:var(--ink);
+  background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:0 5px;line-height:18px;white-space:nowrap;
+  font-variant-numeric:tabular-nums;pointer-events:none}
+.gw-range-track input[type=range]{position:absolute;left:-13px;right:-13px;width:calc(100% + 26px);top:50%;transform:translateY(-50%);
+  height:26px;margin:0;background:none;-webkit-appearance:none;appearance:none;pointer-events:none;outline:none}
+.gw-range-track input[type=range]::-webkit-slider-runnable-track{background:none;height:26px}
+.gw-range-track input[type=range]::-moz-range-track{background:none}
+.gw-range-track input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;pointer-events:auto;touch-action:none;
+  width:26px;height:26px;border-radius:50%;background:var(--surface);border:3px solid var(--ink);box-shadow:0 2px 6px rgba(15,23,42,.25);cursor:grab}
+.gw-range-track input[type=range]::-moz-range-thumb{pointer-events:auto;touch-action:none;width:20px;height:20px;border-radius:50%;
+  background:var(--surface);border:3px solid var(--ink);box-shadow:0 2px 6px rgba(15,23,42,.25);cursor:grab}
+.gw-range-track input[type=range]:active::-webkit-slider-thumb{cursor:grabbing;transform:scale(1.08)}
+.gw-range-track input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px var(--info-soft,rgba(14,165,233,.25))}
+.gw-range-ends{display:flex;justify-content:space-between;margin:9px -6px 0;font-size:10.5px;color:var(--text-2)}
+@media (max-width:560px){.gw-range{flex-basis:100%;max-width:none;min-width:0}}

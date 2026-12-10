@@ -15,6 +15,29 @@ function populateFdrGwSelects(data) {
   endSel.value = String(data.gws[Math.min(5, data.gws.length - 1)]);
 }
 
+// Position the dual-thumb slider (GW1-GW38 track) for the current [lo, hi] window
+function syncFdrRangeSlider(lo, hi, first, last) {
+  const sIn = $("#fdrRangeStart"), eIn = $("#fdrRangeEnd");
+  if (!sIn || !eIn) return;
+  const pct = (gw) => ((gw - 1) / 37) * 100;
+  if (document.activeElement !== sIn) sIn.value = String(lo);
+  if (document.activeElement !== eIn) eIn.value = String(hi);
+  const fill = $("#fdrRangeFill");
+  if (fill) {
+    fill.style.left = `${pct(lo)}%`;
+    fill.style.width = `${pct(hi) - pct(lo)}%`;
+  }
+  const na = $("#fdrRangeNa");
+  if (na) na.style.width = `${pct(first)}%`; // GWs already played (no fixtures left to show)
+  const tS = $("#fdrTagStart"), tE = $("#fdrTagEnd");
+  if (tS) { tS.textContent = `GW${lo}`; tS.style.left = `${pct(lo)}%`; }
+  if (tE) { tE.textContent = `GW${hi}`; tE.style.left = `${pct(hi)}%`; tE.hidden = hi === lo; }
+  // when the thumbs meet, keep the one that can still move on top
+  sIn.style.zIndex = lo >= last ? "5" : "4";
+  eIn.style.zIndex = lo >= last ? "4" : "5";
+  void first;
+}
+
 function renderFdrTable() {
   const data = state.fixturesData;
   if (!data) return;
@@ -107,12 +130,7 @@ function renderFdrTable() {
       bdgwHtml;
   }
 
-  const lbl = $("#fdrRangeLabel");
-  if (lbl) lbl.textContent = `GW${lo}${hi > lo ? ` – GW${hi}` : ""}`;
-  const firstGw = data.gws[0], lastGw = data.gws[data.gws.length - 1];
-  if ($("#fdrPrevBtn")) $("#fdrPrevBtn").disabled = lo <= firstGw;
-  if ($("#fdrNextBtn")) $("#fdrNextBtn").disabled = hi >= lastGw;
-  $$("#fdrLenPills button").forEach((b) => b.classList.toggle("active", Number(b.dataset.len) === gws.length));
+  syncFdrRangeSlider(lo, hi, data.gws[0], data.gws[data.gws.length - 1]);
 
   $("#fdrTable tbody").innerHTML = sortedTeams
     .map((t) => {

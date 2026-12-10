@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=68" />
+  <link rel="stylesheet" href="/styles.css?v=69" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -831,13 +831,16 @@
           <h2 id="fdrHeading">ตารางแข่ง 6 สัปดาห์หน้า</h2>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <div class="fx-ctrl">
-              <div class="fx-step" role="group" aria-label="เลื่อนช่วง GW">
-                <button id="fdrPrevBtn" type="button" aria-label="เลื่อนไป GW ก่อนหน้า">‹</button>
-                <span id="fdrRangeLabel" class="num">GW–</span>
-                <button id="fdrNextBtn" type="button" aria-label="เลื่อนไป GW ถัดไป">›</button>
-              </div>
-              <div class="seg fx-len" id="fdrLenPills" role="group" aria-label="จำนวนนัด">
-                <button type="button" data-len="3">3 นัด</button><button type="button" data-len="5">5 นัด</button><button type="button" data-len="6">6 นัด</button><button type="button" data-len="10">10 นัด</button>
+              <div class="gw-range" id="fdrRange">
+                <div class="gw-range-track">
+                  <span class="gw-range-na" id="fdrRangeNa"></span>
+                  <span class="gw-range-fill" id="fdrRangeFill"></span>
+                  <span class="gw-range-tag" id="fdrTagStart">GW–</span>
+                  <span class="gw-range-tag" id="fdrTagEnd">GW–</span>
+                  <input type="range" id="fdrRangeStart" min="1" max="38" step="1" value="1" aria-label="GW เริ่มต้น">
+                  <input type="range" id="fdrRangeEnd" min="1" max="38" step="1" value="38" aria-label="GW สุดท้าย">
+                </div>
+                <div class="gw-range-ends"><span>GW1</span><span>GW38</span></div>
               </div>
               <select id="fdrStartGwSelect" class="tip-hidden" aria-hidden="true" tabindex="-1"></select>
               <select id="fdrEndGwSelect" class="tip-hidden" aria-hidden="true" tabindex="-1"></select>
@@ -1308,7 +1311,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=102" defer></script>
+  <script src="/app.js?v=103" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.
