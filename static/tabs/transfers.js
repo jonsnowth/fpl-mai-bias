@@ -336,6 +336,7 @@ function renderTrDecision(tr, pool, roll, nextGwLabel) {
   const scored = opts.filter((o) => o.gain !== null);
   const best = scored.length ? Math.max(...scored.map((o) => o.gain)) : 0;
   const winner = scored.find((o) => o.gain === best) || opts[1];
+  state.trWinner = { key: winner.key, label: winner.label, gain: winner.gain, plan: winner.plan, sub: winner.sub };
   let cur = opts.find((o) => o.key === state.trOption && o.gain !== null) || winner;
   state.trHeroPlan = cur.plan;
 

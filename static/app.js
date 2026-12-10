@@ -672,6 +672,7 @@ function fetchTransfers(teamId, { forceRefresh = false } = {}) {
       if (state.teamId !== teamId || !tr) return null; // another team was loaded meanwhile
       state.transferData = tr;
       transfersLoadedForTeam = teamId;
+      updateSimBadge();
       return loadTabModule("transfers").then((m) => m.renderTransfersTab(tr)).then(() => tr);
     })
     .finally(() => setTransfersPending(false));
@@ -2780,6 +2781,9 @@ function horizonMax() {
 }
 
 function activateSubTab(attrName, targetVal, panelPrefix) {
+  // Transfers: advanced sub-tabs sit behind "ขั้นสูง"; jumping to one opens that group.
+  const advBtn = document.querySelector(`#trAdv [${attrName}="${targetVal}"]`);
+  if (advBtn) setTrAdvOpen(true);
   $$(`[${attrName}]`).forEach((b) => {
     const val = b.getAttribute(attrName);
     b.classList.toggle("active", val === targetVal);
@@ -2787,6 +2791,24 @@ function activateSubTab(attrName, targetVal, panelPrefix) {
     if (panel) panel.classList.toggle("hidden", val !== targetVal);
   });
 }
+
+function setTrAdvOpen(on) {
+  const box = $("#trAdv");
+  const t = $("#trAdvToggle");
+  if (!box || !t) return;
+  box.classList.toggle("hidden", !on);
+  t.setAttribute("aria-expanded", on ? "true" : "false");
+  t.textContent = on ? "⚙️ ขั้นสูง ▴" : "⚙️ ขั้นสูง ▾";
+  localStorage.setItem("fpl_tr_adv", on ? "1" : "0");
+}
+document.addEventListener("click", (e) => {
+  if (!e.target.closest?.("#trAdvToggle")) return;
+  const open = $("#trAdv")?.classList.contains("hidden");
+  setTrAdvOpen(open);
+  // Closing while an advanced page is showing goes back to the recommendation
+  if (!open && document.querySelector("#trAdv .sub-tab-btn.active")) activateSubTab("data-tr-sub", "rec", "tr-sub-");
+});
+if (localStorage.getItem("fpl_tr_adv") === "1") setTimeout(() => setTrAdvOpen(true), 0);
 
 /* ==================== PRICE CHANGE PREDICTOR (Scout tab) ==================== */
 
@@ -3964,6 +3986,8 @@ function updateModelTabAdminUI(isAdmin) {
     badge.title = isAdmin ? "แก้ไขและบันทึกน้ำหนักโมเดลได้" : "เฉพาะแอดมินที่แก้ไขจูนสดได้";
   }
   if (actions) actions.classList.toggle("hidden", !isAdmin);
+  // Non-admins only pick a preset: sliders, formula and Backtest are admin tools
+  $("#tab-model")?.classList.toggle("mwx-guest", !isAdmin);
   ["#mwPrevMax", "#mwL5", "#mwSeason", "#mwL3", "#mwL1", "#mwL10", "#mwVenue"].forEach((sel) => {
     const el = $(sel);
     if (el) el.disabled = !isAdmin;
@@ -4766,7 +4790,7 @@ function qrDataUrl(text, cellSize = 6) {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = 18;
+  const TAB_MODULE_V = 19;
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);
@@ -6170,3 +6194,126 @@ document.addEventListener("keydown", (e) => {
     playerM.classList.add("hidden");
   }
 });
+
+/* ==================== WEEK SUMMARY ("what to do this GW") ==================== */
+// One card that gathers the transfer pick, captain, bench order, chip and XI warnings from the
+// pages they normally live on. Transfers and chip plan load on demand (cached).
+(function initWeekSummary() {
+  const modal = $("#weekModal");
+  const body = $("#weekBody");
+  if (!modal || !body) return;
+  const close = () => modal.classList.add("hidden");
+  $("#closeWeekBtn")?.addEventListener("click", close);
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) close();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !modal.classList.contains("hidden")) close();
+  });
+  const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const row = (icon, title, html, id = "") =>
+    `<div class="wk-row"${id ? ` id="${id}"` : ""}><div class="wk-ic">${icon}</div><div class="wk-main"><div class="wk-t">${title}</div><div class="wk-v">${html}</div></div></div>`;
+  const pending = `<span class="wk-load"><span class="load-spin"></span>กำลังคำนวณ…</span>`;
+
+  function transferHtml() {
+    const w = state.trWinner;
+    if (!w) return `<span class="muted">ยังคำนวณไม่ได้</span>`;
+    const g = Number(w.gain || 0);
+    const gain = `<span class="wk-gain">${g >= 0 ? "+" : ""}${g.toFixed(1)} xPts</span>`;
+    if (!w.plan || !w.plan.swaps?.length) return `<strong>ไม่ย้าย — เก็บ FT</strong> ${gain}<div class="muted">${esc(w.sub)}</div>`;
+    const swaps = w.plan.swaps.map((x) => `${esc(x.out.web_name)} ➔ <strong>${esc(x.in.web_name)}</strong>`).join("<br>");
+    const hit = w.plan.hit_cost ? ` <span class="wk-hit">-${w.plan.hit_cost}</span>` : "";
+    return `${swaps}${hit} ${gain}`;
+  }
+  function chipHtml(plan) {
+    const short = { "3xc": "Triple Captain", bboost: "Bench Boost", freehit: "Free Hit", wildcard: "Wildcard" };
+    const gw = Number(state.teamData?.lineup?.gw);
+    const list = [...(plan?.plan || [])].filter((p) => p?.gw).sort((a, b) => a.gw - b.gw);
+    const now = list.find((p) => Number(p.gw) === gw);
+    if (now) return `<strong class="wk-chip-now">ใช้ ${short[now.chip] || now.chip} สัปดาห์นี้</strong>`;
+    if (list[0]) return `<strong>ไม่ใช้ชิป</strong> <span class="muted">• แผนถัดไป: ${short[list[0].chip] || list[0].chip} GW${list[0].gw}</span>`;
+    return `<strong>ไม่ใช้ชิป</strong>`;
+  }
+
+  async function open() {
+    const td = state.teamData;
+    const lu = td?.lineup;
+    if (!lu?.starters?.length) return showError("กรุณาโหลดทีมก่อนครับ");
+    const cap = lu.starters.find((p) => p.is_captain) || lu.starters.find((p) => Number(p.id) === Number(lu.captain_id));
+    const vc = lu.starters.find((p) => p.is_vice_captain) || lu.starters.find((p) => Number(p.id) === Number(lu.vice_captain_id));
+    const flagged = [...lu.starters].filter((p) => p.status && p.status !== "a");
+    const bench = (lu.bench || []).map((p, i) => `${i === 0 ? "🧤" : i}. ${esc(p.web_name)} <span class="muted">${Number(p.xpts || 0).toFixed(1)}</span>`).join(" &nbsp; ");
+    const sim = (state.appliedSim || []).length;
+    body.innerHTML = `
+      <div class="wk-sub">GW${lu.gw} • ${esc(td.manager?.team_name || "")} • FT ${esc($("#ftOverrideInput")?.value || td.manager?.available_ft)} • เงิน £${esc($("#bankOverrideInput")?.value || "")}m${sim ? ` • <span class="wk-hit">ทีมจำลอง ${sim} ดีล</span>` : ""}</div>
+      ${row("🔁", "ย้ายตัว", pending, "wkTr")}
+      ${row("©️", "กัปตัน", cap ? `<strong>${esc(cap.web_name)}</strong> <span class="muted">${Number(cap.xpts || 0).toFixed(1)} xPts</span>${vc ? ` <span class="muted">• รอง: ${esc(vc.web_name)}</span>` : ""}` : "-")}
+      ${row("🪑", "ลำดับตัวสำรอง", bench || "-")}
+      ${row("🎯", "ชิป", pending, "wkChip")}
+      ${row(flagged.length ? "⚠️" : "✅", "ตัวจริงที่มีปัญหา", flagged.length ? flagged.map((p) => `<strong>${esc(p.web_name)}</strong> <span class="muted">${esc(p.news || p.status)}</span>`).join("<br>") : `<span class="muted">ไม่มี ทุกคนพร้อมลงเล่น</span>`)}
+      <div class="wk-note muted">11 ตัวจริง กัปตัน และสำรอง ใช้ตามสนามที่จัดไว้ตอนนี้ • ย้ายตัวมองล่วงหน้า ${state.horizon} GW</div>
+      <div class="wk-actions">
+        <button type="button" class="btn btn-secondary btn-sm" data-wk-go="transfers">🔁 ไปหน้าย้ายตัว</button>
+        <a class="btn btn-primary btn-sm" href="https://fantasy.premierleague.com/transfers" target="_blank" rel="noopener">ไปทำใน FPL ↗</a>
+      </div>`;
+    modal.classList.remove("hidden");
+    body.querySelector("[data-wk-go]")?.addEventListener("click", () => {
+      close();
+      switchToTab("transfers");
+    });
+    const tid = state.teamId;
+    const trSlot = () => $("#wkTr .wk-v");
+    const trP = state.transferData && state.trWinner && transfersLoadedForTeam === tid ? Promise.resolve() : fetchTransfers(tid);
+    trP
+      .then(() => {
+        if (trSlot()) trSlot().innerHTML = transferHtml();
+      })
+      .catch((e) => {
+        if (trSlot()) trSlot().innerHTML = `<span class="muted">คำนวณไม่สำเร็จ: ${esc(e.message)}</span>`;
+      });
+    cachedApiGet(`/api/chip-plan/${tid}?mw=${encodeURIComponent(getModelWeightsParam())}`, 10 * 60 * 1000)
+      .then((plan) => {
+        const el = $("#wkChip .wk-v");
+        if (el) el.innerHTML = chipHtml(plan);
+      })
+      .catch(() => {
+        const el = $("#wkChip .wk-v");
+        if (el) el.innerHTML = `<span class="muted">โหลดแผนชิปไม่สำเร็จ</span>`;
+      });
+  }
+  $("#weekSummaryBtn")?.addEventListener("click", open);
+})();
+
+/* ==================== SIMULATED-TEAM BADGE ==================== */
+// When the pitch shows a saved squad that differs from the real FPL one (sandbox deals), say so
+// plainly above the pitch, with a one-tap way back to the real team.
+function updateSimBadge() {
+  const el = $("#simBadge");
+  if (!el) return;
+  const saved = !$("#resetSavedSquadBtn")?.classList.contains("hidden");
+  const n = (state.appliedSim || []).length;
+  if (!saved && !n) {
+    el.classList.add("hidden");
+    return;
+  }
+  const names = (id) => {
+    const all = [...(state.teamData?.lineup?.starters || []), ...(state.teamData?.lineup?.bench || [])];
+    return all.find((p) => Number(p.id) === Number(id))?.web_name || "";
+  };
+  const deals = (state.appliedSim || []).map((x) => names(x.in_id)).filter(Boolean);
+  el.innerHTML = `<span><strong>🧪 ทีมจำลอง</strong>${n ? ` (มี ${n} ดีล${deals.length ? `: ซื้อ ${deals.join(", ")}` : ""})` : " (จัดตัวที่เซฟไว้)"} <span class="muted">— ยังไม่ใช่ทีมจริงใน FPL</span></span>
+    <button type="button" class="btn btn-secondary btn-sm" id="simBadgeReset">↩️ กลับไปทีมจริง</button>`;
+  el.classList.remove("hidden");
+}
+document.addEventListener("click", (e) => {
+  if (!e.target.closest?.("#simBadgeReset")) return;
+  const r = $("#resetSavedSquadBtn");
+  if (r && !r.classList.contains("hidden")) return r.click();
+  state.appliedSim = [];
+  state.sandboxSwaps = [];
+  if (state.teamId) loadTeam(state.teamId, false, false, true);
+});
+(() => {
+  const btn = $("#resetSavedSquadBtn");
+  if (btn) new MutationObserver(updateSimBadge).observe(btn, { attributes: true, attributeFilter: ["class"] });
+})();

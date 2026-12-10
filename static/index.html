@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=53" />
+  <link rel="stylesheet" href="/styles.css?v=54" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -203,7 +203,7 @@
         <button class="tab-cat-btn" type="button">🛠️ เครื่องมือ ▾</button>
         <div class="tab-dropdown hidden">
           <button class="tab-btn" data-tab="injuries">🏥 เช็กตัวเจ็บ</button>
-          <button class="tab-btn" data-tab="model">🧮 โมเดล xPts</button>
+          <button class="tab-btn" data-tab="model">🧮 สไตล์ xPts</button>
         </div>
       </div>
     </nav>
@@ -251,6 +251,7 @@
           </div>
 
           <!-- Row 2: formation + mode (left) | display, actions (right) -->
+          <div id="simBadge" class="sim-badge hidden" role="status"></div>
           <div class="pitch-toolbar">
             <div class="ptb-left">
               <select id="pitchFormationSelect" class="btn btn-secondary btn-sm ptb-select" aria-label="เลือกแผนการเล่น" title="สลับแผน (xPts นัดถัดไป +กัปตัน)"></select>
@@ -268,6 +269,7 @@
                 <option value="xmin">แสดง: xMin</option>
                 <option value="form">แสดง: ฟอร์ม</option>
               </select>
+              <button type="button" id="weekSummaryBtn" class="btn btn-primary btn-sm" title="สรุปสิ่งที่ต้องทำก่อนเดดไลน์">📋 สรุปสัปดาห์นี้</button>
               <button type="button" id="autoBenchBtn" class="btn btn-secondary btn-sm" title="จัดลำดับตัวสำรองอัตโนมัติ">🪑 จัดสำรอง</button>
               <button type="button" id="saveSquadBtn" class="btn btn-primary btn-sm">💾 เซฟทีม</button>
               <details class="ptb-share" id="pitchShareMenu">
@@ -414,9 +416,12 @@
       <!-- Top tabs -->
       <div class="sub-tabs-bar tr-subtabs tr-toptabs">
         <button class="sub-tab-btn active" data-tr-sub="rec" type="button">⚡ แนะนำสัปดาห์นี้</button>
-        <button class="sub-tab-btn" data-tr-sub="plan" type="button">📅 วางแผนหลาย GW</button>
-        <button class="sub-tab-btn" data-tr-sub="sandbox" type="button">🛠️ จำลองเอง</button>
-        <button class="sub-tab-btn" data-tr-sub="chips" type="button">🎯 แผนใช้ชิป</button>
+        <button class="sub-tab-btn tr-adv-toggle" id="trAdvToggle" type="button" aria-expanded="false">⚙️ ขั้นสูง ▾</button>
+        <span class="tr-adv hidden" id="trAdv">
+          <button class="sub-tab-btn" data-tr-sub="plan" type="button">📅 วางแผนหลาย GW</button>
+          <button class="sub-tab-btn" data-tr-sub="sandbox" type="button">🛠️ จำลองเอง</button>
+          <button class="sub-tab-btn" data-tr-sub="chips" type="button">🎯 แผนใช้ชิป</button>
+        </span>
       </div>
 
       <!-- Status + horizon (one compact row) -->
@@ -1157,6 +1162,7 @@
           <button id="mwPresetDeleteBtn" class="mwx-del" type="button" title="ลบพรีเซ็ตที่เลือก" aria-label="ลบพรีเซ็ตที่เลือก">🗑️</button>
           <span id="mwPresetStatus" class="muted mw-preset-status" aria-live="polite"></span>
         </div>
+        <p class="mwx-guest-note muted">เลือกสไตล์การคาดการณ์ได้เลย เว็บจะคำนวณ xPts ใหม่ทั้งทีมทันที • ฟอร์มสด = เน้นเกมล่าสุด • สถิติระยะยาว = เน้นทั้งฤดูกาล • รีเฟรชหน้าเพื่อกลับค่าเริ่มต้น</p>
 
         <div class="mwx-grid">
           <div class="mwx-left">
@@ -1265,6 +1271,15 @@
     <div class="card" id="playerDetailBody" style="max-width:440px;width:100%;padding:18px 20px;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;"></div>
   </div>
 
+  <div id="weekModal" class="hidden wk-backdrop" role="dialog" aria-modal="true" aria-labelledby="weekTitle">
+    <div class="card wk-card">
+      <div class="wk-head">
+        <h2 id="weekTitle">📋 สรุปสัปดาห์นี้</h2>
+        <button id="closeWeekBtn" class="btn btn-secondary btn-sm" type="button" aria-label="ปิดสรุป">✕</button>
+      </div>
+      <div id="weekBody"></div>
+    </div>
+  </div>
   <div id="guideModal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="guideTitle" style="position:fixed;inset:0;z-index:9998;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;padding:16px;">
     <div class="card" style="max-width:760px;width:100%;max-height:85vh;overflow-y:auto;padding:20px 22px;">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">
@@ -1279,12 +1294,28 @@
         <div><strong>5. 💹 ราคานักเตะ:</strong> ใครจ่อขึ้น/ลงคืนนี้ แยกเขียว/แดง • กด <strong>👥 เฉพาะทีมฉัน</strong> หรือแถบแจ้งเตือนทีมคุณ • ลิงก์ <strong>LiveFPL</strong> และ FPL ทางการ</div>
         <div><strong>6. 📊 ข้อมูล:</strong> ตารางแข่ง FDR, ตารางคะแนน, คนยิงจุดโทษ/ฟรีคิก, เช็กตัวเจ็บแปลไทย</div>
         <div><strong>7. 👥 โซเชียล:</strong> ลีกเพื่อน (Gap to #1, อันดับ ±10), แต้มสด Top 5, เทียบ Diff, ส่องทีม FPL คนดัง</div>
-        <div><strong>8. 🎛️ โมเดล xPts:</strong> ดูสูตร xPts และ Backtest • ตั้งน้ำหนักฟอร์มด้วยสไลเดอร์ (รวมต้อง 100 กด <strong>ปรับเป็น 100</strong> ได้) • เลือกพรีเซ็ตแล้วโหลดทันที • ค่าที่ตั้งใช้กับ xPts ทั้งเว็บ</div>
+        <div><strong>8. 🧮 สไตล์ xPts:</strong> เลือกพรีเซ็ต (ฟอร์มสด / สถิติระยะยาว) แล้ว xPts ทั้งเว็บคำนวณใหม่ทันที</div>
+        <div><strong>9. 📋 สรุปสัปดาห์นี้:</strong> ปุ่มบนหน้าทีม รวมย้ายใคร กัปตัน ลำดับสำรอง ชิป และตัวจริงที่เจ็บ ไว้ในหน้าเดียว • ป้าย <strong>🧪 ทีมจำลอง</strong> บนสนาม = ทีมที่เซฟไว้ยังไม่ใช่ทีมจริงใน FPL</div>
       </div>
+      <h3 style="margin:16px 0 6px;font-size:15px;">📚 คำศัพท์</h3>
+      <dl class="gloss">
+        <dt>xPts</dt><dd>แต้มที่คาดว่าจะได้ (Expected Points) คำนวณจากสถิติและความยากของคู่แข่ง</dd>
+        <dt>xG / xA / xGI</dt><dd>โอกาสยิง / โอกาสแอสซิสต์ / รวมสองอย่าง จากคุณภาพการได้ยิงจริง</dd>
+        <dt>xMin</dt><dd>นาทีที่คาดว่าจะได้ลงเล่น</dd>
+        <dt>FT</dt><dd>Free Transfer สิทธิ์ย้ายตัวฟรีต่อสัปดาห์ ไม่ใช้เก็บสะสมได้สูงสุด 5</dd>
+        <dt>Hit (-4)</dt><dd>ย้ายเกิน FT จะโดนหัก 4 แต้มต่อคน</dd>
+        <dt>FDR</dt><dd>ความยากของคู่แข่ง 1 (ง่าย, เขียว) ถึง 5 (ยาก, แดง)</dd>
+        <dt>BPS / โบนัส</dt><dd>คะแนนวัดผลงานในเกม 3 อันดับแรกของแต่ละนัดได้โบนัส +3 / +2 / +1</dd>
+        <dt>DefCon</dt><dd>Defensive Contribution สกัด/บล็อก/แย่งบอลถึงเกณฑ์ ได้ +2 แต้ม</dd>
+        <dt>EO / ถือ %</dt><dd>สัดส่วนผู้เล่นที่มีนักเตะคนนี้ ใช้ดูว่าเป็นตัวต่าง (Differential) หรือตัวหลัก</dd>
+        <dt>DGW / BGW</dt><dd>สัปดาห์ที่ทีมเตะ 2 นัด / ไม่มีนัดเตะ</dd>
+        <dt>Sandbox</dt><dd>สนามทดลองซื้อขายบนเว็บ ไม่กระทบทีมจริงใน FPL</dd>
+        <dt>ชิป</dt><dd>WC = จัดทีมใหม่ทั้งหมด • FH = เปลี่ยนทั้งทีมแค่สัปดาห์เดียว • BB = นับแต้มตัวสำรอง • TC = กัปตันคูณ 3</dd>
+      </dl>
     </div>
   </div>
 
-  <script src="/app.js?v=87" defer></script>
+  <script src="/app.js?v=88" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.
