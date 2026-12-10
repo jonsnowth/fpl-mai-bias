@@ -3108,11 +3108,11 @@ function renderPriceWatch() {
   body.innerHTML = `
     <section class="pw-col up">
       <div class="pw-col-head">📈 ใกล้ขึ้นราคา (${rising.length})</div>
-      <ul class="pw-list">${rising.map((r) => itemHtml(r, "up")).join("") || `<li class="pw-empty muted">ไม่มียอดย้ายเข้าที่สูงพอ</li>`}</ul>
+      <ul class="pw-list" data-more="8">${rising.map((r) => itemHtml(r, "up")).join("") || `<li class="pw-empty muted">ไม่มียอดย้ายเข้าที่สูงพอ</li>`}</ul>
     </section>
     <section class="pw-col down">
       <div class="pw-col-head">📉 ใกล้ลงราคา (${falling.length})</div>
-      <ul class="pw-list">${falling.map((r) => itemHtml(r, "down")).join("") || `<li class="pw-empty muted">ไม่มียอดย้ายออกที่สูงพอ</li>`}</ul>
+      <ul class="pw-list" data-more="8">${falling.map((r) => itemHtml(r, "down")).join("") || `<li class="pw-empty muted">ไม่มียอดย้ายออกที่สูงพอ</li>`}</ul>
     </section>
     ${
       priceSquadOnly && !rising.length && !falling.length

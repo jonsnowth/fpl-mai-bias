@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=64" />
+  <link rel="stylesheet" href="/styles.css?v=65" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -455,9 +455,9 @@
         <div id="transfersContent" class="hidden">
           <div id="trLockBar" class="tr-lockbar hidden"></div>
           <!-- Step 1: strategy cards -->
-          <div id="trOptions" class="tr-options"></div>
+          <div data-story="เลือกกลยุทธ์" data-story-sub="แตะการ์ดเพื่อเทียบแต่ละทาง การ์ดที่มีป้าย ดีที่สุด คือทางที่ได้แต้มสุทธิมากสุด"><div id="trOptions" class="tr-options"></div></div>
           <!-- Step 2: matchup card for the selected strategy + Step 3: alternative deals -->
-          <div id="trHero" class="card tr-hero"></div>
+          <div id="trHero" class="card tr-hero" data-story="ดีลที่เลือก" data-story-sub="ใครออก ใครเข้า และได้แต้มเพิ่มกี่แต้มในช่วงที่มอง"></div>
         </div>
 
         <details class="tr-accordion mt-16">
@@ -1320,7 +1320,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=96" defer></script>
+  <script src="/app.js?v=97" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.

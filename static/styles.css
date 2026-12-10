@@ -4698,3 +4698,7 @@ h2>.info-tip,h3>.info-tip,h4>.info-tip{margin-left:6px;vertical-align:2px;font-f
 .sq-mini-l{font-size:11.5px;color:var(--text-2)}
 @media (max-width:560px){.why-split{grid-template-columns:1fr!important}.lk-v{font-size:18px}}
 #liveSquadCard .live-pitch,#liveSquadCard .bench-dock{max-width:680px;margin-left:auto;margin-right:auto}
+/* phase 3 */
+#tr-sub-rec [data-story]{margin-bottom:14px}
+.pw-list>.more-btn{list-style:none;margin:8px auto 4px}
+#trHero>.story-head{margin-bottom:12px}
