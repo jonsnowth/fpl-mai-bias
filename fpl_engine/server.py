@@ -243,9 +243,36 @@ def _injuries(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     )
 
 
+_HEALTH_WARM_PATHS = ["/api/team/100", "/api/injuries", "/api/overview", "/api/fixtures", "/api/standings"]
+_health_warm_lock = threading.Lock()
+
+
+def _health(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
+    """Cheap liveness answer for uptime pingers; also re-warms the heavy caches in the background
+    (stale-while-revalidate keeps them fresh), so real visitors never pay the compute."""
+
+    def _warm() -> None:
+        if not _health_warm_lock.acquire(blocking=False):
+            return
+        try:
+            for path in _HEALTH_WARM_PATHS:
+                hit = match_get_route(path)
+                if hit:
+                    try:
+                        hit[0](h, hit[1], Query(""))
+                    except Exception as exc:
+                        print(f"[health warm] {path} failed: {exc}", flush=True)
+        finally:
+            _health_warm_lock.release()
+
+    threading.Thread(target=_warm, daemon=True).start()
+    return {"ok": True}
+
+
 GET_ROUTES: list[tuple[re.Pattern[str], Any]] = [
     (re.compile(p), fn)
     for p, fn in [
+        (r"/api/health", _health),
         (r"/api/client-errors", _client_errors),
         (r"/api/cache-stats", _cache_stats),
         (r"/api/overview", lambda h, m, q: SERVICE._cached(f"overview:{_mw_key(q.mw())}", 300, lambda: SERVICE.get_overview(model_weights=q.mw()))),
@@ -314,7 +341,8 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        self.wfile.write(body)
+        if self.command != "HEAD":
+            self.wfile.write(body)
 
     def _send_error_json(self, message: str, status: int = 400) -> None:
         self._send_json({"error": message}, status=status)
@@ -345,6 +373,14 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
             return self._send_error_json(f"พารามิเตอร์ไม่ถูกต้อง: {exc}", status=400)
         except Exception as exc:
             return self._send_error_json(f"เกิดข้อผิดพลาดภายในเซิร์ฟเวอร์: {exc}", status=500)
+
+    def do_HEAD(self) -> None:
+        # Uptime monitors often probe with HEAD; answer API paths like GET minus the body.
+        if urlparse(self.path).path.startswith("/api/"):
+            return self.do_GET()
+        self.send_response(HTTPStatus.OK)
+        self._send_cors_headers()
+        self.end_headers()
 
     def do_POST(self) -> None:
         parsed = urlparse(self.path)
