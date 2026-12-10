@@ -1028,6 +1028,7 @@ async function renderLiveXptsVsActual(res) {
 
     const matched = rows.filter((r) => r.xpts !== null);
     const noXp = rows.length - matched.length;
+    if (!matched.length) { card.classList.add("hidden"); return; }
     const hasXp = matched.length > 0;
     const totalActual = matched.reduce((s, r) => s + r.actual, 0);
     const totalXp = matched.reduce((s, r) => s + r.xpts, 0);
