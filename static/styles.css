@@ -4594,3 +4594,11 @@ body:has(#tab-live.active #welcomeCard:not(.hidden)) #topbarSearchBox{display:no
 #horizonInput{display:none!important}
 .tr-hz-seg{background:var(--surface-2)!important;border:1px solid var(--line)!important}
 .trm-card,.tr-alt-row,.tr-stats{font-variant-numeric:tabular-nums}
+
+/* ==================== Phase 3: Best XI + Quadrant ==================== */
+.b11-table tr.is-owned td:first-child,.fxm-row.is-owned{box-shadow:inset 4px 0 0 var(--brand)}
+.b11-table tr.is-owned,.fxm-row.is-owned{background:var(--surface-2)!important}
+.b11-switch button.is-active,.fxm-tabs button.is-active{background:var(--surface)!important;color:var(--text)!important;box-shadow:0 1px 2px rgba(15,23,42,.14)!important}
+.b11-switch,.fxm-tabs{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:2px}
+.b11-kpi strong,.fxm-num,.b11-table td{font-variant-numeric:tabular-nums}
+.b11-pill{background:var(--surface-2)!important;color:var(--text)!important;border:1px solid var(--line)!important}

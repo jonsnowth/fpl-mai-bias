@@ -2060,7 +2060,7 @@ function renderBest11FormCard() {
       (p) => `
         <tr${owned.has(Number(p.id)) ? ' class="is-owned"' : ""}>
           <td><span class="pos-pill pos-${p.pos}">${BEST11_POS_NAMES[Number(p.pos)]}</span></td>
-          <td><strong>${p.web_name}</strong>${p.id === captain.id ? ' <span class="cap-tag">C</span>' : ""}${doubt(p)}<div class="muted b11-team">${p.team_short}${owned.has(Number(p.id)) ? " • ✓ มีในทีม" : ""}</div></td>
+          <td><strong>${p.web_name}</strong>${p.id === captain.id ? ' <span class="cap-tag">C</span>' : ""}${owned.has(Number(p.id)) ? ' <span class="owned-badge">ในทีม</span>' : ""}${doubt(p)}<div class="muted b11-team">${p.team_short}</div></td>
           <td>${fxPill(p)}</td>
           <td class="num">${fmtCost(p.now_cost)}</td>
           <td class="num b11-xp"><span class="b11-bar" style="width:${Math.round((xp(p) / maxXp) * 100)}%"></span><strong>${xp(p).toFixed(1)}</strong></td>
@@ -2387,7 +2387,7 @@ function renderFormFixtureMatrix() {
         <button type="button" class="fxm-row${owned.has(pt.id) ? " is-owned" : ""}" data-i="${pt.id}">
           <span class="fxm-rank">${i + 1}</span>
           <span class="pos-pill pos-${pt.p.pos}">${BEST11_POS_NAMES[Number(pt.p.pos)] || ""}</span>
-          <span class="fxm-name"><strong>${pt.p.web_name}</strong> <span class="muted">${pt.p.team_short}${owned.has(pt.id) ? " • ✓ มีในทีม" : ""}</span></span>
+          <span class="fxm-name"><strong>${pt.p.web_name}</strong>${owned.has(pt.id) ? ' <span class="owned-badge">ในทีม</span>' : ""} <span class="muted">${pt.p.team_short}</span></span>
           <span class="fxm-num">${fmtCost(pt.p.now_cost)}</span>
           <span class="fxm-num"><strong>${pt.y.toFixed(1)}</strong></span>
           <span class="fxm-num muted">${pt.x.toFixed(2)}</span>
