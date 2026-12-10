@@ -4579,3 +4579,18 @@ body:has(#tab-live.active #welcomeCard:not(.hidden)) #topbarSearchBox{display:no
   .ptb-right{flex-wrap:wrap!important;margin-left:0!important;justify-content:flex-start!important;gap:6px!important}
   .ptb-right #saveSquadBtn{order:-1}
 }
+
+/* ==================== Phase 3: Price + Planner ==================== */
+/* Uniform [ในทีม] marker: brand left bar + neutral bg + soft-brand badge */
+.pw-col.up .pw-row.is-mine,.pw-col.down .pw-row.is-mine{border-left:4px solid var(--brand)!important;background:var(--surface-2)!important}
+.pw-col.up .pw-mine-pill,.pw-col.down .pw-mine-pill,.pw-mine-pill{background:var(--brand-soft)!important;color:var(--brand-ink)!important;border-radius:6px!important;font-weight:800}
+.pw-delta,.pw-row strong+*{font-variant-numeric:tabular-nums}
+/* Planner: gains are positive (green), selection neutral-dark, seg only */
+.gain-pos{color:var(--pos-ink)!important;font-variant-numeric:tabular-nums}
+.gain-neg{color:var(--neg-ink)!important;font-variant-numeric:tabular-nums}
+.tr-opt{border:1px solid var(--line)!important;background:var(--surface)!important;box-shadow:none!important}
+.tr-opt.is-selected{border:2px solid var(--ink)!important;background:var(--surface)!important}
+.tr-opt.is-selected+.tr-opt,.tr-opt:hover{border-color:var(--line-strong)}
+#horizonInput{display:none!important}
+.tr-hz-seg{background:var(--surface-2)!important;border:1px solid var(--line)!important}
+.trm-card,.tr-alt-row,.tr-stats{font-variant-numeric:tabular-nums}
