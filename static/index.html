@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=69" />
+  <link rel="stylesheet" href="/styles.css?v=70" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -65,13 +65,10 @@
     <!-- Clean Minimal Top Header -->
     <header class="topbar">
       <div class="brand">
-        <img src="/logo-192.jpg" alt="FPL NBA NO BIAS" class="brand-logo" width="54" height="54" />
+        <img src="/logo-192.jpg" alt="FPL NBA NO BIAS" class="brand-logo" width="38" height="38" />
         <div class="brand-text">
-          <div class="brand-title-row">
-            <h1>FPL ไร้อคติ <span style="font-size:0.62em;font-weight:700;color:var(--cyan);">NO BIAS</span></h1>
-            <span class="deadline-pill" id="deadlinePill" title="">กำลังโหลด...</span>
-          </div>
-          <p class="brand-sub" id="gwSubtitle">เชื่อมต่อข้อมูล FPL Official API</p>
+          <h1>FPL ไร้อคติ</h1>
+          <span id="topbarTeamName" class="topbar-team-name hidden"></span>
         </div>
       </div>
 
@@ -81,7 +78,6 @@
       </div>
 
       <div class="topbar-actions">
-        <span id="topbarTeamName" class="topbar-team-name hidden"></span>
         <!-- Google Sign-In / User Profile -->
         <button id="googleLoginBtn" class="btn btn-google" type="button">
           <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true">
@@ -93,24 +89,11 @@
           <span>Google</span>
         </button>
 
-        <div id="userProfileBox" class="user-profile-box hidden">
-          <img id="userAvatar" class="user-avatar" src="/icon.svg" alt="User" />
-          <div class="user-info">
-            <span id="userDisplayName" class="user-name">User</span>
-            <span id="cloudSyncStatus" class="sync-status"></span>
-          </div>
-          <button id="googleLogoutBtn" class="btn btn-ghost btn-sm" type="button">ออก</button>
-        </div>
-
-        <button id="guideBtn" class="btn btn-secondary btn-sm" type="button" title="วิธีการใช้งานเว็บ">
-          📖 <span class="hide-sm">วิธีใช้</span>
-        </button>
+        <button id="guideBtn" class="hdr-icon-btn" type="button" title="วิธีใช้" aria-label="วิธีใช้">?</button>
 
         <!-- Display Settings Popover Trigger -->
         <div class="settings-wrap">
-          <button id="settingsToggleBtn" class="btn btn-icon" type="button" title="ตั้งค่าการแสดงผล">
-            ⚙️ <span class="hide-sm">ตั้งค่า</span>
-          </button>
+          <button id="settingsToggleBtn" class="hdr-icon-btn" type="button" title="ตั้งค่า" aria-label="ตั้งค่า">⚙️</button>
           <div id="settingsPopover" class="settings-popover hidden">
             <div id="settingsTeamSlot" class="hidden" style="display:flex;flex-direction:column;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--border);margin-bottom:8px;"></div>
             <div id="savedTeamsRow" class="popover-row hidden">
@@ -153,6 +136,23 @@
             </div>
           </div>
         </div>
+        <div id="userProfileBox" class="user-profile-box hidden">
+          <button id="userMenuBtn" class="hdr-avatar-btn" type="button" aria-haspopup="menu" aria-expanded="false" title="บัญชี">
+            <img id="userAvatar" class="user-avatar" src="/icon.svg" alt="User" />
+            <span class="hdr-avatar-dot"></span>
+          </button>
+          <div id="userMenu" class="hdr-user-menu hidden" role="menu">
+            <div class="user-info">
+              <span id="userDisplayName" class="user-name">User</span>
+              <span id="cloudSyncStatus" class="sync-status"></span>
+            </div>
+            <button id="googleLogoutBtn" class="btn btn-secondary btn-sm" type="button">ออกจากระบบ</button>
+          </div>
+        </div>
+      </div>
+      <div class="hdr-subbar">
+        <span class="hdr-sub-left"><span class="deadline-pill" id="deadlinePill" title="">GW–</span> <span id="deadlineText">กำลังโหลด...</span></span>
+        <span class="brand-sub" id="gwSubtitle"></span>
       </div>
     </header>
 
@@ -1311,7 +1311,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=103" defer></script>
+  <script src="/app.js?v=104" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.
@@ -1322,7 +1322,7 @@
         started = true;
         var s = document.createElement("script");
         s.type = "module";
-        s.src = "/firebase-sync.js?v=5";
+        s.src = "/firebase-sync.js?v=6";
         document.head.appendChild(s);
       }
       window.loadFplCloud = loadCloud;

@@ -576,9 +576,13 @@ function renderHeaderContext(gwCtx) {
   const shortDl = (gwCtx.deadline_thai || "-").replace(" (เวลาไทย)", "");
   const fetchedAt = gwCtx.fetched_at_thai ? ` • ดึงข้อมูล ${gwCtx.fetched_at_thai}` : "";
   const adviceTip = deadlineAdviceTooltip(gwCtx);
-  $("#deadlinePill").textContent = `GW${gwCtx.next_gw} • ปิด ${shortDl}`;
+  void fetchedAt;
+  const hrs = typeof gwCtx.hours_until_deadline === "number" && gwCtx.hours_until_deadline > 0 ? ` (เหลือ ${gwCtx.hours_until_deadline.toFixed(1)} ชม.)` : "";
+  $("#deadlinePill").textContent = `GW${gwCtx.next_gw}`;
   $("#deadlinePill").title = adviceTip;
-  $("#gwSubtitle").textContent = `${gwCtx.timing_advice || `วางแผนสำหรับ ${gwCtx.next_gw_name}`}${fetchedAt}`;
+  const dt = $("#deadlineText");
+  if (dt) { dt.textContent = `ปิด ${shortDl}${hrs}`; dt.title = gwCtx.timing_advice || adviceTip; }
+  $("#gwSubtitle").textContent = gwCtx.fetched_at_thai ? `อัปเดต ${gwCtx.fetched_at_thai}` : "";
   $("#gwSubtitle").title = adviceTip;
 
   const wcGwSel = $("#wcTargetGwSelect");
@@ -6711,4 +6715,19 @@ const GLOSSARY = {
   }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
   run();
   void visible;
+})();
+
+// Header avatar dropdown (name, sync status, logout)
+(function initUserMenu() {
+  const btn = document.getElementById("userMenuBtn"), menu = document.getElementById("userMenu");
+  if (!btn || !menu) return;
+  const close = () => { menu.classList.add("hidden"); btn.setAttribute("aria-expanded", "false"); };
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const open = menu.classList.toggle("hidden") === false;
+    btn.setAttribute("aria-expanded", String(open));
+  });
+  document.addEventListener("click", (e) => { if (!e.target.closest("#userMenu, #userMenuBtn")) close(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+  document.getElementById("googleLogoutBtn")?.addEventListener("click", close);
 })();
