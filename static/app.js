@@ -1223,49 +1223,15 @@ async function loadLivePoints(tid, { force = false } = {}) {
 
     // Insights panel (right column on desktop)
     const xi = state.teamData?.lineup;
-    const safety = safetyScoreOf(xi?.starters || []);
     const sameGw = Number(xi?.gw) === Number(res.gw);
     const refXpts = sameGw ? Number(xi?.starting_xpts_with_captain || 0) : 0;
     const liveNum = Number(res.total_live_pts || 0);
     const livePct = refXpts > 0 ? Math.min(100, Math.round((liveNum / refXpts) * 100)) : 0;
     const liveTone = refXpts > 0 && liveNum >= refXpts ? "#16a34a" : "#f97316";
-    const safetyTone = safety >= 70 ? "#16a34a" : safety >= 45 ? "#0ea5e9" : "#f97316";
     const top = [...starters].sort((a, b) => shownPts(b) - shownPts(a))[0];
     const posNames = { 1: "GK", 2: "DEF", 3: "MID", 4: "FWD" };
     const posSum = [1, 2, 3, 4].map((pos) => ({ pos, pts: (rows[pos] || []).reduce((s, p) => s + shownPts(p), 0), n: (rows[pos] || []).length }));
     const posMax = Math.max(1, ...posSum.map((x) => x.pts));
-    const autoSubHtml = (res.auto_subs || []).length
-      ? `<div class="li-card li-autosub">🔄 Auto-Sub: ${res.auto_subs.join(" • ")}</div>`
-      : "";
-    const insightsHtml = `
-      <div class="li-card">
-        <div class="li-row">
-          <span class="li-label">Safety Score <span class="li-info" tabindex="0" title="Safety = EO ของ 11 ตัวจริง (คิดสูงสุด 40%/คน) ยิ่งสูง ยิ่งเสี่ยงอันดับตกน้อย">i</span></span>
-          <strong>${safety}<small>/100</small></strong>
-        </div>
-        <div class="lc-track"><span class="lc-fill" style="width:${safety}%;background:${safetyTone};"></span></div>
-        ${refXpts > 0 ? `
-        <div class="li-row" style="margin-top:8px;">
-          <span class="li-label">แต้มสด vs xPts XI</span>
-          <strong>${liveNum}<small>/${refXpts.toFixed(1)}</small></strong>
-        </div>
-        <div class="lc-track"><span class="lc-fill" style="width:${livePct}%;background:${liveTone};"></span></div>` : ""}
-      </div>
-      ${top ? `
-      <div class="li-card li-top">
-        <div class="li-label">⭐ Top Performer</div>
-        <div class="li-top-row">
-          <div><strong>${top.web_name}</strong><span class="muted"> ${top.team_short || ""}</span><div class="li-top-ev">${evIconsOf(top) || `${top.minutes}'`}</div></div>
-          <span class="live-pts live-pts-${shownPts(top) >= 8 ? "hi" : shownPts(top) >= 4 ? "mid" : "lo"}">${shownPts(top)}</span>
-        </div>
-      </div>` : ""}
-      <div class="li-card">
-        <div class="li-label">แต้มตามตำแหน่ง</div>
-        <div class="li-pos">
-          ${posSum.map((x) => `<div class="li-pos-row"><span>${posNames[x.pos]}<small> ×${x.n}</small></span><div class="lc-track"><span class="lc-fill" style="width:${Math.round((x.pts / posMax) * 100)}%;background:#38bdf8;"></span></div><strong>${x.pts}</strong></div>`).join("")}
-        </div>
-      </div>
-      ${autoSubHtml}`;
 
     // ---- Story chapters (presentation only; numbers come from the same live payload) ----
     const eoPct = (p) => {
@@ -1284,7 +1250,6 @@ async function loadLivePoints(tid, { force = false } = {}) {
         ${refXpts > 0 ? kpi("เทียบที่คาด (xPts)", `${diffVs >= 0 ? "+" : ""}${diffVs.toFixed(1)}`, `คาด ${refXpts.toFixed(1)}`, diffVs >= 0 ? "t-pos" : "t-neg") : ""}
         ${cap ? kpi("กัปตัน", shownPts(cap), cap.web_name + (cap.mult >= 3 ? " (TC)" : " (×2)")) : ""}
         ${kpi("ลงสนามแล้ว", `${played}/${starters.length || 11}`, toPlay ? `รออีก ${toPlay} คน` : "ครบแล้ว")}
-        ${kpi("Safety Score", `${safety}`, "ยิ่งสูง อันดับยิ่งนิ่ง")}
         ${kpi("ตัวสำรอง", benchPts, (res.auto_subs || []).length ? `Auto-Sub ${res.auto_subs.length}` : "ไม่ได้นับ")}
       </div>
       ${(res.auto_subs || []).length ? `<div class="live-autosub muted">🔄 Auto-Sub: ${res.auto_subs.join(" • ")}</div>` : ""}`;
@@ -1634,15 +1599,14 @@ function renderEoSafety(data) {
       : { cls: "avoid", txt: "⚔️ Differential สูง" };
 
   box.innerHTML = `
-    <div class="eo-head"><h3>🛡️ EO &amp; Template Safety</h3><span class="verdict-pill ${tone.cls}">${tone.txt}</span></div>
+    <div class="eo-head"><h3>🛡️ EO &amp; ความเหมือน Template</h3><span class="verdict-pill ${tone.cls}">${tone.txt}</span></div>
     <div class="eo-score-row">
-      <div><div class="muted" style="font-size:11px;">Safety Score</div><strong class="eo-big">${safety}</strong><span class="muted">/100</span></div>
       <div><div class="muted" style="font-size:11px;">ตรงกับ Template</div><strong>${overlap}/11</strong> <span class="muted" style="font-size:11px;">คน</span></div>
     </div>
     <div class="eo-meter-row"><span>EO เฉลี่ย XI</span><div class="eo-bar"><span style="width:${Math.min(100, squadEo)}%"></span></div><strong>${squadEo.toFixed(1)}%</strong></div>
     <div class="eo-meter-row"><span>Template (11 ยอดนิยม)</span><div class="eo-bar eo-bar-ref"><span style="width:${Math.min(100, templateEo)}%"></span></div><strong>${templateEo.toFixed(1)}%</strong></div>
     <div class="eo-meter-row"><span>Differential Score</span><div class="eo-bar"><span style="width:${diffScore}%"></span></div><strong>${diffScore}</strong></div>
-    <div class="muted eo-foot">🛡️ EO≥30%: ${shields} คน • ⚔️ EO&lt;10%: ${diffs} คน • Safety = EO ของ XI (cap 40% ต่อคน)</div>
+    <div class="muted eo-foot">🛡️ EO≥30%: ${shields} คน • ⚔️ EO&lt;10%: ${diffs} คน</div>
     <div class="muted eo-foot">Differential = 100 − ~Top10k (EO×1.45 โดยประมาณ) • เทียบ Template ${templateDiff} • ไม่มีข้อมูล Top10k จริงในระบบ</div>`;
 }
 
