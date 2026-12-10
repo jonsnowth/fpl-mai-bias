@@ -409,10 +409,25 @@ function renderTrDecision(tr, pool, roll, nextGwLabel) {
     .join("");
 }
 
+function sandboxSimKey() {
+  return `${state.teamId}|${JSON.stringify(state.sandboxSwaps || [])}`;
+}
+
+function refreshTrStatus() {
+  const tr = state.transferData;
+  if (!tr) return;
+  const nextGw = tr.gws?.[0] || state.overview?.gw_ctx?.next_gw || "";
+  renderTrStatus(tr, nextGw ? `GW${nextGw}` : "GW ถัดไป");
+}
+
 function renderTrStatus(tr, nextGwLabel) {
   const el = $("#trStats");
   if (!el) return;
-  el.innerHTML = `<span><b>FT</b> ${tr.available_ft}</span><i>•</i><span>เงินเหลือ <b>${fmtCost(tr.bank)}</b></span><i>•</i><span>ฐานทีม ${nextGwLabel}: <b>${tr.baseline.next_gw_xpts.toFixed(1)}</b> / ${tr.horizon} GW: <b>${tr.baseline.horizon_xpts.toFixed(1)}</b></span>`;
+  // After a sandbox simulation the line shows the post-deal FT/bank/XI (cleared when the deals change)
+  const sim = state.sandboxSimStatus && state.sandboxSimStatus.key === sandboxSimKey() ? state.sandboxSimStatus : null;
+  el.innerHTML = sim
+    ? `<span title="หลังคำนวณผลจำลอง (เดิม ${tr.available_ft} FT)"><b>FT</b> ${sim.ft}${sim.hit ? ` <span class="gain-neg">(-${sim.hit})</span>` : ""}</span><i>•</i><span title="เดิม ${fmtCost(tr.bank)}">เงินเหลือ <b>${fmtCost(sim.bank)}</b></span><i>•</i><span>ทีมใหม่ ${nextGwLabel}: <b>${sim.xi.toFixed(1)}</b> <span class="muted">(เดิม ${tr.baseline.next_gw_xpts.toFixed(1)})</span></span><i>•</i><span class="muted">🧪 หลังจำลอง ${sim.n} ดีล</span>`
+    : `<span><b>FT</b> ${tr.available_ft}</span><i>•</i><span>เงินเหลือ <b>${fmtCost(tr.bank)}</b></span><i>•</i><span>ฐานทีม ${nextGwLabel}: <b>${tr.baseline.next_gw_xpts.toFixed(1)}</b> / ${tr.horizon} GW: <b>${tr.baseline.horizon_xpts.toFixed(1)}</b></span>`;
   const hz = $("#horizonInput");
   if (hz) {
     hz.max = String(horizonMax());
@@ -631,6 +646,7 @@ function fixSandboxRules() {
 }
 
 function renderSandbox() {
+  refreshTrStatus(); // deals changed → drop the post-simulation FT/bank view
   const tr = state.transferData;
   if (!tr) return;
   $(".sandbox-grid")?.classList.remove("hidden");
@@ -815,6 +831,18 @@ async function runSandboxSimulation() {
       state.teamData.lineup = lu;
       renderPitchTab(state.teamData);
     }
+    const trBase = state.transferData;
+    const startFt = ftVal !== "" ? parseInt(ftVal, 10) : Number(trBase?.available_ft ?? 1);
+    const nDeals = state.sandboxSwaps.length;
+    state.sandboxSimStatus = {
+      key: sandboxSimKey(),
+      n: nDeals,
+      ft: Math.max(0, startFt - nDeals),
+      hit: Math.max(0, nDeals - startFt) * 4,
+      bank: Number(p.bank_after),
+      xi: Number(lu?.starting_xpts_with_captain || 0),
+    };
+    refreshTrStatus();
     box.innerHTML = `
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
         <div>
