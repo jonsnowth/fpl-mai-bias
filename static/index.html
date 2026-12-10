@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=62" />
+  <link rel="stylesheet" href="/styles.css?v=63" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -391,7 +391,7 @@
           <button class="wl-feat" type="button" data-wl-tab="injuries"><span class="wl-ic">🛠️</span><strong>เครื่องมือ ›</strong><small>เช็กตัวเจ็บ โมเดล xPts &amp; Backtest</small></button>
         </div>
       </div>
-      <div id="livePointsCard" class="card hidden">
+      <div id="livePointsCard" class="card hidden" data-story="บทสรุปสัปดาห์นี้" data-story-short="สรุปผล">
         <div class="live-hero">
           <div id="liveHero" class="live-hero-main">
             <span class="live-badge"><i></i>LIVE</span>
@@ -404,8 +404,8 @@
         </div>
         <div id="livePointsStrip" class="mt-12" style="font-size:13px;">กรุณาโหลดทีมก่อนเพื่อดูคะแนนสด</div>
       </div>
-      <div id="gwReviewCard" class="card hidden" style="margin-top:14px;"></div>
-      <div id="liveXptsActualCard" class="card hidden" style="margin-top:14px;">
+      <div id="gwReviewCard" class="card hidden" style="margin-top:14px;" data-story="ตัดสินใจถูกไหม" data-story-short="การตัดสินใจ" data-story-sub="กัปตัน ม้านั่ง และการย้ายตัวสัปดาห์นี้ได้หรือเสียกี่แต้ม"></div>
+      <div id="liveXptsActualCard" class="card hidden" style="margin-top:14px;" data-story="คาดการณ์ vs ของจริง" data-story-short="xPts vs จริง" data-story-sub="นักเตะแต่ละคนทำได้มากหรือน้อยกว่าที่โมเดลคาดไว้">
         <div class="section-toolbar">
           <h2>📊 เทียบ xPts vs คะแนนจริงรายตัว</h2>
         </div>
@@ -1318,7 +1318,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=94" defer></script>
+  <script src="/app.js?v=95" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.

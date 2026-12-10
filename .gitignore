@@ -7,3 +7,6 @@ __pycache__/
 firebase-debug.log
 firebase-debug.*.log
 .claude/
+
+# local UI backups
+backups/

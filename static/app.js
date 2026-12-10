@@ -6500,3 +6500,146 @@ const GLOSSARY = {
   }).observe(document.body, { childList: true, subtree: true });
   convert();
 })();
+
+/* ==================== STORY LAYOUT (phase 1 shared components) ====================
+ * [data-story="Title"] (+ data-story-sub="one-line summary")  -> numbered section header
+ * a panel with >= 3 visible story sections                      -> sticky jump bar (max 5 pills)
+ * [data-more="5"] list container                                -> "ดูเพิ่ม (+X)" progressive disclosure
+ * window.howToRead(html) / window.setStorySub(el, text) / window.matchStatusLegend()
+ */
+(function initStoryLayout() {
+  const visible = (el) => el && !el.classList.contains("hidden") && el.offsetParent !== null;
+
+  window.setStorySub = function (el, text) {
+    if (!el) return;
+    el.dataset.storySub = text || "";
+    const p = el.querySelector(":scope > .story-head .story-sub");
+    if (p) {
+      p.textContent = text || "";
+      p.hidden = !text;
+    }
+  };
+
+  window.howToRead = function (html, label = "อ่านยังไง?") {
+    return `<details class="how-read"><summary>💡 ${label}</summary><div class="how-read-body">${html}</div></details>`;
+  };
+
+  window.matchStatusLegend = function () {
+    return `<div class="ms-legend">
+      <span><i class="ms-dot ms-done"></i>จบแล้ว</span><span><i class="ms-dot ms-live"></i>กำลังเตะ</span>
+      <span><i class="ms-dot ms-todo"></i>รอเตะ</span><span><i class="ms-dot ms-dnp"></i>ไม่ได้ลง</span>
+      <span>⭐ ตัวฉีกปัง</span><span>🔥 10+ แต้ม</span><span>👎 ตัวฉีกบอด</span><span>😴 ตัวมหาชน</span>
+    </div>`;
+  };
+
+  function ensureHeads(panel) {
+    const secs = [...panel.querySelectorAll("[data-story]")];
+    let n = 0;
+    secs.forEach((sec) => {
+      let head = sec.querySelector(":scope > .story-head");
+      if (!head) {
+        head = document.createElement("div");
+        head.className = "story-head";
+        head.innerHTML = `<span class="story-no"></span><div class="story-text"><h2 class="story-title"></h2><p class="story-sub"></p></div>`;
+        sec.prepend(head);
+      }
+      const title = sec.dataset.story;
+      const sub = sec.dataset.storySub || "";
+      const t = head.querySelector(".story-title");
+      const p = head.querySelector(".story-sub");
+      if (t.textContent !== title) t.textContent = title;
+      if (p.textContent !== sub) p.textContent = sub;
+      p.hidden = !sub;
+      if (!sec.id) sec.id = `story-${Math.random().toString(36).slice(2, 8)}`;
+      if (!sec.classList.contains("hidden")) n += 1;
+      const no = String(n);
+      const noEl = head.querySelector(".story-no");
+      if (noEl.textContent !== no) noEl.textContent = no;
+    });
+    return secs;
+  }
+
+  function ensureJumpBar(panel, secs) {
+    const shown = secs.filter((s) => !s.classList.contains("hidden")).slice(0, 5);
+    let bar = panel.querySelector(":scope > .jump-bar");
+    if (shown.length < 3) {
+      if (bar) bar.hidden = true;
+      return;
+    }
+    if (!bar) {
+      bar = document.createElement("nav");
+      bar.className = "jump-bar";
+      bar.setAttribute("aria-label", "ไปยังส่วน");
+      panel.prepend(bar);
+      bar.addEventListener("click", (e) => {
+        const b = e.target.closest("button[data-jump]");
+        if (!b) return;
+        document.getElementById(b.dataset.jump)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }
+    bar.hidden = false;
+    const sig = shown.map((s) => s.id + ":" + (s.dataset.storyShort || s.dataset.story)).join("|");
+    if (bar.dataset.sig === sig) return;
+    bar.dataset.sig = sig;
+    bar.innerHTML = shown
+      .map((s, i) => `<button type="button" data-jump="${s.id}">${i + 1}. ${s.dataset.storyShort || s.dataset.story}</button>`)
+      .join("");
+    watchActive(bar, shown);
+  }
+
+  const observers = new WeakMap();
+  function watchActive(bar, shown) {
+    observers.get(bar)?.disconnect();
+    const io = new IntersectionObserver(
+      (entries) => {
+        const top = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+        if (!top) return;
+        bar.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.jump === top.target.id));
+        bar.querySelector("button.active")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      },
+      { rootMargin: "-60px 0px -60% 0px" }
+    );
+    shown.forEach((s) => io.observe(s));
+    observers.set(bar, io);
+  }
+
+  function ensureMore(list) {
+    const limit = Number(list.dataset.more) || 5;
+    const items = [...list.children].filter((c) => !c.classList.contains("more-btn"));
+    const sig = `${items.length}`;
+    if (list.dataset.moreSig === sig) return;
+    list.dataset.moreSig = sig;
+    list.querySelector(":scope > .more-btn")?.remove();
+    const open = list.classList.contains("more-open");
+    items.forEach((c, i) => c.classList.toggle("more-hidden", i >= limit && !open));
+    const extra = items.length - limit;
+    if (extra <= 0) return;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn btn-ghost btn-sm more-btn";
+    const label = () => (list.classList.contains("more-open") ? "ย่อกลับ ▲" : `ดูเพิ่ม (+${extra}) ▼`);
+    btn.textContent = label();
+    btn.addEventListener("click", () => {
+      list.classList.toggle("more-open");
+      const o = list.classList.contains("more-open");
+      items.forEach((c, i) => c.classList.toggle("more-hidden", i >= limit && !o));
+      btn.textContent = label();
+    });
+    list.appendChild(btn);
+  }
+
+  let tt = null;
+  function run() {
+    document.querySelectorAll(".tab-panel").forEach((panel) => {
+      const secs = ensureHeads(panel);
+      if (secs.length) ensureJumpBar(panel, secs);
+    });
+    document.querySelectorAll("[data-more]").forEach(ensureMore);
+  }
+  new MutationObserver(() => {
+    clearTimeout(tt);
+    tt = setTimeout(run, 150);
+  }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+  run();
+  void visible;
+})();
