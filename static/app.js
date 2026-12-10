@@ -775,7 +775,12 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
     state.sandboxSwaps = [];
     state.appliedSim = [];
     state.sandboxSimStatus = null;
-    const savedSquad = forceRefresh ? null : getSavedSquad(teamId);
+    let savedSquad = forceRefresh ? null : getSavedSquad(teamId);
+    // A save that still holds a player already sold on FPL is out of date: show the real squad.
+    const soldOnFpl = new Set((teamData.manager?.pending_transfers || []).map((t) => Number(t.out)));
+    if (savedSquad && [...(savedSquad.starters || []), ...(savedSquad.bench || [])].some((p) => soldOnFpl.has(Number(p.id)))) {
+      savedSquad = null;
+    }
     if (savedSquad?.starters?.length === 11) {
       // The save keeps who starts / sits / captains, but numbers (xPts, fixtures, status) come from the
       // fresh load, so the saved team never shows stale xPts from an older model or weights.
@@ -799,6 +804,23 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
       state.savedSquadTid = Number(teamId);
       state.sandboxSwaps = Array.isArray(savedSquad.sandboxSwaps) ? savedSquad.sandboxSwaps : [];
       state.sandboxOutIds = state.sandboxSwaps.map((x) => x.out_id);
+      // Players in the saved squad that are not in the real one are simulated deals: carry them into
+      // the transfer plan too, so it starts from the squad shown on the pitch. Older saves have no
+      // appliedSim list, so pair the differences by position.
+      const realIds = new Set(fresh.keys());
+      const savedIds = new Set([...starters, ...bench].map((p) => Number(p.id)));
+      const valid = (Array.isArray(savedSquad.appliedSim) ? savedSquad.appliedSim : []).filter(
+        (x) => realIds.has(Number(x.out_id)) && savedIds.has(Number(x.in_id))
+      );
+      if (!valid.length) {
+        const outs = [...fresh.values()].filter((p) => !savedIds.has(Number(p.id)));
+        const ins = [...starters, ...bench].filter((p) => !realIds.has(Number(p.id)));
+        outs.forEach((o) => {
+          const i = ins.findIndex((x) => Number(x.pos) === Number(o.pos));
+          if (i >= 0) valid.push({ out_id: Number(o.id), in_id: Number(ins.splice(i, 1)[0].id) });
+        });
+      }
+      state.appliedSim = valid.map((x) => ({ out_id: Number(x.out_id), in_id: Number(x.in_id) }));
     }
 
     if (!useOverrides && !forceRefresh) {
@@ -4454,6 +4476,7 @@ $("#saveSquadBtn")?.addEventListener("click", () => {
       bench: lu.bench,
       starting_xpts_with_captain: lu.starting_xpts_with_captain,
       sandboxSwaps: (state.sandboxSwaps || []).map((x) => ({ out_id: x.out_id, in_id: x.in_id })),
+      appliedSim: (state.appliedSim || []).map((x) => ({ out_id: x.out_id, in_id: x.in_id })),
       savedAt: Date.now(),
     };
     const overrides = {
