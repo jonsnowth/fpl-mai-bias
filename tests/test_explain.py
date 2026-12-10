@@ -41,7 +41,6 @@ class TestWeightBreakdown(unittest.TestCase):
                 weights=BALANCED,
                 form_mult=1.08,
                 venue_mult=1.03,
-                hot_boost=1.1,
             )
             self.assertAlmostEqual(sum(r["value"] for r in rows), final, places=2)
 
@@ -52,7 +51,6 @@ class TestWeightBreakdown(unittest.TestCase):
             weights=BALANCED,
             form_mult=1.05,
             venue_mult=1.02,
-            hot_boost=1.0,
         )
         by_key = {r["key"]: r for r in rows}
         self.assertIn("base", by_key)
@@ -68,10 +66,29 @@ class TestWeightBreakdown(unittest.TestCase):
         # Default weights mean no multiplier, so the model never records a breakdown.
         self.assertEqual(
             _weight_breakdown(
-                base_next=0.0, final_next=0.0, weights=MODEL_WEIGHT_DEFAULTS, form_mult=1.0, venue_mult=1.0, hot_boost=1.0
+                base_next=0.0, final_next=0.0, weights=MODEL_WEIGHT_DEFAULTS, form_mult=1.0, venue_mult=1.0
             ),
             [],
         )
+
+
+class TestFormUsesRealWindowOutput(unittest.TestCase):
+    def test_weighting_a_bad_window_lowers_xpts(self):
+        from fpl_engine.model import _form_mult
+        heavier_l1 = dict(MODEL_WEIGHT_DEFAULTS, l1=30.0, season=5.0)
+        bad_last = {"l1": 0.6, "l3": 1.0, "l5": 1.0, "l10": 1.0, "season": 1.0, "prev_max": 1.0}
+        good_last = dict(bad_last, l1=1.4)
+        self.assertLess(_form_mult(heavier_l1, bad_last, 0.65), 1.0)
+        self.assertGreater(_form_mult(heavier_l1, good_last, 0.65), 1.0)
+        # Flat form: changing weights changes nothing.
+        flat = {k: 1.0 for k in bad_last}
+        self.assertAlmostEqual(_form_mult(heavier_l1, flat, 0.65), 1.0)
+        rows = _weight_breakdown(
+            base_next=5.0, final_next=5.0 * _form_mult(heavier_l1, bad_last, 0.65), weights=heavier_l1,
+            form_mult=_form_mult(heavier_l1, bad_last, 0.65), venue_mult=1.0, window_index=bad_last, form_share=0.65,
+        )
+        l1 = next(r for r in rows if r["key"] == "l1")
+        self.assertLess(l1["value"], 0)
 
 
 class TestExplainPlayer(unittest.TestCase):
@@ -82,7 +99,6 @@ class TestExplainPlayer(unittest.TestCase):
             weights=BALANCED,
             form_mult=1.1,
             venue_mult=1.02,
-            hot_boost=1.05,
         )
 
     def test_shape_matches_both_endpoints(self):

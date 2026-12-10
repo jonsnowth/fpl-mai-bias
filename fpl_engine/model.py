@@ -382,6 +382,59 @@ def get_fixture_matrix(
     }
 
 
+def _form_window_index(
+    el: dict[str, Any],
+    completed: list[dict[str, Any]],
+    l5: list[dict[str, Any]],
+    l1: list[dict[str, Any]],
+    l3: list[dict[str, Any]],
+    l10: list[dict[str, Any]],
+    prev: dict[str, Any] | None,
+) -> dict[str, float]:
+    """Each form window's real output relative to the player's season average (1.0 = same).
+
+    Signal = 60% xGI/90 + 40% FPL points/90, each as a ratio to the season rate. The ratio
+    is shrunk toward 1.0 by sample size (minutes / (minutes + 90)) so one match can't swing
+    it wildly, and clamped to 0.4-2.0. These drive the model-weight form adjustment: giving
+    more weight to a window where the player did badly now lowers his xPts.
+    """
+    season_mins = float(el.get("minutes", 0) or 0)
+    if season_mins < 90:
+        return {}
+    season_xgi90 = max(0.08, float(el.get("expected_goal_involvements_per_90", 0) or 0))
+    season_pts90 = max(1.0, float(el.get("total_points", 0) or 0) * 90.0 / season_mins)
+
+    def ratio(mins: float, xgi: float, pts: float) -> float:
+        if mins < 45:
+            return 1.0
+        raw = 0.6 * ((xgi * 90.0 / mins) / season_xgi90) + 0.4 * ((pts * 90.0 / mins) / season_pts90)
+        raw = _clamp(raw, 0.4, 2.0)
+        shrink = mins / (mins + 90.0)
+        return round(1.0 + (raw - 1.0) * shrink, 3)
+
+    def from_matches(ms: list[dict[str, Any]]) -> float:
+        return ratio(
+            sum(float(h.get("minutes", 0) or 0) for h in ms),
+            sum(float(h.get("expected_goal_involvements", 0) or 0) for h in ms),
+            sum(float(h.get("total_points", 0) or 0) for h in ms),
+        )
+
+    out = {
+        "l1": from_matches(l1),
+        "l3": from_matches(l3),
+        "l5": from_matches(l5),
+        "l10": from_matches(l10),
+        "season": 1.0,
+    }
+    if prev:
+        p_mins = float(prev.get("minutes", 0) or 0)
+        p_xgi = float(prev.get("expected_goals", 0) or 0) + float(prev.get("expected_assists", 0) or 0)
+        out["prev_max"] = ratio(p_mins, p_xgi, float(prev.get("total_points", 0) or 0))
+    else:
+        out["prev_max"] = 1.0
+    return out
+
+
 def compute_rolling_stats(
     el: dict[str, Any], summary: dict[str, Any] | None = None
 ) -> dict[str, Any]:
@@ -497,8 +550,13 @@ def compute_rolling_stats(
             [h for h in completed_hist if not h.get("was_home")][-5:]
         )
 
+        window_index = _form_window_index(
+            el, completed_hist, recent, last1, last3, last10, history_past[-1] if has_prev else None
+        )
+
         return {
             "has_rolling": True,
+            "window_index": window_index,
             "matches_sampled": n_matches,
             "last3_xg": last3_xg,
             "last3_xgi": last3_xgi,
@@ -724,6 +782,23 @@ _FORM_RECENCY: dict[str, float] = {
     "season": 0.82,
     "prev_max": 0.70,
 }
+# Share of a player's xPts that moves with attacking form (appearance/CS points don't)
+FORM_SHARE_BY_POS: dict[int, float] = {1: 0.2, 2: 0.4, 3: 0.65, 4: 0.75}
+
+
+def _form_mult(weights: dict[str, float], window_index: dict[str, float], form_share: float) -> float:
+    """1 + form_share * (user-weighted window index / default-weighted index - 1)."""
+    total_w = sum(float(weights.get(k, 0.0)) for k in _FORM_RECENCY)
+    default_w = sum(MODEL_WEIGHT_DEFAULTS[k] for k in _FORM_RECENCY)
+    if total_w <= 0 or default_w <= 0:
+        return 1.0
+    cur = sum(float(weights.get(k, 0.0)) * float(window_index.get(k, 1.0)) for k in _FORM_RECENCY) / total_w
+    dflt = sum(MODEL_WEIGHT_DEFAULTS[k] * float(window_index.get(k, 1.0)) for k in _FORM_RECENCY) / default_w
+    if dflt <= 0:
+        return 1.0
+    return 1.0 + form_share * (cur / dflt - 1.0)
+
+
 MW_MULT_MIN = 0.75
 MW_MULT_MAX = 1.25
 # Scale applied to expected DefCon points (defenders' DefCon bonus was inflating DEF xPts)
@@ -769,32 +844,36 @@ def _weight_breakdown(
     weights: dict[str, float],
     form_mult: float,
     venue_mult: float,
-    hot_boost: float,
+    window_index: dict[str, float] | None = None,
+    form_share: float = 1.0,
 ) -> list[dict[str, Any]]:
     """Split next-GW xPts into exactly one contribution per model weight.
 
-    Each form window contributes ``base * delta_k * hot_boost``, where ``delta_k`` is
-    that window's share of the weighted recency score minus its share under the default
-    blend. Venue contributes ``base * form_mult * (venue_mult - 1)``. The parts sum back
-    to ``final_next``; when the multiplier is clamped the parts are scaled to keep the sum.
+    Each form window contributes ``base * form_share * (user_share_k - default_share_k)
+    * (index_k - default_index) / default_index`` (shares sum to the same total, so this
+    equals the overall shift) where ``index_k`` is that window's real output vs. the
+    season average (see _form_window_index). So weighting a window the player did badly
+    in pulls xPts down, and the form rows add up to ``base * (form_mult - 1)``. Venue
+    contributes ``base * form_mult * (venue_mult - 1)``. When the multiplier is clamped
+    the parts are scaled to keep the sum.
     """
     base = float(base_next or 0.0)
     if base <= 0:
         return []
+    idx = window_index or {}
     total_w = sum(float(weights.get(k, 0.0)) for k in _FORM_RECENCY)
     default_w = sum(float(MODEL_WEIGHT_DEFAULTS.get(k, 0.0)) for k in _FORM_RECENCY)
     if total_w <= 0 or default_w <= 0:
         return []
-    default_score = sum(MODEL_WEIGHT_DEFAULTS[k] * f for k, f in _FORM_RECENCY.items()) / default_w
-    if default_score <= 0:
+    default_idx = sum(MODEL_WEIGHT_DEFAULTS[k] * float(idx.get(k, 1.0)) for k in _FORM_RECENCY) / default_w
+    if default_idx <= 0:
         return []
 
     parts: dict[str, float] = {}
-    for key, recency in _FORM_RECENCY.items():
-        cur_share = float(weights.get(key, 0.0)) * recency / total_w
-        def_share = MODEL_WEIGHT_DEFAULTS[key] * recency / default_w
-        delta_k = (cur_share - def_share) / default_score
-        parts[key] = base * delta_k * hot_boost
+    for key in _FORM_RECENCY:
+        cur_share = float(weights.get(key, 0.0)) / total_w
+        def_share = MODEL_WEIGHT_DEFAULTS[key] / default_w
+        parts[key] = base * form_share * (cur_share - def_share) * (float(idx.get(key, 1.0)) - default_idx) / default_idx
     parts["venue"] = base * form_mult * (float(venue_mult) - 1.0)
 
     raw_total = base + sum(parts.values())
@@ -918,17 +997,13 @@ def build_player_projections(
         if model_weights:
             mw = _resolve_model_weights(model_weights)
             if mw != MODEL_WEIGHT_DEFAULTS:
-                default_score = _form_recency_score(MODEL_WEIGHT_DEFAULTS) or 1.0
-                cur_score = _form_recency_score(mw) or default_score
-                # Relative change in form-recency vs. the default blend (roughly -20% .. +25%)
-                form_delta = (cur_score - default_score) / default_score
-
-                # Hot/cold signal: last-3 xGI vs. season pace, scales how strongly form shifts xPts
-                l3_xgi = float(rolling.get("last3_xgi", 0.0) or 0.0)
+                # Form: re-weight each window's REAL output (vs. season average) with the
+                # user's weights instead of the default blend. Only the attacking/bonus part of
+                # xPts follows form, so the shift is scaled by a per-position share.
+                window_index = rolling.get("window_index") or {}
+                form_share = FORM_SHARE_BY_POS.get(pos, 0.6)
+                form_mult = _form_mult(mw, window_index, form_share)
                 season_xgi90 = float(rolling.get("eff_xgi90", 0.0) or 0.0)
-                hot_ratio = _clamp((l3_xgi / max(0.15, season_xgi90 * 3.0)) - 1.0, -0.5, 0.8)
-                hot_boost = 1.0 + 0.5 * hot_ratio
-                form_mult = 1.0 + form_delta * hot_boost
 
                 # Venue: the built-in 30% venue blend is the default (venue=30). Changing the
                 # venue weight adds/removes weight on venue-specific xGI/90 for that fixture.
@@ -958,7 +1033,8 @@ def build_player_projections(
                     weights=mw,
                     form_mult=form_mult,
                     venue_mult=venue_mult_next,
-                    hot_boost=hot_boost,
+                    window_index=window_index,
+                    form_share=form_share,
                 )
 
         # Weighted horizon sum (slight 4% decay per future GW to respect uncertainty)
