@@ -4335,3 +4335,33 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 }
 .mwx .btn-sm,.mwx-more>summary{min-height:0!important;min-width:0;padding:5px 10px;font-size:12px;line-height:1.3}
 @media (max-width:560px){.mwx-title h2{font-size:15px}.mwx-actions{gap:5px}}
+
+/* ===== Welcome / empty state ===== */
+.wl{padding:16px 16px 14px}
+.wl-title{margin:0;font-size:19px;line-height:1.3}
+.wl-sub{margin:4px 0 12px;font-size:13px;color:var(--muted);line-height:1.45}
+.wl-form{display:flex;flex-direction:column;gap:8px}
+.wl-form input{width:100%;height:46px;font-size:15px;padding:0 14px;border-radius:12px}
+.wl-go{width:100%;height:46px;font-size:15px;font-weight:800;border-radius:12px;background:#f26d16!important;border-color:#f26d16!important;color:#fff!important}
+.wl-msg{font-size:12px;color:#e11d48;min-height:0}
+.wl-msg:empty{display:none}
+.wl-links{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:6px 12px;margin-top:8px}
+.wl-help{flex:1 1 auto}
+.wl-help>summary,.wl-link{list-style:none;cursor:pointer;font-size:13px;font-weight:700;color:var(--primary,#0284c7);background:none;border:0;padding:4px 0;min-height:0;min-width:0}
+.wl-help>summary::-webkit-details-marker{display:none}
+.wl-help-body{margin-top:6px;padding:10px 12px;border-radius:10px;background:var(--bg-soft);border:1px solid var(--border);font-size:12.5px;line-height:1.5;color:var(--muted)}
+.wl-fpl{display:inline-flex;margin-top:8px;min-height:0!important;padding:5px 10px}
+.wl-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.wl-feat{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:var(--card,#fff);cursor:pointer;min-height:0;min-width:0;color:var(--text);transition:border-color .15s,transform .15s}
+.wl-feat:hover{border-color:#f26d16;transform:translateY(-1px)}
+.wl-ic{font-size:20px;line-height:1}
+.wl-feat strong{font-size:14px;margin-top:2px}
+.wl-feat small{font-size:11.5px;color:var(--muted);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+@media (min-width:900px){
+  .wl{padding:22px 24px}
+  .wl-form{flex-direction:row;flex-wrap:wrap}
+  .wl-form input{flex:1 1 320px;width:auto}
+  .wl-go{width:auto;flex:0 0 auto;padding:0 22px}
+  .wl-msg{flex-basis:100%}
+  .wl-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+}

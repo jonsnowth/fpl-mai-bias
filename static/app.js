@@ -5033,6 +5033,7 @@ function bindEvents() {
   // Load Team & Demo triggers
   $("#loadTeamBtn")?.addEventListener("click", () => loadTeam($("#teamIdInput").value, false, true, true));
   $$(".demo-trigger-btn").forEach((btn) => btn.addEventListener("click", () => loadTeam(100, false)));
+  bindWelcomeCard();
   $("#applyOverridesBtn")?.addEventListener("click", () => {
     if (state.teamId) loadTeam(state.teamId, true);
   });
@@ -6026,6 +6027,44 @@ function bindEvents() {
     setMwPresetStatus("↺ คืนค่าเริ่มต้นแล้ว");
     setMwDirty(false);
   });
+}
+
+// Team ID from a plain number or any FPL link containing /entry/<id>/
+function parseTeamIdInput(raw) {
+  const txt = String(raw || "").trim();
+  const m = txt.match(/\/entry\/(\d+)/i) || txt.match(/^\s*(\d{1,10})\s*$/);
+  return m ? Number(m[1]) : null;
+}
+
+function bindWelcomeCard() {
+  const input = $("#wlTeamInput");
+  const msg = $("#wlMsg");
+  const tidy = () => {
+    const id = parseTeamIdInput(input.value);
+    if (id && /\D/.test(input.value)) input.value = String(id);
+  };
+  input?.addEventListener("paste", () => setTimeout(tidy, 0));
+  input?.addEventListener("change", tidy);
+  $("#wlForm")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const id = parseTeamIdInput(input.value);
+    if (!id) {
+      if (msg) msg.textContent = "ใส่ตัวเลข Team ID หรือวางลิงก์ที่มี /entry/ตัวเลข/";
+      input.focus();
+      return;
+    }
+    if (msg) msg.textContent = "";
+    input.value = String(id);
+    if ($("#teamIdInput")) $("#teamIdInput").value = id;
+    loadTeam(id, false, true, true);
+  });
+  $("#wlDemoBtn")?.addEventListener("click", () => loadTeam(100, false));
+  $$("[data-wl-tab]").forEach((b) =>
+    b.addEventListener("click", () => {
+      switchToTab(b.dataset.wlTab);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    })
+  );
 }
 
 document.addEventListener("DOMContentLoaded", initApp);

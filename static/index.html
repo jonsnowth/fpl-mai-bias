@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=49" />
+  <link rel="stylesheet" href="/styles.css?v=50" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -362,28 +362,29 @@
     <!-- ==================== TAB: LIVE POINTS ==================== -->
     <main id="tab-live" class="tab-panel active">
       <div id="liveManagerStats" class="manager-meta" style="margin-bottom:12px;"></div>
-      <div id="welcomeCard" class="card" style="margin-bottom:14px;">
-        <h2 style="margin-top:0;">👋 ยินดีต้อนรับสู่ FPL ไร้อคติ (NO BIAS)</h2>
-        <p class="muted" style="font-size:13.5px;margin-bottom:14px;">เริ่มต้นใช้งานใน 3 ขั้นตอนง่ายๆ เพื่อดูคะแนนสด จัดตัว 11 คน และวางแผนเปลี่ยนตัวด้วยข้อมูลสถิติ:</p>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:16px;">
-          <div style="padding:12px;border-radius:12px;background:var(--bg-soft);border:1px solid var(--border);">
-            <strong>1. หาเลข Team ID</strong>
-            <div class="muted" style="font-size:12.5px;margin-top:4px;">เข้าเว็บ <a href="https://fantasy.premierleague.com/" target="_blank" rel="noopener" style="color:var(--primary,#f26d16);font-weight:700;">FPL ทางการ ↗</a> ➔ หน้า <strong>Points</strong> ➔ ดูตัวเลขใน URL เช่น <code>/entry/<strong>199219</strong>/event/...</code></div>
-          </div>
-          <div style="padding:12px;border-radius:12px;background:var(--bg-soft);border:1px solid var(--border);">
-            <strong>2. กรอกเลข Team ID</strong>
-            <div class="muted" style="font-size:12.5px;margin-top:4px;">นำตัวเลขมาใส่ในช่อง <strong>ใส่เลข Team ID...</strong> ที่แถบด้านบน</div>
-          </div>
-          <div style="padding:12px;border-radius:12px;background:var(--bg-soft);border:1px solid var(--border);">
-            <strong>3. กดปุ่ม "โหลดทีม"</strong>
-            <div class="muted" style="font-size:12.5px;margin-top:4px;">ระบบจะดึงคะแนนสด, 11 ตัวจริง, ราคาขายจริง และแผนเปลี่ยนตัวให้ทันที</div>
-          </div>
+      <div id="welcomeCard" class="card wl">
+        <h2 class="wl-title">👋 ยินดีต้อนรับสู่ FPL ไร้อคติ</h2>
+        <p class="wl-sub">ใส่ Team ID แล้วดูแต้มสด จัดตัว และแผนย้ายตัวจากสถิติจริงได้ทันที</p>
+        <form id="wlForm" class="wl-form" autocomplete="off">
+          <input id="wlTeamInput" type="text" inputmode="numeric" placeholder="ใส่เลข Team ID หรือวางลิงก์ทีม FPL..." aria-label="Team ID หรือลิงก์ทีม FPL" />
+          <button id="wlLoadBtn" class="btn btn-primary wl-go" type="submit">🚀 โหลดทีมของฉัน</button>
+          <span id="wlMsg" class="wl-msg" aria-live="polite"></span>
+        </form>
+        <div class="wl-links">
+          <details class="wl-help">
+            <summary>❓ วิธีหา Team ID ▾</summary>
+            <div class="wl-help-body">
+              เข้าเว็บ FPL → หน้า <strong>Points</strong> → ตัวเลขหลัง <code>/entry/</code> ใน URL คือ Team ID (เช่น /entry/<strong>199219</strong>/event/15) วางลิงก์ทั้งอันในช่องด้านบนได้เลย
+              <a class="btn btn-ghost btn-sm wl-fpl" href="https://fantasy.premierleague.com/" target="_blank" rel="noopener">เปิดเว็บ FPL ทางการ ↗</a>
+            </div>
+          </details>
+          <button id="wlDemoBtn" class="wl-link" type="button">👀 ลองดูทีมตัวอย่าง</button>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
-          <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);"><strong>⚽ ทีมของฉัน</strong><div class="muted" style="font-size:12px;">คะแนนสด, จัดตัว 11 คน, แผนเปลี่ยนตัว &amp; Sandbox</div></div>
-          <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);"><strong>📊 ข้อมูล</strong><div class="muted" style="font-size:12px;">ค้นหานักเตะ (รวม ⚔️ เทียบ 1v1), ตารางแข่ง FDR, ตารางคะแนน, คนยิงจุดโทษ/ฟรีคิก</div></div>
-          <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);"><strong>👥 โซเชียล</strong><div class="muted" style="font-size:12px;">ลีกเพื่อน, แต้มสด Top 5, เทียบ Diff และ FPL คนดัง</div></div>
-          <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);"><strong>🛠️ เครื่องมือ</strong><div class="muted" style="font-size:12px;">เช็กตัวเจ็บแปลไทย, โมเดล xPts &amp; Backtest</div></div>
+        <div class="wl-grid">
+          <button class="wl-feat" type="button" data-wl-tab="pitch"><span class="wl-ic">⚽</span><strong>ทีมของฉัน ›</strong><small>จัดตัว 11 คน แผนย้ายตัว &amp; Sandbox</small></button>
+          <button class="wl-feat" type="button" data-wl-tab="scout"><span class="wl-ic">📊</span><strong>ข้อมูล ›</strong><small>ค้นหานักเตะ ตารางแข่ง FDR ราคาขึ้นลง</small></button>
+          <button class="wl-feat" type="button" data-wl-tab="league"><span class="wl-ic">👥</span><strong>โซเชียล ›</strong><small>ลีกเพื่อน เทียบ Diff FPL คนดัง</small></button>
+          <button class="wl-feat" type="button" data-wl-tab="injuries"><span class="wl-ic">🛠️</span><strong>เครื่องมือ ›</strong><small>เช็กตัวเจ็บ โมเดล xPts &amp; Backtest</small></button>
         </div>
       </div>
       <div id="livePointsCard" class="card hidden">
@@ -1283,7 +1284,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=82" defer></script>
+  <script src="/app.js?v=83" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.
