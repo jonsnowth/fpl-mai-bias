@@ -581,7 +581,7 @@ function renderHeaderContext(gwCtx) {
   $("#deadlinePill").textContent = `GW${gwCtx.next_gw}`;
   $("#deadlinePill").title = adviceTip;
   const dt = $("#deadlineText");
-  if (dt) { dt.textContent = `ปิด ${shortDl}${hrs}`; dt.title = gwCtx.timing_advice || adviceTip; }
+  if (dt) { dt.textContent = `ปิด ${shortDl.replace(/\/\d{4}/, "").replace(/\s*น\.$/, "")}${hrs}`; dt.title = gwCtx.timing_advice || adviceTip; }
   $("#gwSubtitle").textContent = gwCtx.fetched_at_thai ? `อัปเดต ${gwCtx.fetched_at_thai}` : "";
   $("#gwSubtitle").title = adviceTip;
 

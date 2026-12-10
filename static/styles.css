@@ -4899,3 +4899,20 @@ h2>.info-tip,h3>.info-tip,h4>.info-tip{margin-left:6px;vertical-align:2px;font-f
 .h2h-fx-e1{background:#1f8a4c;color:#fff}.h2h-fx-e2{background:#6ee7a8;color:#064e3b}.h2h-fx-e3{background:#e5e7eb;color:#334155}
 .h2h-fx-e4{background:#fda4af;color:#7f1d1d}.h2h-fx-e5{background:#be123c;color:#fff}.h2h-fx-blank{background:transparent;border:1px dashed var(--line);color:var(--text-2)}
 .h2h-note{font-size:11px;text-align:center;margin-top:10px}
+
+/* ==================== Header: single row on mobile ==================== */
+.hdr-avatar-btn{flex-shrink:0;overflow:visible}
+.hdr-avatar-dot{right:0!important;bottom:0!important;width:9px!important;height:9px!important;border:2px solid #fff!important}
+@media (max-width:640px){
+  .topbar{padding:8px 12px 0!important;gap:8px!important;row-gap:8px!important}
+  .topbar .brand{flex:1 1 0!important;min-width:0!important;gap:8px!important}
+  .topbar .brand-logo{width:32px!important;height:32px!important;flex-shrink:0;border-radius:8px}
+  .topbar .brand-text{flex-direction:column!important;align-items:flex-start!important;flex-wrap:nowrap!important;gap:2px!important;min-width:0}
+  .topbar .brand-text h1{font-size:15px!important;line-height:1.1!important}
+  .topbar .topbar-team-name{font-size:11.5px!important;line-height:16px!important;padding:0 7px!important;max-width:100%!important}
+  .topbar .topbar-actions{flex:0 0 auto!important;gap:6px!important;flex-wrap:nowrap!important}
+  .topbar .topbar-actions > *{flex-shrink:0}
+  .hdr-icon-btn,.hdr-avatar-btn,.hdr-avatar-btn .user-avatar{width:32px!important;height:32px!important}
+  .hdr-icon-btn{font-size:14px}
+  .hdr-subbar{flex-basis:calc(100% + 24px)!important;margin:0 -12px!important;padding:4px 12px!important}
+}
