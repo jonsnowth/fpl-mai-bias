@@ -5,6 +5,76 @@
 (function () {
 "use strict";
 
+// ---- Column model (drag / popover reorder; order saved in localStorage "fpl_std_cols") ----
+const STD_ORDER_KEY = "fpl_std_cols";
+const f1 = (v) => Number(v || 0).toFixed(1);
+const sgn = (v, d = 0) => (v >= 0 ? `+${Number(v).toFixed(d)}` : Number(v).toFixed(d));
+const formPts = (r) => (r.wdl5 || []).reduce((s, x) => s + (x === "W" ? 3 : x === "D" ? 1 : 0), 0);
+const STD_COLS = [
+  { key: "pts", label: "แต้ม", title: "แต้ม (Pts)", cls: "std-pts", cell: (r) => `<strong>${r.pts}</strong>` },
+  { key: "p", label: "นัด", cell: (r) => r.p },
+  { key: "w", label: "ช-ส-พ", title: "ชนะ-เสมอ-แพ้ (เรียงตามจำนวนชนะ)", cell: (r) => `${r.w}-${r.d}-${r.l}` },
+  { key: "gf", label: "ได้", cell: (r) => r.gf },
+  { key: "ga", label: "เสีย", cell: (r) => r.ga },
+  { key: "gd", label: "+/-", cell: (r) => sgn(r.gd) },
+  { key: "cs", label: "CS", title: "คลีนชีต", cell: (r) => r.cs ?? 0 },
+  {
+    key: "form", label: "ฟอร์ม", title: "ผล 5 นัดล่าสุด (เรียงตามแต้มจาก 5 นัด)",
+    cell: (r) =>
+      (r.wdl5 || []).map((x) => `<i class="std-dot std-${x}" title="${x}"></i>`).join("") || "-",
+  },
+  { key: "xg", label: "xG", cell: (r) => f1(r.xg) },
+  { key: "xga", label: "xGA", cell: (r) => f1(r.xga) },
+  { key: "xgd", label: "xGD", cell: (r) => sgn(r.xgd, 1) },
+  { key: "xgH", label: "xG เหย้า", title: "xG ในบ้าน (ประมาณการ)", cls: "standings-split", cell: (r) => f1(r.xgH) },
+  { key: "xgaH", label: "xGA เหย้า", title: "xGA ในบ้าน (ประมาณการ)", cls: "standings-split", cell: (r) => f1(r.xgaH) },
+  { key: "xgA", label: "xG เยือน", title: "xG เยือน (ประมาณการ)", cls: "standings-split", cell: (r) => f1(r.xgA) },
+  { key: "xgaA", label: "xGA เยือน", title: "xGA เยือน (ประมาณการ)", cls: "standings-split", cell: (r) => f1(r.xgaA) },
+];
+const STD_DEFAULT = STD_COLS.map((c) => c.key);
+function stdOrder() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STD_ORDER_KEY) || "null");
+    if (Array.isArray(saved)) {
+      const known = saved.filter((k) => STD_DEFAULT.includes(k));
+      return [...known, ...STD_DEFAULT.filter((k) => !known.includes(k))];
+    }
+  } catch {
+    // ignore
+  }
+  return [...STD_DEFAULT];
+}
+function stdSaveOrder(order) {
+  try {
+    if (order.join() === STD_DEFAULT.join()) localStorage.removeItem(STD_ORDER_KEY);
+    else localStorage.setItem(STD_ORDER_KEY, JSON.stringify(order));
+  } catch {
+    // storage unavailable
+  }
+  renderStandingsTable(standingsMode);
+  renderStdColsPanel();
+}
+const colByKey = (k) => STD_COLS.find((c) => c.key === k);
+// sort key used by the existing comparator ("w" sorts W-D-L by wins; "form" by points from the last 5)
+const sortVal = (r, k) => (k === "form" ? formPts(r) : Number(r[k] ?? 0));
+
+function renderStandingsHead(order) {
+  const thead = $("#standingsTable thead");
+  if (!thead) return;
+  const arrow = (k) => (standingsSortKey === k ? `<span class="std-arrow">${standingsSortDesc ? "▼" : "▲"}</span>` : "");
+  thead.innerHTML = `<tr>
+    <th class="std-fix std-fix-1">#</th>
+    <th class="std-fix std-fix-2">ทีม</th>
+    ${order
+      .map((k) => {
+        const c = colByKey(k);
+        const on = standingsSortKey === k ? " is-sorted" : "";
+        return `<th class="sortable std-drag ${c.cls || ""}${on}" data-sort="${k}" draggable="true"${c.title ? ` title="${c.title}"` : ""}>${c.label}${arrow(k)}</th>`;
+      })
+      .join("")}
+  </tr>`;
+}
+
 function renderStandingsTable(mode = standingsMode) {
   standingsMode = mode;
   $$(".standings-mode-btn").forEach((b) => {
@@ -12,6 +82,9 @@ function renderStandingsTable(mode = standingsMode) {
     b.classList.toggle("btn-primary", active);
     b.classList.toggle("btn-secondary", !active);
   });
+  initStdInteractions();
+  const order = stdOrder();
+  renderStandingsHead(order);
   const tbody = $("#standingsTable tbody");
   if (!tbody || !standingsData) return;
   // Item 23: home / away xG & xGA split, joined by team_id from the home and away tables.
@@ -27,44 +100,130 @@ function renderStandingsTable(mode = standingsMode) {
       xgaA: Number(awayById.get(r.team_id)?.xga ?? 0),
     }))
     .sort((a, b) => {
-      const va = Number(a[standingsSortKey] ?? 0);
-      const vb = Number(b[standingsSortKey] ?? 0);
+      const va = sortVal(a, standingsSortKey);
+      const vb = sortVal(b, standingsSortKey);
       return standingsSortDesc ? vb - va : va - vb;
     });
+  const cols = order.map(colByKey);
   tbody.innerHTML = rows
     .map(
-      (r) => {
-        const wdlDots = (r.wdl5 || [])
-          .map((res) => {
-            const bg = res === "W" ? "#10b981" : res === "D" ? "#94a3b8" : "#ef4444";
-            return `<span title="${res}" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${bg};margin-right:2px;"></span>`;
-          })
-          .join("");
-        return `
+      (r) => `
       <tr>
-        <td><strong>${r.rank}</strong></td>
-        <td><strong>${r.team_short}</strong> <span class="muted">${r.team_name}</span></td>
-        <td>${r.p}</td>
-        <td>${r.w}</td>
-        <td>${r.d}</td>
-        <td>${r.l}</td>
-        <td>${r.gf}</td>
-        <td>${r.ga}</td>
-        <td>${r.gd >= 0 ? `+${r.gd}` : r.gd}</td>
-        <td>${r.cs ?? 0}</td>
-        <td>${wdlDots || "-"}</td>
-        <td>${r.xg.toFixed(2)}</td>
-        <td>${r.xga.toFixed(2)}</td>
-        <td>${r.xgd >= 0 ? `+${r.xgd.toFixed(2)}` : r.xgd.toFixed(2)}</td>
-        <td class="standings-split">${r.xgH.toFixed(2)}</td>
-        <td class="standings-split">${r.xgaH.toFixed(2)}</td>
-        <td class="standings-split">${r.xgA.toFixed(2)}</td>
-        <td class="standings-split">${r.xgaA.toFixed(2)}</td>
-        <td><strong>${r.pts}</strong></td>
-      </tr>`;
-      }
+        <td class="std-fix std-fix-1"><strong>${r.rank}</strong></td>
+        <td class="std-fix std-fix-2"><strong>${r.team_short}</strong> <span class="muted std-full">${r.team_name}</span></td>
+        ${cols.map((c) => `<td class="num ${c.cls || ""}">${c.cell(r)}</td>`).join("")}
+      </tr>`
     )
     .join("");
+}
+
+// ---- Sort (click) + Excel-style drag reorder on the header, touch-friendly panel ----
+let stdWired = false;
+let stdDragKey = null;
+let stdJustDragged = false;
+function initStdInteractions() {
+  if (stdWired) return;
+  const table = $("#standingsTable");
+  if (!table) return;
+  stdWired = true;
+  const thead = table.querySelector("thead");
+  thead.addEventListener("click", (e) => {
+    const th = e.target.closest("th[data-sort]");
+    if (!th || stdJustDragged) return;
+    const key = th.dataset.sort;
+    if (standingsSortKey === key) standingsSortDesc = !standingsSortDesc;
+    else {
+      standingsSortKey = key;
+      standingsSortDesc = true;
+    }
+    renderStandingsTable(standingsMode);
+  });
+  const clearMarks = () => thead.querySelectorAll(".drop-before,.drop-after,.is-dragging").forEach((x) => x.classList.remove("drop-before", "drop-after", "is-dragging"));
+  thead.addEventListener("dragstart", (e) => {
+    const th = e.target.closest("th.std-drag");
+    if (!th) return e.preventDefault();
+    stdDragKey = th.dataset.sort;
+    th.classList.add("is-dragging");
+    e.dataTransfer.effectAllowed = "move";
+    try {
+      e.dataTransfer.setData("text/plain", stdDragKey);
+    } catch {
+      // ignore
+    }
+  });
+  thead.addEventListener("dragover", (e) => {
+    const th = e.target.closest("th.std-drag");
+    if (!th || !stdDragKey) return;
+    e.preventDefault();
+    const after = e.clientX > th.getBoundingClientRect().left + th.offsetWidth / 2;
+    thead.querySelectorAll(".drop-before,.drop-after").forEach((x) => x.classList.remove("drop-before", "drop-after"));
+    if (th.dataset.sort !== stdDragKey) th.classList.add(after ? "drop-after" : "drop-before");
+  });
+  thead.addEventListener("dragleave", (e) => e.target.closest?.("th")?.classList.remove("drop-before", "drop-after"));
+  const armClickGuard = () => {
+    // a click can follow a drop in some browsers: don't let it sort
+    stdJustDragged = true;
+    setTimeout(() => (stdJustDragged = false), 250);
+  };
+  thead.addEventListener("drop", (e) => {
+    const th = e.target.closest("th.std-drag");
+    e.preventDefault();
+    armClickGuard();
+    if (th && stdDragKey && th.dataset.sort !== stdDragKey) {
+      const after = th.classList.contains("drop-after");
+      const order = stdOrder().filter((k) => k !== stdDragKey);
+      const at = order.indexOf(th.dataset.sort) + (after ? 1 : 0);
+      order.splice(at, 0, stdDragKey);
+      stdSaveOrder(order);
+    }
+    clearMarks();
+  });
+  // the header is re-rendered on drop, so dragend may come from a detached <th>: listen on document
+  document.addEventListener("dragend", () => {
+    if (!stdDragKey) return;
+    clearMarks();
+    stdDragKey = null;
+    armClickGuard();
+  });
+
+  $("#stdResetColsBtn")?.addEventListener("click", () => stdSaveOrder([...STD_DEFAULT]));
+  const panel = $("#stdColsPanel");
+  $("#stdColsBtn")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    panel?.classList.toggle("hidden");
+    renderStdColsPanel();
+  });
+  document.addEventListener("click", (e) => {
+    if (panel && !panel.classList.contains("hidden") && !e.target.closest("#stdColsPanel, #stdColsBtn")) panel.classList.add("hidden");
+  });
+  panel?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const b = e.target.closest("button[data-mv]");
+    if (b) {
+      const order = stdOrder();
+      const i = order.indexOf(b.dataset.key);
+      const j = i + Number(b.dataset.mv);
+      if (i < 0 || j < 0 || j >= order.length) return;
+      [order[i], order[j]] = [order[j], order[i]];
+      stdSaveOrder(order);
+    } else if (e.target.closest("[data-close]")) panel.classList.add("hidden");
+  });
+}
+
+function renderStdColsPanel() {
+  const panel = $("#stdColsPanel");
+  if (!panel || panel.classList.contains("hidden")) return;
+  const order = stdOrder();
+  panel.innerHTML = `
+    <div class="std-cols-head"><strong>จัดลำดับคอลัมน์</strong><button type="button" class="btn btn-ghost btn-sm" data-close>✕</button></div>
+    <div class="std-cols-note muted"># และ ทีม ตรึงไว้ซ้ายเสมอ • ▲ ย้ายไปซ้าย ▼ ย้ายไปขวา</div>
+    <ol class="std-cols-list">${order
+      .map(
+        (k, i) => `<li><span>${colByKey(k).title || colByKey(k).label}</span>
+        <button type="button" data-mv="-1" data-key="${k}" aria-label="ย้ายไปซ้าย"${i === 0 ? " disabled" : ""}>▲</button>
+        <button type="button" data-mv="1" data-key="${k}" aria-label="ย้ายไปขวา"${i === order.length - 1 ? " disabled" : ""}>▼</button></li>`
+      )
+      .join("")}</ol>`;
 }
 
 async function renderZonalTable() {

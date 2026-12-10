@@ -4767,3 +4767,40 @@ h2>.info-tip,h3>.info-tip,h4>.info-tip{margin-left:6px;vertical-align:2px;font-f
 }
 #fx-sub-fdr .table-wrap{overflow-x:auto!important;max-width:100%;-webkit-overflow-scrolling:touch}
 .league-cap-cell{white-space:nowrap;font-size:13px}.league-vc{font-size:11px}
+
+/* ==================== PL standings: compact, sticky #/team, draggable columns ==================== */
+.std-wrap{overflow-x:auto!important}
+#standingsTable{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+#standingsTable th,#standingsTable td{padding:6px 7px!important;white-space:nowrap;text-align:center}
+#standingsTable th.sortable{cursor:pointer;user-select:none}
+#standingsTable th.std-drag{cursor:grab}
+#standingsTable th.std-drag:active{cursor:grabbing}
+#standingsTable th.is-sorted{color:var(--ink);background:var(--surface-2)}
+.std-arrow{font-size:9px;margin-left:3px;color:var(--ink)}
+#standingsTable th.drop-before{box-shadow:inset 3px 0 0 var(--info,#0ea5e9)}
+#standingsTable th.drop-after{box-shadow:inset -3px 0 0 var(--info,#0ea5e9)}
+#standingsTable th.is-dragging{opacity:.45}
+#standingsTable .std-fix{position:sticky;z-index:2;background:var(--surface);text-align:left}
+#standingsTable thead .std-fix{z-index:3;background:var(--surface-2)}
+#standingsTable .std-fix-1{left:0;width:34px;min-width:34px;max-width:34px;text-align:center}
+#standingsTable .std-fix-2{left:34px;min-width:150px;max-width:190px;overflow:hidden;text-overflow:ellipsis;box-shadow:2px 0 4px rgba(15,23,42,.08)}
+#standingsTable td.std-pts,#standingsTable td:has(>strong):not(.std-fix){font-size:14px}
+#standingsTable tbody tr:hover td{background:var(--surface-2)}
+.std-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:2px;background:var(--text-2)}
+.std-dot.std-W{background:var(--pos)}.std-dot.std-L{background:var(--neg)}
+.std-cols-wrap{position:relative;display:inline-block}
+.std-cols-panel{position:absolute;right:0;top:calc(100% + 6px);z-index:60;width:250px;max-height:70vh;overflow:auto;
+  background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px rgba(15,23,42,.18);padding:10px}
+.std-cols-head{display:flex;justify-content:space-between;align-items:center}
+.std-cols-note{font-size:11.5px;margin:2px 0 6px}
+.std-cols-list{list-style:none;margin:0;padding:0}
+.std-cols-list li{display:flex;align-items:center;gap:6px;padding:5px 0;border-top:1px solid var(--line);font-size:13px}
+.std-cols-list li span{flex:1}
+.std-cols-list button{width:32px;height:30px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);cursor:pointer}
+.std-cols-list button:disabled{opacity:.3;cursor:default}
+@media (max-width:560px){
+  #standingsTable .std-fix-2{min-width:52px;max-width:52px}
+  #standingsTable .std-full{display:none}
+  #standingsTable th,#standingsTable td{padding:6px 5px!important;font-size:12px}
+}
+@media (max-width:560px){.std-cols-panel{position:fixed;left:12px;right:12px;top:auto;bottom:84px;width:auto;max-height:60vh}}

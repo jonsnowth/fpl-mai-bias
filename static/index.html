@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=67" />
+  <link rel="stylesheet" href="/styles.css?v=68" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -899,37 +899,18 @@
             <button class="btn btn-secondary btn-sm standings-mode-btn" data-mode="home" type="button">เฉพาะในบ้าน (Home)</button>
             <button class="btn btn-secondary btn-sm standings-mode-btn" data-mode="away" type="button">เฉพาะทีมเยือน (Away)</button>
             <button class="btn btn-secondary btn-sm" id="exportStandingsCsvBtn" type="button">📥 Export CSV</button>
+            <button class="btn btn-ghost btn-sm" id="stdResetColsBtn" type="button" title="คืนลำดับคอลัมน์เริ่มต้น">↺ รีเซ็ตคอลัมน์</button>
+            <span class="std-cols-wrap"><button class="btn btn-ghost btn-sm" id="stdColsBtn" type="button" aria-haspopup="dialog">⚙️ จัดคอลัมน์</button>
+              <div id="stdColsPanel" class="std-cols-panel hidden" role="dialog" aria-label="จัดลำดับคอลัมน์"></div></span>
           </div>
         </div>
-        <div class="table-wrap mt-12">
+        <div class="table-wrap mt-12 std-wrap">
           <table class="data-table compact" id="standingsTable">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>ทีม</th>
-                <th class="sortable" data-sort="p" style="cursor:pointer;">แข่ง ⇅</th>
-                <th class="sortable" data-sort="w" style="cursor:pointer;">ชนะ ⇅</th>
-                <th class="sortable" data-sort="d" style="cursor:pointer;">เสมอ ⇅</th>
-                <th class="sortable" data-sort="l" style="cursor:pointer;">แพ้ ⇅</th>
-                <th class="sortable" data-sort="gf" style="cursor:pointer;">ได้ ⇅</th>
-                <th class="sortable" data-sort="ga" style="cursor:pointer;">เสีย ⇅</th>
-                <th class="sortable" data-sort="gd" style="cursor:pointer;">+/- ⇅</th>
-                <th class="sortable" data-sort="cs" style="cursor:pointer;">CS ⇅</th>
-                <th>ฟอร์ม 5 นัด</th>
-                <th class="sortable" data-sort="xg" style="cursor:pointer;">xG ⇅</th>
-                <th class="sortable" data-sort="xga" style="cursor:pointer;">xGA ⇅</th>
-                <th class="sortable" data-sort="xgd" style="cursor:pointer;">xGD ⇅</th>
-                <th class="sortable standings-split" data-sort="xgH" style="cursor:pointer;" title="xG ในบ้าน (ประมาณการ)">xG เหย้า ⇅</th>
-                <th class="sortable standings-split" data-sort="xgaH" style="cursor:pointer;" title="xGA ในบ้าน (ประมาณการ)">xGA เหย้า ⇅</th>
-                <th class="sortable standings-split" data-sort="xgA" style="cursor:pointer;" title="xG เยือน (ประมาณการ)">xG เยือน ⇅</th>
-                <th class="sortable standings-split" data-sort="xgaA" style="cursor:pointer;" title="xGA เยือน (ประมาณการ)">xGA เยือน ⇅</th>
-                <th class="sortable" data-sort="pts" style="cursor:pointer;">แต้ม ⇅</th>
-              </tr>
-            </thead>
+            <thead></thead>
             <tbody></tbody>
           </table>
         </div>
-        <p class="muted mt-12" style="font-size:11px;">* xG / xGA เหย้า-เยือน เป็นค่าประมาณ: xG/xGA รวมของทีม × สัดส่วนจำนวนนัดเหย้า (หรือเยือน) ที่ลงแล้ว</p>
+        <p class="muted mt-8" style="font-size:11px;">ลากหัวคอลัมน์เพื่อสลับตำแหน่ง (บนมือถือใช้ ⚙️ จัดคอลัมน์) • * xG / xGA เหย้า-เยือน เป็นค่าประมาณ: xG/xGA รวมของทีม × สัดส่วนจำนวนนัดเหย้า (หรือเยือน) ที่ลงแล้ว</p>
       </div>
     </main>
 
@@ -1327,7 +1308,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=101" defer></script>
+  <script src="/app.js?v=102" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.

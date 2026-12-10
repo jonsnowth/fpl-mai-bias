@@ -3,7 +3,7 @@
 // Startup cleanup: drop every localStorage key except the theme/font preferences.
 (function cleanupLocalStorageOnStartup() {
   try {
-    const keep = new Set(["fpl_theme", "fpl_font", "fpl_font_scale", "fpl_saved_teams"]);
+    const keep = new Set(["fpl_theme", "fpl_font", "fpl_font_scale", "fpl_saved_teams", "fpl_std_cols"]);
     const keys = [];
     for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
     keys.forEach((k) => {
@@ -4872,7 +4872,7 @@ function qrDataUrl(text, cellSize = 6) {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = 20;
+  const TAB_MODULE_V = 22;
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);
@@ -6040,18 +6040,7 @@ function bindEvents() {
     });
   });
 
-  $$("#standingsTable th[data-sort]").forEach((th) => {
-    th.addEventListener("click", () => {
-      const key = th.dataset.sort;
-      if (standingsSortKey === key) {
-        standingsSortDesc = !standingsSortDesc;
-      } else {
-        standingsSortKey = key;
-        standingsSortDesc = true;
-      }
-      renderStandingsTable(standingsMode);
-    });
-  });
+  // Standings header sort / drag reorder: wired inside tabs/standings.js (header is rendered there)
 
   const FORM_PRESETS = {
     balanced: { prev_max: 10, l5: 25, season: 30, l3: 10, l1: 5, l10: 20, venue: 30 },
