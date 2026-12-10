@@ -60,9 +60,16 @@ async function runCopyCreatorCompare() {
   if (!creatorData) {
     try {
       setCreatorStatus(`⏳ กำลังดึงทีม #${creatorId} มาเปรียบเทียบ...`);
+      const rb = $("#copyCreatorResult");
+      if (rb) {
+        rb.classList.remove("hidden");
+        rb.innerHTML = `<div class="load-inline"><span class="load-spin"></span>กำลังดึงทีมคนดังมาเทียบ… ครั้งแรกอาจใช้ 10–30 วินาที</div>`;
+      }
       creatorData = await apiGet(`/api/creator/${creatorId}`);
       creatorCache.set(creatorId, creatorData);
     } catch (err) {
+      const rb = $("#copyCreatorResult");
+      if (rb) rb.innerHTML = `<div class="load-inline is-err">⚠️ โหลดไม่สำเร็จ — ลองเลือกใหม่อีกครั้ง</div>`;
       showError(err.message);
       return;
     } finally {

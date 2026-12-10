@@ -258,8 +258,58 @@ const API_BASE =
     ? "https://fpl-mai-bias.onrender.com"
     : "";
 
+// Global "loading" pill: any API call in flight shows it; slow calls explain the Render cold start.
+const netLoad = { n: 0, slowTimer: null, hideTimer: null };
+function netLoadUI() {
+  let el = document.getElementById("netLoad");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "netLoad";
+    el.className = "net-load";
+    el.setAttribute("role", "status");
+    el.innerHTML = `<div class="net-load-bar"></div><div class="net-load-pill"><span class="load-spin"></span><span class="net-load-txt">กำลังโหลดข้อมูล…</span></div>`;
+    document.body.appendChild(el);
+  }
+  return el;
+}
+function netLoadStart() {
+  netLoad.n += 1;
+  if (netLoad.n !== 1) return;
+  clearTimeout(netLoad.hideTimer);
+  const el = netLoadUI();
+  el.querySelector(".net-load-txt").textContent = "กำลังโหลดข้อมูล…";
+  el.classList.remove("is-err");
+  el.classList.add("on");
+  clearTimeout(netLoad.slowTimer);
+  netLoad.slowTimer = setTimeout(() => {
+    if (netLoad.n > 0) el.querySelector(".net-load-txt").textContent = "เซิร์ฟเวอร์กำลังตื่น อาจใช้ 10–30 วินาที…";
+  }, 6000);
+}
+function netLoadEnd(failed) {
+  netLoad.n = Math.max(0, netLoad.n - 1);
+  const el = netLoadUI();
+  if (failed) {
+    el.classList.add("is-err");
+    el.querySelector(".net-load-txt").textContent = "⚠️ โหลดข้อมูลไม่สำเร็จ";
+  }
+  if (netLoad.n > 0) return;
+  clearTimeout(netLoad.slowTimer);
+  netLoad.hideTimer = setTimeout(() => el.classList.remove("on", "is-err"), failed || el.classList.contains("is-err") ? 2500 : 150);
+}
+async function trackedFetch(url, opts) {
+  netLoadStart();
+  let ok = false;
+  try {
+    const res = await fetch(url, opts);
+    ok = res.status < 500;
+    return res;
+  } finally {
+    netLoadEnd(!ok);
+  }
+}
+
 async function apiGet(url) {
-  const res = await fetch(`${API_BASE}${url}`);
+  const res = await trackedFetch(`${API_BASE}${url}`);
   const data = await res.json();
   if (!res.ok) {
     // Server-side failures are worth knowing about; 4xx (bad team id etc.) are user input.
@@ -300,7 +350,7 @@ function urlTeamId() {
 }
 
 async function apiPost(url, payload) {
-  const res = await fetch(`${API_BASE}${url}`, {
+  const res = await trackedFetch(`${API_BASE}${url}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -4689,7 +4739,7 @@ function qrDataUrl(text, cellSize = 6) {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = 17;
+  const TAB_MODULE_V = 18;
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);
