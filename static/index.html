@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=47" />
+  <link rel="stylesheet" href="/styles.css?v=48" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -691,20 +691,26 @@
 
     <main id="tab-price" class="tab-panel">
       <!-- 3. Price Change Predictor -->
-      <div id="priceWatchCard" class="card" style="margin-bottom:14px;">
-        <div class="section-toolbar">
-          <div>
-            <h2>📈 ราคาใกล้ขึ้น / 📉 ใกล้ลง</h2>
-            <p class="muted" style="font-size:11.5px;margin:2px 0 0;">จากยอดย้ายเข้า − ย้ายออกในรอบนี้ (transfers_in_event − transfers_out_event) • ประมาณการเท่านั้น • ดูโอกาสขึ้น/ลงที่แม่นที่สุดได้จากหน้า Price Changes ของ FPL</p>
-          </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-            <a class="btn btn-primary btn-sm" href="https://fantasy.premierleague.com/en/price-changes" target="_blank" rel="noopener" title="หน้า Price Changes ของ FPL (ต้องล็อกอิน FPL)">💹 ตัวคาดการณ์ราคา Official ↗</a>
-            <button id="priceSquadOnlyBtn" class="btn btn-secondary btn-sm" type="button" aria-pressed="false" title="แสดงเฉพาะนักเตะในทีมของคุณ">👥 เฉพาะทีมของฉัน</button>
-            <button id="priceWatchRefreshBtn" class="btn btn-secondary btn-sm" type="button">🔄 รีเฟรช</button>
+      <div id="priceWatchCard" class="card pw-card" style="margin-bottom:14px;">
+        <div class="pw-header">
+          <h2 class="pw-title">📈 ราคาใกล้ขึ้น / ใกล้ลง
+            <span class="pw-info" tabindex="0" role="note" aria-label="ที่มาของข้อมูล" data-tip="คำนวณจากยอดย้ายเข้า − ย้ายออกในรอบนี้ (transfers_in_event − transfers_out_event) • เป็นการประมาณการเท่านั้น • ดูโอกาสขึ้น/ลงที่แม่นที่สุดได้จากหน้า Price Changes ของ FPL">ⓘ</span>
+          </h2>
+          <div class="pw-actions">
+            <button id="priceSquadOnlyBtn" class="pw-toggle" type="button" aria-pressed="false" title="แสดงเฉพาะนักเตะในทีมของคุณ">👥 เฉพาะทีมฉัน <span id="priceSquadCount"></span></button>
+            <button id="priceWatchRefreshBtn" class="pw-icon-btn" type="button" title="รีเฟรช" aria-label="รีเฟรช">🔄</button>
+            <a class="pw-ghost-btn" href="https://fantasy.premierleague.com/en/price-changes" target="_blank" rel="noopener" title="หน้า Price Changes ของ FPL (ต้องล็อกอิน FPL)">Official ↗</a>
           </div>
         </div>
-        <div id="priceSeasonSummary" class="price-season-summary mt-8"></div>
-        <div id="priceWatchBody" class="price-watch-grid mt-12"><span class="muted">กำลังโหลด...</span></div>
+        <div class="pw-strip">
+          <button id="priceTeamAlert" class="pw-alert" type="button" title="กดเพื่อดูเฉพาะนักเตะในทีมคุณ"></button>
+          <div id="priceSeasonSummary" class="pw-season"></div>
+        </div>
+        <div class="pw-tabs" role="tablist">
+          <button type="button" class="pw-tab up is-on" data-pw-side="up" role="tab">📈 ใกล้ขึ้น <span data-pw-n="up"></span></button>
+          <button type="button" class="pw-tab down" data-pw-side="down" role="tab">📉 ใกล้ลง <span data-pw-n="down"></span></button>
+        </div>
+        <div id="priceWatchBody" class="pw-grid pw-show-up"><span class="muted">กำลังโหลด...</span></div>
       </div>
     </main>
 
@@ -1314,7 +1320,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=76" defer></script>
+  <script src="/app.js?v=77" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.

@@ -2742,16 +2742,19 @@ function mySquadIdSet() {
   return new Set(ids);
 }
 
-function syncPriceSquadBtn(hasSquad) {
+function syncPriceSquadBtn(hasSquad, count) {
   const btn = $("#priceSquadOnlyBtn");
   if (!btn) return;
-  btn.classList.toggle("btn-primary", priceSquadOnly);
-  btn.classList.toggle("btn-secondary", !priceSquadOnly);
+  btn.classList.toggle("is-on", priceSquadOnly);
   btn.setAttribute("aria-pressed", String(priceSquadOnly));
+  const n = $("#priceSquadCount");
+  if (n) n.textContent = hasSquad && count != null ? `(${count})` : "";
   btn.title = hasSquad
     ? "แสดงเฉพาะนักเตะในทีมของคุณ"
     : "ยังไม่ได้โหลดทีม — กรอก Team ID แล้วโหลดทีมก่อนใช้ตัวกรองนี้";
 }
+
+let priceMobileSide = "up";
 
 // Phase 3 item 17: season price-change summary (uses cost_change_start, in tenths of £m)
 function renderPriceSeasonSummary(list) {
@@ -2766,7 +2769,7 @@ function renderPriceSeasonSummary(list) {
   const up = changed.filter((p) => Number(p.cost_change_start) > 0).length;
   const down = changed.length - up;
   const netTenths = changed.reduce((s, p) => s + Number(p.cost_change_start), 0);
-  el.innerHTML = `<span>📅 ฤดูกาลนี้: เปลี่ยนราคาแล้ว <strong>${changed.length}</strong> คน (<span class="gain-pos">↑${up}</span> / <span class="gain-neg">↓${down}</span>) • ยอดสุทธิ <strong class="${netTenths >= 0 ? "gain-pos" : "gain-neg"}">${netTenths > 0 ? "+" : ""}${(netTenths / 10).toFixed(1)}m</strong></span>`;
+  el.innerHTML = `<span>เปลี่ยนราคาแล้ว <strong>${changed.length}</strong> คน • <span class="pw-up-txt">↑${up}</span> / <span class="pw-down-txt">↓${down}</span> • สุทธิ <strong class="${netTenths >= 0 ? "pw-up-txt" : "pw-down-txt"}">${netTenths > 0 ? "+" : ""}${(netTenths / 10).toFixed(1)}m</strong></span>`;
 }
 
 function bindPriceWatchActions() {
@@ -2781,27 +2784,21 @@ function bindPriceWatchActions() {
     if (btn.dataset.act === "watch") toggleWatchlist(id);
     else if (btn.dataset.act === "cmp") quickComparePick(id);
   });
+  $("#priceTeamAlert")?.addEventListener("click", () => {
+    if (!mySquadIdSet().size) return;
+    priceSquadOnly = !priceSquadOnly;
+    renderPriceWatch();
+  });
+  document.querySelectorAll("[data-pw-side]").forEach((t) =>
+    t.addEventListener("click", () => {
+      priceMobileSide = t.dataset.pwSide;
+      renderPriceWatch();
+    })
+  );
 }
 
-function renderPriceWatch() {
-  const body = $("#priceWatchBody");
-  if (!body) return;
-  const squadIds = mySquadIdSet();
-  const hasSquad = squadIds.size > 0;
-  syncPriceSquadBtn(hasSquad);
-  if (!priceWatchCache.length) return;
-  bindPriceWatchActions();
-  if (priceSquadOnly && !hasSquad) {
-    const sumEl = $("#priceSeasonSummary");
-    if (sumEl) sumEl.innerHTML = "";
-    body.innerHTML = `<span class="muted">โหลดทีมของคุณก่อน (กรอก Team ID ในแท็บทีมของฉัน) เพื่อใช้ตัวกรอง "เฉพาะทีมของฉัน"</span>
-    <div class="mt-sm"><button class="btn btn-secondary btn-sm" type="button" data-reset-filters="price">🔄 ล้างตัวกรอง</button></div>`;
-    return;
-  }
-  const scoped = priceWatchCache.filter((p) => !priceSquadOnly || squadIds.has(Number(p.id)));
-  renderPriceSeasonSummary(scoped);
-  const watchSet = getWatchlistSet();
-  const rows = scoped
+function priceRowsFrom(list) {
+  return list
     .map((p) => {
       const net = Number(p.net_transfers ?? 0);
       const eo = Number(p.selected_by_percent || 0);
@@ -2818,35 +2815,75 @@ function renderPriceWatch() {
       };
     })
     .filter((r) => Math.abs(r.net) >= 10000);
+}
+
+function renderPriceWatch() {
+  const body = $("#priceWatchBody");
+  if (!body) return;
+  const squadIds = mySquadIdSet();
+  const hasSquad = squadIds.size > 0;
+  const allRows = priceWatchCache.length ? priceRowsFrom(priceWatchCache) : [];
+  const mine = allRows.filter((r) => squadIds.has(r.id));
+  const mineUp = mine.filter((r) => r.net > 0).length;
+  const mineDown = mine.filter((r) => r.net < 0).length;
+  syncPriceSquadBtn(hasSquad, mine.length);
+  const alertEl = $("#priceTeamAlert");
+  if (alertEl) {
+    alertEl.classList.toggle("is-on", priceSquadOnly);
+    alertEl.disabled = !hasSquad;
+    alertEl.innerHTML = hasSquad
+      ? `🔔 ทีมคุณ: <span class="pw-up-txt">🟢 จ่อขึ้น ${mineUp} คน</span> • <span class="pw-down-txt">🔴 จ่อลง ${mineDown} คน</span>`
+      : `<span class="muted">🔔 โหลดทีมเพื่อดูผลกระทบต่อทีมคุณ</span>`;
+  }
+  body.classList.toggle("pw-show-up", priceMobileSide === "up");
+  body.classList.toggle("pw-show-down", priceMobileSide === "down");
+  document.querySelectorAll("[data-pw-side]").forEach((t) => t.classList.toggle("is-on", t.dataset.pwSide === priceMobileSide));
+  if (!priceWatchCache.length) return;
+  bindPriceWatchActions();
+  if (priceSquadOnly && !hasSquad) {
+    const sumEl = $("#priceSeasonSummary");
+    if (sumEl) sumEl.innerHTML = "";
+    body.innerHTML = `<span class="muted">โหลดทีมของคุณก่อน (กรอก Team ID ในแท็บทีมของฉัน) เพื่อใช้ตัวกรอง "เฉพาะทีมของฉัน"</span>
+    <div class="mt-sm"><button class="btn btn-secondary btn-sm" type="button" data-reset-filters="price">🔄 ล้างตัวกรอง</button></div>`;
+    return;
+  }
+  const scoped = priceWatchCache.filter((p) => !priceSquadOnly || squadIds.has(Number(p.id)));
+  renderPriceSeasonSummary(scoped);
+  const watchSet = getWatchlistSet();
+  const rows = priceSquadOnly ? mine : allRows;
   const rising = rows.filter((r) => r.net > 0).sort((a, b) => b.net - a.net).slice(0, 8);
   const falling = rows.filter((r) => r.net < 0).sort((a, b) => a.net - b.net).slice(0, 8);
   const meterPct = (net) => Math.min(100, Math.round((Math.abs(net) / 120000) * 100));
+  const levelLabel = (r, dir) =>
+    dir === "up" ? (r.level === "สูง" ? "จ่อขึ้น" : r.level === "กลาง" ? "ลุ้นขึ้น" : "เฝ้าดู") : `เสี่ยง${r.level}`;
 
   const itemHtml = (r, dir) => {
     const starred = watchSet.has(r.id);
+    const own = squadIds.has(r.id);
     return `
-    <div class="price-row">
-      <div class="price-main">
-        <div><button class="btn-ghost" data-act="watch" data-id="${r.id}" type="button" title="เก็บเข้า Watchlist" style="border:none;background:none;cursor:pointer;padding:0 4px 0 0;font-size:14px;">${starred ? "⭐" : "☆"}</button><span class="pos-pill pos-${r.pos}">${r.pos_name}</span> <strong>${r.web_name}</strong> <span class="muted">${r.team_short} • ${fmtCost(r.now_cost)}${squadIds.has(r.id) ? " • ⭐ ในทีม" : ""}</span>${availabilityBadgeHtml(availabilityIndex?.get(r.id))}</div>
-        <div class="price-bar ${dir}"><span style="width:${meterPct(r.net)}%"></span></div>
+    <li class="pw-row ${own ? "is-mine" : ""}">
+      <div class="pw-main">
+        <div class="pw-name"><button class="pw-star" data-act="watch" data-id="${r.id}" type="button" title="เก็บเข้า Watchlist">${starred ? "⭐" : "☆"}</button><span class="pos-pill pos-${r.pos}">${r.pos_name}</span> <strong>${r.web_name}</strong>${own ? ` <span class="pw-mine-pill">ในทีม</span>` : ""}${availabilityBadgeHtml(availabilityIndex?.get(r.id))}</div>
+        <div class="pw-meta muted">${r.team_short} • ${fmtCost(r.now_cost)} • EO ${r.eo.toFixed(1)}% • ${levelLabel(r, dir)}</div>
+        <div class="pw-bar ${dir}"><span style="width:${meterPct(r.net)}%"></span></div>
       </div>
-      <div class="price-side">
-        <strong class="${dir === "up" ? "gain-pos" : "gain-neg"}">${r.net > 0 ? "+" : ""}${(r.net / 1000).toFixed(1)}k</strong>
-        <span class="muted" style="font-size:10.5px;">EO ${r.eo.toFixed(1)}% • เสี่ยง${r.level}</span>
-        <button class="btn btn-secondary btn-sm" data-act="cmp" data-id="${r.id}" type="button" title="เทียบ 1v1">⚔️ 1v1</button>
+      <div class="pw-side">
+        <strong class="pw-${dir}-txt">${r.net > 0 ? "+" : ""}${(r.net / 1000).toFixed(1)}k</strong>
+        <button class="pw-cmp" data-act="cmp" data-id="${r.id}" type="button" title="เทียบ 1v1" aria-label="เทียบ 1v1">⚔️</button>
       </div>
-    </div>`;
+    </li>`;
   };
+  document.querySelectorAll("[data-pw-n]").forEach((n) => (n.textContent = `(${n.dataset.pwN === "up" ? rising.length : falling.length})`));
 
   body.innerHTML = `
-    <div class="price-col">
-      <div class="price-head up">📈 ใกล้ขึ้นราคา (${rising.length})</div>
-      ${rising.map((r) => itemHtml(r, "up")).join("") || `<span class="muted">ไม่มียอดย้ายเข้าที่สูงพอ</span>`}
-    </div>
-    <div class="price-col">
-      <div class="price-head down">📉 ใกล้ลงราคา (${falling.length})</div>
-      ${falling.map((r) => itemHtml(r, "down")).join("") || `<span class="muted">ไม่มียอดย้ายออกที่สูงพอ</span>`}
-    </div>
+    <section class="pw-col up">
+      <div class="pw-col-head">📈 ใกล้ขึ้นราคา (${rising.length})</div>
+      <ul class="pw-list">${rising.map((r) => itemHtml(r, "up")).join("") || `<li class="pw-empty muted">ไม่มียอดย้ายเข้าที่สูงพอ</li>`}</ul>
+    </section>
+    <section class="pw-col down">
+      <div class="pw-col-head">📉 ใกล้ลงราคา (${falling.length})</div>
+      <ul class="pw-list">${falling.map((r) => itemHtml(r, "down")).join("") || `<li class="pw-empty muted">ไม่มียอดย้ายออกที่สูงพอ</li>`}</ul>
+    </section>
     ${
       priceSquadOnly && !rising.length && !falling.length
         ? `<div style="grid-column:1/-1;"><button class="btn btn-secondary btn-sm" type="button" data-reset-filters="price">🔄 ล้างตัวกรอง</button></div>`
