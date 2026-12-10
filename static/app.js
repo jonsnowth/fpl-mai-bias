@@ -5951,6 +5951,7 @@ function bindEvents() {
             <td><strong class="rival-name-link" data-entry="${r.entry}" data-name="${nameAttr}" title="คลิกเพื่อเทียบ Diff" style="cursor:pointer;">${r.entry_name}</strong> <span class="muted">(${r.player_name})</span></td>
             <td>${r.event_total}</td>
             <td><strong>${r.total}</strong>${gapHtml}</td>
+            <td class="league-cap-cell">${r.captain?.name ? `<strong>${r.captain.name}</strong>${r.captain.mult >= 3 ? ' <span class="cap-mini">TC</span>' : ""}${r.captain.vice ? `<div class="muted league-vc">VC ${r.captain.vice}</div>` : ""}` : '<span class="muted">–</span>'}</td>
             <td class="rival-chips-cell">${renderRivalChips(r.chips_history, gwNow)}</td>
             <td>
               <button class="btn btn-secondary btn-sm scout-rival-btn" data-entry="${r.entry}" type="button">👁️ ส่องทีม</button>

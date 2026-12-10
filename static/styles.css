@@ -4766,3 +4766,4 @@ h2>.info-tip,h3>.info-tip,h4>.info-tip{margin-left:6px;vertical-align:2px;font-f
   #tab-fixtures .section-toolbar>div:last-child,#tab-fixtures .section-toolbar>div:last-child>div{min-width:0;max-width:100%}
 }
 #fx-sub-fdr .table-wrap{overflow-x:auto!important;max-width:100%;-webkit-overflow-scrolling:touch}
+.league-cap-cell{white-space:nowrap;font-size:13px}.league-vc{font-size:11px}

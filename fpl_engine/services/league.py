@@ -129,9 +129,39 @@ class LeagueMixin:
                 for c in (hist or {}).get("chips", []) or []
             ]
 
+        # Captain for the current GW (one picks call per entry, run alongside the chip history calls)
+        try:
+            bootstrap = self.client.get_bootstrap()
+            current_gw = int(get_gw_context(bootstrap)["current_gw"])
+            names = {int(e["id"]): e.get("web_name", "") for e in bootstrap.get("elements", [])}
+        except Exception:
+            bootstrap, current_gw, names = None, 0, {}
+
+        def fetch_captain(entry_id: int) -> dict[str, Any] | None:
+            if not current_gw:
+                return None
+            try:
+                data = self.client.get_entry_picks(entry_id, current_gw) or {}
+            except Exception:
+                return None
+            picks = data.get("picks", []) or []
+            cap = next((p for p in picks if p.get("is_captain")), None)
+            vice = next((p for p in picks if p.get("is_vice_captain")), None)
+            if not cap:
+                return None
+            return {
+                "id": int(cap.get("element", 0) or 0),
+                "name": names.get(int(cap.get("element", 0) or 0), ""),
+                "mult": int(cap.get("multiplier", 2) or 2),
+                "vice": names.get(int((vice or {}).get("element", 0) or 0), ""),
+                "active_chip": data.get("active_chip"),
+                "gw": current_gw,
+            }
+
         entry_ids = [int(r.get("entry", 0) or 0) for r in results]
         with ThreadPoolExecutor(max_workers=8) as pool:
             chips_by_entry = dict(zip(entry_ids, pool.map(fetch_chips, entry_ids)))
+            captain_by_entry = dict(zip(entry_ids, pool.map(fetch_captain, entry_ids)))
 
         return {
             "league_id": league_id,
@@ -146,6 +176,7 @@ class LeagueMixin:
                     "event_total": r.get("event_total", 0),
                     "total": r.get("total", 0),
                     "chips_history": chips_by_entry.get(int(r.get("entry", 0) or 0), []),
+                    "captain": captain_by_entry.get(int(r.get("entry", 0) or 0)),
                 }
                 for r in results
             ],
