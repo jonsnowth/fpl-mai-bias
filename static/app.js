@@ -4876,7 +4876,7 @@ function qrDataUrl(text, cellSize = 6) {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = 23;
+  const TAB_MODULE_V = 24;
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);
@@ -5272,7 +5272,13 @@ function bindEvents() {
   });
 
   // Compare & Scout
-  $("#runCompareBtn")?.addEventListener("click", runCompare);
+  // 1v1: compare automatically once both inputs hold a picked player; ⇄ swaps sides
+  ["#cmpSearch1", "#cmpSearch2"].forEach((sel) => $(sel)?.addEventListener("change", runCompare));
+  $("#cmpSwapBtn")?.addEventListener("click", () => {
+    const a = $("#cmpSearch1"), b = $("#cmpSearch2");
+    [a.value, b.value] = [b.value, a.value];
+    runCompare();
+  });
   $("#scoutSort")?.addEventListener("change", () => {
     const keyByOption = { horizon: "horizon_xpts", next: "next_gw_xpts", xgi: "eff_xgi90", defcon: "eff_defcon90", value: "pts_per_m" };
     scoutSortKey = keyByOption[$("#scoutSort")?.value] || "horizon_xpts";

@@ -355,9 +355,20 @@ class PlayersMixin:
         verdict = (
             f"แนะนำ {winner['web_name']} ({winner['team_short']}) เหนือกว่า +{diff} xPts ในช่วง {len(proj['gws'])} นัดถัดไป"
         )
+        # Shots per 90 from Understat when the player is matched; no source has shots on target -> None (UI shows "—")
+        try:
+            understat = self.client.get_understat_epl_players() or {}
+        except Exception:  # noqa: BLE001 - shooting stats are optional
+            understat = {}
+
+        def shooting(p: dict[str, Any]) -> dict[str, Any]:
+            u = understat.get(str(p.get("full_name", "")).lower()) or understat.get(str(p.get("web_name", "")).lower()) or {}
+            return {"shots_p90": u.get("shots_p90"), "sot_p90": u.get("sot_p90")}
+
         return {
             "gw_ctx": gw_ctx,
             "gws": proj["gws"],
+            "shooting": {str(id1): shooting(p1), str(id2): shooting(p2)},
             "player1": p1,
             "player2": p2,
             "verdict": verdict,

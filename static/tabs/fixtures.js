@@ -164,10 +164,7 @@ function renderFdrTable() {
 async function runCompare() {
   const id1 = parseDatalistPlayerId($("#cmpSearch1").value);
   const id2 = parseDatalistPlayerId($("#cmpSearch2").value);
-  if (!id1 || !id2) {
-    showError("กรุณาเลือกนักเตะทั้ง 2 คนจากรายการค้นหาก่อนครับ");
-    return;
-  }
+  if (!id1 || !id2) return; // auto-compare runs once both players are picked
   if (id1 === id2) {
     showError("กรุณาเลือกนักเตะคนละ 2 คน (ห้ามเลือกคนเดียวกันครับ)");
     return;
@@ -178,30 +175,59 @@ async function runCompare() {
     const res = await apiGet(`/api/compare?id1=${id1}&id2=${id2}&mw=${encodeURIComponent(getModelWeightsParam())}`);
     const p1 = res.player1;
     const p2 = res.player2;
+    const sh = res.shooting || {};
+    const s1 = sh[String(p1.id)] || {}, s2 = sh[String(p2.id)] || {};
+    const ppm = (p) => Number(p.horizon_xpts) / Math.max(3.5, Number(p.now_cost) / 10);
+    const num = (v) => (v === null || v === undefined || Number.isNaN(Number(v)) ? null : Number(v));
+    // [label, valueA, valueB, decimals, suffix, higherIsBetter]
+    const groups = [
+      ["คาดการณ์ & ความคุ้มค่า", [
+        ["xPts นัดถัดไป", p1.next_gw_xpts, p2.next_gw_xpts, 2],
+        ["xPts รวม 6 นัด", p1.horizon_xpts, p2.horizon_xpts, 2],
+        ["ความคุ้มค่า (xPts / £1m)", ppm(p1), ppm(p2), 2],
+      ]],
+      ["สถิติเกมรุก (ต่อ 90 นาที)", [
+        ["xGI / 90", p1.rolling?.rolling_xgi90, p2.rolling?.rolling_xgi90, 2],
+        ["xG / 90", p1.rolling?.rolling_xg90, p2.rolling?.rolling_xg90, 2],
+        ["xA / 90", p1.rolling?.rolling_xa90, p2.rolling?.rolling_xa90, 2],
+        ["โอกาสยิง / 90 (Shots)", s1.shots_p90, s2.shots_p90, 2],
+        ["ยิงตรงกรอบ / 90 (SoT)", s1.sot_p90, s2.sot_p90, 2],
+      ]],
+      ["เกมรับ & โอกาสลงสนาม", [
+        ["ช่วยเกมรับ (DefCon/90)", p1.rolling?.rolling_defcon90, p2.rolling?.rolling_defcon90, 1],
+        ["เวลาลงเล่นคาดหวัง", p1.next_gw_xmins, p2.next_gw_xmins, 0, " นาที"],
+        ["ยอดถือครอง (%)", p1.selected_by_percent, p2.selected_by_percent, 1, "%"],
+      ]],
+    ];
+    const row = ([label, ra, rb, d, suf = ""]) => {
+      const a = num(ra), b = num(rb);
+      const fmt = (v) => (v === null ? `<span class="h2h-na" title="ยังไม่มีข้อมูลนี้">—</span>` : `${v.toFixed(d)}${suf}`);
+      const both = a !== null && b !== null;
+      const winA = both && a > b, winB = both && b > a;
+      const tot = both ? Math.abs(a) + Math.abs(b) : 0;
+      const wa = tot > 0 ? (Math.abs(a) / tot) * 100 : 0, wb = tot > 0 ? (Math.abs(b) / tot) * 100 : 0;
+      return `<div class="h2h-row">
+        <div class="h2h-val h2h-a${winA ? " win" : ""}">${fmt(a)}</div>
+        <div class="h2h-label">${label}</div>
+        <div class="h2h-val h2h-b${winB ? " win" : ""}">${fmt(b)}</div>
+        ${both ? `<div class="h2h-bar"><span class="h2h-bar-a${winA ? " win" : ""}" style="width:${wa.toFixed(1)}%"></span><span class="h2h-bar-b${winB ? " win" : ""}" style="width:${wb.toFixed(1)}%"></span></div>` : ""}
+      </div>`;
+    };
+    const fdrCls = (f) => (f.is_blank ? "blank" : f.fdr <= 2.4 ? "e1" : f.fdr <= 2.9 ? "e2" : f.fdr <= 3.4 ? "e3" : f.fdr <= 3.9 ? "e4" : "e5");
+    const pills = (p) =>
+      (p.upcoming_fixtures || []).slice(0, 5).map((f) => `<span class="h2h-fx h2h-fx-${fdrCls(f)}" title="GW${f.gw} • FDR ${Number(f.fdr || 0).toFixed(1)}">${f.label || "ว่าง"}</span>`).join("") || `<span class="muted">—</span>`;
+    const head = (p, side) => `<div class="h2h-player h2h-${side}${res.winner_id === p.id ? " win" : ""}">
+        <strong>${p.web_name}</strong><span class="muted">${p.team_short} • ${p.pos_name} • ${fmtCost(p.now_cost)}</span></div>`;
     const box = $("#compareResult");
     box.classList.remove("hidden");
     box.innerHTML = `
       <div class="verdict-box">🏆 ${res.verdict}</div>
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>ตัวชี้วัด</th>
-              <th>${p1.web_name} (${p1.team_short} • ${fmtCost(p1.now_cost)})</th>
-              <th>${p2.web_name} (${p2.team_short} • ${fmtCost(p2.now_cost)})</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr><td>แต้มคาดหวังสัปดาห์ถัดไป</td><td><strong>${p1.next_gw_xpts.toFixed(2)}</strong></td><td><strong>${p2.next_gw_xpts.toFixed(2)}</strong></td></tr>
-            <tr><td>แต้มคาดหวังรวม 6 สัปดาห์</td><td><strong>${p1.horizon_xpts.toFixed(2)}</strong></td><td><strong>${p2.horizon_xpts.toFixed(2)}</strong></td></tr>
-            <tr><td>xGI ต่อ 90 นาที (5 นัดล่าสุด)</td><td>${p1.rolling.rolling_xgi90.toFixed(2)}</td><td>${p2.rolling.rolling_xgi90.toFixed(2)}</td></tr>
-            <tr><td>xG / xA ต่อ 90 นาที</td><td>${p1.rolling.rolling_xg90.toFixed(2)} / ${p1.rolling.rolling_xa90.toFixed(2)}</td><td>${p2.rolling.rolling_xg90.toFixed(2)} / ${p2.rolling.rolling_xa90.toFixed(2)}</td></tr>
-            <tr><td>ช่วยเกมรับ (DefCon/90)</td><td>${p1.rolling.rolling_defcon90.toFixed(1)}</td><td>${p2.rolling.rolling_defcon90.toFixed(1)}</td></tr>
-            <tr><td>เวลาลงเล่นคาดหวัง</td><td>${Math.round(p1.next_gw_xmins)} นาที</td><td>${Math.round(p2.next_gw_xmins)} นาที</td></tr>
-            <tr><td>ยอดถือครอง</td><td>${p1.selected_by_percent}%</td><td>${p2.selected_by_percent}%</td></tr>
-            <tr><td>5 นัดถัดไป</td><td>${p1.upcoming_fixtures.slice(0, 5).map((f) => f.label).join(", ")}</td><td>${p2.upcoming_fixtures.slice(0, 5).map((f) => f.label).join(", ")}</td></tr>
-          </tbody>
-        </table>
+      <div class="h2h">
+        <div class="h2h-heads">${head(p1, "a")}<span class="h2h-vs">VS</span>${head(p2, "b")}</div>
+        ${groups.map(([title, rows]) => `<div class="h2h-group"><div class="h2h-group-title">${title}</div>${rows.map(row).join("")}</div>`).join("")}
+        <div class="h2h-group"><div class="h2h-group-title">5 นัดถัดไป</div>
+          <div class="h2h-fx-row"><div class="h2h-fx-list h2h-a">${pills(p1)}</div><div class="h2h-fx-list h2h-b">${pills(p2)}</div></div></div>
+        <p class="muted h2h-note">ค่าที่ดีกว่าเป็นสีเขียว • Shots/90 จาก Understat • SoT ยังไม่มีแหล่งข้อมูล (แสดง —)</p>
       </div>`;
   } catch (err) {
     showError(`เทียบนักเตะไม่สำเร็จ: ${err.message}`);
