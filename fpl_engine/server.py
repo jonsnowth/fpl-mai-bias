@@ -149,7 +149,18 @@ def _transfers(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
         bank_override=q.get_int("bank"),
         horizon=q.horizon(),
         model_weights=q.mw(),
+        sim_swaps=parse_swaps(q.get_str("sim", "")),
     )
+
+
+def parse_swaps(raw: str) -> list[tuple[int, int]] | None:
+    """`out:in,out:in` -> [(out, in), ...]; malformed pairs are skipped (max 15)."""
+    out: list[tuple[int, int]] = []
+    for part in (raw or "").split(",")[:15]:
+        a, _, b = part.partition(":")
+        if a.strip().isdigit() and b.strip().isdigit():
+            out.append((int(a), int(b)))
+    return out or None
 
 
 def _chip_plan(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:

@@ -598,6 +598,9 @@ function transfersUrl(teamId, forceRefresh = false) {
     .filter(([, v]) => Math.abs(Number(v)) > 0)
     .map(([k, v]) => `${k}:${Number(v).toFixed(2)}`);
   if (biasPairs.length > 0) params.set("bias", biasPairs.join(","));
+  // Deals already simulated in the sandbox: recommendations start from that squad/FT/bank
+  const sim = (state.appliedSim || []).map((x) => `${x.out_id}:${x.in_id}`);
+  if (sim.length) params.set("sim", sim.join(","));
   return `/api/transfers/${teamId}?${params.toString()}${forceRefresh ? "&force_refresh=1" : ""}`;
 }
 
@@ -720,6 +723,8 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
     transfersLoadedForTeam = null;
     state.sandboxOutIds = [];
     state.sandboxSwaps = [];
+    state.appliedSim = [];
+    state.sandboxSimStatus = null;
     const savedSquad = forceRefresh ? null : getSavedSquad(teamId);
     if (savedSquad?.starters?.length === 11) {
       // The save keeps who starts / sits / captains, but numbers (xPts, fixtures, status) come from the
@@ -4631,7 +4636,7 @@ function qrDataUrl(text, cellSize = 6) {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = 16;
+  const TAB_MODULE_V = 17;
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);

@@ -138,6 +138,7 @@ class ServiceCore:
         team_goal_bias: dict[int, float] | None = None,
         include_candidates: bool = True,
         model_weights: dict[str, float] | None = None,
+        sim_swaps: list[tuple[int, int]] | None = None,
     ) -> dict[str, Any]:
         bootstrap = self.client.get_bootstrap()
         fixtures = self.client.get_fixtures()
@@ -182,8 +183,31 @@ class ServiceCore:
                     pk["element"] = in_id
                     break
             pending_bank_delta += int(t.get("element_out_cost") or 0) - int(t.get("element_in_cost") or 0)
-        squad_ids = [int(p["element"]) for p in picks]
         elements_by_id = {int(e["id"]): e for e in bootstrap.get("elements", [])}
+        chips_history = history.get("chips", [])
+        # Sandbox deals the user already simulated: apply them on top (selling price from
+        # the pre-deal valuations, buy at current price) so recommendations start from there.
+        sim_applied: list[tuple[int, int]] = []
+        sim_bank_delta = 0
+        if sim_swaps:
+            pre_vals = {
+                v["element"]: v for v in reconstruct_squad_valuations(picks, elements_by_id, transfers, chips_history)
+            }
+            transfers = list(transfers)
+            for out_id, in_id in sim_swaps:
+                pk = next((pk for pk in picks if int(pk["element"]) == out_id), None)
+                if pk is None or in_id not in elements_by_id or any(int(x["element"]) == in_id for x in picks):
+                    continue
+                in_cost = int(elements_by_id[in_id].get("now_cost") or 0)
+                sim_bank_delta += int(pre_vals.get(out_id, {}).get("selling_cost") or 0) - in_cost
+                pk["element"] = in_id
+                transfers.append(
+                    {"element_in": in_id, "element_out": out_id, "element_in_cost": in_cost,
+                     "element_out_cost": int(elements_by_id.get(out_id, {}).get("now_cost") or 0),
+                     "event": next_gw, "time": "9999-sim"}
+                )
+                sim_applied.append((out_id, in_id))
+        squad_ids = [int(p["element"]) for p in picks]
 
         _, fixtures, _, proj = self._load_projections(
             extra_ids=squad_ids,
@@ -194,7 +218,6 @@ class ServiceCore:
         )
         players_map = proj["players"]
 
-        chips_history = history.get("chips", [])
         history_current = history.get("current", [])
 
         valuations = reconstruct_squad_valuations(picks, elements_by_id, transfers, chips_history)
@@ -203,9 +226,12 @@ class ServiceCore:
         inferred_ft = infer_free_transfers(history_current, chips_history, max_ft=gw_ctx["max_ft"])
         inferred_ft = max(0, inferred_ft - len(pending_transfers))
         available_ft = max(0, min(gw_ctx["max_ft"], ft_override)) if ft_override is not None else inferred_ft
+        sim_hit = max(0, len(sim_applied) - available_ft) * 4
+        available_ft = max(0, available_ft - len(sim_applied))
 
         entry_bank = int(picks_data.get("entry_history", {}).get("bank", 0) or 0) + pending_bank_delta
         bank = max(0, bank_override) if bank_override is not None else entry_bank
+        bank = max(0, bank + sim_bank_delta)
 
         available_chips = get_available_chips(bootstrap.get("chips", []), chips_history, next_gw)
         total_sellable_squad = sum(v["selling_cost"] for v in valuations)
@@ -244,6 +270,8 @@ class ServiceCore:
                 if h.get("overall_rank")
             ],
             "freehit_rollback": freehit_rollback,
+            "sim_applied": [{"out": o, "in": i} for o, i in sim_applied],
+            "sim_hit": sim_hit,
             "pending_transfers": [
                 {
                     "out": int(t["element_out"]),

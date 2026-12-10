@@ -409,6 +409,23 @@ function renderTrDecision(tr, pool, roll, nextGwLabel) {
     .join("");
 }
 
+async function resetAppliedSim() {
+  state.appliedSim = [];
+  state.sandboxSwaps = [];
+  state.sandboxSimStatus = null;
+  $("#sandboxSimResult")?.classList.add("hidden");
+  showQuickToast("รีเซ็ตทีมจำลองแล้ว • กลับไปใช้ทีมจริง");
+  try {
+    showLoading("กำลังคำนวณแผนจากทีมจริง...");
+    if (state.teamId) await loadTeam(state.teamId, false, false);
+    if (state.teamId && !state.transferData) await fetchTransfers(state.teamId);
+  } catch (e) {
+    showError(`รีเซ็ตไม่สำเร็จ: ${e.message}`);
+  } finally {
+    hideLoading();
+  }
+}
+
 function sandboxSimKey() {
   return `${state.teamId}|${JSON.stringify(state.sandboxSwaps || [])}`;
 }
@@ -425,9 +442,14 @@ function renderTrStatus(tr, nextGwLabel) {
   if (!el) return;
   // After a sandbox simulation the line shows the post-deal FT/bank/XI (cleared when the deals change)
   const sim = state.sandboxSimStatus && state.sandboxSimStatus.key === sandboxSimKey() ? state.sandboxSimStatus : null;
-  el.innerHTML = sim
+  const applied = (tr.sim_applied || []).length;
+  const simTag = applied
+    ? `<i>•</i><span class="tr-sim-tag">🧪 รวมดีลจำลอง ${applied} ดีล${tr.sim_hit ? ` <span class="gain-neg">(-${tr.sim_hit})</span>` : ""}</span> <button id="trSimResetBtn" class="btn btn-secondary btn-sm" type="button" title="ล้างดีลจำลองทั้งหมด กลับไปใช้ทีมจริง">↺ รีเซ็ตจำลอง</button>`
+    : "";
+  el.innerHTML = (sim
     ? `<span title="หลังคำนวณผลจำลอง (เดิม ${tr.available_ft} FT)"><b>FT</b> ${sim.ft}${sim.hit ? ` <span class="gain-neg">(-${sim.hit})</span>` : ""}</span><i>•</i><span title="เดิม ${fmtCost(tr.bank)}">เงินเหลือ <b>${fmtCost(sim.bank)}</b></span><i>•</i><span>ทีมใหม่ ${nextGwLabel}: <b>${sim.xi.toFixed(1)}</b> <span class="muted">(เดิม ${tr.baseline.next_gw_xpts.toFixed(1)})</span></span><i>•</i><span class="muted">🧪 หลังจำลอง ${sim.n} ดีล</span>`
-    : `<span><b>FT</b> ${tr.available_ft}</span><i>•</i><span>เงินเหลือ <b>${fmtCost(tr.bank)}</b></span><i>•</i><span>ฐานทีม ${nextGwLabel}: <b>${tr.baseline.next_gw_xpts.toFixed(1)}</b> / ${tr.horizon} GW: <b>${tr.baseline.horizon_xpts.toFixed(1)}</b></span>`;
+    : `<span><b>FT</b> ${tr.available_ft}</span><i>•</i><span>เงินเหลือ <b>${fmtCost(tr.bank)}</b></span><i>•</i><span>ฐานทีม ${nextGwLabel}: <b>${tr.baseline.next_gw_xpts.toFixed(1)}</b> / ${tr.horizon} GW: <b>${tr.baseline.horizon_xpts.toFixed(1)}</b></span>`) + simTag;
+  $("#trSimResetBtn")?.addEventListener("click", resetAppliedSim);
   const hz = $("#horizonInput");
   if (hz) {
     hz.max = String(horizonMax());
@@ -813,7 +835,7 @@ async function runSandboxSimulation() {
     const bankVal = $("#bankOverrideInput").value;
     const res = await apiPost("/api/simulate-transfers", {
       team_id: state.teamId,
-      swaps: state.sandboxSwaps,
+      swaps: [...(state.appliedSim || []), ...state.sandboxSwaps],
       ft: ftVal !== "" ? parseInt(ftVal, 10) : null,
       bank: bankVal !== "" ? Math.round(parseFloat(bankVal) * 10) : null,
       horizon: state.horizon,
@@ -842,7 +864,11 @@ async function runSandboxSimulation() {
       bank: Number(p.bank_after),
       xi: Number(lu?.starting_xpts_with_captain || 0),
     };
-    refreshTrStatus();
+    // Recommendations/FT/bank now start from the simulated squad
+    state.appliedSim = [...(state.appliedSim || []), ...state.sandboxSwaps];
+    state.sandboxSwaps = [];
+    state.sandboxSimStatus = null;
+    fetchTransfers(state.teamId).catch((e) => showError(`คำนวณแผนใหม่ไม่สำเร็จ: ${e.message}`));
     box.innerHTML = `
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
         <div>

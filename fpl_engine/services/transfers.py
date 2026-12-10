@@ -33,6 +33,7 @@ class TransfersMixin:
         bank_override: int | None = None,
         horizon: int = 5,
         model_weights: dict[str, float] | None = None,
+        sim_swaps: list[tuple[int, int]] | None = None,
     ) -> dict[str, Any]:
         ctx = self._load_team_context(
             team_id,
@@ -41,6 +42,7 @@ class TransfersMixin:
             horizon=horizon,
             include_candidates=True,
             model_weights=model_weights,
+            sim_swaps=sim_swaps,
         )
         recs = recommend_transfers(
             squad_ids=ctx["squad_ids"],
@@ -80,6 +82,8 @@ class TransfersMixin:
             )
         squad_table.sort(key=lambda r: (r["pos"], -r["horizon_xpts"]))
         recs["squad_table"] = squad_table
+        recs["sim_applied"] = ctx.get("sim_applied", [])
+        recs["sim_hit"] = ctx.get("sim_hit", 0)
         return recs
 
     def simulate_transfers(self, payload: dict[str, Any], model_weights: dict[str, float] | None = None) -> dict[str, Any]:
