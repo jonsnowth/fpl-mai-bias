@@ -4602,3 +4602,11 @@ body:has(#tab-live.active #welcomeCard:not(.hidden)) #topbarSearchBox{display:no
 .b11-switch,.fxm-tabs{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:2px}
 .b11-kpi strong,.fxm-num,.b11-table td{font-variant-numeric:tabular-nums}
 .b11-pill{background:var(--surface-2)!important;color:var(--text)!important;border:1px solid var(--line)!important}
+
+/* ==================== Phase 3: xPts model page ==================== */
+.mwx-preset-seg{display:none;margin-top:10px}
+.mwx-guest .mwx-preset-seg{display:inline-flex}
+.mwx-guest .mwx-preset-seg>button{padding:8px 16px;font-size:14px}
+.mwx-guest .mwx-preset{display:none}
+.mwx-row input[type=number],.mwx-sum,.mw-legend{font-variant-numeric:tabular-nums}
+.mwx-tag,.mwx-badge{background:var(--surface-2)!important;color:var(--text-2)!important;border:1px solid var(--line)!important}

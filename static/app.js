@@ -6083,6 +6083,29 @@ function bindEvents() {
   // Item 28: local model weight presets
   renderMwPresetSelect();
   $("#mwPresetSelect")?.addEventListener("change", loadSelectedMwPreset);
+  // Guest-friendly segmented preset picker mirroring #mwPresetSelect
+  (() => {
+    const sel = $("#mwPresetSelect");
+    const seg = $("#mwPresetSeg");
+    if (!sel || !seg) return;
+    const paint = () => {
+      const opts = [...sel.options].filter((o) => o.value);
+      seg.innerHTML = opts
+        .map((o) => `<button type="button" data-v="${o.value.replace(/"/g, "&quot;")}" aria-pressed="${o.value === sel.value}">${o.textContent.replace(/^[^\p{L}]+/u, "")}</button>`)
+        .join("");
+      seg.classList.toggle("hidden", !opts.length);
+    };
+    seg.addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-v]");
+      if (!b) return;
+      sel.value = b.dataset.v;
+      sel.dispatchEvent(new Event("change"));
+      paint();
+    });
+    sel.addEventListener("change", paint);
+    new MutationObserver(paint).observe(sel, { childList: true });
+    paint();
+  })();
   $("#mwPresetSaveBtn")?.addEventListener("click", saveCurrentAsMwPreset);
   $("#mwPresetDeleteBtn")?.addEventListener("click", deleteSelectedMwPreset);
 

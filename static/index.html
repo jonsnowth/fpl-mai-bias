@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=60" />
+  <link rel="stylesheet" href="/styles.css?v=61" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -1164,6 +1164,7 @@
           <button id="mwPresetDeleteBtn" class="mwx-del" type="button" title="ลบพรีเซ็ตที่เลือก" aria-label="ลบพรีเซ็ตที่เลือก">🗑️</button>
           <span id="mwPresetStatus" class="muted mw-preset-status" aria-live="polite"></span>
         </div>
+        <div id="mwPresetSeg" class="seg mwx-preset-seg" role="group" aria-label="สไตล์การคาดการณ์"></div>
         <p class="mwx-guest-note muted">เลือกสไตล์การคาดการณ์ได้เลย เว็บจะคำนวณ xPts ใหม่ทั้งทีมทันที • ฟอร์มสด = เน้นเกมล่าสุด • สถิติระยะยาว = เน้นทั้งฤดูกาล • รีเฟรชหน้าเพื่อกลับค่าเริ่มต้น</p>
 
         <div class="mwx-grid">
@@ -1317,7 +1318,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=91" defer></script>
+  <script src="/app.js?v=92" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.
