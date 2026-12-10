@@ -4458,3 +4458,100 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .gl-term{text-decoration:underline dotted;text-decoration-color:rgba(249,115,22,.7);text-underline-offset:3px;cursor:help}
 .gl-tip{position:absolute;z-index:10000;max-width:260px;padding:8px 11px;border-radius:10px;background:#0f172a;color:#f8fafc;font-size:12.5px;line-height:1.45;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 .gl-tip strong{color:#fbbf24;margin-right:4px}
+
+/* ==================== DESIGN SYSTEM v2 (phase 2) ==================== */
+:root{
+  --brand:#f26d16; --brand-hover:#ea580c; --brand-soft:rgba(242,109,22,.12); --brand-ink:#c2410c;
+  --pos:#059669; --pos-soft:#d1fae5; --pos-ink:#047857;
+  --neg:#e11d48; --neg-soft:#ffe4e6; --neg-ink:#be123c;
+  --info:#0284c7; --info-soft:#e0f2fe;
+  --surface:#ffffff; --surface-2:#f1f5f9; --line:#e2e8f0; --line-strong:#cbd5e1;
+  --text-2:#64748b; --ink:#0f172a;
+}
+[data-theme="dark"]{
+  --brand:#f97316; --brand-hover:#fb923c; --brand-soft:rgba(249,115,22,.16); --brand-ink:#fdba74;
+  --pos:#34d399; --pos-soft:rgba(52,211,153,.14); --pos-ink:#6ee7b7;
+  --neg:#fb7185; --neg-soft:rgba(251,113,133,.14); --neg-ink:#fda4af;
+  --info:#38bdf8; --info-soft:rgba(56,189,248,.14);
+  --surface:#171a23; --surface-2:#1f2430; --line:#2e3445; --line-strong:#3b4357;
+  --text-2:#9ca3af; --ink:#f1f5f9;
+}
+
+/* Buttons: 4 levels */
+.btn-primary{background:var(--brand)!important;border-color:var(--brand)!important;color:#fff!important}
+.btn-primary:hover{background:var(--brand-hover)!important}
+.btn-secondary{background:var(--surface)!important;color:var(--text)!important;border:1px solid var(--line-strong)!important;box-shadow:none!important}
+.btn-secondary:hover{background:var(--surface-2)!important}
+.btn-ghost{background:transparent!important;color:var(--text-2)!important;border:1px solid var(--line)!important;box-shadow:none!important}
+.btn-ghost:hover{color:var(--text)!important;background:var(--surface-2)!important}
+.btn-danger,.btn-danger-outline{background:transparent!important;color:var(--neg-ink)!important;border:1px solid var(--neg-soft)!important}
+.btn-danger:hover,.btn-danger-outline:hover{background:var(--neg-soft)!important;border-color:var(--neg)!important}
+
+/* Mode/nav controls are neutral, never orange */
+.tab-cat-btn,.tab-btn{border:1px solid var(--line)!important}
+.tab-cat-btn.active,.tab-btn.active{background:var(--ink)!important;color:var(--surface)!important;border-color:var(--ink)!important;box-shadow:none!important}
+.bn-btn.active{color:var(--ink)!important;background:var(--surface-2)!important}
+
+/* Segmented control */
+.seg{display:inline-flex;padding:2px;gap:2px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px}
+.seg>button{border:0;background:transparent;color:var(--text-2);font:inherit;font-size:13px;font-weight:700;padding:5px 12px;border-radius:8px;cursor:pointer;min-height:0;min-width:0}
+.seg>button.active,.seg>button[aria-pressed="true"]{background:var(--surface);color:var(--text);box-shadow:0 1px 2px rgba(15,23,42,.12)}
+
+/* Page header: max 2 rows */
+.page-head{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.page-head-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.page-head h2{margin:0;font-size:18px;display:flex;align-items:center;gap:6px}
+.page-head .ph-kpi{margin-left:auto;display:flex;gap:12px;font-variant-numeric:tabular-nums;color:var(--text-2);font-size:13px}
+.page-head .ph-kpi b{color:var(--text)}
+
+/* Info tip */
+.info-tip{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;border:1px solid var(--line-strong);color:var(--text-2);font-size:11px;font-weight:800;cursor:help;background:var(--surface);min-height:0;min-width:0;padding:0;line-height:1}
+
+/* List box with thin dividers */
+.list-box{border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
+.list-box>*+*{border-top:1px solid var(--line)}
+.list-box>*{padding:8px 12px}
+
+/* Owned marker (same everywhere) */
+.owned{box-shadow:inset 4px 0 0 var(--brand)}
+.owned-badge{display:inline-block;font-size:10.5px;font-weight:800;padding:1px 6px;border-radius:6px;background:var(--brand-soft);color:var(--brand-ink);vertical-align:middle}
+
+/* Numbers */
+.num,.data-table td.num,.data-table th.num{font-variant-numeric:tabular-nums;text-align:right}
+.data-table td,.price,.pts,[class*="score"]{font-variant-numeric:tabular-nums}
+
+/* Score tiers + semantic text */
+.tier-haul{background:var(--pos-soft);color:var(--pos-ink)}
+.tier-solid{background:var(--info-soft);color:var(--info)}
+.tier-blank{background:var(--surface-2);color:var(--text-2)}
+.t-pos{color:var(--pos-ink)} .t-neg{color:var(--neg-ink)}
+
+/* Empty state + split layout */
+.empty-state{padding:14px;text-align:center;color:var(--text-2);font-size:13px;border:1px dashed var(--line-strong);border-radius:12px}
+.split{display:grid;gap:14px;grid-template-columns:minmax(0,65fr) minmax(0,35fr)}
+.split.s55{grid-template-columns:minmax(0,55fr) minmax(0,45fr)}
+@media (max-width:860px){.split,.split.s55{grid-template-columns:minmax(0,1fr)}}
+
+/* ---- Global shell: header ---- */
+body:has(#tab-live.active #welcomeCard:not(.hidden)) #topbarSearchBox{display:none}
+#loadTeamBtn{background:var(--surface)!important;color:var(--text)!important;border:1px solid var(--line-strong)!important}
+@media (max-width:560px){
+  .topbar{padding:8px 10px!important;gap:6px!important;flex-wrap:wrap}
+  .brand{flex:1 1 auto;min-width:0;gap:8px!important}
+  .brand-logo{width:40px!important;height:40px!important}
+  .brand-sub{display:none!important}
+  .brand-title-row h1{font-size:17px!important}
+  .deadline-pill{font-size:11px!important;padding:2px 8px!important}
+  .topbar-actions{flex:0 0 auto;flex-wrap:nowrap!important}
+  .topbar-actions .btn-google span{display:none}
+  .topbar-actions .btn{padding:6px 8px!important;min-width:0}
+  #topbarSearchBox{order:3;flex:1 1 100%}
+}
+
+/* ---- Welcome ---- */
+.wl-form{display:grid;grid-template-columns:1fr;gap:8px}
+.wl-actions{display:flex;gap:8px;flex-wrap:wrap}
+.wl-actions .btn{flex:1 1 180px;justify-content:center;min-height:44px}
+.wl-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.wl-feat:hover{border-color:var(--line-strong)}
+.topbar-team-name{background:var(--surface-2)!important;color:var(--text)!important;border:1px solid var(--line)!important;box-shadow:none!important}

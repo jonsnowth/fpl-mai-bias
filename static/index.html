@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=55" />
+  <link rel="stylesheet" href="/styles.css?v=56" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -77,7 +77,7 @@
 
       <div id="topbarSearchBox" class="topbar-search">
         <input id="teamIdInput" type="number" min="1" placeholder="ใส่เลข Team ID..." aria-label="FPL Team ID" />
-        <button id="loadTeamBtn" class="btn btn-primary" type="button">โหลดทีม</button>
+        <button id="loadTeamBtn" class="btn btn-secondary" type="button">โหลดทีม</button>
       </div>
 
       <div class="topbar-actions">
@@ -369,7 +369,10 @@
         <p class="wl-sub">ใส่ Team ID แล้วดูแต้มสด จัดตัว และแผนย้ายตัวจากสถิติจริงได้ทันที</p>
         <form id="wlForm" class="wl-form" autocomplete="off">
           <input id="wlTeamInput" type="text" inputmode="numeric" placeholder="ใส่เลข Team ID หรือวางลิงก์ทีม FPL..." aria-label="Team ID หรือลิงก์ทีม FPL" />
-          <button id="wlLoadBtn" class="btn btn-primary wl-go" type="submit">🚀 โหลดทีมของฉัน</button>
+          <div class="wl-actions">
+            <button id="wlLoadBtn" class="btn btn-primary wl-go" type="submit">โหลดทีมของฉัน</button>
+            <button id="wlDemoBtn" class="btn btn-secondary" type="button">👀 ลองดูทีมตัวอย่าง</button>
+          </div>
           <span id="wlMsg" class="wl-msg" aria-live="polite"></span>
         </form>
         <div class="wl-links">
@@ -380,7 +383,6 @@
               <a class="btn btn-ghost btn-sm wl-fpl" href="https://fantasy.premierleague.com/" target="_blank" rel="noopener">เปิดเว็บ FPL ทางการ ↗</a>
             </div>
           </details>
-          <button id="wlDemoBtn" class="wl-link" type="button">👀 ลองดูทีมตัวอย่าง</button>
         </div>
         <div class="wl-grid">
           <button class="wl-feat" type="button" data-wl-tab="pitch"><span class="wl-ic">⚽</span><strong>ทีมของฉัน ›</strong><small>จัดตัว 11 คน แผนย้ายตัว &amp; Sandbox</small></button>
@@ -1233,8 +1235,8 @@
 
   <!-- Service Worker update banner (non-blocking) -->
   <div id="swUpdateBanner" class="sw-update-banner hidden" role="status" aria-live="polite">
-    <span>🆕 New version available —</span>
-    <button id="swUpdateRefreshBtn" class="btn btn-primary btn-sm" type="button">Refresh</button>
+    <span>🆕 มีเวอร์ชันใหม่</span>
+    <button id="swUpdateRefreshBtn" class="btn btn-primary btn-sm" type="button">อัปเดต</button>
     <button id="swUpdateDismissBtn" class="btn btn-ghost btn-sm" type="button" aria-label="ปิดแบนเนอร์">✕</button>
   </div>
 
