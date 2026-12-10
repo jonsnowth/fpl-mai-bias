@@ -4671,3 +4671,30 @@ h2>.info-tip,h3>.info-tip,h4>.info-tip{margin-left:6px;vertical-align:2px;font-f
 .ms-dnp{background:var(--neg)}
 @media (max-width:560px){.story-title{font-size:15.5px!important}.story-sub{font-size:12.5px}}
 [data-story]>.section-toolbar h2{display:none}
+
+/* ==================== STORY LAYOUT phase 2: Live ==================== */
+.live-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:4px}
+.lk{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:1px;min-width:0}
+.lk-l{font-size:11.5px;color:var(--text-2)}
+.lk-v{font-size:20px;line-height:1.2;color:var(--ink)}
+.lk-s{font-size:11.5px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lk-v.t-pos{color:var(--pos-ink,var(--pos))}.lk-v.t-neg{color:var(--neg-ink,var(--neg))}
+.live-autosub{font-size:12px;margin-top:8px}
+.why-split{gap:12px}
+.why-col{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--surface)}
+.why-good{border-top:3px solid var(--pos)}.why-bad{border-top:3px solid var(--neg)}
+.why-h{font-weight:800;font-size:13px;margin-bottom:4px}
+.why-row{display:grid;grid-template-columns:1fr auto 56px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:13px}
+.why-row:first-child{border-top:0}
+.why-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.why-pts{color:var(--text-2);text-align:right}.why-v{text-align:right;font-weight:800}
+.why-empty{font-size:12.5px;padding:6px 0}
+.cap-mini{display:inline-block;background:var(--ink);color:var(--surface);border-radius:4px;font-size:10px;padding:0 4px;margin-left:2px}
+.live-node.ms-wait{opacity:.62}
+.live-node.ms-played .kit-wrap{position:relative}
+.live-node.ms-wait .live-pts{background:transparent!important;border:1px dashed rgba(255,255,255,.7)}
+.sq-minis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px}
+.sq-mini{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:1px;font-size:13px;background:var(--surface-2)}
+.sq-mini-l{font-size:11.5px;color:var(--text-2)}
+@media (max-width:560px){.why-split{grid-template-columns:1fr!important}.lk-v{font-size:18px}}
+#liveSquadCard .live-pitch,#liveSquadCard .bench-dock{max-width:680px;margin-left:auto;margin-right:auto}

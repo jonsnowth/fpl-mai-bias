@@ -1195,7 +1195,7 @@ async function loadLivePoints(tid, { force = false } = {}) {
       const tier = ptsShown >= 8 ? "hi" : ptsShown >= 4 ? "mid" : "lo";
       const capRing = p.mult >= 2 && tier === "hi" ? " is-cap" : "";
       return `
-        <div class="player-node live-node" data-pid="${p.id}" style="cursor:pointer;" aria-label="${p.web_name}: ${ptsShown} pts">
+        <div class="player-node live-node ${Number(p.minutes || 0) > 0 ? "ms-played" : "ms-wait"}" data-pid="${p.id}" style="cursor:pointer;" aria-label="${p.web_name}: ${ptsShown} pts">
           <div class="kit-row">
             <span class="cap-spacer"></span>
             <div class="kit-wrap">${renderKitSvg(p.team_short || "", p.pos)}</div>
@@ -1267,31 +1267,117 @@ async function loadLivePoints(tid, { force = false } = {}) {
       </div>
       ${autoSubHtml}`;
 
+    // ---- Story chapters (presentation only; numbers come from the same live payload) ----
+    const eoPct = (p) => {
+      const ix = (state.playersIndex || []).find((x) => Number(x.id) === Number(p.id));
+      return Number(ix?.selected_by_percent ?? p.selected_by_percent ?? 0);
+    };
+    const xptsById = {};
+    if (sameGw) [...(xi?.starters || []), ...(xi?.bench || [])].forEach((q) => (xptsById[q.id] = Number(q.xpts ?? q.ep_next ?? 0)));
+    const cap = starters.find((p) => p.mult >= 2);
+    const toPlay = starters.filter((p) => !(Number(p.minutes || 0) > 0)).length;
+    const diffVs = refXpts > 0 ? liveNum - refXpts : null;
+    const kpi = (label, val, sub = "", tone = "") =>
+      `<div class="lk"><span class="lk-l">${label}</span><strong class="lk-v num ${tone}">${val}</strong>${sub ? `<span class="lk-s">${sub}</span>` : ""}</div>`;
     strip.innerHTML = `
-      <div class="live-grid">
-        <div class="live-main">
-          <div class="football-pitch">
-            <div class="pitch-legend-bar">
-              <span class="plb-icons">
-                <span>⚽ ประตู</span><span>🅰️ แอสซิสต์</span><span>🧤 คลีนชีต</span><span>🛡️ DefCon</span><span style="color:#fbbf24;">(+B) โบนัส</span>
-              </span>
-              <span class="plb-sub">นาที • BPS</span>
-            </div>
-            <div class="pitch-row">${rows[1].map(liveCard).join("")}</div>
-            <div class="pitch-row">${rows[2].map(liveCard).join("")}</div>
-            <div class="pitch-row">${rows[3].map(liveCard).join("")}</div>
-            <div class="pitch-row">${rows[4].map(liveCard).join("")}</div>
-          </div>
-          <div class="bench-dock">
-            <div class="bench-label">ตัวสำรอง • รวม ${benchPts} แต้ม</div>
-            <div class="bench-row">${bench.map(liveCard).join("")}</div>
-          </div>
-        </div>
-        <aside class="live-insights">${insightsHtml}</aside>
+      <div class="live-kpis">
+        ${refXpts > 0 ? kpi("เทียบที่คาด (xPts)", `${diffVs >= 0 ? "+" : ""}${diffVs.toFixed(1)}`, `คาด ${refXpts.toFixed(1)}`, diffVs >= 0 ? "t-pos" : "t-neg") : ""}
+        ${cap ? kpi("กัปตัน", shownPts(cap), cap.web_name + (cap.mult >= 3 ? " (TC)" : " (×2)")) : ""}
+        ${kpi("ลงสนามแล้ว", `${played}/${starters.length || 11}`, toPlay ? `รออีก ${toPlay} คน` : "ครบแล้ว")}
+        ${kpi("Safety Score", `${safety}`, "ยิ่งสูง อันดับยิ่งนิ่ง")}
+        ${kpi("ตัวสำรอง", benchPts, (res.auto_subs || []).length ? `Auto-Sub ${res.auto_subs.length}` : "ไม่ได้นับ")}
+      </div>
+      ${(res.auto_subs || []).length ? `<div class="live-autosub muted">🔄 Auto-Sub: ${res.auto_subs.join(" • ")}</div>` : ""}`;
+    const sum1 = [
+      `${liveNum} แต้ม`,
+      diffVs !== null ? (diffVs >= 0 ? `ดีกว่าที่คาด +${diffVs.toFixed(1)}` : `ต่ำกว่าที่คาด ${diffVs.toFixed(1)}`) : "",
+      toPlay ? `ยังเหลือ ${toPlay} คนรอลงเตะ` : "ลงครบทุกคนแล้ว",
+    ].filter(Boolean).join(" • ");
+    window.setStorySub?.($("#livePointsCard"), sum1);
+
+    // Chapter 2: helpers vs drags.
+    // Helper gain = points relative to the field: pts × (multiplier − ownership).
+    // Drag = points short of the model's expectation (needs this GW's xPts), else blanks among starters.
+    const helpers = starters
+      .map((p) => ({ p, v: Number(p.pts || 0) * (Math.max(1, p.mult) - eoPct(p) / 100) }))
+      .filter((x) => x.v > 0.5)
+      .sort((a, b) => b.v - a.v);
+    const drags = starters
+      .filter((p) => Number(p.minutes || 0) > 0)
+      .map((p) => {
+        const xp = xptsById[p.id];
+        const m = Math.max(1, p.mult);
+        return { p, v: xp ? (Number(p.pts || 0) - xp) * m : Number(p.pts || 0) <= 2 ? -(3 - Number(p.pts || 0)) * m : 0, hasXp: !!xp };
+      })
+      .filter((x) => x.v <= -1)
+      .sort((a, b) => a.v - b.v);
+    const row = (x, pos) => `
+      <div class="why-row">
+        <span class="why-name">${x.p.web_name}${x.p.mult >= 2 ? ' <span class="cap-mini">C</span>' : ""}<small class="muted"> ${x.p.team_short || ""} • ถือ ${eoPct(x.p).toFixed(0)}%</small></span>
+        <span class="num why-pts">${shownPts(x.p)}</span>
+        <span class="num why-v ${pos ? "t-pos" : "t-neg"}">${pos ? "+" : ""}${x.v.toFixed(1)}</span>
       </div>`;
+    const whyCard = $("#liveWhyCard");
+    if (whyCard) {
+      whyCard.classList.remove("hidden");
+      const top = helpers[0], worst = drags[0];
+      window.setStorySub?.(
+        whyCard,
+        top || worst
+          ? [top ? `${top.p.web_name} ช่วยมากสุด` : "", worst ? `${worst.p.web_name} ฉุดมากสุด` : ""].filter(Boolean).join(" • ")
+          : "ยังไม่มีใครสร้างความต่างชัดเจน"
+      );
+      const ex = helpers.find((x) => eoPct(x.p) > 0) || top;
+      const how = ex
+        ? window.howToRead(
+            `<b>${ex.p.web_name}</b> ทำ ${ex.p.pts} แต้ม${ex.p.mult >= 2 ? ` (เป็นกัปตัน ×${ex.p.mult})` : ""} คนทั้งเกมถือ ${eoPct(ex.p).toFixed(0)}% ` +
+              `แปลว่าคุณได้แต้มนำคนอื่นราว <b>${ex.p.pts} × (${Math.max(1, ex.p.mult)} − ${(eoPct(ex.p) / 100).toFixed(2)}) = +${ex.v.toFixed(1)}</b><br>` +
+              `ฝั่งแดงคือคนที่ทำได้ต่ำกว่าที่โมเดลคาด (${sameGw ? "เทียบ xPts สัปดาห์นี้" : "ยังไม่มี xPts สัปดาห์นี้ จึงนับเฉพาะคนที่ได้ ≤ 2 แต้ม"})`
+          )
+        : "";
+      whyCard.querySelector(".why-body").innerHTML = `
+        <div class="split why-split">
+          <div class="why-col why-good"><div class="why-h t-pos">▲ ตัวช่วย</div>
+            <div data-more="3">${helpers.map((x) => row(x, true)).join("") || '<div class="muted why-empty">ยังไม่มี</div>'}</div></div>
+          <div class="why-col why-bad"><div class="why-h t-neg">▼ ตัวฉุด</div>
+            <div data-more="3">${drags.map((x) => row(x, false)).join("") || '<div class="muted why-empty">ยังไม่มี 🎉</div>'}</div></div>
+        </div>${how}`;
+    }
+
+    // Chapter 3: squad pitch + star / flop / to-play
+    const sq = $("#liveSquadCard");
+    if (sq) {
+      sq.classList.remove("hidden");
+      const playedXi = starters.filter((p) => Number(p.minutes || 0) > 0);
+      const star = [...playedXi].sort((a, b) => shownPts(b) - shownPts(a))[0];
+      const flop = [...playedXi].sort((a, b) => shownPts(a) - shownPts(b) || eoPct(b) - eoPct(a))[0];
+      window.setStorySub?.(sq, star ? `${star.web_name} แบกทีม ${shownPts(star)} แต้ม${flop && flop !== star ? ` • ${flop.web_name} เงียบ` : ""}` : "ยังไม่มีใครลงสนาม");
+      const mini = (icon, label, p, extra) =>
+        p ? `<div class="sq-mini"><span class="sq-mini-l">${icon} ${label}</span><strong>${p.web_name}</strong><span class="num">${extra}</span></div>` : "";
+      sq.querySelector(".sq-body").innerHTML = `
+        <div class="ms-legend"><span><i class="ms-dot ms-live"></i>ลงสนามแล้ว</span><span><i class="ms-dot ms-todo"></i>ยังไม่ได้ลง</span>
+          <span>⚽ ประตู</span><span>🅰️ แอสซิสต์</span><span>🧤 คลีนชีต</span><span>🛡️ DefCon</span><span>+B โบนัส</span></div>
+        <div class="football-pitch live-pitch">
+          <div class="pitch-row">${rows[1].map(liveCard).join("")}</div>
+          <div class="pitch-row">${rows[2].map(liveCard).join("")}</div>
+          <div class="pitch-row">${rows[3].map(liveCard).join("")}</div>
+          <div class="pitch-row">${rows[4].map(liveCard).join("")}</div>
+        </div>
+        <div class="bench-dock">
+          <div class="bench-label">ตัวสำรอง • รวม ${benchPts} แต้ม</div>
+          <div class="bench-row">${bench.map(liveCard).join("")}</div>
+        </div>
+        <div class="sq-minis">
+          ${mini("⭐", "ตัวแบก", star, star ? `${shownPts(star)} แต้ม` : "")}
+          ${flop && flop !== star ? mini("👎", "ตัวเงียบ", flop, `${shownPts(flop)} แต้ม`) : ""}
+          ${toPlay ? `<div class="sq-mini"><span class="sq-mini-l">⏳ รอลงเตะ</span><strong>${toPlay} คน</strong><span class="muted">อัปเดตทุกครั้งที่กดรีเฟรช</span></div>` : ""}
+        </div>`;
+    }
     await renderLiveXptsVsActual(res);
   } catch (err) {
     $("#liveXptsActualCard")?.classList.add("hidden");
+    $("#liveWhyCard")?.classList.add("hidden");
+    $("#liveSquadCard")?.classList.add("hidden");
     strip.innerHTML = `<span class="muted">❌ ${err.message}</span>`;
   } finally {
     if (refreshBtn) {

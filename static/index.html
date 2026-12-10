@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=63" />
+  <link rel="stylesheet" href="/styles.css?v=64" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -404,6 +404,8 @@
         </div>
         <div id="livePointsStrip" class="mt-12" style="font-size:13px;">กรุณาโหลดทีมก่อนเพื่อดูคะแนนสด</div>
       </div>
+      <div id="liveWhyCard" class="card hidden" style="margin-top:14px;" data-story="ทำไมแต้มเป็นแบบนี้" data-story-short="ตัวช่วย/ตัวฉุด"><div class="why-body"></div></div>
+      <div id="liveSquadCard" class="card hidden" style="margin-top:14px;" data-story="สนาม 11 ตัวจริง" data-story-short="สนาม"><div class="sq-body"></div></div>
       <div id="gwReviewCard" class="card hidden" style="margin-top:14px;" data-story="ตัดสินใจถูกไหม" data-story-short="การตัดสินใจ" data-story-sub="กัปตัน ม้านั่ง และการย้ายตัวสัปดาห์นี้ได้หรือเสียกี่แต้ม"></div>
       <div id="liveXptsActualCard" class="card hidden" style="margin-top:14px;" data-story="คาดการณ์ vs ของจริง" data-story-short="xPts vs จริง" data-story-sub="นักเตะแต่ละคนทำได้มากหรือน้อยกว่าที่โมเดลคาดไว้">
         <div class="section-toolbar">
@@ -1318,7 +1320,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=95" defer></script>
+  <script src="/app.js?v=96" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.
