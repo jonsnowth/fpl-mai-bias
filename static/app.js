@@ -2544,11 +2544,24 @@ function renderPitchTab(data) {
                 : `<div class="muted" style="font-size:11px;">ไม่มีข้อมูล</div>`
             }
             ${r[1] ? `<div class="cmx-lead">${lead < 0.3 ? "⚖️ สูสี" : `นำ +${lead.toFixed(1)}`}</div>` : ""}
+            ${(() => {
+              const outs = (lu.captain_outsiders?.[gw] || lu.captain_outsiders?.[String(gw)] || []).slice(0, 2);
+              if (!outs.length) return "";
+              const myTop = r[0]?.x || 0;
+              return `<div class="cmx-out"><div class="cmx-out-h">🔭 นอกทีมคุณ</div>${outs
+                .map((o) => {
+                  const diff = o.xpts - myTop;
+                  return `<div class="cmx-out-row" title="${o.team_short} • ถือ ${o.eo}%"><span><strong>${o.web_name}</strong> <span class="node-fx ${fdrClass(o.fdr, o.fx === "ไม่มีแข่ง")}">${o.fx}</span>${o.dbl ? ' <b class="cmx-dgw">DGW</b>' : ""}</span><span class="cmx-out-x">${o.xpts.toFixed(1)}${
+                    myTop && diff > 0.05 ? ` <em class="up">+${diff.toFixed(1)}</em>` : ""
+                  }</span></div>`;
+                })
+                .join("")}</div>`;
+            })()}
           </div>`;
           })
           .join("")}
       </div>
-      <div class="muted cmx-foot">จากนักเตะทั้ง 15 คนในทีมคุณ • xPts ต่อวีคจากโมเดล • C = แต้มเมื่อเป็นกัปตัน (×2) • "สูสี" = ห่างอันดับ 2 ไม่ถึง 0.3</div>`;
+      <div class="muted cmx-foot">อันดับจาก 15 คนในทีมคุณ • 🔭 = ตัวเลือกดีสุดที่ไม่มีในทีม (+ = มากกว่ากัปตันอันดับ 1 ของคุณ) • xPts ต่อวีคจากโมเดล • C = แต้มเมื่อเป็นกัปตัน (×2) • "สูสี" = ห่างอันดับ 2 ไม่ถึง 0.3</div>`;
   }
   renderCaptaincyPoll();
 

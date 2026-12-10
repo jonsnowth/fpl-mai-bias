@@ -215,10 +215,38 @@ class TeamMixin:
                 "captain_id": lineup["captain_id"],
                 "vice_captain_id": lineup["vice_captain_id"],
                 "captain_picks": lineup["captain_picks"],
+                "captain_outsiders": self._captain_outsiders(players_map, ctx["squad_ids"], next_gw),
                 "starters": starters_enriched,
                 "bench": bench_enriched,
             },
         }
+
+    @staticmethod
+    def _captain_outsiders(players_map: dict, squad_ids: list, next_gw: int, n_gws: int = 5, top: int = 3) -> dict:
+        """Best captain options NOT in the squad, per GW (top `top` by that GW's xPts)."""
+        mine = {int(i) for i in squad_ids}
+        pool = [
+            p for pid, p in players_map.items()
+            if int(pid) not in mine and str(p.get("status", "a")) not in ("i", "s", "u", "n")
+        ]
+        out: dict[int, list] = {}
+        for gw in range(next_gw, next_gw + n_gws):
+            ranked = sorted(pool, key=lambda p: float(p.get("gw_xpts", {}).get(gw, 0.0)), reverse=True)[:top]
+            out[gw] = [
+                {
+                    "id": int(p["id"]),
+                    "web_name": p.get("web_name", "?"),
+                    "team_short": p.get("team_short", ""),
+                    "xpts": round(float(p["gw_xpts"].get(gw, 0.0)), 2),
+                    "fx": " + ".join(f["label"] for f in p.get("upcoming_fixtures", []) if f["gw"] == gw) or "ไม่มีแข่ง",
+                    "fdr": next((f["fdr"] for f in p.get("upcoming_fixtures", []) if f["gw"] == gw), 5),
+                    "dbl": sum(1 for f in p.get("upcoming_fixtures", []) if f["gw"] == gw) > 1,
+                    "eo": p.get("selected_by_percent", 0),
+                }
+                for p in ranked
+                if float(p.get("gw_xpts", {}).get(gw, 0.0)) > 0
+            ]
+        return out
 
     def get_gw_review(self, team_id: int, gw: int | None = None) -> dict[str, Any]:
         """How a manager's GW decisions (captain, XI, bench, transfers) actually played out."""
