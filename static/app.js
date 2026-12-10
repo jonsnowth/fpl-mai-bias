@@ -467,6 +467,9 @@ async function initApp() {
     if (state.teamData?.lineup && $("#captainMatrixBox")) {
       renderPitchTab(state.teamData);
     }
+    // Index-driven cards must redraw when the index is refetched with the user's model weights
+    renderFormFixtureMatrix();
+    renderBest11FormCard();
   };
 
   try {
@@ -4877,6 +4880,7 @@ function switchToTab(tabName, updateUrl = true) {
     ensureAvailabilityIndex(); // Item 21: availability badges on price rows
   }
   if (target === "form") {
+    syncOverviewWeights();
     renderFormFixtureMatrix();
     ensureFixturesLoaded();
   }
