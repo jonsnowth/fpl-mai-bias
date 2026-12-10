@@ -4391,3 +4391,6 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 @keyframes spin{to{transform:rotate(360deg)}}
 .load-inline{display:flex;align-items:center;gap:10px;padding:18px;justify-content:center;font-size:14px;color:var(--text-muted,#94a3b8)}
 .load-inline.is-err{color:#ef4444}
+
+.bonus-pill{display:inline-block;margin-left:3px;padding:1px 6px;border-radius:999px;background:#f59e0b;color:#fff;font-size:11px;font-weight:800;line-height:1.4;vertical-align:middle}
+.bonus-pill.is-est{background:transparent;color:#d97706;border:1.5px dashed #f59e0b}

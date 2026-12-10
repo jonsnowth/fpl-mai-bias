@@ -1156,8 +1156,12 @@ async function loadLivePoints(tid, { force = false } = {}) {
           ? `<span class="cap-badge badge-vc">VC</span>`
           : `<span class="cap-spacer"></span>`;
       const ptsShown = shownPts(p);
-      const bonusVal = Number(p.bonus ?? p.est_bonus ?? 0);
-      const bonusBadge = bonusVal > 0 ? ` <span style="color:#d97706;font-weight:700;">(+${bonusVal}B)</span>` : "";
+      const bonusVal = Number(p.bonus) > 0 ? Number(p.bonus) : Number(p.est_bonus || 0);
+      const bonusEst = !(Number(p.bonus) > 0);
+      const bonusBadge =
+        bonusVal > 0
+          ? ` <span class="bonus-pill${bonusEst ? " is-est" : ""}" title="${bonusEst ? "โบนัสคาดการณ์จาก BPS (ยังไม่ยืนยัน)" : "โบนัสยืนยันแล้ว"}">+${bonusVal}B</span>`
+          : "";
       const ev = evIconsOf(p);
       // Score pill tiers: >=8 strong green (gold ring for a big captain haul), 4-7 light blue, <=3 grey
       const tier = ptsShown >= 8 ? "hi" : ptsShown >= 4 ? "mid" : "lo";

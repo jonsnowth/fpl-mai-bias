@@ -356,6 +356,7 @@ class TeamMixin:
                 "pts": pts,
                 "bps": int(st.get("bps", 0) or 0),
                 "est_bonus": est_bonus,
+                "bonus": int(st.get("bonus", 0) or 0),
                 "goals_scored": int(st.get("goals_scored", 0) or 0),
                 "assists": int(st.get("assists", 0) or 0),
                 "clean_sheets": int(st.get("clean_sheets", 0) or 0),
