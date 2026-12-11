@@ -27,8 +27,12 @@ jobs:
         run: pip install -r requirements.txt
       - name: Run backtest
         run: python scripts/backtest_goal_model.py .bt_cache data/backtest/goal_model.json
+      - name: Player xPts backtest (vs last-4 / points-per-game baselines)
+        run: python scripts/backtest_players.py --cache .bt_cache --out data/backtest/player_model.json | tee player_bt.txt
       - name: Job summary
-        run: cat data/backtest/goal_model.md >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          cat data/backtest/goal_model.md >> "$GITHUB_STEP_SUMMARY"
+          { echo; echo '### Player xPts'; echo '```'; cat player_bt.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Sanity check result
         # Red run (= email to the owner) if the backtest silently produced nothing useful
         run: |
@@ -39,6 +43,11 @@ jobs:
           print("matches:", n)
           if not n or int(n) < 20:
               print("::error::Backtest evaluated fewer than 20 matches - FPL API or script problem")
+              sys.exit(1)
+          p = json.load(open("data/backtest/player_model.json", encoding="utf-8"))
+          print("player-GWs:", p["n"], "model MAE:", p["model"]["mae"], "last4 MAE:", p["baseline_last4"]["mae"])
+          if p["n"] < 500:
+              print("::error::Player backtest scored fewer than 500 player-GWs")
               sys.exit(1)
           PY
       - name: Commit result

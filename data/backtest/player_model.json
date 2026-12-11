@@ -1,0 +1,35 @@
+{
+  "gws": "6-14",
+  "n": 2816,
+  "model": {
+    "mae": 2.147,
+    "rmse": 2.84,
+    "bias": 0.314,
+    "top20_avg_pts": 4.39,
+    "inside_p10_p90_%": 78.6,
+    "pred_p_ge10_%": 3.0,
+    "actual_ge10_%": 3.8
+  },
+  "baseline_last4": {
+    "mae": 2.204,
+    "rmse": 3.051,
+    "bias": 0.181,
+    "top20_avg_pts": 3.72
+  },
+  "baseline_ppg": {
+    "mae": 2.251,
+    "rmse": 3.002,
+    "bias": 0.418,
+    "top20_avg_pts": 3.66
+  },
+  "settings": {
+    "atk_min": 0.82,
+    "atk_max": 1.24,
+    "venue": 0.3
+  },
+  "calibration": {
+    "inside_p10_p90_%": 78.6,
+    "pred_p_ge10_%": 3.0,
+    "actual_ge10_%": 3.8
+  }
+}

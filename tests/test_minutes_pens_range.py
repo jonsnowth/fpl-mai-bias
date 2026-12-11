@@ -98,5 +98,23 @@ class RangeTest(unittest.TestCase):
         self.assertGreater(double["p_ge10"], single["p_ge10"])
 
 
+class BacktestHelpersTest(unittest.TestCase):
+    def test_baselines_and_score(self):
+        import sys
+        from pathlib import Path
+
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+        import backtest_players as bp
+
+        h = [{"round": 1, "total_points": 2, "minutes": 90}, {"round": 2, "total_points": 0, "minutes": 0},
+             {"round": 3, "total_points": 6, "minutes": 90}, {"round": 3, "total_points": 1, "minutes": 20}]
+        last4, ppg = bp._baselines(h)
+        self.assertAlmostEqual(last4, 3.0)  # (2 + 0 + 7) / 3 rounds
+        self.assertAlmostEqual(ppg, 4.5)  # (2 + 7) / 2 rounds played
+        s = bp.score([{"gw": 1, "xpts": 3.0, "act": 1}, {"gw": 1, "xpts": 1.0, "act": 1}])
+        self.assertEqual(s["mae"], 1.0)
+        self.assertEqual(s["bias"], 1.0)
+
+
 if __name__ == "__main__":
     unittest.main()

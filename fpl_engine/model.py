@@ -25,6 +25,11 @@ DC_TIME_DECAY_XI = 0.006
 # Pre-match goal sources (FPL, ClubElo, league prior) and shrink toward league average.
 # Tuned by scripts/backtest_goal_model.py (walk-forward, GW4-14 2026-27): ClubElo dropped (API unreliable).
 GOAL_SOURCE_WEIGHTS = (0.30, 0.0, 0.70)
+# Opponent attack multiplier bounds (expected goals for / league average) and the share of
+# home/away-specific form blended into overall form. Tuned by scripts/backtest_players.py.
+ATK_MULT_MIN = 0.82
+ATK_MULT_MAX = 1.24
+VENUE_BLEND = 0.30
 GOAL_PRIOR_SHRINK = 0.0
 
 
@@ -799,9 +804,9 @@ def fixture_defcon_info(el: dict[str, Any], fx: dict[str, Any], rolling: dict[st
     l_avg = ratings.get(int(el["team"]), {}).get("league_avg", 1.35)
     dc90 = rolling["eff_defcon90"]
     if fx.get("is_home") and rolling.get("has_home_rates"):
-        dc90 = 0.70 * dc90 + 0.30 * rolling["home_rates"][2]
+        dc90 = (1.0 - VENUE_BLEND) * dc90 + VENUE_BLEND * rolling["home_rates"][2]
     elif (not fx.get("is_home")) and rolling.get("has_away_rates"):
-        dc90 = 0.70 * dc90 + 0.30 * rolling["away_rates"][2]
+        dc90 = (1.0 - VENUE_BLEND) * dc90 + VENUE_BLEND * rolling["away_rates"][2]
     prob = defcon_prob(pos, dc90, xmins / 90.0, defcon_pressure(fx["exp_goals_against"], l_avg)) if xmins > 1.0 else 0.0
     return prob, float(fx["exp_goals_against"]) / max(0.7, l_avg)
 
@@ -979,7 +984,7 @@ def _fixture_parts(
     # Opponent-adjusted attacking & defensive multipliers
     exp_gf = fx["exp_goals_for"]
     exp_ga = fx["exp_goals_against"]
-    atk_mult = _clamp(exp_gf / max(0.7, l_avg), 0.82, 1.24)
+    atk_mult = _clamp(exp_gf / max(0.7, l_avg), ATK_MULT_MIN, ATK_MULT_MAX)
 
     # Blend overall form (70%) with venue-specific Home/Away form (30%) when available
     base_xg90 = rolling["eff_xg90"]
@@ -989,18 +994,18 @@ def _fixture_parts(
     base_bps90 = rolling["eff_bps90"]
     if fx.get("is_home") and rolling.get("has_home_rates"):
         hx, ha, hdc, hsv, hbps = rolling["home_rates"]
-        base_xg90 = 0.70 * base_xg90 + 0.30 * hx
-        base_xa90 = 0.70 * base_xa90 + 0.30 * ha
-        base_dc90 = 0.70 * base_dc90 + 0.30 * hdc
-        base_sv90 = 0.70 * base_sv90 + 0.30 * hsv
-        base_bps90 = 0.70 * base_bps90 + 0.30 * hbps
+        base_xg90 = (1.0 - VENUE_BLEND) * base_xg90 + VENUE_BLEND * hx
+        base_xa90 = (1.0 - VENUE_BLEND) * base_xa90 + VENUE_BLEND * ha
+        base_dc90 = (1.0 - VENUE_BLEND) * base_dc90 + VENUE_BLEND * hdc
+        base_sv90 = (1.0 - VENUE_BLEND) * base_sv90 + VENUE_BLEND * hsv
+        base_bps90 = (1.0 - VENUE_BLEND) * base_bps90 + VENUE_BLEND * hbps
     elif (not fx.get("is_home")) and rolling.get("has_away_rates"):
         ax, aa, adc, asv, abps = rolling["away_rates"]
-        base_xg90 = 0.70 * base_xg90 + 0.30 * ax
-        base_xa90 = 0.70 * base_xa90 + 0.30 * aa
-        base_dc90 = 0.70 * base_dc90 + 0.30 * adc
-        base_sv90 = 0.70 * base_sv90 + 0.30 * asv
-        base_bps90 = 0.70 * base_bps90 + 0.30 * abps
+        base_xg90 = (1.0 - VENUE_BLEND) * base_xg90 + VENUE_BLEND * ax
+        base_xa90 = (1.0 - VENUE_BLEND) * base_xa90 + VENUE_BLEND * aa
+        base_dc90 = (1.0 - VENUE_BLEND) * base_dc90 + VENUE_BLEND * adc
+        base_sv90 = (1.0 - VENUE_BLEND) * base_sv90 + VENUE_BLEND * asv
+        base_bps90 = (1.0 - VENUE_BLEND) * base_bps90 + VENUE_BLEND * abps
 
     # Penalties: take out the pens a player already took (in his xG), add back his share of his
     # team's expected pens for this fixture. Follows the current taker order, not last season's.
@@ -1174,7 +1179,7 @@ MODEL_WEIGHT_DEFAULTS: dict[str, float] = {
     "l3": 10.0,
     "l1": 5.0,
     "l10": 20.0,
-    "venue": 30.0,
+    "venue": VENUE_BLEND * 100.0,
 }
 # Recency index per form window: more recent windows carry a higher expected signal.
 _FORM_RECENCY: dict[str, float] = {
