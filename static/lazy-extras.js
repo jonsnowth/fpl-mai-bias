@@ -66,7 +66,10 @@
     if (p && p.gw != null) {
       const r = byGw.get(p.gw);
       let sub = "";
-      if (key === "3xc" && r?.["3xc"]?.player) sub = `กัปตัน ${esc(r["3xc"].player)}`;
+      if (key === "3xc" && r?.["3xc"]?.player) {
+        const rg = r["3xc"].range;
+        sub = `กัปตัน ${esc(r["3xc"].player)}${rg ? ` • โอกาส 10+ แต้ม ${Math.round(rg.p_ge10)}% (×3 = 30+)` : ""}`;
+      }
       if (key === "wildcard" && r?.wildcard?.window) {
         sub = `ผลรวม 5 GW (GW${esc(r.wildcard.window[0])}–${esc(r.wildcard.window[1])})${r.wildcard.partial ? " • ข้อมูลไม่ครบ" : ""}`;
       }

@@ -81,7 +81,12 @@ def compute_chip_values(
                 "gw": gw,
                 "confidence": _confidence(i),
                 "current_xi_xpts": round(cur_xi_cap, 2),
-                "3xc": {"value": round(tc_val, 2), "player": captain["web_name"] if captain else None},
+                "3xc": {
+                    "value": round(tc_val, 2),
+                    "player": captain["web_name"] if captain else None,
+                    # points spread of the captain (next GW only): P(10+) matters most for a TC
+                    "range": captain.get("next_gw_range") if captain and i == 0 else None,
+                },
                 "bboost": {"value": round(float(lu["bench_xpts"]), 2)},
                 "freehit": {"value": None if fh_val is None else round(fh_val, 2)},
                 "wildcard": {
