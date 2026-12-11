@@ -161,6 +161,69 @@ function renderFdrTable() {
     .join("");
 }
 
+// ---- Shooting stats (static/data/shooting_stats.json, refreshed twice a day by GitHub Actions) ----
+// Read straight from the repo via CDN so new data shows without a Firebase redeploy; local copy as last resort.
+const SHOOT_URLS = [
+  "https://raw.githubusercontent.com/jonsnowth/fpl-mai-bias/main/static/data/shooting_stats.json",
+  "https://cdn.jsdelivr.net/gh/jonsnowth/fpl-mai-bias@main/static/data/shooting_stats.json",
+  "/data/shooting_stats.json",
+];
+let shootingPromise = null;
+function loadShootingStats() {
+  if (!shootingPromise) {
+    shootingPromise = (async () => {
+      for (const url of SHOOT_URLS) {
+        try {
+          const r = await fetch(url, { cache: "no-cache" });
+          if (!r.ok) continue;
+          const j = await r.json();
+          if (Array.isArray(j?.players) && j.players.length) return j;
+        } catch {
+          // try the next source
+        }
+      }
+      return null;
+    })();
+  }
+  return shootingPromise;
+}
+const TRANSLIT = { ø: "o", Ø: "O", æ: "ae", Æ: "Ae", ß: "ss", ł: "l", Ł: "L", đ: "d", Đ: "D", ı: "i" };
+const normName = (s) =>
+  String(s || "")
+    .replace(/[øØæÆßłŁđĐı]/g, (c) => TRANSLIT[c])
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/-/g, " ")
+    .replace(/[^a-z0-9 ]+/g, "")
+    .trim();
+// FBref / Understat club names -> FPL short codes
+const CLUB_SHORT = {
+  arsenal: "ARS", "aston villa": "AVL", bournemouth: "BOU", brentford: "BRE", brighton: "BHA", "brighton and hove albion": "BHA",
+  burnley: "BUR", chelsea: "CHE", "crystal palace": "CRY", everton: "EVE", fulham: "FUL", ipswich: "IPS", "ipswich town": "IPS",
+  leeds: "LEE", "leeds united": "LEE", leicester: "LEI", "leicester city": "LEI", liverpool: "LIV", "luton town": "LUT",
+  "manchester city": "MCI", "man city": "MCI", "manchester united": "MUN", "manchester utd": "MUN", "man utd": "MUN",
+  "newcastle united": "NEW", "newcastle utd": "NEW", newcastle: "NEW", "nottingham forest": "NFO", "nottm forest": "NFO", "nott'm forest": "NFO",
+  southampton: "SOU", sunderland: "SUN", "tottenham": "TOT", "tottenham hotspur": "TOT", spurs: "TOT", "west ham": "WHU", "west ham united": "WHU",
+  wolves: "WOL", "wolverhampton wanderers": "WOL", coventry: "COV", "coventry city": "COV", "hull city": "HUL", hull: "HUL",
+  "sheffield utd": "SHU", "sheffield united": "SHU", watford: "WAT", norwich: "NOR", "norwich city": "NOR", middlesbrough: "MID",
+};
+const clubShort = (t) => CLUB_SHORT[String(t || "").toLowerCase().replace(/^the /, "").trim()] || "";
+function matchShooting(data, p) {
+  if (!data || !p) return null;
+  const rows = data.players;
+  const full = normName(p.full_name), web = normName(p.web_name);
+  const sameClub = (r) => !clubShort(r.team) || clubShort(r.team) === p.team_short;
+  let hit = rows.find((r) => normName(r.name) === full) || rows.find((r) => normName(r.name) === web && sameClub(r));
+  if (!hit) {
+    // web_name is usually the surname: match a token of the source name, same club only
+    const last = web.split(" ").pop();
+    const cands = rows.filter((r) => clubShort(r.team) === p.team_short && normName(r.name).split(" ").includes(last));
+    if (cands.length === 1) hit = cands[0];
+  }
+  return hit || null;
+}
+
 async function runCompare() {
   const id1 = parseDatalistPlayerId($("#cmpSearch1").value);
   const id2 = parseDatalistPlayerId($("#cmpSearch2").value);
@@ -175,8 +238,8 @@ async function runCompare() {
     const res = await apiGet(`/api/compare?id1=${id1}&id2=${id2}&mw=${encodeURIComponent(getModelWeightsParam())}`);
     const p1 = res.player1;
     const p2 = res.player2;
-    const sh = res.shooting || {};
-    const s1 = sh[String(p1.id)] || {}, s2 = sh[String(p2.id)] || {};
+    const shootData = await loadShootingStats();
+    const s1 = matchShooting(shootData, p1) || {}, s2 = matchShooting(shootData, p2) || {};
     const ppm = (p) => Number(p.horizon_xpts) / Math.max(3.5, Number(p.now_cost) / 10);
     const num = (v) => (v === null || v === undefined || Number.isNaN(Number(v)) ? null : Number(v));
     // [label, valueA, valueB, decimals, suffix, higherIsBetter]
@@ -190,8 +253,9 @@ async function runCompare() {
         ["xGI / 90", p1.rolling?.rolling_xgi90, p2.rolling?.rolling_xgi90, 2],
         ["xG / 90", p1.rolling?.rolling_xg90, p2.rolling?.rolling_xg90, 2],
         ["xA / 90", p1.rolling?.rolling_xa90, p2.rolling?.rolling_xa90, 2],
-        ["โอกาสยิง / 90 (Shots)", s1.shots_p90, s2.shots_p90, 2],
-        ["ยิงตรงกรอบ / 90 (SoT)", s1.sot_p90, s2.sot_p90, 2],
+        ["โอกาสยิง / 90 (Shots)", s1.shots_per90, s2.shots_per90, 2],
+        ["ยิงตรงกรอบ / 90 (SoT)", s1.sot_per90, s2.sot_per90, 2],
+        ["จ่ายสร้างโอกาส / 90 (Key Passes)", s1.key_passes_per90, s2.key_passes_per90, 2],
       ]],
       ["เกมรับ & โอกาสลงสนาม", [
         ["ช่วยเกมรับ (DefCon/90)", p1.rolling?.rolling_defcon90, p2.rolling?.rolling_defcon90, 1],
@@ -227,7 +291,7 @@ async function runCompare() {
         ${groups.map(([title, rows]) => `<div class="h2h-group"><div class="h2h-group-title">${title}</div>${rows.map(row).join("")}</div>`).join("")}
         <div class="h2h-group"><div class="h2h-group-title">5 นัดถัดไป</div>
           <div class="h2h-fx-row"><div class="h2h-fx-list h2h-a">${pills(p1)}</div><div class="h2h-fx-list h2h-b">${pills(p2)}</div></div></div>
-        <p class="muted h2h-note">ค่าที่ดีกว่าเป็นสีเขียว • Shots/90 จาก Understat • SoT ยังไม่มีแหล่งข้อมูล (แสดง —)</p>
+        <p class="muted h2h-note">ค่าที่ดีกว่าเป็นสีเขียว • ${shootData ? `Shots/SoT/Key Passes จาก ${shootData.source === "understat_fallback" ? "Understat" : "FBref + Understat"} (อัปเดต ${new Date(shootData.updated_at).toLocaleString("th-TH", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })})` : "สถิติยิงยังไม่มีข้อมูล"} • — = ไม่มีข้อมูล หรือลงเล่นไม่ถึง 90 นาที</p>
       </div>`;
   } catch (err) {
     showError(`เทียบนักเตะไม่สำเร็จ: ${err.message}`);

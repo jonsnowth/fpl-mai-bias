@@ -27,6 +27,7 @@ if errorlevel 1 (
 )
 
 echo [3/5] Pushing to GitHub (Render deploys automatically)...
+git pull --rebase -q origin main
 git push origin main
 if errorlevel 1 goto fail
 
