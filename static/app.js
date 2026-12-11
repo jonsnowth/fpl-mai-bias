@@ -1,13 +1,18 @@
 /* FPL MAI BIAS — Clean UX/UI Frontend Controller */
 
-// Startup cleanup: drop every localStorage key except the theme/font preferences.
+// Startup cleanup: drop localStorage keys this app no longer uses. Every key the app writes
+// must be listed here (exact or prefix), or it is wiped on the next page load.
 (function cleanupLocalStorageOnStartup() {
   try {
-    const keep = new Set(["fpl_theme", "fpl_font", "fpl_font_scale", "fpl_saved_teams", "fpl_std_cols"]);
+    const keep = new Set([
+      "fpl_theme", "fpl_font", "fpl_font_scale", "fpl_saved_teams", "fpl_std_cols",
+      "fpl_mw_cache", "fpl_scout_colset", "fpl_tr_adv", "fpl_shortlist_v1",
+    ]);
+    const keepPrefix = ["fpl_lineup_", "fpl_wk_ticks_"];
     const keys = [];
     for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
     keys.forEach((k) => {
-      if (k !== null && !keep.has(k)) localStorage.removeItem(k);
+      if (k !== null && !keep.has(k) && !keepPrefix.some((p) => k.startsWith(p))) localStorage.removeItem(k);
     });
   } catch {
     // storage unavailable
@@ -538,7 +543,24 @@ function syncOverviewWeights() {
     });
 }
 
+// Model weights live in Firestore, which loads lazily after first render. Without this the first
+// team/overview load used the HTML default weights and then loaded everything again ~2s later.
+const MW_CACHE_KEY = "fpl_mw_cache";
+const MW_FIELDS = { prev_max: "#mwPrevMax", l5: "#mwL5", season: "#mwSeason", l3: "#mwL3", l1: "#mwL1", l10: "#mwL10", venue: "#mwVenue" };
+function applyModelWeightValues(w) {
+  if (!w) return;
+  Object.entries(MW_FIELDS).forEach(([k, sel]) => {
+    if (w[k] !== undefined && $(sel)) $(sel).value = w[k];
+  });
+}
+function applyCachedModelWeights() {
+  try {
+    applyModelWeightValues(JSON.parse(localStorage.getItem(MW_CACHE_KEY) || "null"));
+  } catch {}
+}
+
 async function initApp() {
+  applyCachedModelWeights();
   initDisplayAndPwa();
   bindEvents();
 
@@ -4741,13 +4763,12 @@ function normalizeMwTo100() {
 async function initModelWeights() {
   const saved = await window.FPLCloud?.loadModelWeights?.();
   if (saved) {
-    if (saved.prev_max !== undefined) $("#mwPrevMax").value = saved.prev_max;
-    if (saved.l5 !== undefined) $("#mwL5").value = saved.l5;
-    if (saved.season !== undefined) $("#mwSeason").value = saved.season;
-    if (saved.l3 !== undefined) $("#mwL3").value = saved.l3;
-    if (saved.l1 !== undefined) $("#mwL1").value = saved.l1;
-    if (saved.l10 !== undefined) $("#mwL10").value = saved.l10;
-    if (saved.venue !== undefined) $("#mwVenue").value = saved.venue;
+    applyModelWeightValues(saved);
+    try {
+      const keep = {};
+      Object.keys(MW_FIELDS).forEach((k) => saved[k] !== undefined && (keep[k] = saved[k]));
+      localStorage.setItem(MW_CACHE_KEY, JSON.stringify(keep));
+    } catch {}
   }
   updateModelWeightSummary();
   setMwDirty(false);
