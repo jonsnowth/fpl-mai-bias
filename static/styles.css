@@ -4981,3 +4981,9 @@ h2>.info-tip,h3>.info-tip,h4>.info-tip{margin-left:6px;vertical-align:2px;font-f
 
 /* long cold-start text wraps inside the screen */
 .net-load-pill{white-space:normal;max-width:calc(100vw - 24px);width:max-content;border-radius:16px;line-height:1.4}
+
+/* Deadline checklist (feature 1) */
+.wk-progress { font-size: 13px; margin: 6px 0 2px; }
+.wk-tick-wrap { flex: none; display: flex; align-items: flex-start; padding-top: 2px; cursor: pointer; }
+.wk-tick { width: 20px; height: 20px; accent-color: #059669; cursor: pointer; }
+.wk-row.is-done .wk-main { opacity: 0.55; }

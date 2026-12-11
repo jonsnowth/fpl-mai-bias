@@ -6818,7 +6818,9 @@ document.addEventListener("keydown", (e) => {
   });
   const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const row = (icon, title, html, id = "") =>
-    `<div class="wk-row"${id ? ` id="${id}"` : ""}><div class="wk-ic">${icon}</div><div class="wk-main"><div class="wk-t">${title}</div><div class="wk-v">${html}</div></div></div>`;
+    `<div class="wk-row"${id ? ` id="${id}"` : ""}><div class="wk-ic">${icon}</div><div class="wk-main"><div class="wk-t">${title}</div><div class="wk-v">${html}</div></div>${
+      id ? `<label class="wk-tick-wrap" title="ทำข้อนี้แล้ว"><input type="checkbox" class="wk-tick" data-k="${id}" aria-label="ทำแล้ว: ${title}" /></label>` : ""
+    }</div>`;
   const pending = `<span class="wk-load"><span class="load-spin"></span>กำลังคำนวณ…</span>`;
 
   function transferHtml() {
@@ -6826,10 +6828,26 @@ document.addEventListener("keydown", (e) => {
     if (!w) return `<span class="muted">ยังคำนวณไม่ได้</span>`;
     const g = Number(w.gain || 0);
     const gain = `<span class="wk-gain">${g >= 0 ? "+" : ""}${g.toFixed(1)} xPts</span>`;
-    if (!w.plan || !w.plan.swaps?.length) return `<strong>ไม่ย้าย — เก็บ FT</strong> ${gain}<div class="muted">${esc(w.sub)}</div>`;
+    if (!w.plan || !w.plan.swaps?.length) return `🛑 <strong>ไม่ต้องย้าย — เก็บ FT</strong> ${gain}<div class="muted">${esc(w.sub)}</div>`;
     const swaps = w.plan.swaps.map((x) => `${esc(x.out.web_name)} ➔ <strong>${esc(x.in.web_name)}</strong>`).join("<br>");
     const hit = w.plan.hit_cost ? ` <span class="wk-hit">-${w.plan.hit_cost}</span>` : "";
-    return `${swaps}${hit} ${gain}`;
+    const head = w.plan.hit_cost ? "⚠️ <strong>ควรย้าย (ยอมติดลบ)</strong>" : "✅ <strong>ควรย้าย</strong>";
+    return `${head}<br>${swaps}${hit} ${gain}`;
+  }
+  // Ticks per team + GW, kept on this device
+  const tickKey = () => `fpl_wk_ticks_${state.teamId}_${state.teamData?.lineup?.gw}`;
+  const getTicks = () => {
+    try {
+      return JSON.parse(localStorage.getItem(tickKey()) || "{}");
+    } catch (_) {
+      return {};
+    }
+  };
+  function paintProgress() {
+    const boxes = $$("#weekBody .wk-tick");
+    const done = boxes.filter((b) => b.checked).length;
+    const el = $("#wkProgress");
+    if (el) el.innerHTML = done === boxes.length ? "🎉 เช็กครบทุกข้อแล้ว พร้อมเดดไลน์" : `เช็กแล้ว <strong>${done}/${boxes.length}</strong> ข้อ`;
   }
   function chipHtml(plan) {
     const short = { "3xc": "Triple Captain", bboost: "Bench Boost", freehit: "Free Hit", wildcard: "Wildcard" };
@@ -6847,22 +6865,70 @@ document.addEventListener("keydown", (e) => {
     if (!lu?.starters?.length) return showError("กรุณาโหลดทีมก่อนครับ");
     const cap = lu.starters.find((p) => p.is_captain) || lu.starters.find((p) => Number(p.id) === Number(lu.captain_id));
     const vc = lu.starters.find((p) => p.is_vice_captain) || lu.starters.find((p) => Number(p.id) === Number(lu.vice_captain_id));
-    const flagged = [...lu.starters].filter((p) => p.status && p.status !== "a");
+    const squad = [...lu.starters, ...(lu.bench || [])];
+    const flagged = squad.filter((p) => p.status && p.status !== "a");
+    const falling = squad.filter((p) => p.price_alert === "falling");
+    const rising = squad.filter((p) => p.price_alert === "rising");
+    const best = [...lu.starters].filter((p) => !OUT_STATUSES.has(String(p.status))).sort((a, b) => Number(b.xpts || 0) - Number(a.xpts || 0))[0];
+    const capGap = cap && best && best !== cap ? Number(best.xpts || 0) - Number(cap.xpts || 0) : 0;
+    const gctx = state.overview?.gw_ctx || {};
+    const hrs = Number(gctx.hours_until_deadline);
+    const dl = Number.isFinite(hrs) && hrs > 0 ? ` • ⏰ เหลือ ${hrs >= 48 ? `${Math.floor(hrs / 24)} วัน` : `${hrs.toFixed(1)} ชม.`} (${esc((gctx.deadline_thai || "").replace(" (เวลาไทย)", ""))})` : "";
     const bench = (lu.bench || []).map((p, i) => `${i === 0 ? "🧤" : i}. ${esc(p.web_name)} <span class="muted">${Number(p.xpts || 0).toFixed(1)}</span>`).join(" &nbsp; ");
     const sim = (state.appliedSim || []).length;
     body.innerHTML = `
-      <div class="wk-sub">GW${lu.gw} • ${esc(td.manager?.team_name || "")} • FT ${esc($("#ftOverrideInput")?.value || td.manager?.available_ft)} • เงิน £${esc($("#bankOverrideInput")?.value || "")}m${sim ? ` • <span class="wk-hit">ทีมจำลอง ${sim} ดีล</span>` : ""}</div>
-      ${row("🔁", "ย้ายตัว", pending, "wkTr")}
-      ${row("©️", "กัปตัน", cap ? `<strong>${esc(cap.web_name)}</strong> <span class="muted">${Number(cap.xpts || 0).toFixed(1)} xPts</span>${vc ? ` <span class="muted">• รอง: ${esc(vc.web_name)}</span>` : ""}` : "-")}
-      ${row("🪑", "ลำดับตัวสำรอง", bench || "-")}
-      ${row("🎯", "ชิป", pending, "wkChip")}
-      ${row(flagged.length ? "⚠️" : "✅", "ตัวจริงที่มีปัญหา", flagged.length ? flagged.map((p) => `<strong>${esc(p.web_name)}</strong> <span class="muted">${esc(p.news || p.status)}</span>`).join("<br>") : `<span class="muted">ไม่มี ทุกคนพร้อมลงเล่น</span>`)}
+      <div class="wk-sub">GW${lu.gw}${dl} • ${esc(td.manager?.team_name || "")} • FT ${esc($("#ftOverrideInput")?.value || td.manager?.available_ft)} • เงิน £${esc($("#bankOverrideInput")?.value || "")}m${sim ? ` • <span class="wk-hit">ทีมจำลอง ${sim} ดีล</span>` : ""}</div>
+      <div id="wkProgress" class="wk-progress"></div>
+      ${row(
+        flagged.length ? "⚠️" : "✅",
+        "1. ตัวเจ็บ / น่าสงสัยในทีม (รวมสำรอง)",
+        flagged.length
+          ? flagged.map((p) => `<strong>${esc(p.web_name)}</strong>${lu.bench?.includes(p) ? ` <span class="muted">(สำรอง)</span>` : ""} <span class="muted">${esc((p.news ? translateInjuryNews(p.news) : "") || p.news || p.status)}</span>`).join("<br>")
+          : `<span class="muted">ไม่มี ทุกคนพร้อมลงเล่น</span>`,
+        "wkInj"
+      )}
+      ${row(
+        falling.length ? "📉" : "💰",
+        "2. ราคาเสี่ยงลงคืนนี้",
+        falling.length
+          ? `${falling.map((p) => `<strong>${esc(p.web_name)}</strong>`).join(", ")} <div class="muted">ถ้าคิดจะขายอยู่แล้ว ขายก่อนราคาลงจะได้เงินคืนมากกว่า</div>`
+          : `<span class="muted">ไม่มีตัวในทีมที่ใกล้ลงราคา</span>${rising.length ? `<div class="muted">📈 ใกล้ขึ้น: ${rising.map((p) => esc(p.web_name)).join(", ")}</div>` : ""}`,
+        "wkPrice"
+      )}
+      ${row(
+        "©️",
+        "3. กัปตัน",
+        cap
+          ? `<strong>${esc(cap.web_name)}</strong> <span class="muted">${Number(cap.xpts || 0).toFixed(1)} xPts</span>${vc ? ` <span class="muted">• รอง: ${esc(vc.web_name)}</span>` : ""}${xptsRangeHtml(cap.range, true)}${
+              capGap >= 0.5 ? `<div class="wk-hit">💡 ${esc(best.web_name)} คาดได้มากกว่า ${capGap.toFixed(1)} xPts ลองพิจารณาเปลี่ยนกัปตัน</div>` : ""
+            }`
+          : "-",
+        "wkCap"
+      )}
+      ${row("🔁", "4. ย้ายตัว", pending, "wkTr")}
+      ${row("🎯", "5. ชิป", pending, "wkChip")}
+      ${row("🪑", "6. ลำดับตัวสำรอง", bench || "-", "wkBench")}
       <div class="wk-note muted">11 ตัวจริง กัปตัน และสำรอง ใช้ตามสนามที่จัดไว้ตอนนี้ • ย้ายตัวมองล่วงหน้า ${state.horizon} GW</div>
       <div class="wk-actions">
         <button type="button" class="btn btn-secondary btn-sm" data-wk-go="transfers">🔁 ไปหน้าย้ายตัว</button>
         <a class="btn btn-primary btn-sm" href="https://fantasy.premierleague.com/transfers" target="_blank" rel="noopener">ไปทำใน FPL ↗</a>
       </div>`;
     modal.classList.remove("hidden");
+    const ticks = getTicks();
+    $$("#weekBody .wk-tick").forEach((b) => {
+      b.checked = !!ticks[b.dataset.k];
+      b.closest(".wk-row")?.classList.toggle("is-done", b.checked);
+      b.addEventListener("change", () => {
+        const t = getTicks();
+        t[b.dataset.k] = b.checked;
+        try {
+          localStorage.setItem(tickKey(), JSON.stringify(t));
+        } catch (_) {}
+        b.closest(".wk-row")?.classList.toggle("is-done", b.checked);
+        paintProgress();
+      });
+    });
+    paintProgress();
     body.querySelector("[data-wk-go]")?.addEventListener("click", () => {
       close();
       switchToTab("transfers");

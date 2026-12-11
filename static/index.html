@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=cb305ec3" />
+  <link rel="stylesheet" href="/styles.css?v=a4851f23" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -273,7 +273,7 @@
                 <option value="xmin">แสดง: xMin</option>
                 <option value="form">แสดง: ฟอร์ม</option>
               </select>
-              <button type="button" id="weekSummaryBtn" class="btn btn-secondary btn-sm" title="สรุปสิ่งที่ต้องทำก่อนเดดไลน์">📋 สรุปสัปดาห์นี้</button>
+              <button type="button" id="weekSummaryBtn" class="btn btn-secondary btn-sm" title="เช็กลิสต์ทุกเรื่องที่ต้องทำก่อนเดดไลน์ในหน้าเดียว">🎯 เช็กลิสต์ก่อน Deadline</button>
               <button type="button" id="autoBenchBtn" class="btn btn-secondary btn-sm" title="จัดลำดับตัวสำรองอัตโนมัติ">🪑 จัดสำรอง</button>
               <button type="button" id="saveSquadBtn" class="btn btn-primary btn-sm">💾 เซฟทีม</button>
               <details class="ptb-share" id="pitchShareMenu">
@@ -1288,8 +1288,8 @@
   <div id="weekModal" class="hidden wk-backdrop" role="dialog" aria-modal="true" aria-labelledby="weekTitle">
     <div class="card wk-card">
       <div class="wk-head">
-        <h2 id="weekTitle">📋 สรุปสัปดาห์นี้</h2>
-        <button id="closeWeekBtn" class="btn btn-secondary btn-sm" type="button" aria-label="ปิดสรุป">✕</button>
+        <h2 id="weekTitle">🎯 เช็กลิสต์ก่อน Deadline</h2>
+        <button id="closeWeekBtn" class="btn btn-secondary btn-sm" type="button" aria-label="ปิดเช็กลิสต์">✕</button>
       </div>
       <div id="weekBody"></div>
     </div>
@@ -1329,7 +1329,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=da7d80a6" defer></script>
+  <script src="/app.js?v=4053b5a7" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.
