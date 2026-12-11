@@ -29,6 +29,18 @@ jobs:
         run: python scripts/backtest_goal_model.py .bt_cache data/backtest/goal_model.json
       - name: Job summary
         run: cat data/backtest/goal_model.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Sanity check result
+        # Red run (= email to the owner) if the backtest silently produced nothing useful
+        run: |
+          python - <<'PY'
+          import json, sys
+          d = json.load(open("data/backtest/goal_model.json", encoding="utf-8"))
+          n = d.get("n_matches") or d.get("matches") or 0
+          print("matches:", n)
+          if not n or int(n) < 20:
+              print("::error::Backtest evaluated fewer than 20 matches - FPL API or script problem")
+              sys.exit(1)
+          PY
       - name: Commit result
         run: |
           if [ -n "$(git status --porcelain data/backtest)" ]; then

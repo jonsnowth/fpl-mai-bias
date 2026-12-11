@@ -10,7 +10,9 @@ if "%MSG%"=="" for /f "delims=" %%d in ('powershell -NoProfile -Command "Get-Dat
 REM URL that only returns HTTP 200 once the NEW backend is live on Render
 set "CHECK_URL=https://fpl-mai-bias.onrender.com/api/chip-plan/100"
 
-echo [1/5] Checking frontend + running tests...
+echo [1/5] Cache-bust versions, checking frontend + running tests...
+python scripts\bump_versions.py
+if errorlevel 1 goto fail
 node tests\frontend_check.mjs
 if errorlevel 1 goto fail
 python -m unittest discover -s tests

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gzip
+import hmac
 import json
 import mimetypes
 import os
@@ -98,7 +99,7 @@ class HTTPError(Exception):
 # ---- GET handlers: (handler, path match, query) -> JSON-able data ----
 
 def _client_errors(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
-    if not ADMIN_TOKEN or h.headers.get("X-Admin-Token") != ADMIN_TOKEN:
+    if not ADMIN_TOKEN or not hmac.compare_digest(h.headers.get("X-Admin-Token") or "", ADMIN_TOKEN):
         raise HTTPError(NOT_FOUND_MSG, 404)
     return CLIENT_ERRORS.summary()
 
@@ -340,6 +341,7 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)

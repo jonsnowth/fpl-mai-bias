@@ -1050,6 +1050,37 @@ def _venue_ratio(rates: tuple[float, ...] | None, has_rates: bool, base_xgi90: f
     return _clamp(venue_xgi / base - 1.0, -0.6, 0.6)
 
 
+def summary_for_current_team(
+    summary: dict[str, Any] | None, team_id: int, fixtures_by_id: dict[int, dict[str, Any]]
+) -> tuple[dict[str, Any] | None, int]:
+    """Drop history rows played for a previous club (mid-season transfer within the league).
+
+    Returns (summary, rows_dropped). Rows whose fixture is unknown are kept. If fewer than 3
+    matches remain for the new club, the full history is kept (too little data to judge).
+    """
+    if not summary:
+        return summary, 0
+    history = summary.get("history") or []
+    kept: list[dict[str, Any]] = []
+    dropped = 0
+    for h in history:
+        fx = fixtures_by_id.get(int(h.get("fixture", 0) or 0))
+        if fx is None:
+            kept.append(h)
+            continue
+        own = int(fx["team_h"]) if h.get("was_home") else int(fx["team_a"])
+        if own == team_id:
+            kept.append(h)
+        else:
+            dropped += 1
+    if not dropped:
+        return summary, 0
+    played_new = sum(1 for h in kept if float(h.get("minutes", 0) or 0) > 0)
+    if played_new < 3:
+        return summary, 0
+    return {**summary, "history": kept}, dropped
+
+
 def build_player_projections(
     bootstrap: dict[str, Any],
     fixtures: list[dict[str, Any]],
@@ -1060,28 +1091,42 @@ def build_player_projections(
     clubelo_map: dict[str, float] | None = None,
     market_odds: list[dict[str, Any]] | None = None,
     model_weights: dict[str, float] | None = None,
+    only_ids: set[int] | None = None,
+    precomputed: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Compute rolling stats, expected minutes, and GW-by-GW xPts for all players."""
-    ratings = compute_team_ratings(bootstrap, fixtures)
-    team_form_map = compute_team_recent_form(fixtures)
-    by_team_gw = index_fixtures_by_team_gw(
-        fixtures,
-        ratings,
-        team_goal_bias=team_goal_bias,
-        clubelo_map=clubelo_map,
-        market_odds=market_odds,
-    )
+    """Compute rolling stats, expected minutes, and GW-by-GW xPts for all players.
+
+    ``only_ids`` limits the player loop to those ids; ``precomputed`` reuses the team-level
+    ``ratings`` / ``by_team_gw`` / ``team_form_map`` of an earlier call with the same inputs.
+    """
+    if precomputed:
+        ratings = precomputed["ratings"]
+        by_team_gw = precomputed["by_team_gw"]
+        team_form_map = precomputed.get("team_form_map") or compute_team_recent_form(fixtures)
+    else:
+        ratings = compute_team_ratings(bootstrap, fixtures)
+        team_form_map = compute_team_recent_form(fixtures)
+        by_team_gw = index_fixtures_by_team_gw(
+            fixtures,
+            ratings,
+            team_goal_bias=team_goal_bias,
+            clubelo_map=clubelo_map,
+            market_odds=market_odds,
+        )
     teams_by_id = {int(t["id"]): t for t in bootstrap.get("teams", [])}
+    fixtures_by_id = {int(f["id"]): f for f in fixtures if f.get("id") is not None}
     gw_list = [gw for gw in range(next_gw, min(39, next_gw + horizon))]
 
     players: dict[int, dict[str, Any]] = {}
     for el in bootstrap.get("elements", []):
         eid = int(el["id"])
+        if only_ids is not None and eid not in only_ids:
+            continue
         tid = int(el["team"])
         pos = int(el["element_type"])
         team_info = teams_by_id.get(tid, {})
         team_played = ratings.get(tid, {}).get("played", 0)
-        summary = summaries.get(eid)
+        summary, moved_rows = summary_for_current_team(summaries.get(eid), tid, fixtures_by_id)
         rolling = compute_rolling_stats(el, summary)
 
         gw_xpts: dict[int, float] = {}
@@ -1095,6 +1140,8 @@ def build_player_projections(
             warnings.append("สะสมใบเหลือง 4 ใบ (อีก 1 ใบโดนแบน 1 นัด)")
         elif yc == 9 and next_gw <= 32:
             warnings.append("สะสมใบเหลือง 9 ใบ (อีก 1 ใบโดนแบน 2 นัด)")
+        if moved_rows:
+            warnings.append(f"ย้ายทีมกลางฤดู: ฟอร์มล่าสุดนับเฉพาะนัดกับทีมใหม่ (ตัด {moved_rows} นัดของทีมเก่า)")
 
         for idx, gw in enumerate(gw_list):
             xmins, w_list = compute_expected_minutes(el, rolling, team_played, gw_offset=idx)
@@ -1240,5 +1287,7 @@ def build_player_projections(
         "gws": gw_list,
         "ratings": ratings,
         "by_team_gw": by_team_gw,
+        "team_form_map": team_form_map,
         "players": players,
+        "summary_ids": sorted(int(k) for k in summaries.keys()),
     }

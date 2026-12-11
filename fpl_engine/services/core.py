@@ -89,6 +89,24 @@ class ServiceCore:
         )
         return [int(e["id"]) for e in by_score[:limit]]
 
+    def _data_fingerprint(self) -> str:
+        """Cheap key that changes when FPL data that feeds xPts changes (prices, status, results)."""
+        bootstrap = self.client.get_bootstrap()
+        fixtures = self.client.get_fixtures()
+        els = bootstrap.get("elements", [])
+        h = hash(
+            (
+                len(els),
+                sum(int(e.get("now_cost", 0) or 0) for e in els),
+                sum(int(e.get("total_points", 0) or 0) for e in els),
+                tuple(str(e.get("status", "")) + str(e.get("chance_of_playing_next_round")) for e in els),
+                tuple(int(e.get("team", 0) or 0) for e in els),
+                sum(1 for f in fixtures if f.get("finished")),
+                tuple((f.get("event"), f.get("kickoff_time")) for f in fixtures),
+            )
+        )
+        return format(h & 0xFFFFFFFF, "08x")
+
     def _load_projections(
         self,
         extra_ids: list[int] | None = None,
@@ -123,10 +141,45 @@ class ServiceCore:
             )
             return bootstrap, fixtures, gw_ctx, proj
 
-        if not team_goal_bias:
-            mw_key = json.dumps(model_weights or {}, sort_keys=True)
-            return self._cached(f"base_proj:{horizon}:{include_candidates}:{mw_key}", 120, _compute)
-        return _compute()
+        def _compute_shared() -> tuple[dict[str, Any], list[dict[str, Any]], dict[str, Any], dict[str, Any]]:
+            nonlocal extra_ids
+            saved, extra_ids = extra_ids, []
+            try:
+                return _compute()
+            finally:
+                extra_ids = saved
+
+        if team_goal_bias:
+            return _compute()
+
+        # Shared league-wide projection (top candidates), keyed by a data fingerprint so it is
+        # rebuilt only when FPL data actually changes. Squad / compare players without a rolling
+        # summary in the shared build are then projected on their own and merged in, so the
+        # result no longer depends on which team happened to warm the cache first.
+        mw_key = json.dumps(model_weights or {}, sort_keys=True)
+        fp = self._data_fingerprint()
+        bootstrap, fixtures, gw_ctx, base = self._cached(
+            f"base_proj:{horizon}:{include_candidates}:{mw_key}:{fp}", 900, _compute_shared
+        )
+        have = set(base.get("summary_ids") or ())
+        missing = [int(i) for i in dict.fromkeys(extra_ids or []) if int(i) not in have]
+        if not missing:
+            return bootstrap, fixtures, gw_ctx, base
+        summaries = self.client.get_element_summaries_bulk(missing)
+        patch = build_player_projections(
+            bootstrap,
+            fixtures,
+            summaries,
+            gw_ctx["next_gw"],
+            horizon=horizon,
+            model_weights=model_weights,
+            only_ids=set(missing),
+            precomputed=base,
+        )
+        merged = dict(base)
+        merged["players"] = {**base["players"], **patch["players"]}
+        merged["summary_ids"] = sorted(have | set(missing))
+        return bootstrap, fixtures, gw_ctx, merged
 
     def _load_team_context(
         self,

@@ -20,6 +20,14 @@ from .lru import LRUDict
 BASE_URL = "https://fantasy.premierleague.com/api"
 BANGKOK_TZ = timezone(timedelta(hours=7))
 
+# FPL API politeness: at most this many requests in flight across all threads, and retries with
+# exponential backoff on 429 / 5xx (the API returns 503 often around deadlines).
+FPL_MAX_CONCURRENCY = int(os.environ.get("FPL_MAX_CONCURRENCY", "8"))
+FPL_RETRIES = 3
+FPL_BACKOFF_S = 0.6
+FPL_BACKOFF_CAP_S = 8.0
+_RETRY_STATUSES = {429, 500, 502, 503, 504}
+
 
 class FPLAPIError(Exception):
     """Raised when an FPL API request fails."""
@@ -52,6 +60,10 @@ class FPLClient:
         # Bounded LRU: entry/picks/history per manager + element summaries per player.
         self._mem_cache: LRUDict = LRUDict(max_entries=int(os.environ.get("CLIENT_CACHE_MAX_ENTRIES", "2000")))
         self._local = threading.local()
+        self._sem = threading.BoundedSemaphore(FPL_MAX_CONCURRENCY)
+        # Single-flight: concurrent misses on the same key wait for one upstream request.
+        self._key_locks: dict[str, threading.Lock] = {}
+        self._key_locks_guard = threading.Lock()
 
     def _get_session(self) -> requests.Session:
         session = getattr(self._local, "session", None)
@@ -94,18 +106,58 @@ class FPLClient:
                 except (OSError, json.JSONDecodeError):
                     pass
 
+        with self._key_locks_guard:
+            key_lock = self._key_locks.setdefault(cache_key, threading.Lock())
+        with key_lock:
+            if not force_refresh:
+                with self._lock:
+                    hit = self._mem_cache.get(cache_key)
+                if hit and time.time() - hit[0] < ttl:
+                    return hit[1]  # another thread fetched it while we waited
+            return self._fetch_upstream(endpoint, cache_key)
+
+    def _stale_disk(self, cache_key: str) -> Any:
+        disk_path = self._cache_path(cache_key)
+        if disk_path.exists():
+            try:
+                return json.loads(disk_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                return None
+        return None
+
+    def _fetch_upstream(self, endpoint: str, cache_key: str) -> Any:
         url = f"{BASE_URL}/{endpoint.lstrip('/')}"
-        try:
-            resp = self._get_session().get(url, timeout=20)
-        except requests.RequestException as exc:
-            # Fallback to stale disk cache if offline/transient error
-            disk_path = self._cache_path(cache_key)
-            if disk_path.exists():
-                try:
-                    return json.loads(disk_path.read_text(encoding="utf-8"))
-                except (OSError, json.JSONDecodeError):
-                    pass
-            raise FPLAPIError(f"ไม่สามารถเชื่อมต่อ FPL API ได้: {exc}", status_code=503) from exc
+        resp = None
+        last_exc: Exception | None = None
+        for attempt in range(FPL_RETRIES + 1):
+            try:
+                with self._sem:
+                    resp = self._get_session().get(url, timeout=20)
+                last_exc = None
+            except requests.RequestException as exc:
+                resp, last_exc = None, exc
+            if resp is not None and resp.status_code not in _RETRY_STATUSES:
+                break
+            if attempt < FPL_RETRIES:
+                delay = min(FPL_BACKOFF_CAP_S, FPL_BACKOFF_S * (2**attempt))
+                if resp is not None and resp.status_code == 429:
+                    try:
+                        delay = min(FPL_BACKOFF_CAP_S, max(delay, float(resp.headers.get("Retry-After", 0))))
+                    except ValueError:
+                        pass
+                time.sleep(delay)
+
+        if resp is None or resp.status_code in _RETRY_STATUSES:
+            # Serve stale disk cache rather than failing during FPL outages / deadline rush
+            stale = self._stale_disk(cache_key)
+            if stale is not None:
+                return stale
+            if last_exc is not None:
+                raise FPLAPIError(f"ไม่สามารถเชื่อมต่อ FPL API ได้: {last_exc}", status_code=503) from last_exc
+            raise FPLAPIError(
+                f"FPL API ไม่ว่าง ({resp.status_code}) สำหรับ {endpoint} ลองใหม่อีกครั้งในไม่กี่นาที",
+                status_code=503,
+            )
 
         if resp.status_code == 404:
             raise FPLNotFoundError()
@@ -120,6 +172,7 @@ class FPLClient:
         except ValueError as exc:
             raise FPLAPIError(f"ข้อมูล JSON จาก FPL API ไม่ถูกต้อง ({endpoint})", status_code=502) from exc
 
+        now = time.time()
         with self._lock:
             self._mem_cache[cache_key] = (now, payload)
         try:

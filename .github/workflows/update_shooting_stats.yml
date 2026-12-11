@@ -1,6 +1,6 @@
 name: Update shooting stats
 
-# FBref (primary) + Understat (key passes / fallback) -> static/data/shooting_stats.json.
+# FBref -> Sofascore -> Understat (first with >= 50 players wins) -> static/data/shooting_stats.json.
 # The site reads the file from the repo via CDN, so no Firebase redeploy is needed.
 on:
   schedule:
@@ -39,3 +39,17 @@ jobs:
           else
             echo "nothing to commit"
           fi
+      - name: Fail loudly if primary sources broke
+        # The file above is still committed (fallback data beats none), but a red run makes GitHub
+        # email the owner when FBref and Sofascore both stop working (e.g. Sofascore changes its
+        # bot check and the curl_cffi "safari17_0" fingerprint gets 403).
+        run: |
+          python - <<'PY'
+          import json, sys
+          d = json.load(open("static/data/shooting_stats.json", encoding="utf-8"))
+          src, n = d.get("source", "?"), len(d.get("players", []))
+          print(f"source={src} players={n}")
+          if src not in ("fbref", "sofascore", "fbref+sofascore") or n < 200:
+              print("::error::Shooting stats fell back to Understat or too few players - check fetch_shooting_stats.py")
+              sys.exit(1)
+          PY

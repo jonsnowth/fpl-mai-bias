@@ -3671,6 +3671,13 @@ function matchShooting(data, p) {
     const cands = rows.filter((r) => clubShort(r.team) === p.team_short && normName(r.name).split(" ").includes(last));
     if (cands.length === 1) hit = cands[0];
   }
+  if (!hit) {
+    // Source uses a short/known-as name ("Alisson", "Jair", "Bruno Guimarães"): every source token
+    // appears in the FPL full/web name, same club, unique
+    const toks = new Set([...full.split(" "), ...web.split(" ")]);
+    const cands = rows.filter((r) => clubShort(r.team) === p.team_short && normName(r.name).split(" ").every((t) => t && toks.has(t)));
+    if (cands.length === 1) hit = cands[0];
+  }
   return hit || null;
 }
 
@@ -3852,8 +3859,7 @@ function renderScoutRows() {
     $("#scoutTable tbody").innerHTML = `<tr><td colspan="21" class="muted" style="text-align:center;padding:18px;">ไม่พบนักเตะในเงื่อนไขนี้ (หากเลือก ⭐ Watchlist ให้กดดาว ☆ หน้าชื่อนักเตะเพื่อเพิ่มก่อนครับ)<div class="mt-sm"><button class="btn btn-secondary btn-sm" type="button" data-reset-filters="scout">🔄 ล้างตัวกรอง</button></div></td></tr>`;
     return;
   }
-  $("#scoutTable tbody").innerHTML = rows
-    .map((p) => {
+  const rowHtml = (p) => {
       const starred = watchSet.has(Number(p.id));
       const net = Number(p.net_transfers ?? 0);
       const priceIcon = net >= 20000 ? ' <span title="ย้ายเข้าเยอะ ใกล้ขึ้นราคา">📈</span>' : net <= -20000 ? ' <span title="ย้ายออกเยอะ ใกล้ลงราคา">📉</span>' : "";
@@ -3883,17 +3889,30 @@ function renderScoutRows() {
         <td>${p.selected_by_percent}%</td>
         <td class="muted">${p.upcoming_fixtures.slice(0, 3).map((f) => f.label).join(", ")}</td>
       </tr>`;
-    })
-    .join("");
-  $$("#scoutTable .watch-star-btn").forEach((btn) => {
-    btn.addEventListener("click", () => toggleWatchlist(Number(btn.dataset.id)));
-  });
-  $$("#scoutTable .quick-cmp-btn").forEach((btn) => {
-    btn.addEventListener("click", () => quickComparePick(Number(btn.dataset.id)));
-  });
-  $$("#scoutTable .shortlist-add-btn").forEach((btn) => {
-    btn.addEventListener("click", () => toggleShortlist(Number(btn.dataset.id)));
-  });
+  };
+  // First screenful now, the rest on the next frame: sorting/filtering stays snappy on phones
+  const tbody = $("#scoutTable tbody");
+  const FIRST = 40;
+  const token = (renderScoutRows._token = (renderScoutRows._token || 0) + 1);
+  tbody.innerHTML = rows.slice(0, FIRST).map(rowHtml).join("");
+  if (rows.length > FIRST) {
+    requestAnimationFrame(() => {
+      if (token !== renderScoutRows._token) return; // a newer render replaced this one
+      tbody.insertAdjacentHTML("beforeend", rows.slice(FIRST).map(rowHtml).join(""));
+    });
+  }
+  // One delegated listener instead of 3 per row
+  if (!tbody.dataset.delegated) {
+    tbody.dataset.delegated = "1";
+    tbody.addEventListener("click", (e) => {
+      const btn = e.target.closest(".watch-star-btn, .quick-cmp-btn, .shortlist-add-btn");
+      if (!btn || !tbody.contains(btn)) return;
+      const id = Number(btn.dataset.id);
+      if (btn.classList.contains("watch-star-btn")) toggleWatchlist(id);
+      else if (btn.classList.contains("quick-cmp-btn")) quickComparePick(id);
+      else toggleShortlist(id);
+    });
+  }
   renderShortlist();
 }
 
@@ -5205,7 +5224,7 @@ function qrDataUrl(text, cellSize = 6) {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = 29;
+  const TAB_MODULE_V = "425efc50";
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);
@@ -5237,7 +5256,7 @@ function loadLazyExtras() {
   if (!lazyExtrasPromise) {
     lazyExtrasPromise = new Promise((resolve, reject) => {
       const s = document.createElement("script");
-      s.src = "/lazy-extras.js?v=4";
+      s.src = "/lazy-extras.js?v=3222c04b";
       s.async = true;
       s.onload = () => {
         if (window.FPLLazyExtras) resolve(window.FPLLazyExtras);
@@ -5616,7 +5635,11 @@ function bindEvents() {
   });
   $("#scoutPos")?.addEventListener("change", loadScoutTable);
   $("#scoutMaxPrice")?.addEventListener("change", loadScoutTable);
-  $("#scoutMaxEo")?.addEventListener("input", renderScoutRows);
+  let scoutEoTimer = null;
+  $("#scoutMaxEo")?.addEventListener("input", () => {
+    clearTimeout(scoutEoTimer);
+    scoutEoTimer = setTimeout(renderScoutRows, 150);
+  });
   $("#priceSquadOnlyBtn")?.addEventListener("click", () => {
     priceSquadOnly = !priceSquadOnly;
     renderPriceWatch();
