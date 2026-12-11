@@ -4616,14 +4616,12 @@ async function openRivalDiff(entry, name) {
 let devModeActive = false;
 let uiTextOverrides = {};
 
-function tagEditableElements() {
-  const selectors = "h1, h2, h3, .section-label, .bench-label, .hero-empty p";
-  $$(selectors).forEach((el, idx) => {
-    if (!el.dataset.devKey) {
-      el.dataset.devKey = `ui_${idx}_${el.tagName.toLowerCase()}`;
-    }
-  });
-}
+// Editable-text keys used to be "ui_<index>_<tag>" = the Nth heading on the page. Any heading
+// added or rendered earlier shifted every index, so saved texts landed on the wrong headings
+// (e.g. the fixtures heading showed the model page title). Keys now come from getDevElementKey
+// (tab / element id / DOM path), and old positional keys are ignored when applying.
+const LEGACY_POSITIONAL_KEY = /^ui_\d+_[a-z0-9]+$/;
+function tagEditableElements() {}
 
 function getDevElementKey(el) {
   if (el?.dataset?.devKey) return el.dataset.devKey;
@@ -4651,6 +4649,7 @@ function applyUiTextOverrides(map) {
   uiTextOverrides = map || {};
   tagEditableElements();
   Object.entries(uiTextOverrides).forEach(([key, val]) => {
+    if (LEGACY_POSITIONAL_KEY.test(key)) return;
     if (key.startsWith("sel:") && key.includes("nav") && key.includes("button:nth-of-type")) return;
     const el = key.startsWith("tab:")
       ? document.querySelector(`.tab-btn[data-tab="${key.slice(4)}"]`)
@@ -5540,7 +5539,7 @@ function qrDataUrl(text, cellSize = 6) {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = "2d8f46c7";
+  const TAB_MODULE_V = "4cc306cb";
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);

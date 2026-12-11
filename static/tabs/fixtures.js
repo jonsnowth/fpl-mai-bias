@@ -104,7 +104,7 @@ function renderFdrTable() {
         const c = t.cells || [];
         const first2 = c.slice(0, 2).reduce((s, x) => s + Number(x.overall_fdr || 3), 0) / Math.max(1, c.slice(0, 2).length);
         const next4 = c.slice(2, 6).reduce((s, x) => s + Number(x.overall_fdr || 3), 0) / Math.max(1, c.slice(2, 6).length);
-        return { short: t.short_name, diff: first2 - next4, next4 };
+        return { short: t.short_name, diff: first2 - next4, next4, first2 };
       })
       .filter((x) => x.diff > 0.15)
       .sort((a, b) => b.diff - a.diff)
@@ -119,10 +119,14 @@ function renderFdrTable() {
     const bdgwHtml = bdgw.length
       ? `<div class="fx-swing-bd"><strong>⚡ ในช่วงนี้:</strong> ${bdgw.join(" • ")}</div>`
       : "";
+    // GW ranges the comparison covers: first 2 GWs on screen vs the up-to-4 after them
+    const rng = (a, b) => (a === b ? `GW${a}` : `GW${a}–${b}`);
+    const nowR = rng(gws[0], gws[Math.min(1, gws.length - 1)]);
+    const nextR = gws.length > 2 ? rng(gws[2], gws[Math.min(5, gws.length - 1)]) : "";
     swingBox.innerHTML =
-      `<span class="fx-swing-l">🔄 Fixture Swing</span>` +
+      `<span class="fx-swing-l" title="เทียบ FDR เฉลี่ย ${nowR} กับ ${nextR}">🔄 Fixture Swing <span class="muted" style="font-weight:500;">${nextR} ง่ายขึ้นจาก ${nowR}</span></span>` +
       (swings.length
-        ? `<div class="fx-swing-row">${swings.map((s) => `<span class="fx-swing-pill" title="FDR เฉลี่ย 4 นัดถัดไป ${s.next4.toFixed(1)} (ง่ายขึ้นจาก 2 นัดแรก)"><b>${s.short}</b> <span class="num">${s.next4.toFixed(1)}</span></span>`).join("")}</div>`
+        ? `<div class="fx-swing-row">${swings.map((s) => `<span class="fx-swing-pill" title="FDR เฉลี่ย ${nowR} = ${s.first2.toFixed(1)} → ${nextR} = ${s.next4.toFixed(1)} (ยิ่งต่ำยิ่งง่าย)"><b>${s.short}</b> <span class="num">${s.first2.toFixed(1)}→${s.next4.toFixed(1)}</span></span>`).join("")}</div>`
         : `<span class="muted">ยังไม่มีทีมที่โปรแกรมเปลี่ยนจากยากเป็นง่ายในช่วงนี้</span>`) +
       bdgwHtml;
   }
