@@ -10,3 +10,5 @@ firebase-debug.*.log
 
 # local UI backups
 backups/
+
+.bt_cache/

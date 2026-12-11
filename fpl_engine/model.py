@@ -22,6 +22,9 @@ DC_RHO = -0.06
 DC_MAX_GOALS = 8
 # Exponential time decay for team strength from results: w = exp(-xi * days_ago)
 DC_TIME_DECAY_XI = 0.004
+# Pre-match goal sources (FPL, ClubElo, league prior) and shrink toward league average
+GOAL_SOURCE_WEIGHTS = (0.40, 0.30, 0.30)
+GOAL_PRIOR_SHRINK = 0.25
 
 
 def _dc_tau(x: int, y: int, lam: float, mu: float, rho: float) -> float:
@@ -253,11 +256,17 @@ def index_fixtures_by_team_gw(
     team_goal_bias: dict[int, float] | None = None,
     clubelo_map: dict[str, float] | None = None,
     market_odds: list[dict[str, Any]] | None = None,
+    source_weights: tuple[float, float, float] | None = None,
+    prior_shrink: float | None = None,
+    rho: float | None = None,
 ) -> dict[int, dict[int, list[dict[str, Any]]]]:
     """Map team_id -> gw -> list of enriched fixture dicts (FPL 40%, ClubElo 30%, Market/Prior 30%; CS & W/D/L from Dixon-Coles)."""
     by_team_gw: dict[int, dict[int, list[dict[str, Any]]]] = defaultdict(lambda: defaultdict(list))
     bias_map = team_goal_bias or {}
     elo_data = clubelo_map or {}
+    w_fpl, w_elo, w_mkt = source_weights or GOAL_SOURCE_WEIGHTS
+    shrink = GOAL_PRIOR_SHRINK if prior_shrink is None else prior_shrink
+    dc_rho = DC_RHO if rho is None else rho
 
     def _match_elo(team_name: str, short_name: str) -> float | None:
         if not elo_data:
@@ -309,10 +318,10 @@ def index_fixtures_by_team_gw(
         mkt_gh = 0.5 * fpl_gh + 0.5 * rh["league_h_avg"]
         mkt_ga = 0.5 * fpl_ga + 0.5 * rh["league_a_avg"]
 
-        base_gh = 0.40 * fpl_gh + 0.30 * elo_gh + 0.30 * mkt_gh
-        base_ga = 0.40 * fpl_ga + 0.30 * elo_ga + 0.30 * mkt_ga
-        base_gh = 0.75 * base_gh + 0.25 * rh["league_h_avg"]
-        base_ga = 0.75 * base_ga + 0.25 * rh["league_a_avg"]
+        base_gh = w_fpl * fpl_gh + w_elo * elo_gh + w_mkt * mkt_gh
+        base_ga = w_fpl * fpl_ga + w_elo * elo_ga + w_mkt * mkt_ga
+        base_gh = (1.0 - shrink) * base_gh + shrink * rh["league_h_avg"]
+        base_ga = (1.0 - shrink) * base_ga + shrink * rh["league_a_avg"]
         exp_gh = _clamp(base_gh + float(bias_map.get(th, 0.0)), 0.20, 4.80)
         exp_ga = _clamp(base_ga + float(bias_map.get(ta, 0.0)), 0.20, 4.80)
 
@@ -327,7 +336,7 @@ def index_fixtures_by_team_gw(
         ovr_fdr_h = int(fx.get("team_h_difficulty") or round((atk_fdr_h + def_fdr_h) / 2))
         ovr_fdr_a = int(fx.get("team_a_difficulty") or round((atk_fdr_a + def_fdr_a) / 2))
 
-        dc = dixon_coles_summary(exp_gh, exp_ga)
+        dc = dixon_coles_summary(exp_gh, exp_ga, dc_rho)
         by_team_gw[th][gw].append(
             {
                 "fixture_id": fx["id"],
