@@ -1,8 +1,8 @@
 """Fetch Premier League shooting stats -> static/data/shooting_stats.json.
 
-Primary:  FBref shooting table (shots, shots on target, per 90).
-Enrich /  Understat players (key passes; shots as a fallback when FBref is blocked).
-fallback:
+Primary:   FBref shooting table (shots, shots on target, per 90).
+Fallback:  Sofascore season statistics (shots, shots on target, key passes) when FBref is blocked.
+Last:      Understat players (shots + key passes, no shots on target).
 
 Safety:
 - per-90 values are null for players with < 1.0 "90s" (under 90 minutes played)
@@ -40,7 +40,7 @@ def norm(name: str) -> str:
     """lowercase, strip accents/diacritics and punctuation (matches the frontend normaliser)."""
     s = str(name or "").translate(TRANSLIT)
     s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode()
-    return re.sub(r"[^a-z0-9 ]+", "", s.lower().replace("-", " ")).strip()
+    return re.sub(r"[^a-z0-9 ]+", "", re.sub(r"[-.]", " ", s.lower())).strip()
 
 
 def num(v: Any) -> float | None:
@@ -99,6 +99,51 @@ def fetch_fbref() -> dict[str, dict[str, Any]]:
     return players
 
 
+# ---------------------------------------------------------------- Sofascore
+SOFA = "https://www.sofascore.com/api/v1"
+SOFA_HEADERS = {"Referer": "https://www.sofascore.com/"}
+SOFA_IMPERSONATE = "safari17_0"  # the chrome fingerprints get a Cloudflare challenge, Safari passes
+
+
+def fetch_sofascore() -> dict[str, dict[str, Any]]:
+    """Premier League season totals (shots, shots on target, key passes, minutes) from Sofascore."""
+    def get(path: str) -> dict[str, Any]:
+        resp = requests.get(f"{SOFA}{path}", impersonate=SOFA_IMPERSONATE, headers=SOFA_HEADERS, timeout=40)
+        if resp.status_code != 200:
+            raise RuntimeError(f"Sofascore HTTP {resp.status_code} for {path}")
+        return resp.json()
+
+    season_id = get("/unique-tournament/17/seasons")["seasons"][0]["id"]  # newest season first
+    fields = "totalShots%2CshotsOnTarget%2CkeyPasses%2CminutesPlayed"
+    out: dict[str, dict[str, Any]] = {}
+    page, pages = 0, 1
+    while page < pages and page < 15:
+        data = get(
+            f"/unique-tournament/17/season/{season_id}/statistics?limit=100&offset={page * 100}"
+            f"&order=-minutesPlayed&accumulation=total&fields={fields}"
+        )
+        pages = int(data.get("pages") or 1)
+        for r in data.get("results", []):
+            name = (r.get("player") or {}).get("name", "")
+            if not name:
+                continue
+            n90 = round((num(r.get("minutesPlayed")) or 0.0) / 90.0, 1)
+            shots, sot, kp = num(r.get("totalShots")), num(r.get("shotsOnTarget")), num(r.get("keyPasses"))
+            out[norm(name)] = {
+                "name": name,
+                "team": (r.get("team") or {}).get("name", ""),
+                "minutes_90s": n90,
+                "shots": shots,
+                "sot": sot,
+                "shots_per90": per90(shots, n90),
+                "sot_per90": per90(sot, n90),
+                "key_passes": kp,
+                "key_passes_per90": per90(kp, n90),
+            }
+        page += 1
+    return out
+
+
 # ---------------------------------------------------------------- Understat
 def _understat_rows() -> list[dict[str, Any]]:
     # 1) classic page: playersData = JSON.parse('...')
@@ -150,28 +195,27 @@ def fetch_understat() -> dict[str, dict[str, Any]]:
 
 # ---------------------------------------------------------------- main
 def main() -> int:
-    fb: dict[str, dict[str, Any]] = {}
-    us: dict[str, dict[str, Any]] = {}
-    try:
-        fb = fetch_fbref()
-        print(f"FBref: {len(fb)} players")
-    except Exception as exc:  # noqa: BLE001
-        print(f"FBref failed: {exc}")
-    try:
-        us = fetch_understat()
-        print(f"Understat: {len(us)} players")
-    except Exception as exc:  # noqa: BLE001
-        print(f"Understat failed: {exc}")
+    """FBref first; Sofascore when FBref is blocked; Understat last. Key passes filled from whichever has them."""
+    results: dict[str, dict[str, dict[str, Any]]] = {}
+    for label, fn in (("fbref", fetch_fbref), ("sofascore", fetch_sofascore), ("understat", fetch_understat)):
+        try:
+            results[label] = fn()
+            print(f"{label}: {len(results[label])} players")
+        except Exception as exc:  # noqa: BLE001
+            print(f"{label} failed: {exc}")
 
-    if len(fb) >= MIN_PLAYERS:
-        players, source = fb, "fbref+understat" if us else "fbref"
+    primary = next((k for k in ("fbref", "sofascore", "understat") if len(results.get(k, {})) >= MIN_PLAYERS), None)
+    players: dict[str, dict[str, Any]] = results.get(primary, {}) if primary else {}
+    source = {"fbref": "fbref", "sofascore": "sofascore", "understat": "understat_fallback"}.get(primary or "", "none")
+    if primary == "fbref":
+        enrich = results.get("sofascore") or results.get("understat") or {}
+        if enrich:
+            source = "fbref+" + ("sofascore" if results.get("sofascore") else "understat")
         for key, row in players.items():
-            u = us.get(key)
-            if u and (row.get("minutes_90s") or 0) >= 1.0:
-                row["key_passes"] = u["key_passes"]
-                row["key_passes_per90"] = u["key_passes_per90"]
-    else:
-        players, source = us, "understat_fallback"
+            e = enrich.get(key)
+            if e and (row.get("minutes_90s") or 0) >= 1.0:
+                row["key_passes"] = e["key_passes"]
+                row["key_passes_per90"] = e["key_passes_per90"]
 
     if len(players) < MIN_PLAYERS:
         print(f"Only {len(players)} players parsed (< {MIN_PLAYERS}); keeping existing {OUT.name}")

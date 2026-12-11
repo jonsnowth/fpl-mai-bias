@@ -194,12 +194,12 @@ const normName = (s) =>
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
-    .replace(/-/g, " ")
+    .replace(/[-.]/g, " ")
     .replace(/[^a-z0-9 ]+/g, "")
     .trim();
 // FBref / Understat club names -> FPL short codes
 const CLUB_SHORT = {
-  arsenal: "ARS", "aston villa": "AVL", bournemouth: "BOU", brentford: "BRE", brighton: "BHA", "brighton and hove albion": "BHA",
+  arsenal: "ARS", "aston villa": "AVL", bournemouth: "BOU", brentford: "BRE", brighton: "BHA", "brighton and hove albion": "BHA", "brighton & hove albion": "BHA", "liverpool fc": "LIV",
   burnley: "BUR", chelsea: "CHE", "crystal palace": "CRY", everton: "EVE", fulham: "FUL", ipswich: "IPS", "ipswich town": "IPS",
   leeds: "LEE", "leeds united": "LEE", leicester: "LEI", "leicester city": "LEI", liverpool: "LIV", "luton town": "LUT",
   "manchester city": "MCI", "man city": "MCI", "manchester united": "MUN", "manchester utd": "MUN", "man utd": "MUN",
@@ -291,7 +291,7 @@ async function runCompare() {
         ${groups.map(([title, rows]) => `<div class="h2h-group"><div class="h2h-group-title">${title}</div>${rows.map(row).join("")}</div>`).join("")}
         <div class="h2h-group"><div class="h2h-group-title">5 นัดถัดไป</div>
           <div class="h2h-fx-row"><div class="h2h-fx-list h2h-a">${pills(p1)}</div><div class="h2h-fx-list h2h-b">${pills(p2)}</div></div></div>
-        <p class="muted h2h-note">ค่าที่ดีกว่าเป็นสีเขียว • ${shootData ? `Shots/SoT/Key Passes จาก ${shootData.source === "understat_fallback" ? "Understat" : "FBref + Understat"} (อัปเดต ${new Date(shootData.updated_at).toLocaleString("th-TH", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })})` : "สถิติยิงยังไม่มีข้อมูล"} • — = ไม่มีข้อมูล หรือลงเล่นไม่ถึง 90 นาที</p>
+        <p class="muted h2h-note">ค่าที่ดีกว่าเป็นสีเขียว • ${shootData ? `Shots/SoT/Key Passes จาก ${({ fbref: "FBref", sofascore: "Sofascore", understat_fallback: "Understat" })[shootData.source] || String(shootData.source).replace(/\+/g, " + ").replace(/\b\w/g, (c) => c.toUpperCase())} (อัปเดต ${new Date(shootData.updated_at).toLocaleString("th-TH", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })})` : "สถิติยิงยังไม่มีข้อมูล"} • — = ไม่มีข้อมูล หรือลงเล่นไม่ถึง 90 นาที</p>
       </div>`;
   } catch (err) {
     showError(`เทียบนักเตะไม่สำเร็จ: ${err.message}`);
