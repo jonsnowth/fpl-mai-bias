@@ -4916,3 +4916,10 @@ h2>.info-tip,h3>.info-tip,h4>.info-tip{margin-left:6px;vertical-align:2px;font-f
   .hdr-icon-btn{font-size:14px}
   .hdr-subbar{flex-basis:calc(100% + 24px)!important;margin:0 -12px!important;padding:4px 12px!important}
 }
+
+/* Pitch stat segmented control (swipe left/right on small screens) */
+.stat-seg{display:inline-flex;gap:2px;padding:3px;border-radius:99px;background:var(--surface-2);border:1px solid var(--line);
+  max-width:100%;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity}
+.stat-seg::-webkit-scrollbar{display:none}
+.stat-seg button{flex:0 0 auto;border:0;background:none;color:var(--text-2);font-weight:700;font-size:12.5px;padding:5px 12px;border-radius:99px;cursor:pointer;white-space:nowrap;scroll-snap-align:center}
+.stat-seg button.active{background:var(--ink);color:var(--surface)}

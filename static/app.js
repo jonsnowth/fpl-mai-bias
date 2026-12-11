@@ -6737,3 +6737,20 @@ const GLOSSARY = {
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
   document.getElementById("googleLogoutBtn")?.addEventListener("click", close);
 })();
+
+// Pitch stat: segmented pills (swipeable row) drive the hidden #pitchStatSelect, so its change handler stays the source of truth
+(function initPitchStatSeg() {
+  const seg = document.getElementById("pitchStatSeg"), sel = document.getElementById("pitchStatSelect");
+  if (!seg || !sel) return;
+  const sync = () => seg.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.v === sel.value));
+  seg.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-v]");
+    if (!b || b.dataset.v === sel.value) return;
+    sel.value = b.dataset.v;
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+    sync();
+    b.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+  });
+  sel.addEventListener("change", sync);
+  sync();
+})();

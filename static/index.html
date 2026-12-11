@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=72" />
+  <link rel="stylesheet" href="/styles.css?v=73" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -263,7 +263,10 @@
               </div>
             </div>
             <div class="ptb-right">
-              <select id="pitchStatSelect" class="btn btn-secondary btn-sm metric-select ptb-select" aria-label="เลือกค่าที่แสดงบนการ์ด">
+              <div class="stat-seg" id="pitchStatSeg" role="tablist" aria-label="เลือกค่าที่แสดงบนการ์ด">
+                <button type="button" data-v="xpts" class="active">xPts</button><button type="button" data-v="xg">xG / xGI</button><button type="button" data-v="xmin">xMin</button><button type="button" data-v="form">ฟอร์ม</button>
+              </div>
+              <select id="pitchStatSelect" class="tip-hidden" aria-label="เลือกค่าที่แสดงบนการ์ด">
                 <option value="xpts">แสดง: xPts</option>
                 <option value="xg">แสดง: xG / xGI</option>
                 <option value="xmin">แสดง: xMin</option>
@@ -1310,7 +1313,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=106" defer></script>
+  <script src="/app.js?v=107" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.
