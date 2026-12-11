@@ -3540,6 +3540,113 @@ function canvasToPngBlob(canvas) {
 // Actions: download PNG, share (only when the browser can share files), close.
 // Closing (button, backdrop, Escape) removes the modal and revokes the object URL.
 // Resolves with "previewed" once the modal is closed.
+// Feature 7: auto Thai summary card of the last finished GW, drawn on canvas (no html2canvas needed)
+function gwSummaryFacts(mgr, lineup) {
+  const hist = (mgr?.rank_history || []).filter((h) => h.pts != null);
+  if (!hist.length) return null;
+  const last = hist[hist.length - 1];
+  const prev = hist[hist.length - 2];
+  const avg = hist.reduce((s, h) => s + h.pts, 0) / hist.length;
+  const best = hist.reduce((b, h) => (h.pts > b.pts ? h : b), hist[0]);
+  const rankDelta = prev?.rank && last.rank ? prev.rank - last.rank : null;
+  const transfers = (mgr.transfer_history || []).filter((t) => t.gw === last.gw);
+  // median, not mean: one huge GW (e.g. a chip week) would make every normal week look bad
+  const sorted = hist.map((h) => h.pts).sort((a, b) => a - b);
+  const med = sorted.length % 2 ? sorted[(sorted.length - 1) / 2] : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2;
+  const diff = last.pts - med;
+  const rankPct = rankDelta && prev?.rank ? (rankDelta / prev.rank) * 100 : 0;
+  let headline;
+  if (best.gw === last.gw && hist.length > 2) headline = "🔥 สถิติดีที่สุดของฤดูกาล!";
+  else if (diff >= 12) headline = "🔥 สัปดาห์ระเบิด!";
+  else if (diff >= 4 || rankPct >= 10) headline = "📈 สัปดาห์ที่ดี";
+  else if (diff > -6 || rankPct > 0) headline = "😐 สัปดาห์กลางๆ";
+  else headline = "🥲 สัปดาห์ที่ต้องลืม";
+  const lines = [];
+  lines.push(diff === 0 ? `ทำได้ ${last.pts} แต้ม เท่ากับปกติของตัวเอง` : `ทำได้ ${last.pts} แต้ม ${diff > 0 ? "มากกว่า" : "น้อยกว่า"}ปกติของตัวเอง ${Math.abs(diff).toFixed(0)} แต้ม`);
+  if (rankDelta) {
+    const pct = Math.abs(rankDelta / prev.rank) * 100;
+    lines.push(rankDelta > 0 ? `อันดับโลกขึ้น ${rankDelta.toLocaleString()} อันดับ (${pct.toFixed(0)}%) 🟢` : `อันดับโลกลง ${(-rankDelta).toLocaleString()} อันดับ 🔴`);
+  }
+  if (transfers.length) lines.push(`ย้ายตัว ${transfers.length} คน: ${transfers.slice(0, 2).map((t) => `${t.out_name} → ${t.in_name}`).join(", ")}${transfers.length > 2 ? " …" : ""}`);
+  else lines.push("ไม่ได้ย้ายตัว เก็บสิทธิ์ไว้");
+  const cap = (lineup?.starters || []).find((p) => p.is_captain);
+  const next = cap
+    ? { name: cap.web_name, fix: cap.fixture?.label || "", xpts: cap.xpts, p10: cap.range?.p_ge10, gw: lineup.gw }
+    : null;
+  return { last, hist, avg, best, rankDelta, headline, lines, next, total: mgr.overall_points, team: mgr.team_name || "FPL" };
+}
+
+async function shareGwSummaryCard() {
+  const mgr = state.teamData?.manager;
+  const f = gwSummaryFacts(mgr, state.teamData?.lineup);
+  if (!f) return showError("โหลดทีมก่อน แล้วค่อยกดการ์ดสรุป GW ครับ");
+  try { await document.fonts?.ready; } catch {}
+  const W = 1080, H = 1350;
+  const c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const x = c.getContext("2d");
+  const font = getComputedStyle(document.body).fontFamily || "sans-serif";
+  const F = (w, px) => `${w} ${px}px ${font}`;
+  const g = x.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, "#0f172a"); g.addColorStop(1, "#1e293b");
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const P = 72;
+  x.textBaseline = "top";
+  x.fillStyle = "#94a3b8"; x.font = F(600, 34);
+  x.fillText(`สรุป GW${f.last.gw} • ${f.team}`, P, 70);
+  x.fillStyle = "#ffffff"; x.font = F(800, 56);
+  x.fillText(f.headline, P, 125);
+  // big score
+  x.fillStyle = "#34d399"; x.font = F(900, 220);
+  x.fillText(String(f.last.pts), P - 8, 215);
+  const sw = x.measureText(String(f.last.pts)).width;
+  x.fillStyle = "#cbd5e1"; x.font = F(700, 48);
+  x.fillText("แต้ม", P + sw + 10, 370);
+  // stat tiles
+  const tiles = [
+    ["อันดับโลก", f.last.rank ? f.last.rank.toLocaleString() : "–"],
+    ["แต้มรวม", f.total != null ? String(f.total) : "–"],
+    ["เฉลี่ย/GW", f.avg.toFixed(1)],
+  ];
+  const tw = (W - P * 2 - 40) / 3;
+  tiles.forEach(([k, v], i) => {
+    const tx = P + i * (tw + 20), ty = 480;
+    x.fillStyle = "rgba(255,255,255,0.07)";
+    x.beginPath(); x.roundRect ? x.roundRect(tx, ty, tw, 130, 22) : x.rect(tx, ty, tw, 130); x.fill();
+    x.fillStyle = "#94a3b8"; x.font = F(600, 28); x.fillText(k, tx + 24, ty + 22);
+    x.fillStyle = "#ffffff"; x.font = F(800, 46); x.fillText(v, tx + 24, ty + 62);
+  });
+  // points bars, last 10 GWs
+  const bars = f.hist.slice(-10);
+  const maxPts = Math.max(...bars.map((h) => h.pts), 1);
+  const bx = P, by = 660, bh = 190, bw = (W - P * 2) / bars.length;
+  bars.forEach((h, i) => {
+    const hgt = Math.max(4, (h.pts / maxPts) * (bh - 40));
+    x.fillStyle = h.gw === f.last.gw ? "#34d399" : "rgba(148,163,184,0.45)";
+    x.fillRect(bx + i * bw + 8, by + bh - 30 - hgt, bw - 16, hgt);
+    x.fillStyle = "#94a3b8"; x.font = F(600, 22);
+    x.textAlign = "center"; x.fillText(String(h.gw), bx + i * bw + bw / 2, by + bh - 24); x.textAlign = "left";
+  });
+  // summary lines
+  x.fillStyle = "#e2e8f0"; x.font = F(600, 36);
+  let ly = 890;
+  f.lines.forEach((l) => { x.fillText(`• ${l}`.slice(0, 60), P, ly); ly += 58; });
+  // next GW captain
+  if (f.next) {
+    const cy = Math.max(ly + 20, 1090);
+    x.fillStyle = "rgba(52,211,153,0.12)";
+    x.beginPath(); x.roundRect ? x.roundRect(P, cy, W - P * 2, 120, 22) : x.rect(P, cy, W - P * 2, 120); x.fill();
+    x.fillStyle = "#34d399"; x.font = F(700, 28); x.fillText(`กัปตัน GW${f.next.gw}`, P + 28, cy + 20);
+    x.fillStyle = "#ffffff"; x.font = F(800, 40);
+    x.fillText(`${f.next.name} ${f.next.fix} • ${Number(f.next.xpts || 0).toFixed(1)} xPts${f.next.p10 != null ? ` • 10+ ${Math.round(f.next.p10)}%` : ""}`, P + 28, cy + 62);
+  }
+  x.fillStyle = "#64748b"; x.font = F(600, 28);
+  x.fillText("FPL ไร้อคติ (NO BIAS) • fplnba.web.app", P, H - 70);
+  const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+  if (!blob) return showError("สร้างรูปไม่สำเร็จ กรุณาลองใหม่ครับ");
+  return deliverShareImage(blob, `fpl-gw${f.last.gw}-summary.png`);
+}
+
 function deliverShareImage(blob, filename) {
   return new Promise((resolve) => {
     document.getElementById("sharePreviewModal")?.classList.add("hidden");
@@ -6095,6 +6202,8 @@ function bindEvents() {
   $("#exportLiveBtn")?.addEventListener("click", (e) =>
     exportNodeAsPng("#tab-live .football-pitch", `fpl-mai-bias-live.png`, true, e.currentTarget)
   );
+
+  $("#shareGwCardBtn")?.addEventListener("click", () => shareGwSummaryCard());
 
   $("#shareTeamBtn")?.addEventListener("click", async () => {
     const tid = state.teamId || Number($("#teamIdInput")?.value);
