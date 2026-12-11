@@ -387,7 +387,18 @@ class TeamMixin:
                             total_live += b_p["pts"]
                             auto_subs.append(f"{st_p['web_name']} ➔ {b_p['web_name']} (+{b_p['pts']})")
                             break
-        return {"gw": current_gw, "total_live_pts": total_live, "auto_subs": auto_subs, "players": players}
+        # How many GW matches are being played now, and the next kickoff: the page polls only while it matters
+        gw_fx = [fx for fx in fixtures if fx.get("event") == current_gw]
+        matches_live = sum(1 for fx in gw_fx if fx.get("started") and not (fx.get("finished") or fx.get("finished_provisional")))
+        upcoming = sorted(fx["kickoff_time"] for fx in gw_fx if not fx.get("started") and fx.get("kickoff_time"))
+        return {
+            "gw": current_gw,
+            "total_live_pts": total_live,
+            "auto_subs": auto_subs,
+            "players": players,
+            "matches_live": matches_live,
+            "next_kickoff": upcoming[0] if upcoming else None,
+        }
 
     def get_creator_team(self, team_id: int) -> dict[str, Any]:
         """Fetch the latest public 15-man squad of a famous/creator FPL manager."""

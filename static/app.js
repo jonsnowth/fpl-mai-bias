@@ -6,7 +6,7 @@
   try {
     const keep = new Set([
       "fpl_theme", "fpl_font", "fpl_font_scale", "fpl_saved_teams", "fpl_std_cols",
-      "fpl_mw_cache", "fpl_scout_colset", "fpl_tr_adv", "fpl_shortlist_v1", "fpl_last_team",
+      "fpl_mw_cache", "fpl_scout_colset", "fpl_tr_adv", "fpl_shortlist_v1", "fpl_last_team", "fpl_my_team",
     ]);
     const keepPrefix = ["fpl_lineup_", "fpl_wk_ticks_", "fpl_snap_"];
     const keys = [];
@@ -1198,9 +1198,10 @@ function renderManagerMeta(mgr) {
   // Team name sits in the top bar, beside the Google login button (stays visible while scrolling)
   const topName = $("#topbarTeamName");
   if (topName) {
-    topName.innerHTML = `👤 ${mgr.team_name}`;
+    topName.innerHTML = `👤 ${mgr.team_name} <span class="ttn-caret" aria-hidden="true">▾</span>`;
     topName.classList.remove("hidden");
   }
+  updateViewingBar();
   $("#managerMeta").innerHTML = "";
   // Chips (WC/FH/BB/TC) live on the pitch tab, next to the lineup they affect
   const pitchChips = $("#pitchChips");
@@ -1398,6 +1399,36 @@ function loadGwReview(tid, gw) {
     .catch((err) => console.error("GW review:", err));
 }
 
+// Live points refresh by themselves only while it matters: every 60 s while a GW match is being
+// played, once at the next kickoff when it is less than 3 hours away, never while the page or the
+// live tab is hidden.
+const livePoll = { timer: null, tid: null, res: null };
+function scheduleLivePoll(tid, res) {
+  clearTimeout(livePoll.timer);
+  livePoll.tid = tid;
+  livePoll.res = res;
+  let wait = null;
+  if (Number(res?.matches_live) > 0) wait = 60 * 1000;
+  else if (res?.next_kickoff) {
+    const ms = Date.parse(res.next_kickoff) - Date.now();
+    if (ms > 0 && ms < 3 * 3600 * 1000) wait = ms + 2 * 60 * 1000;
+  }
+  if (wait === null) return;
+  livePoll.timer = setTimeout(livePollTick, wait);
+}
+function livePollTick() {
+  const tid = livePoll.tid;
+  if (!tid || tid !== state.teamId) return;
+  if (document.visibilityState !== "visible" || !$("#tab-live")?.classList.contains("active")) return; // resumes on return
+  clearApiCache(`/api/live/${tid}`);
+  loadLivePoints(tid);
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" || !livePoll.res) return;
+  // back on the page during a match: refresh now instead of waiting for the timer
+  if (Number(livePoll.res.matches_live) > 0 && $("#tab-live")?.classList.contains("active")) livePollTick();
+});
+
 async function loadLivePoints(tid, { force = false } = {}) {
   if (!tid) return;
   $("#welcomeCard")?.classList.add("hidden");
@@ -1417,6 +1448,7 @@ async function loadLivePoints(tid, { force = false } = {}) {
     if (force) clearApiCache(liveUrl);
     const res = await cachedApiGet(liveUrl, 60 * 1000);
     state.lastLiveData = res;
+    scheduleLivePoll(tid, res);
     const all = res.players || [];
     const nameCounts = {};
     all.forEach((p) => {
@@ -3255,7 +3287,24 @@ function horizonMax() {
   return Math.max(1, 39 - next);
 }
 
-function activateSubTab(attrName, targetVal, panelPrefix) {
+// Sub-page last used per tab (this browser tab only)
+function savedSubTab(tab) {
+  try {
+    return JSON.parse(sessionStorage.getItem("fpl_nav_sub") || "{}")[tab] || "";
+  } catch (_) {
+    return "";
+  }
+}
+function activateSubTab(attrName, targetVal, panelPrefix, updateUrl = true) {
+  if (attrName === "data-tr-sub") {
+    try {
+      const all = JSON.parse(sessionStorage.getItem("fpl_nav_sub") || "{}");
+      all.transfers = targetVal;
+      sessionStorage.setItem("fpl_nav_sub", JSON.stringify(all));
+    } catch (_) {}
+    // replace, not push: sub-pages should not fill the back-button history
+    if (updateUrl && (window.location.hash || "").startsWith("#transfers")) history.replaceState(null, "", `#transfers/${targetVal}`);
+  }
   // Transfers: advanced sub-tabs sit behind "ขั้นสูง"; jumping to one opens that group.
   const advBtn = document.querySelector(`#trAdv [${attrName}="${targetVal}"]`);
   if (advBtn) setTrAdvOpen(true);
@@ -5617,35 +5666,194 @@ async function loadModelBacktest() {
 
 // Mobile bottom nav (CSS shows it under 760px). The "ทั้งหมด" sheet lists every tab by category,
 // built from the top dropdown nav so the two can never drift apart.
+// Menu groups by weekly job. The bottom bar shows one button per group; the top nav and the chip row
+// below it use the same groups. Order inside a group = order of its chips.
+const NAV_GROUPS = [
+  { key: "live", icon: "🔴", label: "สด", tabs: ["live"] },
+  { key: "team", icon: "⚽", label: "ทีม", tabs: ["pitch"] },
+  { key: "transfers", icon: "🔄", label: "ย้ายตัว", tabs: ["transfers"] },
+  { key: "explore", icon: "🔍", label: "สำรวจ", tabs: ["scout", "fixtures", "price", "form", "injuries", "setpieces", "standings", "model"] },
+  { key: "league", icon: "🏅", label: "ลีก", tabs: ["league", "creators"] },
+];
+// The desktop top nav keeps "my team" as one dropdown, so its chip row lists live/pitch/transfers together
+const CHIP_GROUPS = [["live", "pitch", "transfers"], NAV_GROUPS[3].tabs, NAV_GROUPS[4].tabs];
+function navGroupOf(tab) {
+  return NAV_GROUPS.find((g) => g.tabs.includes(tab)) || NAV_GROUPS[0];
+}
+function tabLabel(tab) {
+  return document.querySelector(`.tab-nav .tab-btn[data-tab="${tab}"]`)?.textContent.trim() || tab;
+}
+// Last page used in each group (this browser tab only), so a group button returns to it
+function lastTabOf(group) {
+  try {
+    const v = JSON.parse(sessionStorage.getItem("fpl_nav_last") || "{}")[group.key];
+    return group.tabs.includes(v) ? v : group.tabs[0];
+  } catch (_) {
+    return group.tabs[0];
+  }
+}
+function rememberTab(tab) {
+  try {
+    const all = JSON.parse(sessionStorage.getItem("fpl_nav_last") || "{}");
+    all[navGroupOf(tab).key] = tab;
+    sessionStorage.setItem("fpl_nav_last", JSON.stringify(all));
+  } catch (_) {}
+}
+function renderGroupChips(target) {
+  const bar = $("#groupChips");
+  if (!bar) return;
+  const isPhone = window.matchMedia("(max-width: 760px)").matches;
+  // phones: chips for the bottom-bar group; wider screens: chips for the top-nav dropdown group
+  const tabs = isPhone ? navGroupOf(target).tabs : CHIP_GROUPS.find((g) => g.includes(target)) || [];
+  if (tabs.length < 2) {
+    bar.classList.add("hidden");
+    bar.innerHTML = "";
+    return;
+  }
+  bar.innerHTML = tabs
+    .map((t) => `<button type="button" class="gc-chip${t === target ? " active" : ""}" data-tab="${t}" role="tab" aria-selected="${t === target}">${tabLabel(t)}</button>`)
+    .join("");
+  bar.classList.remove("hidden");
+  bar.querySelector(".gc-chip.active")?.scrollIntoView({ block: "nearest", inline: "center" });
+}
+
 function bindBottomNav() {
   const nav = $("#bottomNav");
   const sheet = $("#bnSheet");
   if (!nav || !sheet) return;
-  $$(".bn-btn[data-tab]").forEach((b) => b.addEventListener("click", () => {
-    switchToTab(b.dataset.tab);
+  const go = (tab) => {
+    switchToTab(tab);
     window.scrollTo({ top: 0, behavior: "smooth" });
-  }));
-  $("#bnSheetBody").innerHTML = $$(".tab-nav .tab-group")
-    .map((g) => {
-      const title = g.querySelector(".tab-cat-btn")?.textContent.replace("▾", "").trim() || "";
-      const items = [...g.querySelectorAll(".tab-btn[data-tab]")]
-        .map((t) => `<button type="button" class="bn-item" data-tab="${t.dataset.tab}">${t.textContent.trim()}</button>`)
-        .join("");
-      return `<div class="bn-group"><div class="bn-group-title">${title}</div><div class="bn-items">${items}</div></div>`;
+  };
+  $$(".bn-btn[data-tab]").forEach((b) => b.addEventListener("click", () => go(b.dataset.tab)));
+  // Group button: first tap opens the group's last page; tapping it while inside the group lists its pages
+  $$(".bn-btn[data-group]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const group = NAV_GROUPS.find((g) => g.key === b.dataset.group);
+      if (!group) return;
+      const current = (window.location.hash || "").replace(/^#/, "").split("/")[0];
+      if (!group.tabs.includes(current)) return go(lastTabOf(group));
+      $("#bnSheetBody").innerHTML = `<div class="bn-group"><div class="bn-group-title">${group.icon} ${group.label}</div><div class="bn-items">${group.tabs
+        .map((t) => `<button type="button" class="bn-item${t === current ? " active" : ""}" data-tab="${t}">${tabLabel(t)}</button>`)
+        .join("")}</div></div>`;
+      sheet.classList.remove("hidden");
     })
-    .join("");
-  $("#bnMoreBtn")?.addEventListener("click", () => sheet.classList.remove("hidden"));
+  );
+  $("#groupChips")?.addEventListener("click", (e) => {
+    const chip = e.target.closest(".gc-chip");
+    if (chip) switchToTab(chip.dataset.tab);
+  });
+  window.matchMedia("(max-width: 760px)").addEventListener?.("change", () => {
+    renderGroupChips((window.location.hash || "#live").replace(/^#/, "").split("/")[0] || "live");
+  });
   sheet.addEventListener("click", (e) => {
     const item = e.target.closest(".bn-item");
     if (item) {
-      switchToTab(item.dataset.tab);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      go(item.dataset.tab);
     } else if (e.target === sheet) {
       sheet.classList.add("hidden");
     }
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") sheet.classList.add("hidden");
+    if (e.key === "Escape") {
+      sheet.classList.add("hidden");
+      $("#teamSheet")?.classList.add("hidden");
+    }
+  });
+}
+
+/* ---- Team switcher sheet + "viewing someone else's team" bar ---- */
+function myTeamId() {
+  const v = Number(localStorage.getItem("fpl_my_team") || 0);
+  return v > 0 ? v : null;
+}
+function setMyTeam(id) {
+  try {
+    localStorage.setItem("fpl_my_team", String(id));
+  } catch (_) {}
+}
+const DEMO_TEAM_ID = 100;
+function updateViewingBar() {
+  const bar = $("#viewingBar");
+  const tid = Number(state.teamId);
+  if (!bar || !tid) return;
+  // the first real team opened on this device becomes "my team" (the switcher can change it)
+  if (!myTeamId() && tid !== DEMO_TEAM_ID) setMyTeam(tid);
+  const mine = myTeamId();
+  if (!mine || mine === tid) {
+    bar.classList.add("hidden");
+    return;
+  }
+  const name = state.teamData?.manager?.team_name || `#${tid}`;
+  const myName = state.savedTeams.find((t) => Number(t.id) === mine)?.name || `#${mine}`;
+  bar.innerHTML = `<span>👀 กำลังดูทีม <b>${escapeHtmlAttr(name)}</b></span><button type="button" class="btn btn-secondary btn-sm" data-vb="back">กลับทีมฉัน (${escapeHtmlAttr(myName)})</button><button type="button" class="btn btn-ghost btn-sm" data-vb="mine" title="ใช้ทีมนี้เป็นทีมหลักแทน">⭐ ตั้งเป็นทีมฉัน</button>`;
+  bar.classList.remove("hidden");
+}
+function renderTeamSheet() {
+  const body = $("#teamSheetBody");
+  if (!body) return;
+  const mine = myTeamId();
+  const cur = Number(state.teamId);
+  const rows = state.savedTeams
+    .map((t) => {
+      const id = Number(t.id);
+      return `<div class="ts-row${id === cur ? " current" : ""}">
+        <button type="button" class="ts-team" data-ts-load="${id}"><b>${escapeHtmlAttr(t.name)}</b><small>#${id}${id === cur ? " · กำลังดู" : ""}</small></button>
+        <button type="button" class="ts-star${id === mine ? " on" : ""}" data-ts-mine="${id}" title="${id === mine ? "ทีมหลักของฉัน" : "ตั้งเป็นทีมหลัก"}" aria-label="ตั้งเป็นทีมหลัก">${id === mine ? "⭐" : "☆"}</button>
+      </div>`;
+    })
+    .join("");
+  body.innerHTML = `<div class="ts-title">สลับทีม</div>
+    ${rows || '<div class="muted" style="padding:6px 0">ยังไม่มีทีมที่เคยเปิด</div>'}
+    <form class="ts-add" id="teamSheetForm"><input id="teamSheetInput" inputmode="numeric" placeholder="Team ID หรือลิงก์ทีม FPL" aria-label="Team ID หรือลิงก์ทีม FPL" /><button type="submit" class="btn btn-primary btn-sm">เปิดทีม</button></form>
+    <div class="muted ts-hint">⭐ = ทีมหลัก ใช้กับปุ่ม "กลับทีมฉัน" เวลาเปิดดูทีมคนอื่น</div>`;
+}
+function openTeamSheet() {
+  renderTeamSheet();
+  $("#teamSheet")?.classList.remove("hidden");
+}
+function bindTeamSwitcher() {
+  const sheet = $("#teamSheet");
+  const name = $("#topbarTeamName");
+  name?.addEventListener("click", openTeamSheet);
+  name?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      openTeamSheet();
+    }
+  });
+  sheet?.addEventListener("click", (e) => {
+    const load = e.target.closest("[data-ts-load]");
+    const star = e.target.closest("[data-ts-mine]");
+    if (load) {
+      sheet.classList.add("hidden");
+      loadTeam(Number(load.dataset.tsLoad));
+    } else if (star) {
+      setMyTeam(Number(star.dataset.tsMine));
+      renderTeamSheet();
+      updateViewingBar();
+    } else if (e.target === sheet) {
+      sheet.classList.add("hidden");
+    }
+  });
+  sheet?.addEventListener("submit", (e) => {
+    if (e.target.id !== "teamSheetForm") return;
+    e.preventDefault();
+    const raw = $("#teamSheetInput")?.value || "";
+    const m = raw.match(/entry\/(\d+)/) || raw.match(/(\d+)/);
+    if (!m) return showQuickToast("ใส่เลข Team ID หรือวางลิงก์ทีม FPL");
+    sheet.classList.add("hidden");
+    loadTeam(Number(m[1]), false, true, true);
+  });
+  $("#viewingBar")?.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-vb]");
+    if (!b) return;
+    if (b.dataset.vb === "back" && myTeamId()) loadTeam(myTeamId());
+    if (b.dataset.vb === "mine") {
+      setMyTeam(Number(state.teamId));
+      updateViewingBar();
+      showQuickToast("ตั้งเป็นทีมหลักแล้ว");
+    }
   });
 }
 
@@ -5953,11 +6161,20 @@ function switchToTab(tabName, updateUrl = true) {
   $$(".tab-dropdown").forEach((d) => d.classList.add("hidden"));
   $$(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${target}`));
   $$(".bn-btn[data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === target));
-  $("#bnMoreBtn")?.classList.toggle("active", !document.querySelector(`.bn-btn[data-tab="${target}"]`));
+  $$(".bn-btn[data-group]").forEach((b) => b.classList.toggle("active", navGroupOf(target).key === b.dataset.group));
   $("#bnSheet")?.classList.add("hidden");
+  renderGroupChips(target);
+  rememberTab(target);
 
-  if (updateUrl && window.location.hash !== `#${target}`) {
-    history.pushState(null, "", `#${target}`);
+  const [hashTab] = (window.location.hash || "").replace(/^#/, "").split("/");
+  if (updateUrl && hashTab !== target) {
+    // sub-page of this tab (e.g. #transfers/plan) comes back with it
+    const sub = target === "transfers" ? savedSubTab("transfers") : "";
+    history.pushState(null, "", `#${target}${sub ? `/${sub}` : ""}`);
+  }
+  if (target === "transfers") {
+    const sub = (window.location.hash || "").split("/")[1] || savedSubTab("transfers");
+    if (sub && document.querySelector(`[data-tr-sub="${sub}"]`)) activateSubTab("data-tr-sub", sub, "tr-sub-", false);
   }
   if (target === "fixtures") {
     ensureFixturesLoaded();
@@ -6021,6 +6238,7 @@ function switchToTab(tabName, updateUrl = true) {
 
 function bindEvents() {
   bindBottomNav();
+  bindTeamSwitcher();
   $$(".tab-cat-btn").forEach((catBtn) => {
     catBtn.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -6040,14 +6258,17 @@ function bindEvents() {
     btn.addEventListener("click", () => switchToTab(btn.dataset.tab, true));
   });
 
+  // #tab or #tab/sub (e.g. #transfers/plan): the phone back button walks through tabs
   window.addEventListener("hashchange", () => {
-    const hashTab = (window.location.hash || "").replace(/^#/, "");
+    const hashTab = (window.location.hash || "").replace(/^#/, "").split("/")[0];
     if (VALID_TABS.has(hashTab)) switchToTab(hashTab, false);
   });
 
-  const initialHash = (window.location.hash || "").replace(/^#/, "");
+  const initialHash = (window.location.hash || "").replace(/^#/, "").split("/")[0];
   if (VALID_TABS.has(initialHash)) {
     switchToTab(initialHash, false);
+  } else {
+    renderGroupChips("live");
   }
 
   // Sub-tabs inside Transfers & Fixtures

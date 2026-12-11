@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=bc796bad" />
+  <link rel="stylesheet" href="/styles.css?v=8400b643" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -68,7 +68,7 @@
         <img src="/logo-192.jpg" alt="FPL NBA NO BIAS" class="brand-logo" width="38" height="38" />
         <div class="brand-text">
           <h1>FPL ไร้อคติ</h1>
-          <span id="topbarTeamName" class="topbar-team-name hidden"></span>
+          <span id="topbarTeamName" class="topbar-team-name hidden" role="button" tabindex="0" title="สลับทีม"></span>
         </div>
       </div>
 
@@ -176,37 +176,36 @@
       <div class="tab-group">
         <button class="tab-cat-btn active" type="button">⚽ ทีมของฉัน ▾</button>
         <div class="tab-dropdown hidden">
-          <button class="tab-btn" data-tab="pitch">⚽ จัด 11 ตัวจริง</button>
           <button class="tab-btn active" data-tab="live">🔴 คะแนนสด</button>
+          <button class="tab-btn" data-tab="pitch">⚽ จัด 11 ตัวจริง</button>
           <button class="tab-btn" data-tab="transfers">🔄 แผนเปลี่ยนตัว / WC / FH</button>
         </div>
       </div>
       <div class="tab-group">
-        <button class="tab-cat-btn" type="button">📊 ข้อมูล ▾</button>
+        <button class="tab-cat-btn" type="button">🔍 สำรวจ ▾</button>
         <div class="tab-dropdown hidden">
           <button class="tab-btn" data-tab="scout">🔍 ค้นหานักเตะ</button>
-          <button class="tab-btn" data-tab="price">📈 ราคาใกล้ขึ้น/ลง</button>
+          <button class="tab-btn" data-tab="fixtures">📅 ตารางแข่ง &amp; FDR</button>
+          <button class="tab-btn" data-tab="price">📈 ราคาขึ้น/ลง</button>
           <button class="tab-btn" data-tab="form">🎯 Form vs Fixture</button>
-          <button class="tab-btn" data-tab="fixtures">📅 ตารางแข่ง &amp; สถิติ</button>
-          <button class="tab-btn" data-tab="standings">🏆 ตารางคะแนน</button>
-          <button class="tab-btn" data-tab="setpieces">🎯 คนยิงจุดโทษ/ฟรีคิก</button>
+          <button class="tab-btn" data-tab="injuries">🏥 ตัวเจ็บ</button>
+          <button class="tab-btn" data-tab="setpieces">🎯 จุดโทษ/ฟรีคิก</button>
+          <button class="tab-btn" data-tab="standings">🏆 ตารางคะแนน PL</button>
+          <button class="tab-btn" data-tab="model">🧮 โมเดล xPts</button>
         </div>
       </div>
       <div class="tab-group">
-        <button class="tab-cat-btn" type="button">👥 โซเชียล ▾</button>
+        <button class="tab-cat-btn" type="button">🏅 ลีก ▾</button>
         <div class="tab-dropdown hidden">
           <button class="tab-btn" data-tab="league">🏅 ลีกเพื่อน</button>
           <button class="tab-btn" data-tab="creators">🌟 FPL คนดัง</button>
         </div>
       </div>
-      <div class="tab-group">
-        <button class="tab-cat-btn" type="button">🛠️ เครื่องมือ ▾</button>
-        <div class="tab-dropdown hidden">
-          <button class="tab-btn" data-tab="injuries">🏥 เช็กตัวเจ็บ</button>
-          <button class="tab-btn" data-tab="model">🧮 สไตล์ xPts</button>
-        </div>
-      </div>
     </nav>
+    <!-- Sibling pages of the current menu group: one tap between them (built in app.js) -->
+    <div id="groupChips" class="group-chips hidden" role="tablist" aria-label="หน้าในกลุ่มนี้"></div>
+    <!-- Shown while looking at someone else's team -->
+    <div id="viewingBar" class="viewing-bar hidden" role="status"></div>
 
     <!-- ==================== TAB 1: PITCH & LINEUP ==================== -->
     <main id="tab-pitch" class="tab-panel">
@@ -1330,7 +1329,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=9f133e27" defer></script>
+  <script src="/app.js?v=2c97b9d9" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.
@@ -1358,15 +1357,18 @@
       });
     })();
   </script>
-  <!-- Mobile bottom navigation: the 4 tabs used every GW + "all menus" sheet (built from the top nav) -->
+  <!-- Mobile bottom navigation: 5 groups by weekly job. A group with several pages opens its last page; tapping it again lists them -->
   <nav id="bottomNav" class="bottom-nav" aria-label="เมนูหลัก (มือถือ)">
     <button class="bn-btn" data-tab="live" type="button"><span>🔴</span>แต้มสด</button>
     <button class="bn-btn" data-tab="pitch" type="button"><span>⚽</span>ทีม</button>
     <button class="bn-btn" data-tab="transfers" type="button"><span>🔄</span>ย้ายตัว</button>
-    <button class="bn-btn" data-tab="scout" type="button"><span>🔍</span>นักเตะ</button>
-    <button class="bn-btn" id="bnMoreBtn" type="button" aria-haspopup="dialog"><span>☰</span>ทั้งหมด</button>
+    <button class="bn-btn" data-group="explore" type="button" aria-haspopup="dialog"><span>🔍</span>สำรวจ</button>
+    <button class="bn-btn" data-group="league" type="button" aria-haspopup="dialog"><span>🏅</span>ลีก</button>
   </nav>
-  <div id="bnSheet" class="bn-sheet hidden" role="dialog" aria-modal="true" aria-label="เมนูทั้งหมด">
+  <div id="teamSheet" class="team-sheet hidden" role="dialog" aria-modal="true" aria-label="สลับทีม">
+    <div class="team-sheet-panel"><div class="bn-sheet-grip" aria-hidden="true"></div><div id="teamSheetBody"></div></div>
+  </div>
+  <div id="bnSheet" class="bn-sheet hidden" role="dialog" aria-modal="true" aria-label="เมนูในกลุ่ม">
     <div class="bn-sheet-panel"><div class="bn-sheet-grip" aria-hidden="true"></div><div id="bnSheetBody"></div></div>
   </div>
 </body>
