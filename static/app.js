@@ -3687,6 +3687,79 @@ async function enrichScoutShooting(players) {
   return data;
 }
 
+/* ---- Pitch lineup edits: legal swaps, armbands ---- */
+const LINEUP_MIN = { 1: 1, 2: 3, 3: 2, 4: 1 };
+const LINEUP_MAX = { 1: 1, 2: 5, 3: 5, 4: 3 };
+
+function recalcLineupTotals(lu) {
+  const base = lu.starters.reduce((sum, s) => sum + Number(s.xpts || 0), 0);
+  const cap = lu.starters.find((s) => s.is_captain);
+  lu.starting_xpts_with_captain = base + (cap ? Number(cap.xpts || 0) : 0);
+}
+
+// Partners the player can legally swap with (keeps 1 GK, DEF 3-5, MID 2-5, FWD 1-3), lowest xPts first
+function legalSwapPartners(pid) {
+  const lu = state.teamData?.lineup;
+  if (!lu?.starters || !lu?.bench) return [];
+  const inXI = lu.starters.some((s) => Number(s.id) === pid);
+  const me = (inXI ? lu.starters : lu.bench).find((x) => Number(x.id) === pid);
+  if (!me) return [];
+  const count = {};
+  lu.starters.forEach((s) => (count[s.pos] = (count[s.pos] || 0) + 1));
+  const ok = (outP, inP) => {
+    const c = { ...count };
+    c[outP.pos] = (c[outP.pos] || 0) - 1;
+    c[inP.pos] = (c[inP.pos] || 0) + 1;
+    return [1, 2, 3, 4].every((k) => (c[k] || 0) >= LINEUP_MIN[k] && (c[k] || 0) <= LINEUP_MAX[k]);
+  };
+  const pool = inXI ? lu.bench : lu.starters;
+  return pool
+    .filter((o) => (inXI ? ok(me, o) : ok(o, me)))
+    .sort((a, b) => Number(a.xpts || 0) - Number(b.xpts || 0));
+}
+
+function applyLineupSwap(pid, otherId) {
+  const lu = state.teamData?.lineup;
+  if (!lu?.starters || !lu?.bench) return;
+  let sIdx = lu.starters.findIndex((s) => Number(s.id) === pid);
+  let bIdx = lu.bench.findIndex((b) => Number(b.id) === otherId);
+  if (sIdx < 0) {
+    sIdx = lu.starters.findIndex((s) => Number(s.id) === otherId);
+    bIdx = lu.bench.findIndex((b) => Number(b.id) === pid);
+  }
+  if (sIdx < 0 || bIdx < 0) return;
+  const out = lu.starters[sIdx];
+  const inn = lu.bench[bIdx];
+  // armbands follow the slot: the player coming in takes over C / VC
+  inn.is_captain = !!out.is_captain;
+  inn.is_vice_captain = !!out.is_vice_captain;
+  if (out.is_vice_captain) lu.vice_captain_id = Number(inn.id);
+  out.is_captain = false;
+  out.is_vice_captain = false;
+  lu.starters[sIdx] = inn;
+  lu.bench[bIdx] = out;
+  recalcLineupTotals(lu);
+}
+
+function lineupActionsHtml(pid) {
+  const lu = state.teamData?.lineup;
+  if (!lu?.starters) return "";
+  const me = lu.starters.find((s) => Number(s.id) === pid) || (lu.bench || []).find((b) => Number(b.id) === pid);
+  if (!me) return "";
+  const inXI = lu.starters.includes(me);
+  const partners = legalSwapPartners(pid);
+  const opt = (o, i) =>
+    `<button type="button" class="swap-opt${i === 0 ? " is-best" : ""}" data-with="${o.id}"><span class="pos-pill pos-${o.pos}">${BEST11_POS_NAMES[o.pos] || ""}</span> <strong>${o.web_name}</strong><span class="swap-xp">${Number(o.xpts || 0).toFixed(1)} xPts</span>${i === 0 ? `<span class="swap-tag">${inXI ? "ดีสุดบนม้านั่ง" : "แต้มน้อยสุด"}</span>` : ""}</button>`;
+  const sorted = inXI ? [...partners].sort((a, b) => Number(b.xpts || 0) - Number(a.xpts || 0)) : partners;
+  const swapBlock = sorted.length
+    ? `<div class="swap-pick"><div class="swap-pick-head">🔄 ${inXI ? "สลับลงสำรอง — เลือกคนที่จะขึ้นแทน" : "สลับขึ้นตัวจริง — เลือกคนที่จะลงสำรอง"}</div>${sorted.map(opt).join("")}</div>`
+    : `<div class="muted" style="margin-top:10px;font-size:12px;">สลับไม่ได้: ผิดกติกาแผนการเล่น (GK 1, DEF 3-5, MID 2-5, FWD 1-3)</div>`;
+  const armBlock = inXI
+    ? `<div style="margin-top:10px;display:flex;gap:8px;"><button type="button" id="setCaptainModalBtn" class="btn btn-primary btn-sm" style="flex:1;"${me.is_captain ? " disabled" : ""}>©️ ${me.is_captain ? "เป็นกัปตันอยู่" : "ตั้งกัปตัน"}</button><button type="button" id="setViceModalBtn" class="btn btn-secondary btn-sm" style="flex:1;"${me.is_vice_captain ? " disabled" : ""}>Ⓥ ${me.is_vice_captain ? "เป็นรองกัปตันอยู่" : "ตั้งรองกัปตัน"}</button></div>`
+    : "";
+  return armBlock + swapBlock;
+}
+
 let scoutTimer = null;
 
 let scoutPlayersCache = [];
@@ -5928,38 +6001,34 @@ function bindEvents() {
           <div style="margin-top:6px;">🗓️ โปรแกรม 6 นัดหน้า: <div id="pdFixtures" style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">${ex.fixturesHtml}</div></div>
         </div>
       </div>
-      ${(state.teamData?.lineup?.starters || []).some((s) => Number(s.id) === pid) ? `<div style="margin-top:10px;display:flex;gap:8px;"><button type="button" id="setCaptainModalBtn" class="btn btn-primary btn-sm" style="flex:1;">©️ ตั้งกัปตัน</button><button type="button" id="swapLineupModalBtn" class="btn btn-secondary btn-sm" style="flex:1;">🔄 สลับลงสำรอง</button></div>` : (state.teamData?.lineup?.bench || []).some((b) => Number(b.id) === pid) ? `<div style="margin-top:10px;"><button type="button" id="swapLineupModalBtn" class="btn btn-primary btn-sm" style="width:100%;">🔄 สลับขึ้นตัวจริง</button></div>` : ""}`;
+      ${lineupActionsHtml(pid)}`;
     // Past 6 matches + next 5 xPts chart (code in /tabs/player.js)
     loadTabModule("player")
       .then((m) => m.renderTrend(pid))
       .catch(() => $("#pdTrend")?.remove());
-    $("#swapLineupModalBtn")?.addEventListener("click", () => {
+    // Swap picker: every legal partner, lowest xPts first (the first one is the suggested swap)
+    $$("#playerDetailModal .swap-opt").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        applyLineupSwap(pid, Number(btn.dataset.with));
+        modal.classList.add("hidden");
+        renderPitchTab(state.teamData);
+      });
+    });
+    $("#setViceModalBtn")?.addEventListener("click", () => {
       const lu = state.teamData?.lineup;
-      if (!lu?.starters || !lu?.bench) return;
-      const stIdx = lu.starters.findIndex((s) => Number(s.id) === pid);
-      const bnIdx = lu.bench.findIndex((b) => Number(b.id) === pid);
-      if (stIdx >= 0) {
-        const stP = lu.starters[stIdx];
-        const targetIdx = lu.bench.findIndex((b) => Number(b.pos) === Number(stP.pos));
-        const swapIdx = targetIdx >= 0 ? targetIdx : lu.bench.findIndex((b) => Number(b.pos) !== 1 && Number(stP.pos) !== 1);
-        if (swapIdx >= 0) {
-          const tmp = lu.bench[swapIdx];
-          lu.bench[swapIdx] = stP;
-          lu.starters[stIdx] = tmp;
-        }
-      } else if (bnIdx >= 0) {
-        const bnP = lu.bench[bnIdx];
-        const targetIdx = lu.starters.findIndex((s) => Number(s.pos) === Number(bnP.pos));
-        const swapIdx = targetIdx >= 0 ? targetIdx : lu.starters.findIndex((s) => Number(s.pos) !== 1 && Number(bnP.pos) !== 1);
-        if (swapIdx >= 0) {
-          const tmp = lu.starters[swapIdx];
-          lu.starters[swapIdx] = bnP;
-          lu.bench[bnIdx] = tmp;
-        }
+      if (!lu?.starters) return;
+      const wasCap = lu.starters.find((s) => s.is_captain);
+      lu.starters.forEach((s) => {
+        s.is_vice_captain = Number(s.id) === pid;
+      });
+      // vice and captain can't be the same player: hand the armband to the old vice's slot holder
+      if (wasCap && Number(wasCap.id) === pid) {
+        wasCap.is_captain = false;
+        const next = [...lu.starters].filter((s) => Number(s.id) !== pid).sort((a, b) => Number(b.xpts || 0) - Number(a.xpts || 0))[0];
+        if (next) next.is_captain = true;
       }
-      const base = lu.starters.reduce((sum, s) => sum + Number(s.xpts || 0), 0);
-      const cap = lu.starters.find((s) => s.is_captain);
-      lu.starting_xpts_with_captain = base + (cap ? Number(cap.xpts || 0) : 0);
+      lu.vice_captain_id = pid;
+      recalcLineupTotals(lu);
       modal.classList.add("hidden");
       renderPitchTab(state.teamData);
     });
@@ -5980,12 +6049,18 @@ function bindEvents() {
     $("#setCaptainModalBtn")?.addEventListener("click", () => {
       const lu = state.teamData?.lineup;
       if (!lu?.starters) return;
+      const oldCap = lu.starters.find((s) => s.is_captain);
+      const target = lu.starters.find((s) => Number(s.id) === pid);
+      // new captain was the vice: the old captain becomes vice (FPL-style armband swap)
+      if (target?.is_vice_captain && oldCap && oldCap !== target) {
+        target.is_vice_captain = false;
+        oldCap.is_vice_captain = true;
+        lu.vice_captain_id = Number(oldCap.id);
+      }
       lu.starters.forEach((s) => {
         s.is_captain = Number(s.id) === pid;
       });
-      const base = lu.starters.reduce((sum, s) => sum + Number(s.xpts || 0), 0);
-      const cap = lu.starters.find((s) => s.is_captain);
-      lu.starting_xpts_with_captain = base + (cap ? Number(cap.xpts || 0) : 0);
+      recalcLineupTotals(lu);
       modal.classList.add("hidden");
       renderPitchTab(state.teamData);
     });
