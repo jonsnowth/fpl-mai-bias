@@ -8,6 +8,7 @@ from typing import Any
 from fpl_engine.client import FPLAPIError, get_gw_context
 from fpl_engine.model import get_fixture_matrix
 from fpl_engine.rivals import analyze_rivals
+from fpl_engine.valuation import get_available_chips
 
 
 class LeagueMixin:
@@ -215,8 +216,17 @@ class LeagueMixin:
                 return None  # new or private team: skip it rather than fail the whole league
 
         my_data = self.client.get_entry_picks(team_id, current_gw)
+        def chips_left(entry_id: int) -> list[str] | None:
+            try:  # chips are extra info: any failure just hides them for that rival
+                hist = self.client.get_entry_history(entry_id)
+                chips = get_available_chips(bootstrap.get("chips", []), hist.get("chips", []), next_gw)
+                return [str(c.get("short") or c["name"]) for c in chips if c.get("available")]
+            except Exception:
+                return None
+
         with ThreadPoolExecutor(max_workers=8) as pool:
             rival_data = list(pool.map(picks_of, [int(r["entry"]) for r in chosen]))
+            rival_chips = list(pool.map(chips_left, [int(r["entry"]) for r in chosen]))
 
         rivals = [
             {
@@ -237,6 +247,17 @@ class LeagueMixin:
             for eid, p in players.items()
         }
         my_row = rows[my_idx] if my_idx is not None else None
+        analysis = analyze_rivals(my_data.get("picks", []), rivals, xpts, meta)
+        chips_by_entry = {int(r["entry"]): c for r, c in zip(chosen, rival_chips)}
+        my_total = int(my_row.get("total") or 0) if my_row else None
+        gws_left = max(0, 38 - current_gw)
+        for h in analysis["head_to_head"]:
+            h["chips_left"] = chips_by_entry.get(int(h["entry"]))
+            # positive = I'm ahead; per_gw = points per remaining GW needed to close it
+            if my_total is not None:
+                gap = my_total - int(h.get("total") or 0)
+                h["gap"] = gap
+                h["gap_per_gw"] = round(abs(gap) / gws_left, 1) if gws_left else None
         return {
             "league_id": league_id,
             "league_name": league.get("name", f"League #{league_id}"),
@@ -249,5 +270,6 @@ class LeagueMixin:
             "next_gw": next_gw,
             "my_active_chip": my_data.get("active_chip"),
             "skipped": sum(1 for r in rivals if not r["picks"]),
-            **analyze_rivals(my_data.get("picks", []), rivals, xpts, meta),
+            "gws_left": gws_left,
+            **analysis,
         }

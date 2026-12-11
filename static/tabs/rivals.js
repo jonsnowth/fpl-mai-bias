@@ -58,7 +58,8 @@ function render(box, r) {
       const chip = h.active_chip ? ` <span class="chip-badge" title="ชิปที่ใช้ GW${r.picks_gw}">${esc(h.active_chip)}</span>` : "";
       return `
       <tr>
-        <td><strong>#${esc(h.rank)} ${esc(h.entry_name)}</strong>${chip}<div class="muted rv-sub">${esc(h.player_name)} • ${esc(h.total)} แต้ม</div></td>
+        <td><strong>#${esc(h.rank)} ${esc(h.entry_name)}</strong>${chip}<div class="muted rv-sub">${esc(h.player_name)} • ${esc(h.total)} แต้ม</div>${h.chips_left ? `<div class="rv-sub" title="ชิปที่คู่แข่งยังเหลือ">${h.chips_left.length ? `🃏 เหลือ ${h.chips_left.map(esc).join(" ")}` : '<span class="muted">ใช้ชิปหมดแล้ว</span>'}</div>` : ""}</td>
+        <td class="num ${cls(h.gap ?? 0)}">${h.gap == null ? "-" : `<strong>${h.gap > 0 ? "+" : ""}${h.gap}</strong>${h.gap < 0 && h.gap_per_gw != null ? `<div class="muted rv-sub">${h.gap_per_gw}/GW</div>` : ""}`}</td>
         <td class="num ${cls(h.expected_diff)}"><strong>${signed(h.expected_diff)}</strong></td>
         <td class="num">${h.shared}/15</td>
         <td>${cap}</td>
@@ -120,7 +121,7 @@ function render(box, r) {
     <h4 class="rv-h mt-12">⚔️ ตัวต่อตัว: GW${r.next_gw} คาดว่าจะได้/เสียกี่แต้ม</h4>
     <div class="table-wrap">
       <table class="data-table compact">
-        <thead><tr><th>ทีม</th><th class="num" title="แต้มที่คาดว่าคุณจะได้มากกว่า (+) หรือน้อยกว่า (−) ทีมนี้ใน GW หน้า">คาดการณ์</th><th class="num">เหมือน</th><th>กัปตัน</th><th>ตัวที่ต่างกัน</th></tr></thead>
+        <thead><tr><th>ทีม</th><th class="num" title="แต้มรวมที่คุณนำ (+) หรือตามหลัง (−) ทีมนี้ และต้องทำเพิ่มกี่แต้มต่อ GW ถึงไล่ทันภายในจบฤดูกาล">ห่าง</th><th class="num" title="แต้มที่คาดว่าคุณจะได้มากกว่า (+) หรือน้อยกว่า (−) ทีมนี้ใน GW ถัดไป">คาดการณ์</th><th class="num">เหมือน</th><th>กัปตัน</th><th>ตัวที่ต่างกัน</th></tr></thead>
         <tbody>${h2hRows || '<tr><td colspan="5" class="muted">ไม่มีคู่แข่งให้เทียบ</td></tr>'}</tbody>
       </table>
     </div>`;
