@@ -4607,7 +4607,7 @@ function renderBiasGrid() {
   const matches = state.teamData?.next_gw_matches || [];
   const noteEl = $("#biasSourcesNote");
   if (noteEl) {
-    noteEl.textContent = state.teamData?.goal_sources_note || "แหล่งข้อมูล: FPL Official 40% • ClubElo 30% • Poisson Prior 30%";
+    noteEl.textContent = state.teamData?.goal_sources_note || "แหล่งข้อมูล: FPL Official 40% • ClubElo 30% • League Prior 30% • สกอร์/CS: Dixon-Coles";
   }
   if (!grid) return;
   if (!matches.length) {

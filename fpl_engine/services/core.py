@@ -120,7 +120,7 @@ class ServiceCore:
             )
             proj["goal_sources_note"] = (
                 f"แหล่งข้อมูลทำนายประตู: FPL Official 40% • ClubElo 30% • "
-                f"{'The Odds API 30%' if market_odds else 'Poisson Prior 30%'}"
+                f"{'The Odds API 30%' if market_odds else 'League Prior 30%'} • สกอร์/CS: Dixon-Coles"
             )
             return bootstrap, fixtures, gw_ctx, proj
 

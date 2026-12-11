@@ -17,6 +17,57 @@ def _poisson_pmf(lam: float, k: int) -> float:
     return math.exp(-lam) * (lam ** k) / math.factorial(k)
 
 
+# Dixon-Coles low-score correlation (rho < 0 lifts 0-0 / 1-1, trims 1-0 / 0-1)
+DC_RHO = -0.06
+DC_MAX_GOALS = 8
+# Exponential time decay for team strength from results: w = exp(-xi * days_ago)
+DC_TIME_DECAY_XI = 0.004
+
+
+def _dc_tau(x: int, y: int, lam: float, mu: float, rho: float) -> float:
+    if x == 0 and y == 0:
+        return 1.0 - lam * mu * rho
+    if x == 0 and y == 1:
+        return 1.0 + lam * rho
+    if x == 1 and y == 0:
+        return 1.0 + mu * rho
+    if x == 1 and y == 1:
+        return 1.0 - rho
+    return 1.0
+
+
+def dixon_coles_matrix(lam: float, mu: float, rho: float = DC_RHO, max_goals: int = DC_MAX_GOALS) -> list[list[float]]:
+    """P(home=x, away=y) for x,y in 0..max_goals, Dixon-Coles adjusted and renormalised to sum to 1."""
+    lam, mu = max(0.0, lam), max(0.0, mu)
+    rho = _clamp(rho, -0.15, 0.0)
+    ph = [_poisson_pmf(lam, k) for k in range(max_goals + 1)]
+    pa = [_poisson_pmf(mu, k) for k in range(max_goals + 1)]
+    m = [[max(0.0, ph[x] * pa[y] * _dc_tau(x, y, lam, mu, rho)) for y in range(max_goals + 1)] for x in range(max_goals + 1)]
+    total = sum(map(sum, m)) or 1.0
+    return [[v / total for v in row] for row in m]
+
+
+def dixon_coles_summary(lam: float, mu: float, rho: float = DC_RHO) -> dict[str, float]:
+    """Home/away clean sheet, W/D/L and expected goals (with conceded pmf) from the DC matrix."""
+    m = dixon_coles_matrix(lam, mu, rho)
+    n = len(m)
+    return {
+        "home_cs": sum(m[x][0] for x in range(n)),
+        "away_cs": sum(m[0][y] for y in range(n)),
+        "home_win": sum(m[x][y] for x in range(n) for y in range(n) if x > y),
+        "draw": sum(m[k][k] for k in range(n)),
+        "away_win": sum(m[x][y] for x in range(n) for y in range(n) if x < y),
+        "home_xg": sum(x * m[x][y] for x in range(n) for y in range(n)),
+        "away_xg": sum(y * m[x][y] for x in range(n) for y in range(n)),
+    }
+
+
+def dc_conceded_pmf(exp_gf: float, exp_ga: float, rho: float = DC_RHO) -> list[float]:
+    """Distribution of goals conceded by the team expecting exp_gf for / exp_ga against (DC adjusted)."""
+    m = dixon_coles_matrix(exp_gf, exp_ga, rho)
+    return [sum(m[x][y] for x in range(len(m))) for y in range(len(m))]
+
+
 def _clamp(val: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, val))
 
@@ -43,7 +94,26 @@ def compute_team_ratings(
 
     total_h_goals = 0.0
     total_a_goals = 0.0
-    total_matches = 0
+    total_matches = 0.0
+    played_raw: dict[int, int] = defaultdict(int)
+
+    def _ko_day(f: dict[str, Any]) -> float | None:
+        from datetime import datetime
+
+        kt = f.get("kickoff_time")
+        if not kt:
+            return None
+        try:
+            return datetime.fromisoformat(str(kt).replace("Z", "+00:00")).timestamp() / 86400.0
+        except ValueError:
+            return None
+
+    done_days = [
+        d for d in (_ko_day(f) for f in fixtures
+                    if f.get("team_h_score") is not None and (f.get("finished") or f.get("finished_provisional")))
+        if d is not None
+    ]
+    latest_day = max(done_days) if done_days else None
 
     for fx in fixtures:
         if fx.get("team_h_score") is None or fx.get("team_a_score") is None:
@@ -52,19 +122,23 @@ def compute_team_ratings(
             continue
         th = int(fx["team_h"])
         ta = int(fx["team_a"])
+        day = _ko_day(fx)
+        w = math.exp(-DC_TIME_DECAY_XI * max(0.0, latest_day - day)) if (latest_day is not None and day is not None) else 1.0
         gh = float(fx["team_h_score"])
         ga = float(fx["team_a_score"])
+        played_raw[th] += 1
+        played_raw[ta] += 1
         if th in stats:
-            stats[th]["h_played"] += 1
-            stats[th]["h_gf"] += gh
-            stats[th]["h_ga"] += ga
+            stats[th]["h_played"] += w
+            stats[th]["h_gf"] += w * gh
+            stats[th]["h_ga"] += w * ga
         if ta in stats:
-            stats[ta]["a_played"] += 1
-            stats[ta]["a_gf"] += ga
-            stats[ta]["a_ga"] += gh
-        total_h_goals += gh
-        total_a_goals += ga
-        total_matches += 1
+            stats[ta]["a_played"] += w
+            stats[ta]["a_gf"] += w * ga
+            stats[ta]["a_ga"] += w * gh
+        total_h_goals += w * gh
+        total_a_goals += w * ga
+        total_matches += w
 
     league_h_avg = (total_h_goals / total_matches) if total_matches > 0 else 1.48
     league_a_avg = (total_a_goals / total_matches) if total_matches > 0 else 1.22
@@ -98,8 +172,10 @@ def compute_team_ratings(
         prior_def_a = league_h_avg * (1.0 - 0.13 * (s_away - 3.0))
 
         # Blend empirical goals + team xG/xGC per match
-        xg_pg = (team_xg[tid] / played) if played > 0 else league_avg
-        xgc_pg = (team_xgc_max[tid] / played) if played > 0 else league_avg
+        # season-total xG/xGC divide by the raw (unweighted) match count
+        n_raw = played_raw.get(tid, 0)
+        xg_pg = (team_xg[tid] / n_raw) if n_raw > 0 else league_avg
+        xgc_pg = (team_xgc_max[tid] / n_raw) if n_raw > 0 else league_avg
 
         h_gf_rate = (
             (0.6 * st["h_gf"] + 0.4 * st["h_played"] * (xg_pg * (league_h_avg / league_avg)))
@@ -178,7 +254,7 @@ def index_fixtures_by_team_gw(
     clubelo_map: dict[str, float] | None = None,
     market_odds: list[dict[str, Any]] | None = None,
 ) -> dict[int, dict[int, list[dict[str, Any]]]]:
-    """Map team_id -> gw -> list of enriched fixture dicts (blending FPL 40%, ClubElo 30%, Market/Poisson 30%)."""
+    """Map team_id -> gw -> list of enriched fixture dicts (FPL 40%, ClubElo 30%, Market/Prior 30%; CS & W/D/L from Dixon-Coles)."""
     by_team_gw: dict[int, dict[int, list[dict[str, Any]]]] = defaultdict(lambda: defaultdict(list))
     bias_map = team_goal_bias or {}
     elo_data = clubelo_map or {}
@@ -251,6 +327,7 @@ def index_fixtures_by_team_gw(
         ovr_fdr_h = int(fx.get("team_h_difficulty") or round((atk_fdr_h + def_fdr_h) / 2))
         ovr_fdr_a = int(fx.get("team_a_difficulty") or round((atk_fdr_a + def_fdr_a) / 2))
 
+        dc = dixon_coles_summary(exp_gh, exp_ga)
         by_team_gw[th][gw].append(
             {
                 "fixture_id": fx["id"],
@@ -262,7 +339,10 @@ def index_fixtures_by_team_gw(
                 "label": f"{ra['short_name']} (H)",
                 "exp_goals_for": round(exp_gh, 2),
                 "exp_goals_against": round(exp_ga, 2),
-                "cs_prob": round(math.exp(-exp_ga), 3),
+                "cs_prob": round(dc["home_cs"], 3),
+                "win_prob": round(dc["home_win"], 3),
+                "draw_prob": round(dc["draw"], 3),
+                "loss_prob": round(dc["away_win"], 3),
                 "attacking_fdr": atk_fdr_h,
                 "defensive_fdr": def_fdr_h,
                 "official_fdr": ovr_fdr_h,
@@ -280,7 +360,10 @@ def index_fixtures_by_team_gw(
                 "label": f"{rh['short_name']} (A)",
                 "exp_goals_for": round(exp_ga, 2),
                 "exp_goals_against": round(exp_gh, 2),
-                "cs_prob": round(math.exp(-exp_gh), 3),
+                "cs_prob": round(dc["away_cs"], 3),
+                "win_prob": round(dc["away_win"], 3),
+                "draw_prob": round(dc["draw"], 3),
+                "loss_prob": round(dc["home_win"], 3),
                 "attacking_fdr": atk_fdr_a,
                 "defensive_fdr": def_fdr_a,
                 "official_fdr": ovr_fdr_a,
@@ -769,14 +852,15 @@ def player_single_fixture_xpts(
     assist_pts = xa90 * min_ratio * atk_mult * 3.0
 
     # Clean Sheet & Goals Conceded
-    cs_prob = math.exp(-exp_ga) * CS_PROB_SCALE
+    conceded = dc_conceded_pmf(exp_gf, exp_ga)
+    cs_prob = conceded[0] * CS_PROB_SCALE
     cs_pts = cs_prob * p_60 * CS_PTS[pos]
 
     gc_pen = 0.0
     if pos in (1, 2):
-        # Exact Poisson expected -1 pt per 2 goals conceded while on pitch
-        eff_ga = exp_ga * min_ratio
-        expected_gc_deduction = sum((k // 2) * _poisson_pmf(eff_ga, k) for k in range(2, 10))
+        # Expected -1 pt per 2 goals conceded while on pitch (Dixon-Coles conceded distribution)
+        pmf = conceded if min_ratio >= 0.999 else dc_conceded_pmf(exp_gf * min_ratio, exp_ga * min_ratio)
+        expected_gc_deduction = sum((k // 2) * pk for k, pk in enumerate(pmf) if k >= 2)
         gc_pen = expected_gc_deduction
 
     # GK Save points
@@ -843,7 +927,7 @@ MW_MULT_MIN = 0.75
 MW_MULT_MAX = 1.25
 # Scale applied to expected DefCon points (defenders' DefCon bonus was inflating DEF xPts)
 DEFCON_XPTS_SCALE = 0.75
-# Scale applied to Poisson clean-sheet probability (exp(-xGA))
+# Scale applied to the Dixon-Coles clean-sheet probability
 CS_PROB_SCALE = 0.95
 
 
@@ -1092,7 +1176,7 @@ def build_player_projections(
         next_xpts = gw_xpts[gw_list[0]] if gw_list else 0.0
 
         next_fxs = by_team_gw[tid].get(gw_list[0], []) if gw_list else []
-        probs = [math.exp(-float(f["exp_goals_against"])) * CS_PROB_SCALE for f in next_fxs]
+        probs = [dc_conceded_pmf(float(f["exp_goals_for"]), float(f["exp_goals_against"]))[0] * CS_PROB_SCALE for f in next_fxs]
         cs_prob = round((1.0 - math.prod(1.0 - p for p in probs)) * 100.0, 1) if probs else 0.0
 
         players[eid] = {
