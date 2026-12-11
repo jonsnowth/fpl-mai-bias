@@ -1,5 +1,5 @@
 {
- "updated_at": "2026-12-11T02:30:04Z",
+ "updated_at": "2026-12-11T08:22:12Z",
  "source": "sofascore",
  "count": 466,
  "players": [
@@ -12,7 +12,10 @@
    "shots_per90": 0.51,
    "sot_per90": 0.26,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 352,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Aaron Wan-Bissaka",
@@ -23,7 +26,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 4.0,
-   "key_passes_per90": 0.98
+   "key_passes_per90": 0.98,
+   "minutes": 368,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Abdoul Ouattara",
@@ -34,7 +40,10 @@
    "shots_per90": 0.5,
    "sot_per90": 0.3,
    "key_passes": 8.0,
-   "key_passes_per90": 0.79
+   "key_passes_per90": 0.79,
+   "minutes": 906,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Abdukodir Khusanov",
@@ -45,7 +54,10 @@
    "shots_per90": 0.33,
    "sot_per90": 0.22,
    "key_passes": 2.0,
-   "key_passes_per90": 0.22
+   "key_passes_per90": 0.22,
+   "minutes": 823,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Abdul Fatawu Issahaku",
@@ -56,7 +68,10 @@
    "shots_per90": 1.54,
    "sot_per90": 0.11,
    "key_passes": 13.0,
-   "key_passes_per90": 1.43
+   "key_passes_per90": 1.43,
+   "minutes": 822,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Adam Smith",
@@ -67,7 +82,10 @@
    "shots_per90": 0.31,
    "sot_per90": 0.0,
    "key_passes": 10.0,
-   "key_passes_per90": 0.76
+   "key_passes_per90": 0.76,
+   "minutes": 1176,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Adam Wharton",
@@ -78,7 +96,10 @@
    "shots_per90": 0.72,
    "sot_per90": 0.29,
    "key_passes": 15.0,
-   "key_passes_per90": 1.09
+   "key_passes_per90": 1.09,
+   "minutes": 1243,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Adrien Truffert",
@@ -89,7 +110,10 @@
    "shots_per90": 0.58,
    "sot_per90": 0.14,
    "key_passes": 10.0,
-   "key_passes_per90": 0.72
+   "key_passes_per90": 0.72,
+   "minutes": 1254,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Ainsley Maitland-Niles",
@@ -100,7 +124,10 @@
    "shots_per90": 0.48,
    "sot_per90": 0.24,
    "key_passes": 6.0,
-   "key_passes_per90": 1.43
+   "key_passes_per90": 1.43,
+   "minutes": 377,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Aladji Bamba",
@@ -111,7 +138,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 47,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Alejandro Garnacho",
@@ -122,7 +152,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 1.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 45,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Alex Iwobi",
@@ -133,7 +166,10 @@
    "shots_per90": 1.51,
    "sot_per90": 0.42,
    "key_passes": 27.0,
-   "key_passes_per90": 2.27
+   "key_passes_per90": 2.27,
+   "minutes": 1067,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Alex Scott",
@@ -144,7 +180,10 @@
    "shots_per90": 1.57,
    "sot_per90": 0.29,
    "key_passes": 16.0,
-   "key_passes_per90": 2.29
+   "key_passes_per90": 2.29,
+   "minutes": 628,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Alex Tóth",
@@ -155,7 +194,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 17,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Alexander Isak",
@@ -166,7 +208,10 @@
    "shots_per90": 3.0,
    "sot_per90": 1.17,
    "key_passes": 11.0,
-   "key_passes_per90": 0.92
+   "key_passes_per90": 0.92,
+   "minutes": 1079,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Alexis Mac Allister",
@@ -177,7 +222,10 @@
    "shots_per90": 2.14,
    "sot_per90": 0.54,
    "key_passes": 12.0,
-   "key_passes_per90": 1.07
+   "key_passes_per90": 1.07,
+   "minutes": 1011,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Alisson",
@@ -188,7 +236,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 1.0,
-   "key_passes_per90": 0.07
+   "key_passes_per90": 0.07,
+   "minutes": 1260,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Allan",
@@ -199,7 +250,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 2.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 41,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Alysson",
@@ -210,7 +264,10 @@
    "shots_per90": 2.15,
    "sot_per90": 0.92,
    "key_passes": 9.0,
-   "key_passes_per90": 1.38
+   "key_passes_per90": 1.38,
+   "minutes": 587,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Amad Diallo",
@@ -221,7 +278,10 @@
    "shots_per90": 2.64,
    "sot_per90": 0.94,
    "key_passes": 5.0,
-   "key_passes_per90": 0.94
+   "key_passes_per90": 0.94,
+   "minutes": 476,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Amar Dedić",
@@ -232,7 +292,10 @@
    "shots_per90": 0.56,
    "sot_per90": 0.0,
    "key_passes": 7.0,
-   "key_passes_per90": 0.79
+   "key_passes_per90": 0.79,
+   "minutes": 802,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Amine Adli",
@@ -243,7 +306,10 @@
    "shots_per90": 3.57,
    "sot_per90": 1.43,
    "key_passes": 5.0,
-   "key_passes_per90": 3.57
+   "key_passes_per90": 3.57,
+   "minutes": 125,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Anan Khalaili",
@@ -254,7 +320,10 @@
    "shots_per90": 1.22,
    "sot_per90": 0.2,
    "key_passes": 9.0,
-   "key_passes_per90": 0.92
+   "key_passes_per90": 0.92,
+   "minutes": 883,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Andrey Santos",
@@ -265,7 +334,10 @@
    "shots_per90": 0.82,
    "sot_per90": 0.41,
    "key_passes": 4.0,
-   "key_passes_per90": 0.82
+   "key_passes_per90": 0.82,
+   "minutes": 444,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Andy Robertson",
@@ -276,7 +348,10 @@
    "shots_per90": 0.52,
    "sot_per90": 0.31,
    "key_passes": 19.0,
-   "key_passes_per90": 1.96
+   "key_passes_per90": 1.96,
+   "minutes": 875,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Anthony Elanga",
@@ -287,7 +362,10 @@
    "shots_per90": 1.55,
    "sot_per90": 0.7,
    "key_passes": 9.0,
-   "key_passes_per90": 1.27
+   "key_passes_per90": 1.27,
+   "minutes": 641,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Antoine Semenyo",
@@ -298,7 +376,10 @@
    "shots_per90": 2.08,
    "sot_per90": 0.97,
    "key_passes": 11.0,
-   "key_passes_per90": 1.53
+   "key_passes_per90": 1.53,
+   "minutes": 647,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Anton Stach",
@@ -309,7 +390,10 @@
    "shots_per90": 1.61,
    "sot_per90": 0.34,
    "key_passes": 14.0,
-   "key_passes_per90": 1.61
+   "key_passes_per90": 1.61,
+   "minutes": 779,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Antonee Robinson",
@@ -320,7 +404,10 @@
    "shots_per90": 0.44,
    "sot_per90": 0.09,
    "key_passes": 12.0,
-   "key_passes_per90": 1.06
+   "key_passes_per90": 1.06,
+   "minutes": 1021,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Antonín Kinský",
@@ -331,7 +418,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 2.0,
-   "key_passes_per90": 0.14
+   "key_passes_per90": 0.14,
+   "minutes": 1260,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "António Silva",
@@ -342,7 +432,10 @@
    "shots_per90": 0.79,
    "sot_per90": 0.29,
    "key_passes": 7.0,
-   "key_passes_per90": 0.5
+   "key_passes_per90": 0.5,
+   "minutes": 1260,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Ao Tanaka",
@@ -353,7 +446,10 @@
    "shots_per90": 1.47,
    "sot_per90": 0.39,
    "key_passes": 2.0,
-   "key_passes_per90": 0.2
+   "key_passes_per90": 0.2,
+   "minutes": 918,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Archie Gray",
@@ -364,7 +460,10 @@
    "shots_per90": 0.7,
    "sot_per90": 0.2,
    "key_passes": 7.0,
-   "key_passes_per90": 0.7
+   "key_passes_per90": 0.7,
+   "minutes": 897,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Arnaud Kalimuendo",
@@ -375,7 +474,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 72,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Aurèle Amenda",
@@ -386,7 +488,10 @@
    "shots_per90": 0.25,
    "sot_per90": 0.0,
    "key_passes": 1.0,
-   "key_passes_per90": 0.25
+   "key_passes_per90": 0.25,
+   "minutes": 360,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Axel Disasi",
@@ -397,7 +502,10 @@
    "shots_per90": 0.66,
    "sot_per90": 0.0,
    "key_passes": 2.0,
-   "key_passes_per90": 0.26
+   "key_passes_per90": 0.26,
+   "minutes": 680,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Ayden Heaven",
@@ -408,7 +516,10 @@
    "shots_per90": 0.65,
    "sot_per90": 0.0,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 279,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Ayyoub Bouaddi",
@@ -419,7 +530,10 @@
    "shots_per90": 0.75,
    "sot_per90": 0.0,
    "key_passes": 4.0,
-   "key_passes_per90": 0.75
+   "key_passes_per90": 0.75,
+   "minutes": 477,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Azor Matusiwa",
@@ -430,7 +544,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 1.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 77,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Bafodé Diakité",
@@ -441,7 +558,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 57,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Bart Verbruggen",
@@ -452,7 +572,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 1260,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Bazoumana Touré",
@@ -463,7 +586,10 @@
    "shots_per90": 2.14,
    "sot_per90": 1.43,
    "key_passes": 2.0,
-   "key_passes_per90": 1.43
+   "key_passes_per90": 1.43,
+   "minutes": 127,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Ben Chilwell",
@@ -474,7 +600,10 @@
    "shots_per90": 1.25,
    "sot_per90": 0.62,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 146,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Ben Davies",
@@ -485,7 +614,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 30,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Ben Gannon-Doak",
@@ -496,7 +628,10 @@
    "shots_per90": 2.5,
    "sot_per90": 0.0,
    "key_passes": 3.0,
-   "key_passes_per90": 2.5
+   "key_passes_per90": 2.5,
+   "minutes": 111,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Ben White",
@@ -507,7 +642,10 @@
    "shots_per90": 0.15,
    "sot_per90": 0.0,
    "key_passes": 8.0,
-   "key_passes_per90": 1.21
+   "key_passes_per90": 1.21,
+   "minutes": 595,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Benjamin Šeško",
@@ -518,7 +656,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 1.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 76,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Bernd Leno",
@@ -529,7 +670,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 1260,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Beto",
@@ -540,7 +684,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 31,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Bobby Thomas",
@@ -551,7 +698,10 @@
    "shots_per90": 1.3,
    "sot_per90": 0.09,
    "key_passes": 5.0,
-   "key_passes_per90": 0.43
+   "key_passes_per90": 0.43,
+   "minutes": 1038,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Boubacar Kamara",
@@ -562,7 +712,10 @@
    "shots_per90": 0.41,
    "sot_per90": 0.0,
    "key_passes": 8.0,
-   "key_passes_per90": 0.65
+   "key_passes_per90": 0.65,
+   "minutes": 1108,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Bradley Barcola",
@@ -573,7 +726,10 @@
    "shots_per90": 2.31,
    "sot_per90": 0.22,
    "key_passes": 14.0,
-   "key_passes_per90": 1.54
+   "key_passes_per90": 1.54,
+   "minutes": 817,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Brandon Thomas-Asante",
@@ -584,7 +740,10 @@
    "shots_per90": 2.91,
    "sot_per90": 1.39,
    "key_passes": 4.0,
-   "key_passes_per90": 0.51
+   "key_passes_per90": 0.51,
+   "minutes": 713,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Brenden Aaronson",
@@ -595,7 +754,10 @@
    "shots_per90": 0.93,
    "sot_per90": 0.7,
    "key_passes": 3.0,
-   "key_passes_per90": 0.7
+   "key_passes_per90": 0.7,
+   "minutes": 384,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Brennan Johnson",
@@ -606,7 +768,10 @@
    "shots_per90": 1.37,
    "sot_per90": 0.2,
    "key_passes": 6.0,
-   "key_passes_per90": 1.18
+   "key_passes_per90": 1.18,
+   "minutes": 463,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Brian Brobbey",
@@ -617,7 +782,10 @@
    "shots_per90": 2.46,
    "sot_per90": 1.01,
    "key_passes": 6.0,
-   "key_passes_per90": 0.87
+   "key_passes_per90": 0.87,
+   "minutes": 623,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Brian Madjo",
@@ -628,7 +796,10 @@
    "shots_per90": 1.82,
    "sot_per90": 1.82,
    "key_passes": 1.0,
-   "key_passes_per90": 0.91
+   "key_passes_per90": 0.91,
+   "minutes": 95,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Brooke Norton-Cuffy",
@@ -639,7 +810,10 @@
    "shots_per90": 0.75,
    "sot_per90": 0.25,
    "key_passes": 1.0,
-   "key_passes_per90": 0.25
+   "key_passes_per90": 0.25,
+   "minutes": 356,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Bruno Fernandes",
@@ -650,7 +824,10 @@
    "shots_per90": 3.77,
    "sot_per90": 1.0,
    "key_passes": 40.0,
-   "key_passes_per90": 3.08
+   "key_passes_per90": 3.08,
+   "minutes": 1170,
+   "pens_taken": 2,
+   "pen_goals": 2
   },
   {
    "name": "Bruno Guimarães",
@@ -661,7 +838,10 @@
    "shots_per90": 1.43,
    "sot_per90": 0.39,
    "key_passes": 8.0,
-   "key_passes_per90": 1.04
+   "key_passes_per90": 1.04,
+   "minutes": 692,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Bryan Mbeumo",
@@ -672,7 +852,10 @@
    "shots_per90": 3.08,
    "sot_per90": 1.33,
    "key_passes": 22.0,
-   "key_passes_per90": 1.83
+   "key_passes_per90": 1.83,
+   "minutes": 1081,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Bukayo Saka",
@@ -683,7 +866,10 @@
    "shots_per90": 2.58,
    "sot_per90": 1.52,
    "key_passes": 10.0,
-   "key_passes_per90": 1.52
+   "key_passes_per90": 1.52,
+   "minutes": 598,
+   "pens_taken": 1,
+   "pen_goals": 1
   },
   {
    "name": "Caleb Yirenkyi",
@@ -694,7 +880,10 @@
    "shots_per90": 0.28,
    "sot_per90": 0.0,
    "key_passes": 4.0,
-   "key_passes_per90": 0.56
+   "key_passes_per90": 0.56,
+   "minutes": 651,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Callum Hudson Odoi",
@@ -705,7 +894,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 1.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 60,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Callum Wilson",
@@ -716,7 +908,10 @@
    "shots_per90": 3.2,
    "sot_per90": 1.2,
    "key_passes": 4.0,
-   "key_passes_per90": 1.6
+   "key_passes_per90": 1.6,
+   "minutes": 224,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Calvin Bassey",
@@ -727,7 +922,10 @@
    "shots_per90": 0.5,
    "sot_per90": 0.21,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 1260,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Caoimhin Kelleher",
@@ -738,7 +936,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 1260,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Carl Rushworth",
@@ -749,7 +950,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 2.0,
-   "key_passes_per90": 0.14
+   "key_passes_per90": 0.14,
+   "minutes": 1260,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Carlos Alcaraz",
@@ -760,7 +964,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 42,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Carlos Baleba",
@@ -771,7 +978,10 @@
    "shots_per90": 1.92,
    "sot_per90": 0.0,
    "key_passes": 2.0,
-   "key_passes_per90": 0.77
+   "key_passes_per90": 0.77,
+   "minutes": 235,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Chadi Riad",
@@ -782,7 +992,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 72,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Charalampos Kostoulas",
@@ -793,7 +1006,10 @@
    "shots_per90": 2.95,
    "sot_per90": 1.26,
    "key_passes": 9.0,
-   "key_passes_per90": 0.95
+   "key_passes_per90": 0.95,
+   "minutes": 851,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Chema Andrés",
@@ -804,7 +1020,10 @@
    "shots_per90": 0.67,
    "sot_per90": 0.11,
    "key_passes": 4.0,
-   "key_passes_per90": 0.44
+   "key_passes_per90": 0.44,
+   "minutes": 812,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Chemsdine Talbi",
@@ -815,7 +1034,10 @@
    "shots_per90": 1.92,
    "sot_per90": 0.0,
    "key_passes": 3.0,
-   "key_passes_per90": 0.58
+   "key_passes_per90": 0.58,
+   "minutes": 466,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Chris Richards",
@@ -826,7 +1048,10 @@
    "shots_per90": 0.43,
    "sot_per90": 0.14,
    "key_passes": 5.0,
-   "key_passes_per90": 0.36
+   "key_passes_per90": 0.36,
+   "minutes": 1260,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Chris Rigg",
@@ -837,7 +1062,10 @@
    "shots_per90": 1.43,
    "sot_per90": 0.2,
    "key_passes": 5.0,
-   "key_passes_per90": 1.02
+   "key_passes_per90": 1.02,
+   "minutes": 444,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Chris Wood",
@@ -848,7 +1076,10 @@
    "shots_per90": 3.48,
    "sot_per90": 0.43,
    "key_passes": 1.0,
-   "key_passes_per90": 0.43
+   "key_passes_per90": 0.43,
+   "minutes": 208,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Christian Nørgaard",
@@ -859,7 +1090,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 29,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Christian Walton",
@@ -870,7 +1104,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 2.0,
-   "key_passes_per90": 0.2
+   "key_passes_per90": 0.2,
+   "minutes": 900,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Christos Mouzakitis",
@@ -881,7 +1118,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 25,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Christos Tzolis",
@@ -892,7 +1132,10 @@
    "shots_per90": 1.34,
    "sot_per90": 0.75,
    "key_passes": 13.0,
-   "key_passes_per90": 1.94
+   "key_passes_per90": 1.94,
+   "minutes": 607,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Chuba Akpom",
@@ -903,7 +1146,10 @@
    "shots_per90": 1.88,
    "sot_per90": 0.62,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 148,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Cody Drameh",
@@ -914,7 +1160,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 65,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Cody Gakpo",
@@ -925,7 +1174,10 @@
    "shots_per90": 2.54,
    "sot_per90": 0.45,
    "key_passes": 15.0,
-   "key_passes_per90": 2.24
+   "key_passes_per90": 2.24,
+   "minutes": 604,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Cole Palmer",
@@ -936,7 +1188,10 @@
    "shots_per90": 2.92,
    "sot_per90": 0.95,
    "key_passes": 30.0,
-   "key_passes_per90": 2.19
+   "key_passes_per90": 2.19,
+   "minutes": 1233,
+   "pens_taken": 1,
+   "pen_goals": 1
   },
   {
    "name": "Conor Gallagher",
@@ -947,7 +1202,10 @@
    "shots_per90": 1.89,
    "sot_per90": 0.75,
    "key_passes": 2.0,
-   "key_passes_per90": 0.38
+   "key_passes_per90": 0.38,
+   "minutes": 480,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Costinha",
@@ -958,7 +1216,10 @@
    "shots_per90": 1.0,
    "sot_per90": 0.29,
    "key_passes": 2.0,
-   "key_passes_per90": 0.29
+   "key_passes_per90": 0.29,
+   "minutes": 630,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Cristhian Mosquera",
@@ -969,7 +1230,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 169,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Cédric Kipré",
@@ -980,7 +1244,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 2,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "César Palacios",
@@ -991,7 +1258,10 @@
    "shots_per90": 2.27,
    "sot_per90": 0.45,
    "key_passes": 3.0,
-   "key_passes_per90": 0.68
+   "key_passes_per90": 0.68,
+   "minutes": 397,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Daichi Kamada",
@@ -1002,7 +1272,10 @@
    "shots_per90": 0.81,
    "sot_per90": 0.37,
    "key_passes": 14.0,
-   "key_passes_per90": 1.03
+   "key_passes_per90": 1.03,
+   "minutes": 1223,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Daizen Maeda",
@@ -1013,7 +1286,10 @@
    "shots_per90": 1.06,
    "sot_per90": 0.45,
    "key_passes": 2.0,
-   "key_passes_per90": 0.3
+   "key_passes_per90": 0.3,
+   "minutes": 598,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Dan Burn",
@@ -1024,7 +1300,10 @@
    "shots_per90": 0.86,
    "sot_per90": 0.0,
    "key_passes": 4.0,
-   "key_passes_per90": 0.57
+   "key_passes_per90": 0.57,
+   "minutes": 632,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Dan Ndoye",
@@ -1035,7 +1314,10 @@
    "shots_per90": 2.77,
    "sot_per90": 0.6,
    "key_passes": 8.0,
-   "key_passes_per90": 0.96
+   "key_passes_per90": 0.96,
+   "minutes": 745,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Dango Ouattara",
@@ -1046,7 +1328,10 @@
    "shots_per90": 1.86,
    "sot_per90": 0.35,
    "key_passes": 17.0,
-   "key_passes_per90": 1.98
+   "key_passes_per90": 1.98,
+   "minutes": 776,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Daniel Ballard",
@@ -1057,7 +1342,10 @@
    "shots_per90": 1.0,
    "sot_per90": 0.0,
    "key_passes": 2.0,
-   "key_passes_per90": 0.4
+   "key_passes_per90": 0.4,
+   "minutes": 450,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Daniel James",
@@ -1068,7 +1356,10 @@
    "shots_per90": 3.68,
    "sot_per90": 0.0,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 167,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Daniel Jebbison",
@@ -1079,7 +1370,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 38,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Daniel Muñoz",
@@ -1090,7 +1384,10 @@
    "shots_per90": 0.91,
    "sot_per90": 0.18,
    "key_passes": 18.0,
-   "key_passes_per90": 1.64
+   "key_passes_per90": 1.64,
+   "minutes": 991,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Danny Welbeck",
@@ -1101,7 +1398,10 @@
    "shots_per90": 1.43,
    "sot_per90": 0.29,
    "key_passes": 4.0,
-   "key_passes_per90": 1.14
+   "key_passes_per90": 1.14,
+   "minutes": 313,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Dara O'Shea",
@@ -1112,7 +1412,10 @@
    "shots_per90": 0.36,
    "sot_per90": 0.14,
    "key_passes": 9.0,
-   "key_passes_per90": 0.64
+   "key_passes_per90": 0.64,
+   "minutes": 1260,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Darnell Furlong",
@@ -1123,7 +1426,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 107,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Darío Osorio",
@@ -1134,7 +1440,10 @@
    "shots_per90": 3.33,
    "sot_per90": 1.11,
    "key_passes": 5.0,
-   "key_passes_per90": 2.78
+   "key_passes_per90": 2.78,
+   "minutes": 159,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "David Affengruber",
@@ -1145,7 +1454,10 @@
    "shots_per90": 0.45,
    "sot_per90": 0.09,
    "key_passes": 2.0,
-   "key_passes_per90": 0.18
+   "key_passes_per90": 0.18,
+   "minutes": 990,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "David Brooks",
@@ -1156,7 +1468,10 @@
    "shots_per90": 0.59,
    "sot_per90": 0.59,
    "key_passes": 3.0,
-   "key_passes_per90": 1.76
+   "key_passes_per90": 1.76,
+   "minutes": 150,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "David Raya",
@@ -1167,7 +1482,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 1240,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Dayann Methalie",
@@ -1178,7 +1496,10 @@
    "shots_per90": 0.77,
    "sot_per90": 0.0,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 116,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Dean Henderson",
@@ -1189,7 +1510,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 810,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Declan Rice",
@@ -1200,7 +1524,10 @@
    "shots_per90": 1.22,
    "sot_per90": 0.26,
    "key_passes": 20.0,
-   "key_passes_per90": 1.74
+   "key_passes_per90": 1.74,
+   "minutes": 1036,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Dejan Kulusevski",
@@ -1211,7 +1538,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 85,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Destiny Udogie",
@@ -1222,7 +1552,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 3.0,
-   "key_passes_per90": 0.81
+   "key_passes_per90": 0.81,
+   "minutes": 332,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Diego Gómez",
@@ -1233,7 +1566,10 @@
    "shots_per90": 3.05,
    "sot_per90": 0.92,
    "key_passes": 23.0,
-   "key_passes_per90": 1.76
+   "key_passes_per90": 1.76,
+   "minutes": 1182,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Diogo Dalot",
@@ -1244,7 +1580,10 @@
    "shots_per90": 1.08,
    "sot_per90": 0.09,
    "key_passes": 20.0,
-   "key_passes_per90": 1.8
+   "key_passes_per90": 1.8,
+   "minutes": 1000,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Dominic Calvert-Lewin",
@@ -1255,7 +1594,10 @@
    "shots_per90": 2.3,
    "sot_per90": 1.26,
    "key_passes": 9.0,
-   "key_passes_per90": 0.67
+   "key_passes_per90": 0.67,
+   "minutes": 1213,
+   "pens_taken": 1,
+   "pen_goals": 1
   },
   {
    "name": "Dominic Solanke",
@@ -1266,7 +1608,10 @@
    "shots_per90": 2.8,
    "sot_per90": 0.98,
    "key_passes": 9.0,
-   "key_passes_per90": 1.1
+   "key_passes_per90": 1.1,
+   "minutes": 740,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Dominik Szoboszlai",
@@ -1277,7 +1622,10 @@
    "shots_per90": 3.17,
    "sot_per90": 1.06,
    "key_passes": 28.0,
-   "key_passes_per90": 2.69
+   "key_passes_per90": 2.69,
+   "minutes": 933,
+   "pens_taken": 1,
+   "pen_goals": 1
   },
   {
    "name": "Dwight McNeil",
@@ -1288,7 +1636,10 @@
    "shots_per90": 1.48,
    "sot_per90": 0.0,
    "key_passes": 6.0,
-   "key_passes_per90": 0.98
+   "key_passes_per90": 0.98,
+   "minutes": 547,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Eberechi Eze",
@@ -1299,7 +1650,10 @@
    "shots_per90": 2.28,
    "sot_per90": 0.7,
    "key_passes": 7.0,
-   "key_passes_per90": 1.23
+   "key_passes_per90": 1.23,
+   "minutes": 513,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Eddie Nketiah",
@@ -1310,7 +1664,10 @@
    "shots_per90": 1.94,
    "sot_per90": 0.83,
    "key_passes": 4.0,
-   "key_passes_per90": 1.11
+   "key_passes_per90": 1.11,
+   "minutes": 322,
+   "pens_taken": 1,
+   "pen_goals": 1
   },
   {
    "name": "El Hadji Malick Diouf",
@@ -1321,7 +1678,10 @@
    "shots_per90": 0.74,
    "sot_per90": 0.0,
    "key_passes": 3.0,
-   "key_passes_per90": 1.11
+   "key_passes_per90": 1.11,
+   "minutes": 243,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Eli Junior Kroupi",
@@ -1332,7 +1692,10 @@
    "shots_per90": 3.2,
    "sot_per90": 1.2,
    "key_passes": 2.0,
-   "key_passes_per90": 0.8
+   "key_passes_per90": 0.8,
+   "minutes": 223,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Elliot Anderson",
@@ -1343,7 +1706,10 @@
    "shots_per90": 1.11,
    "sot_per90": 0.24,
    "key_passes": 17.0,
-   "key_passes_per90": 1.35
+   "key_passes_per90": 1.35,
+   "minutes": 1133,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Elliot Stroud",
@@ -1354,7 +1720,10 @@
    "shots_per90": 0.77,
    "sot_per90": 0.26,
    "key_passes": 5.0,
-   "key_passes_per90": 0.64
+   "key_passes_per90": 0.64,
+   "minutes": 706,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Ellis Simms",
@@ -1365,7 +1734,10 @@
    "shots_per90": 1.25,
    "sot_per90": 1.25,
    "key_passes": 2.0,
-   "key_passes_per90": 1.25
+   "key_passes_per90": 1.25,
+   "minutes": 144,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Emersonn",
@@ -1376,7 +1748,10 @@
    "shots_per90": 2.2,
    "sot_per90": 0.5,
    "key_passes": 9.0,
-   "key_passes_per90": 0.9
+   "key_passes_per90": 0.9,
+   "minutes": 897,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Emile Smith Rowe",
@@ -1387,7 +1762,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 2.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 48,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Emiliano Buendía",
@@ -1398,7 +1776,10 @@
    "shots_per90": 2.76,
    "sot_per90": 0.46,
    "key_passes": 14.0,
-   "key_passes_per90": 1.61
+   "key_passes_per90": 1.61,
+   "minutes": 783,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Emiliano Martínez",
@@ -1409,7 +1790,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 3.0,
-   "key_passes_per90": 0.31
+   "key_passes_per90": 0.31,
+   "minutes": 885,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Emmanuel Emegha",
@@ -1420,7 +1804,10 @@
    "shots_per90": 4.23,
    "sot_per90": 2.69,
    "key_passes": 2.0,
-   "key_passes_per90": 0.77
+   "key_passes_per90": 0.77,
+   "minutes": 238,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Enzo Fernández",
@@ -1431,7 +1818,10 @@
    "shots_per90": 2.13,
    "sot_per90": 0.64,
    "key_passes": 16.0,
-   "key_passes_per90": 1.7
+   "key_passes_per90": 1.7,
+   "minutes": 849,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Enzo Le Fée",
@@ -1442,7 +1832,10 @@
    "shots_per90": 1.75,
    "sot_per90": 0.53,
    "key_passes": 17.0,
-   "key_passes_per90": 1.49
+   "key_passes_per90": 1.49,
+   "minutes": 1026,
+   "pens_taken": 4,
+   "pen_goals": 3
   },
   {
    "name": "Ephron Mason-Clark",
@@ -1453,7 +1846,10 @@
    "shots_per90": 1.22,
    "sot_per90": 0.73,
    "key_passes": 7.0,
-   "key_passes_per90": 1.71
+   "key_passes_per90": 1.71,
+   "minutes": 371,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Erling Haaland",
@@ -1464,7 +1860,10 @@
    "shots_per90": 3.45,
    "sot_per90": 1.65,
    "key_passes": 8.0,
-   "key_passes_per90": 0.58
+   "key_passes_per90": 0.58,
+   "minutes": 1250,
+   "pens_taken": 1,
+   "pen_goals": 1
   },
   {
    "name": "Estêvão",
@@ -1475,7 +1874,10 @@
    "shots_per90": 4.41,
    "sot_per90": 2.65,
    "key_passes": 7.0,
-   "key_passes_per90": 2.06
+   "key_passes_per90": 2.06,
+   "minutes": 309,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Ethan Ampadu",
@@ -1486,7 +1888,10 @@
    "shots_per90": 0.71,
    "sot_per90": 0.07,
    "key_passes": 16.0,
-   "key_passes_per90": 1.14
+   "key_passes_per90": 1.14,
+   "minutes": 1260,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Ethan Pinnock",
@@ -1497,7 +1902,10 @@
    "shots_per90": 0.5,
    "sot_per90": 0.08,
    "key_passes": 1.0,
-   "key_passes_per90": 0.08
+   "key_passes_per90": 0.08,
+   "minutes": 1092,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Evanilson",
@@ -1508,7 +1916,10 @@
    "shots_per90": 2.65,
    "sot_per90": 0.83,
    "key_passes": 17.0,
-   "key_passes_per90": 1.29
+   "key_passes_per90": 1.29,
+   "minutes": 1186,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Evann Guessand",
@@ -1519,7 +1930,10 @@
    "shots_per90": 1.88,
    "sot_per90": 0.62,
    "key_passes": 1.0,
-   "key_passes_per90": 0.62
+   "key_passes_per90": 0.62,
+   "minutes": 147,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Exequiel Palacios",
@@ -1530,7 +1944,10 @@
    "shots_per90": 0.1,
    "sot_per90": 0.0,
    "key_passes": 10.0,
-   "key_passes_per90": 1.03
+   "key_passes_per90": 1.03,
+   "minutes": 873,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Ezri Konsa",
@@ -1541,7 +1958,10 @@
    "shots_per90": 0.36,
    "sot_per90": 0.09,
    "key_passes": 2.0,
-   "key_passes_per90": 0.18
+   "key_passes_per90": 0.18,
+   "minutes": 1001,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Fabian Schär",
@@ -1552,7 +1972,10 @@
    "shots_per90": 1.67,
    "sot_per90": 0.0,
    "key_passes": 2.0,
-   "key_passes_per90": 0.83
+   "key_passes_per90": 0.83,
+   "minutes": 218,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Fabio Carvalho",
@@ -1563,7 +1986,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 1.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 41,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Federico Chiesa",
@@ -1574,7 +2000,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 2,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Femi Azeez",
@@ -1585,7 +2014,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 11,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Ferdi Kadıoğlu",
@@ -1596,7 +2028,10 @@
    "shots_per90": 0.83,
    "sot_per90": 0.24,
    "key_passes": 10.0,
-   "key_passes_per90": 1.19
+   "key_passes_per90": 1.19,
+   "minutes": 755,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Florentino Luís",
@@ -1607,7 +2042,10 @@
    "shots_per90": 0.48,
    "sot_per90": 0.48,
    "key_passes": 5.0,
-   "key_passes_per90": 0.81
+   "key_passes_per90": 0.81,
+   "minutes": 560,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Florian Wirtz",
@@ -1618,7 +2056,10 @@
    "shots_per90": 2.52,
    "sot_per90": 0.87,
    "key_passes": 42.0,
-   "key_passes_per90": 3.31
+   "key_passes_per90": 3.31,
+   "minutes": 1147,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Frank Onyeka",
@@ -1629,7 +2070,10 @@
    "shots_per90": 0.57,
    "sot_per90": 0.38,
    "key_passes": 1.0,
-   "key_passes_per90": 0.19
+   "key_passes_per90": 0.19,
+   "minutes": 476,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Gabriel Gudmundsson",
@@ -1640,7 +2084,10 @@
    "shots_per90": 0.61,
    "sot_per90": 0.1,
    "key_passes": 6.0,
-   "key_passes_per90": 0.61
+   "key_passes_per90": 0.61,
+   "minutes": 893,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Gabriel Magalhães",
@@ -1651,7 +2098,10 @@
    "shots_per90": 0.93,
    "sot_per90": 0.43,
    "key_passes": 3.0,
-   "key_passes_per90": 0.21
+   "key_passes_per90": 0.21,
+   "minutes": 1260,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "George Hemmings",
@@ -1662,7 +2112,10 @@
    "shots_per90": 0.29,
    "sot_per90": 0.29,
    "key_passes": 3.0,
-   "key_passes_per90": 0.86
+   "key_passes_per90": 0.86,
+   "minutes": 318,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Georginio Rutter",
@@ -1673,7 +2126,10 @@
    "shots_per90": 3.96,
    "sot_per90": 1.46,
    "key_passes": 6.0,
-   "key_passes_per90": 1.25
+   "key_passes_per90": 1.25,
+   "minutes": 430,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Geovany Quenda",
@@ -1684,7 +2140,10 @@
    "shots_per90": 1.88,
    "sot_per90": 0.62,
    "key_passes": 1.0,
-   "key_passes_per90": 0.62
+   "key_passes_per90": 0.62,
+   "minutes": 140,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Gianluigi Donnarumma",
@@ -1695,7 +2154,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 1260,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Gonzalo García",
@@ -1706,7 +2168,10 @@
    "shots_per90": 2.35,
    "sot_per90": 0.39,
    "key_passes": 7.0,
-   "key_passes_per90": 0.69
+   "key_passes_per90": 0.69,
+   "minutes": 917,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Granit Xhaka",
@@ -1717,7 +2182,10 @@
    "shots_per90": 0.44,
    "sot_per90": 0.11,
    "key_passes": 20.0,
-   "key_passes_per90": 2.22
+   "key_passes_per90": 2.22,
+   "minutes": 814,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Gustavo Hamer",
@@ -1728,7 +2196,10 @@
    "shots_per90": 1.74,
    "sot_per90": 0.0,
    "key_passes": 3.0,
-   "key_passes_per90": 1.3
+   "key_passes_per90": 1.3,
+   "minutes": 205,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Habib Diarra",
@@ -1739,7 +2210,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 1.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 70,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Harrison Armstrong",
@@ -1750,7 +2224,10 @@
    "shots_per90": 1.08,
    "sot_per90": 0.36,
    "key_passes": 9.0,
-   "key_passes_per90": 0.81
+   "key_passes_per90": 0.81,
+   "minutes": 1000,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Harry Maguire",
@@ -1761,7 +2238,10 @@
    "shots_per90": 1.24,
    "sot_per90": 0.41,
    "key_passes": 5.0,
-   "key_passes_per90": 0.41
+   "key_passes_per90": 0.41,
+   "minutes": 1089,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Harry Wilson",
@@ -1772,7 +2252,10 @@
    "shots_per90": 1.33,
    "sot_per90": 0.0,
    "key_passes": 12.0,
-   "key_passes_per90": 2.67
+   "key_passes_per90": 2.67,
+   "minutes": 408,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Harvey Barnes",
@@ -1783,7 +2266,10 @@
    "shots_per90": 2.54,
    "sot_per90": 1.01,
    "key_passes": 20.0,
-   "key_passes_per90": 1.45
+   "key_passes_per90": 1.45,
+   "minutes": 1246,
+   "pens_taken": 1,
+   "pen_goals": 1
   },
   {
    "name": "Hayden Hackney",
@@ -1794,7 +2280,10 @@
    "shots_per90": 1.22,
    "sot_per90": 0.41,
    "key_passes": 7.0,
-   "key_passes_per90": 1.43
+   "key_passes_per90": 1.43,
+   "minutes": 445,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Hidemasa Morita",
@@ -1805,7 +2294,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 2.0,
-   "key_passes_per90": 1.67
+   "key_passes_per90": 1.67,
+   "minutes": 106,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Honest Ahanor",
@@ -1816,7 +2308,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 1.0,
-   "key_passes_per90": 0.56
+   "key_passes_per90": 0.56,
+   "minutes": 161,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Hugo Larsson",
@@ -1827,7 +2322,10 @@
    "shots_per90": 2.08,
    "sot_per90": 0.83,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 218,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Ian Maatsen",
@@ -1838,7 +2336,10 @@
    "shots_per90": 1.21,
    "sot_per90": 0.28,
    "key_passes": 9.0,
-   "key_passes_per90": 0.84
+   "key_passes_per90": 0.84,
+   "minutes": 960,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Ibrahim Mbaye",
@@ -1849,7 +2350,10 @@
    "shots_per90": 3.45,
    "sot_per90": 1.38,
    "key_passes": 9.0,
-   "key_passes_per90": 3.1
+   "key_passes_per90": 3.1,
+   "minutes": 261,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Ibrahim Osman",
@@ -1860,7 +2364,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 1.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 53,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Ibrahim Sangaré",
@@ -1871,7 +2378,10 @@
    "shots_per90": 0.83,
    "sot_per90": 0.0,
    "key_passes": 2.0,
-   "key_passes_per90": 0.83
+   "key_passes_per90": 0.83,
+   "minutes": 216,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Igor Jesus",
@@ -1882,7 +2392,10 @@
    "shots_per90": 2.88,
    "sot_per90": 1.02,
    "key_passes": 5.0,
-   "key_passes_per90": 0.85
+   "key_passes_per90": 0.85,
+   "minutes": 534,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Igor Thiago",
@@ -1893,7 +2406,10 @@
    "shots_per90": 2.35,
    "sot_per90": 0.59,
    "key_passes": 9.0,
-   "key_passes_per90": 0.88
+   "key_passes_per90": 0.88,
+   "minutes": 916,
+   "pens_taken": 1,
+   "pen_goals": 0
   },
   {
    "name": "Ilia Gruev",
@@ -1904,7 +2420,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 1,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Iliman Ndiaye",
@@ -1915,7 +2434,10 @@
    "shots_per90": 1.98,
    "sot_per90": 0.78,
    "key_passes": 17.0,
-   "key_passes_per90": 1.47
+   "key_passes_per90": 1.47,
+   "minutes": 1043,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Ilyas Ansah",
@@ -1926,7 +2448,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 32,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Ismaïla Sarr",
@@ -1937,7 +2462,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 20,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Issa Diop",
@@ -1948,7 +2476,10 @@
    "shots_per90": 0.21,
    "sot_per90": 0.0,
    "key_passes": 2.0,
-   "key_passes_per90": 0.14
+   "key_passes_per90": 0.14,
+   "minutes": 1260,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Jack Clarke",
@@ -1959,7 +2490,10 @@
    "shots_per90": 1.73,
    "sot_per90": 0.58,
    "key_passes": 10.0,
-   "key_passes_per90": 1.92
+   "key_passes_per90": 1.92,
+   "minutes": 464,
+   "pens_taken": 1,
+   "pen_goals": 1
   },
   {
    "name": "Jack Grealish",
@@ -1970,7 +2504,10 @@
    "shots_per90": 1.01,
    "sot_per90": 0.29,
    "key_passes": 21.0,
-   "key_passes_per90": 3.04
+   "key_passes_per90": 3.04,
+   "minutes": 621,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Jack Hinshelwood",
@@ -1981,7 +2518,10 @@
    "shots_per90": 2.67,
    "sot_per90": 1.0,
    "key_passes": 3.0,
-   "key_passes_per90": 1.0
+   "key_passes_per90": 1.0,
+   "minutes": 272,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Jack Rudoni",
@@ -1992,7 +2532,10 @@
    "shots_per90": 1.93,
    "sot_per90": 0.84,
    "key_passes": 29.0,
-   "key_passes_per90": 2.44
+   "key_passes_per90": 2.44,
+   "minutes": 1069,
+   "pens_taken": 2,
+   "pen_goals": 2
   },
   {
    "name": "Jacob Greaves",
@@ -2003,7 +2546,10 @@
    "shots_per90": 0.16,
    "sot_per90": 0.0,
    "key_passes": 2.0,
-   "key_passes_per90": 0.33
+   "key_passes_per90": 0.33,
+   "minutes": 550,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Jacob Murphy",
@@ -2014,7 +2560,10 @@
    "shots_per90": 1.19,
    "sot_per90": 0.17,
    "key_passes": 14.0,
-   "key_passes_per90": 2.37
+   "key_passes_per90": 2.37,
+   "minutes": 533,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Jacob Ramsey",
@@ -2025,7 +2574,10 @@
    "shots_per90": 1.67,
    "sot_per90": 0.24,
    "key_passes": 4.0,
-   "key_passes_per90": 0.95
+   "key_passes_per90": 0.95,
+   "minutes": 379,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Jaden Philogene-Bidace",
@@ -2036,7 +2588,10 @@
    "shots_per90": 1.46,
    "sot_per90": 0.98,
    "key_passes": 3.0,
-   "key_passes_per90": 0.73
+   "key_passes_per90": 0.73,
+   "minutes": 372,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Jaidon Anthony",
@@ -2047,7 +2602,10 @@
    "shots_per90": 2.27,
    "sot_per90": 0.68,
    "key_passes": 15.0,
-   "key_passes_per90": 1.7
+   "key_passes_per90": 1.7,
+   "minutes": 792,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Jair",
@@ -2058,7 +2616,10 @@
    "shots_per90": 0.5,
    "sot_per90": 0.25,
    "key_passes": 6.0,
-   "key_passes_per90": 0.5
+   "key_passes_per90": 0.5,
+   "minutes": 1075,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Jaka Bijol",
@@ -2069,7 +2630,10 @@
    "shots_per90": 1.03,
    "sot_per90": 0.0,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 265,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Jake O'Brien",
@@ -2080,7 +2644,10 @@
    "shots_per90": 0.73,
    "sot_per90": 0.55,
    "key_passes": 1.0,
-   "key_passes_per90": 0.18
+   "key_passes_per90": 0.18,
+   "minutes": 494,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "James Garner",
@@ -2091,7 +2658,10 @@
    "shots_per90": 1.27,
    "sot_per90": 0.24,
    "key_passes": 14.0,
-   "key_passes_per90": 1.11
+   "key_passes_per90": 1.11,
+   "minutes": 1135,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "James Hill",
@@ -2102,7 +2672,10 @@
    "shots_per90": 0.43,
    "sot_per90": 0.07,
    "key_passes": 10.0,
-   "key_passes_per90": 0.71
+   "key_passes_per90": 0.71,
+   "minutes": 1260,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "James Justin",
@@ -2113,7 +2686,10 @@
    "shots_per90": 1.06,
    "sot_per90": 0.23,
    "key_passes": 9.0,
-   "key_passes_per90": 0.68
+   "key_passes_per90": 0.68,
+   "minutes": 1184,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "James Maddison",
@@ -2124,7 +2700,10 @@
    "shots_per90": 2.89,
    "sot_per90": 1.56,
    "key_passes": 3.0,
-   "key_passes_per90": 0.67
+   "key_passes_per90": 0.67,
+   "minutes": 401,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "James McAtee",
@@ -2135,7 +2714,10 @@
    "shots_per90": 1.98,
    "sot_per90": 0.63,
    "key_passes": 20.0,
-   "key_passes_per90": 1.8
+   "key_passes_per90": 1.8,
+   "minutes": 999,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "James McConnell",
@@ -2146,7 +2728,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 1,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "James Tarkowski",
@@ -2157,7 +2742,10 @@
    "shots_per90": 0.38,
    "sot_per90": 0.1,
    "key_passes": 4.0,
-   "key_passes_per90": 0.38
+   "key_passes_per90": 0.38,
+   "minutes": 940,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "James Trafford",
@@ -2168,7 +2756,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 1260,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Jan Paul van Hecke",
@@ -2179,7 +2770,10 @@
    "shots_per90": 1.04,
    "sot_per90": 0.37,
    "key_passes": 13.0,
-   "key_passes_per90": 0.96
+   "key_passes_per90": 0.96,
+   "minutes": 1215,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Jannik Schuster",
@@ -2190,7 +2784,10 @@
    "shots_per90": 0.3,
    "sot_per90": 0.0,
    "key_passes": 1.0,
-   "key_passes_per90": 0.3
+   "key_passes_per90": 0.3,
+   "minutes": 298,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Jaouen Hadjam",
@@ -2201,7 +2798,10 @@
    "shots_per90": 1.0,
    "sot_per90": 1.0,
    "key_passes": 1.0,
-   "key_passes_per90": 1.0
+   "key_passes_per90": 1.0,
+   "minutes": 87,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Jarrad Branthwaite",
@@ -2212,7 +2812,10 @@
    "shots_per90": 0.78,
    "sot_per90": 0.31,
    "key_passes": 6.0,
-   "key_passes_per90": 0.47
+   "key_passes_per90": 0.47,
+   "minutes": 1161,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Jay DaSilva",
@@ -2223,7 +2826,10 @@
    "shots_per90": 0.35,
    "sot_per90": 0.18,
    "key_passes": 8.0,
-   "key_passes_per90": 0.7
+   "key_passes_per90": 0.7,
+   "minutes": 1030,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Jaydee Canvot",
@@ -2234,7 +2840,10 @@
    "shots_per90": 0.1,
    "sot_per90": 0.0,
    "key_passes": 3.0,
-   "key_passes_per90": 0.29
+   "key_passes_per90": 0.29,
+   "minutes": 917,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Jayden Bogle",
@@ -2245,7 +2854,10 @@
    "shots_per90": 1.58,
    "sot_per90": 0.5,
    "key_passes": 11.0,
-   "key_passes_per90": 0.92
+   "key_passes_per90": 0.92,
+   "minutes": 1080,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Jean-Mattéo Bahoya",
@@ -2256,7 +2868,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 1.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 23,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Jean-Philippe Mateta",
@@ -2267,7 +2882,10 @@
    "shots_per90": 3.14,
    "sot_per90": 1.71,
    "key_passes": 2.0,
-   "key_passes_per90": 0.57
+   "key_passes_per90": 0.57,
+   "minutes": 314,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Jefferson Lerma",
@@ -2278,7 +2896,10 @@
    "shots_per90": 1.49,
    "sot_per90": 0.64,
    "key_passes": 1.0,
-   "key_passes_per90": 0.21
+   "key_passes_per90": 0.21,
+   "minutes": 419,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Jens Hjertø-Dahl",
@@ -2289,7 +2910,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 1.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 56,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Jeremie Frimpong",
@@ -2300,7 +2924,10 @@
    "shots_per90": 0.61,
    "sot_per90": 0.0,
    "key_passes": 10.0,
-   "key_passes_per90": 3.03
+   "key_passes_per90": 3.03,
+   "minutes": 301,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Joachim Andersen",
@@ -2311,7 +2938,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 3.0,
-   "key_passes_per90": 1.43
+   "key_passes_per90": 1.43,
+   "minutes": 190,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Jocelin Ta Bi",
@@ -2322,7 +2952,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 25,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Joe Gelhardt",
@@ -2333,7 +2966,10 @@
    "shots_per90": 6.0,
    "sot_per90": 2.67,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 139,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Joe Gomez",
@@ -2344,7 +2980,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 35,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Joe Rodon",
@@ -2355,7 +2994,10 @@
    "shots_per90": 0.8,
    "sot_per90": 0.4,
    "key_passes": 1.0,
-   "key_passes_per90": 0.4
+   "key_passes_per90": 0.4,
+   "minutes": 226,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Joe Willock",
@@ -2366,7 +3008,10 @@
    "shots_per90": 2.84,
    "sot_per90": 0.63,
    "key_passes": 9.0,
-   "key_passes_per90": 0.95
+   "key_passes_per90": 0.95,
+   "minutes": 855,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Joel Latibeaudiere",
@@ -2377,7 +3022,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 1,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Joelinton",
@@ -2388,7 +3036,10 @@
    "shots_per90": 1.18,
    "sot_per90": 0.0,
    "key_passes": 4.0,
-   "key_passes_per90": 1.18
+   "key_passes_per90": 1.18,
+   "minutes": 307,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Johan Manzambi",
@@ -2399,7 +3050,10 @@
    "shots_per90": 3.49,
    "sot_per90": 0.96,
    "key_passes": 13.0,
-   "key_passes_per90": 1.57
+   "key_passes_per90": 1.57,
+   "minutes": 747,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "John Egan",
@@ -2410,7 +3064,10 @@
    "shots_per90": 0.7,
    "sot_per90": 0.09,
    "key_passes": 2.0,
-   "key_passes_per90": 0.18
+   "key_passes_per90": 0.18,
+   "minutes": 1023,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "John McGinn",
@@ -2421,7 +3078,10 @@
    "shots_per90": 1.09,
    "sot_per90": 0.42,
    "key_passes": 33.0,
-   "key_passes_per90": 2.77
+   "key_passes_per90": 2.77,
+   "minutes": 1071,
+   "pens_taken": 2,
+   "pen_goals": 1
   },
   {
    "name": "Jordan Henderson",
@@ -2432,7 +3092,10 @@
    "shots_per90": 0.81,
    "sot_per90": 0.41,
    "key_passes": 8.0,
-   "key_passes_per90": 1.08
+   "key_passes_per90": 1.08,
+   "minutes": 662,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Jordan Pickford",
@@ -2443,7 +3106,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 1260,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Jorge Cuenca",
@@ -2454,7 +3120,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 2.0,
-   "key_passes_per90": 2.0
+   "key_passes_per90": 2.0,
+   "minutes": 90,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Jorrel Hato",
@@ -2465,7 +3134,10 @@
    "shots_per90": 0.22,
    "sot_per90": 0.0,
    "key_passes": 5.0,
-   "key_passes_per90": 1.09
+   "key_passes_per90": 1.09,
+   "minutes": 414,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Josh Acheampong",
@@ -2476,7 +3148,10 @@
    "shots_per90": 0.63,
    "sot_per90": 0.11,
    "key_passes": 4.0,
-   "key_passes_per90": 0.42
+   "key_passes_per90": 0.42,
+   "minutes": 857,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Josh King",
@@ -2487,7 +3162,10 @@
    "shots_per90": 2.18,
    "sot_per90": 1.01,
    "key_passes": 12.0,
-   "key_passes_per90": 1.01
+   "key_passes_per90": 1.01,
+   "minutes": 1073,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Joshua Zirkzee",
@@ -2498,7 +3176,10 @@
    "shots_per90": 4.0,
    "sot_per90": 1.14,
    "key_passes": 8.0,
-   "key_passes_per90": 2.29
+   "key_passes_per90": 2.29,
+   "minutes": 316,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "João Gomes",
@@ -2509,7 +3190,10 @@
    "shots_per90": 0.72,
    "sot_per90": 0.43,
    "key_passes": 5.0,
-   "key_passes_per90": 0.72
+   "key_passes_per90": 0.72,
+   "minutes": 618,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "João Pedro",
@@ -2520,7 +3204,10 @@
    "shots_per90": 2.76,
    "sot_per90": 1.38,
    "key_passes": 7.0,
-   "key_passes_per90": 1.21
+   "key_passes_per90": 1.21,
+   "minutes": 521,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Joško Gvardiol",
@@ -2531,7 +3218,10 @@
    "shots_per90": 1.08,
    "sot_per90": 0.29,
    "key_passes": 9.0,
-   "key_passes_per90": 0.88
+   "key_passes_per90": 0.88,
+   "minutes": 918,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Juan Riquelme Angulo",
@@ -2542,7 +3232,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 9,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Juanlu Sánchez",
@@ -2553,7 +3246,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 18,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Jules Ahoka",
@@ -2564,7 +3260,10 @@
    "shots_per90": 0.77,
    "sot_per90": 0.38,
    "key_passes": 1.0,
-   "key_passes_per90": 0.19
+   "key_passes_per90": 0.19,
+   "minutes": 471,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Julio Enciso",
@@ -2575,7 +3274,10 @@
    "shots_per90": 3.57,
    "sot_per90": 1.01,
    "key_passes": 19.0,
-   "key_passes_per90": 1.47
+   "key_passes_per90": 1.47,
+   "minutes": 1163,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Julio Soler",
@@ -2586,7 +3288,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 12,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Jurriën Timber",
@@ -2597,7 +3302,10 @@
    "shots_per90": 0.7,
    "sot_per90": 0.28,
    "key_passes": 7.0,
-   "key_passes_per90": 0.99
+   "key_passes_per90": 0.99,
+   "minutes": 635,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Justin Kluivert",
@@ -2608,7 +3316,10 @@
    "shots_per90": 3.0,
    "sot_per90": 1.38,
    "key_passes": 14.0,
-   "key_passes_per90": 1.75
+   "key_passes_per90": 1.75,
+   "minutes": 720,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Jérémy Doku",
@@ -2619,7 +3330,10 @@
    "shots_per90": 1.92,
    "sot_per90": 0.55,
    "key_passes": 17.0,
-   "key_passes_per90": 2.33
+   "key_passes_per90": 2.33,
+   "minutes": 659,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Jérémy Jacquet",
@@ -2630,7 +3344,10 @@
    "shots_per90": 0.51,
    "sot_per90": 0.15,
    "key_passes": 8.0,
-   "key_passes_per90": 0.59
+   "key_passes_per90": 0.59,
+   "minutes": 1225,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Jørgen Strand Larsen",
@@ -2641,7 +3358,10 @@
    "shots_per90": 2.25,
    "sot_per90": 1.12,
    "key_passes": 4.0,
-   "key_passes_per90": 0.5
+   "key_passes_per90": 0.5,
+   "minutes": 719,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Kaden Braithwaite",
@@ -2652,7 +3372,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 1,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Kai Havertz",
@@ -2663,7 +3386,10 @@
    "shots_per90": 1.73,
    "sot_per90": 0.82,
    "key_passes": 6.0,
-   "key_passes_per90": 0.55
+   "key_passes_per90": 0.55,
+   "minutes": 986,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Kaine Kesler-Hayden",
@@ -2674,7 +3400,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 12,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Kasey McAteer",
@@ -2685,7 +3414,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 50,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Keane Lewis-Potter",
@@ -2696,7 +3428,10 @@
    "shots_per90": 2.4,
    "sot_per90": 0.58,
    "key_passes": 19.0,
-   "key_passes_per90": 1.57
+   "key_passes_per90": 1.57,
+   "minutes": 1090,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Kenny Tete",
@@ -2707,7 +3442,10 @@
    "shots_per90": 0.42,
    "sot_per90": 0.42,
    "key_passes": 5.0,
-   "key_passes_per90": 1.04
+   "key_passes_per90": 1.04,
+   "minutes": 436,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Kepa Arrizabalaga",
@@ -2718,7 +3456,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 20,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Kevin",
@@ -2729,7 +3470,10 @@
    "shots_per90": 2.94,
    "sot_per90": 1.76,
    "key_passes": 3.0,
-   "key_passes_per90": 1.76
+   "key_passes_per90": 1.76,
+   "minutes": 156,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Kevin Danso",
@@ -2740,7 +3484,10 @@
    "shots_per90": 0.48,
    "sot_per90": 0.16,
    "key_passes": 6.0,
-   "key_passes_per90": 0.97
+   "key_passes_per90": 0.97,
+   "minutes": 557,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Kevin Schade",
@@ -2751,7 +3498,10 @@
    "shots_per90": 2.45,
    "sot_per90": 0.94,
    "key_passes": 6.0,
-   "key_passes_per90": 0.57
+   "key_passes_per90": 0.57,
+   "minutes": 955,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Kiernan Dewsbury-Hall",
@@ -2762,7 +3512,10 @@
    "shots_per90": 2.55,
    "sot_per90": 1.02,
    "key_passes": 27.0,
-   "key_passes_per90": 1.97
+   "key_passes_per90": 1.97,
+   "minutes": 1232,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Kjell Scherpen",
@@ -2773,7 +3526,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 360,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Kobbie Mainoo",
@@ -2784,7 +3540,10 @@
    "shots_per90": 1.18,
    "sot_per90": 0.11,
    "key_passes": 10.0,
-   "key_passes_per90": 1.08
+   "key_passes_per90": 1.08,
+   "minutes": 836,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Konstantinos Tzolakis",
@@ -2795,7 +3554,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 2.0,
-   "key_passes_per90": 0.14
+   "key_passes_per90": 0.14,
+   "minutes": 1260,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Kostas Tsimikas",
@@ -2806,7 +3568,10 @@
    "shots_per90": 0.67,
    "sot_per90": 0.67,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 138,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Kristoffer Ajer",
@@ -2817,7 +3582,10 @@
    "shots_per90": 0.57,
    "sot_per90": 0.21,
    "key_passes": 5.0,
-   "key_passes_per90": 0.36
+   "key_passes_per90": 0.36,
+   "minutes": 1260,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Lamare Bogarde",
@@ -2828,7 +3596,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 16,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Leif Davis",
@@ -2839,7 +3610,10 @@
    "shots_per90": 0.79,
    "sot_per90": 0.29,
    "key_passes": 12.0,
-   "key_passes_per90": 0.86
+   "key_passes_per90": 0.86,
+   "minutes": 1253,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Leny Yoro",
@@ -2850,7 +3624,10 @@
    "shots_per90": 0.28,
    "sot_per90": 0.0,
    "key_passes": 8.0,
-   "key_passes_per90": 1.13
+   "key_passes_per90": 1.13,
+   "minutes": 640,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Leon Goretzka",
@@ -2861,7 +3638,10 @@
    "shots_per90": 3.03,
    "sot_per90": 0.61,
    "key_passes": 1.0,
-   "key_passes_per90": 0.3
+   "key_passes_per90": 0.3,
+   "minutes": 301,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Levi Colwill",
@@ -2872,7 +3652,10 @@
    "shots_per90": 0.6,
    "sot_per90": 0.17,
    "key_passes": 2.0,
-   "key_passes_per90": 0.17
+   "key_passes_per90": 0.17,
+   "minutes": 1051,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Lewie Coyle",
@@ -2883,7 +3666,10 @@
    "shots_per90": 0.59,
    "sot_per90": 0.2,
    "key_passes": 2.0,
-   "key_passes_per90": 0.2
+   "key_passes_per90": 0.2,
+   "minutes": 913,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Lewis Cook",
@@ -2894,7 +3680,10 @@
    "shots_per90": 0.21,
    "sot_per90": 0.0,
    "key_passes": 5.0,
-   "key_passes_per90": 1.04
+   "key_passes_per90": 1.04,
+   "minutes": 428,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Lewis Dunk",
@@ -2905,7 +3694,10 @@
    "shots_per90": 0.22,
    "sot_per90": 0.22,
    "key_passes": 3.0,
-   "key_passes_per90": 0.32
+   "key_passes_per90": 0.32,
+   "minutes": 839,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Lewis Hall",
@@ -2916,7 +3708,10 @@
    "shots_per90": 0.64,
    "sot_per90": 0.36,
    "key_passes": 13.0,
-   "key_passes_per90": 0.93
+   "key_passes_per90": 0.93,
+   "minutes": 1257,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Lewis Koumas",
@@ -2927,7 +3722,10 @@
    "shots_per90": 2.5,
    "sot_per90": 2.0,
    "key_passes": 1.0,
-   "key_passes_per90": 0.5
+   "key_passes_per90": 0.5,
+   "minutes": 178,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Lewis Miley",
@@ -2938,7 +3736,10 @@
    "shots_per90": 0.58,
    "sot_per90": 0.1,
    "key_passes": 9.0,
-   "key_passes_per90": 0.87
+   "key_passes_per90": 0.87,
+   "minutes": 937,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Liam Delap",
@@ -2949,7 +3750,10 @@
    "shots_per90": 2.94,
    "sot_per90": 0.59,
    "key_passes": 11.0,
-   "key_passes_per90": 1.08
+   "key_passes_per90": 1.08,
+   "minutes": 914,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Liam Millar",
@@ -2960,7 +3764,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 50,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Lisandro Martínez",
@@ -2971,7 +3778,10 @@
    "shots_per90": 1.02,
    "sot_per90": 0.34,
    "key_passes": 3.0,
-   "key_passes_per90": 0.34
+   "key_passes_per90": 0.34,
+   "minutes": 793,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Loum Tchaouna",
@@ -2982,7 +3792,10 @@
    "shots_per90": 2.8,
    "sot_per90": 0.8,
    "key_passes": 3.0,
-   "key_passes_per90": 1.2
+   "key_passes_per90": 1.2,
+   "minutes": 224,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Luca Netz",
@@ -2993,7 +3806,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 1.0,
-   "key_passes_per90": 0.77
+   "key_passes_per90": 0.77,
+   "minutes": 119,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Luca Williams-Barnett",
@@ -3004,7 +3820,10 @@
    "shots_per90": 1.94,
    "sot_per90": 0.97,
    "key_passes": 3.0,
-   "key_passes_per90": 0.97
+   "key_passes_per90": 0.97,
+   "minutes": 276,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Lucas Bergvall",
@@ -3015,7 +3834,10 @@
    "shots_per90": 1.11,
    "sot_per90": 0.74,
    "key_passes": 2.0,
-   "key_passes_per90": 0.74
+   "key_passes_per90": 0.74,
+   "minutes": 243,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Lucas Gourna-Douath",
@@ -3026,7 +3848,10 @@
    "shots_per90": 0.62,
    "sot_per90": 0.21,
    "key_passes": 5.0,
-   "key_passes_per90": 1.04
+   "key_passes_per90": 1.04,
+   "minutes": 436,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Lucas Herrington",
@@ -3037,7 +3862,10 @@
    "shots_per90": 0.2,
    "sot_per90": 0.0,
    "key_passes": 2.0,
-   "key_passes_per90": 0.41
+   "key_passes_per90": 0.41,
+   "minutes": 443,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Luka Vušković",
@@ -3048,7 +3876,10 @@
    "shots_per90": 1.49,
    "sot_per90": 0.15,
    "key_passes": 2.0,
-   "key_passes_per90": 0.15
+   "key_passes_per90": 0.15,
+   "minutes": 1202,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Lukas Nmecha",
@@ -3059,7 +3890,10 @@
    "shots_per90": 2.86,
    "sot_per90": 0.36,
    "key_passes": 4.0,
-   "key_passes_per90": 1.43
+   "key_passes_per90": 1.43,
+   "minutes": 251,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Luke O'Nien",
@@ -3070,7 +3904,10 @@
    "shots_per90": 0.86,
    "sot_per90": 0.0,
    "key_passes": 4.0,
-   "key_passes_per90": 0.49
+   "key_passes_per90": 0.49,
+   "minutes": 728,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Luke Shaw",
@@ -3081,7 +3918,10 @@
    "shots_per90": 0.6,
    "sot_per90": 0.15,
    "key_passes": 6.0,
-   "key_passes_per90": 0.9
+   "key_passes_per90": 0.9,
+   "minutes": 605,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Lukáš Horníček",
@@ -3092,7 +3932,10 @@
    "shots_per90": 0.07,
    "sot_per90": 0.0,
    "key_passes": 1.0,
-   "key_passes_per90": 0.07
+   "key_passes_per90": 0.07,
+   "minutes": 1260,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Mahdi Nicoll-Jazuli",
@@ -3103,7 +3946,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 10,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Malick Fofana",
@@ -3114,7 +3960,10 @@
    "shots_per90": 2.5,
    "sot_per90": 2.5,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 145,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Malick Thiaw",
@@ -3125,7 +3974,10 @@
    "shots_per90": 0.33,
    "sot_per90": 0.17,
    "key_passes": 4.0,
-   "key_passes_per90": 0.33
+   "key_passes_per90": 0.33,
+   "minutes": 1076,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Malick Yalcouyé",
@@ -3136,7 +3988,10 @@
    "shots_per90": 1.89,
    "sot_per90": 1.08,
    "key_passes": 6.0,
-   "key_passes_per90": 1.62
+   "key_passes_per90": 1.62,
+   "minutes": 336,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Malo Gusto",
@@ -3147,7 +4002,10 @@
    "shots_per90": 0.85,
    "sot_per90": 0.21,
    "key_passes": 4.0,
-   "key_passes_per90": 0.85
+   "key_passes_per90": 0.85,
+   "minutes": 419,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Mamadou Sangare",
@@ -3158,7 +4016,10 @@
    "shots_per90": 1.17,
    "sot_per90": 0.11,
    "key_passes": 6.0,
-   "key_passes_per90": 0.64
+   "key_passes_per90": 0.64,
+   "minutes": 846,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Manuel Ángel Morán",
@@ -3169,7 +4030,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 19,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Marc Guéhi",
@@ -3180,7 +4044,10 @@
    "shots_per90": 0.25,
    "sot_per90": 0.08,
    "key_passes": 8.0,
-   "key_passes_per90": 0.67
+   "key_passes_per90": 0.67,
+   "minutes": 1080,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Marcelino Núñez",
@@ -3191,7 +4058,10 @@
    "shots_per90": 0.62,
    "sot_per90": 0.0,
    "key_passes": 1.0,
-   "key_passes_per90": 0.62
+   "key_passes_per90": 0.62,
+   "minutes": 142,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Marco Bizot",
@@ -3202,7 +4072,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 90,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Marco Palestra",
@@ -3213,7 +4086,10 @@
    "shots_per90": 0.97,
    "sot_per90": 0.32,
    "key_passes": 1.0,
-   "key_passes_per90": 0.32
+   "key_passes_per90": 0.32,
+   "minutes": 275,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Marcos Senesi",
@@ -3224,7 +4100,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 3.0,
-   "key_passes_per90": 0.86
+   "key_passes_per90": 0.86,
+   "minutes": 314,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Marcus Rashford",
@@ -3235,7 +4114,10 @@
    "shots_per90": 3.25,
    "sot_per90": 1.0,
    "key_passes": 13.0,
-   "key_passes_per90": 3.25
+   "key_passes_per90": 3.25,
+   "minutes": 356,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Marcus Tavernier",
@@ -3246,7 +4128,10 @@
    "shots_per90": 2.4,
    "sot_per90": 1.52,
    "key_passes": 27.0,
-   "key_passes_per90": 2.16
+   "key_passes_per90": 2.16,
+   "minutes": 1129,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Martin Ødegaard",
@@ -3257,7 +4142,10 @@
    "shots_per90": 1.68,
    "sot_per90": 0.56,
    "key_passes": 29.0,
-   "key_passes_per90": 2.32
+   "key_passes_per90": 2.32,
+   "minutes": 1128,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Martín Zubimendi",
@@ -3268,7 +4156,10 @@
    "shots_per90": 2.5,
    "sot_per90": 0.0,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 110,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Mason Mount",
@@ -3279,7 +4170,10 @@
    "shots_per90": 3.75,
    "sot_per90": 0.31,
    "key_passes": 7.0,
-   "key_passes_per90": 2.19
+   "key_passes_per90": 2.19,
+   "minutes": 291,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Mateo Kovačić",
@@ -3290,7 +4184,10 @@
    "shots_per90": 1.05,
    "sot_per90": 0.53,
    "key_passes": 5.0,
-   "key_passes_per90": 2.63
+   "key_passes_per90": 2.63,
+   "minutes": 175,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Mateus Fernandes",
@@ -3301,7 +4198,10 @@
    "shots_per90": 1.52,
    "sot_per90": 0.25,
    "key_passes": 13.0,
-   "key_passes_per90": 1.65
+   "key_passes_per90": 1.65,
+   "minutes": 712,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Matheus Cunha",
@@ -3312,7 +4212,10 @@
    "shots_per90": 2.65,
    "sot_per90": 1.12,
    "key_passes": 16.0,
-   "key_passes_per90": 1.63
+   "key_passes_per90": 1.63,
+   "minutes": 881,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Matheus Nunes",
@@ -3323,7 +4226,10 @@
    "shots_per90": 0.11,
    "sot_per90": 0.11,
    "key_passes": 6.0,
-   "key_passes_per90": 0.69
+   "key_passes_per90": 0.69,
+   "minutes": 784,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Mathias Jensen",
@@ -3334,7 +4240,10 @@
    "shots_per90": 1.19,
    "sot_per90": 0.24,
    "key_passes": 7.0,
-   "key_passes_per90": 1.67
+   "key_passes_per90": 1.67,
+   "minutes": 375,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Mathys Tel",
@@ -3345,7 +4254,10 @@
    "shots_per90": 2.36,
    "sot_per90": 0.36,
    "key_passes": 10.0,
-   "key_passes_per90": 1.82
+   "key_passes_per90": 1.82,
+   "minutes": 491,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Mats Wieffer",
@@ -3356,7 +4268,10 @@
    "shots_per90": 1.72,
    "sot_per90": 0.0,
    "key_passes": 3.0,
-   "key_passes_per90": 1.03
+   "key_passes_per90": 1.03,
+   "minutes": 262,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Matt Crooks",
@@ -3367,7 +4282,10 @@
    "shots_per90": 0.43,
    "sot_per90": 0.14,
    "key_passes": 5.0,
-   "key_passes_per90": 0.72
+   "key_passes_per90": 0.72,
+   "minutes": 623,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Matt Grimes",
@@ -3378,7 +4296,10 @@
    "shots_per90": 0.46,
    "sot_per90": 0.0,
    "key_passes": 4.0,
-   "key_passes_per90": 0.37
+   "key_passes_per90": 0.37,
+   "minutes": 980,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Matt O'Riley",
@@ -3389,7 +4310,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 1.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 24,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Matt Targett",
@@ -3400,7 +4324,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 12,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Matteo Ruggeri",
@@ -3411,7 +4338,10 @@
    "shots_per90": 0.56,
    "sot_per90": 0.0,
    "key_passes": 2.0,
-   "key_passes_per90": 1.11
+   "key_passes_per90": 1.11,
+   "minutes": 158,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Matthijs de Ligt",
@@ -3422,7 +4352,10 @@
    "shots_per90": 1.03,
    "sot_per90": 0.34,
    "key_passes": 2.0,
-   "key_passes_per90": 0.69
+   "key_passes_per90": 0.69,
+   "minutes": 257,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Matty Cash",
@@ -3433,7 +4366,10 @@
    "shots_per90": 0.33,
    "sot_per90": 0.0,
    "key_passes": 5.0,
-   "key_passes_per90": 0.55
+   "key_passes_per90": 0.55,
+   "minutes": 815,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Matz Sels",
@@ -3444,7 +4380,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 1.0,
-   "key_passes_per90": 0.07
+   "key_passes_per90": 0.07,
+   "minutes": 1260,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Matías Fernández-Pardo",
@@ -3455,7 +4394,10 @@
    "shots_per90": 0.81,
    "sot_per90": 0.27,
    "key_passes": 3.0,
-   "key_passes_per90": 0.81
+   "key_passes_per90": 0.81,
+   "minutes": 331,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Max Dowman",
@@ -3466,7 +4408,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 2.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 49,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Maxence Lacroix",
@@ -3477,7 +4422,10 @@
    "shots_per90": 0.42,
    "sot_per90": 0.14,
    "key_passes": 1.0,
-   "key_passes_per90": 0.14
+   "key_passes_per90": 0.14,
+   "minutes": 641,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Maxim De Cuyper",
@@ -3488,7 +4436,10 @@
    "shots_per90": 1.73,
    "sot_per90": 0.24,
    "key_passes": 30.0,
-   "key_passes_per90": 2.36
+   "key_passes_per90": 2.36,
+   "minutes": 1145,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Melvin Bard",
@@ -3499,7 +4450,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 1.0,
-   "key_passes_per90": 0.56
+   "key_passes_per90": 0.56,
+   "minutes": 164,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Merlin Röhl",
@@ -3510,7 +4464,10 @@
    "shots_per90": 0.32,
    "sot_per90": 0.22,
    "key_passes": 4.0,
-   "key_passes_per90": 0.43
+   "key_passes_per90": 0.43,
+   "minutes": 841,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Michael Kayode",
@@ -3521,7 +4478,10 @@
    "shots_per90": 0.73,
    "sot_per90": 0.08,
    "key_passes": 10.0,
-   "key_passes_per90": 0.81
+   "key_passes_per90": 0.81,
+   "minutes": 1105,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Michael Keane",
@@ -3532,7 +4492,10 @@
    "shots_per90": 0.81,
    "sot_per90": 0.0,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 330,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Michael Svoboda",
@@ -3543,7 +4506,10 @@
    "shots_per90": 0.91,
    "sot_per90": 0.0,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 102,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Micky van de Ven",
@@ -3554,7 +4520,10 @@
    "shots_per90": 0.54,
    "sot_per90": 0.0,
    "key_passes": 5.0,
-   "key_passes_per90": 0.45
+   "key_passes_per90": 0.45,
+   "minutes": 1006,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Mike Penders",
@@ -3565,7 +4534,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 285,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Mikel Merino",
@@ -3576,7 +4548,10 @@
    "shots_per90": 2.79,
    "sot_per90": 1.16,
    "key_passes": 1.0,
-   "key_passes_per90": 0.23
+   "key_passes_per90": 0.23,
+   "minutes": 385,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Mikey Moore",
@@ -3587,7 +4562,10 @@
    "shots_per90": 4.0,
    "sot_per90": 3.0,
    "key_passes": 1.0,
-   "key_passes_per90": 1.0
+   "key_passes_per90": 1.0,
+   "minutes": 90,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Mikkel Damsgaard",
@@ -3598,7 +4576,10 @@
    "shots_per90": 1.17,
    "sot_per90": 0.39,
    "key_passes": 19.0,
-   "key_passes_per90": 2.47
+   "key_passes_per90": 2.47,
+   "minutes": 690,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Milan van Ewijk",
@@ -3609,7 +4590,10 @@
    "shots_per90": 0.16,
    "sot_per90": 0.0,
    "key_passes": 11.0,
-   "key_passes_per90": 0.87
+   "key_passes_per90": 0.87,
+   "minutes": 1142,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Miloš Kerkez",
@@ -3620,7 +4604,10 @@
    "shots_per90": 0.32,
    "sot_per90": 0.08,
    "key_passes": 8.0,
-   "key_passes_per90": 0.64
+   "key_passes_per90": 0.64,
+   "minutes": 1122,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Mohamed Ali Cho",
@@ -3631,7 +4618,10 @@
    "shots_per90": 2.43,
    "sot_per90": 1.08,
    "key_passes": 7.0,
-   "key_passes_per90": 1.89
+   "key_passes_per90": 1.89,
+   "minutes": 329,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Mohamed Belloumi",
@@ -3642,7 +4632,10 @@
    "shots_per90": 2.99,
    "sot_per90": 0.84,
    "key_passes": 14.0,
-   "key_passes_per90": 1.31
+   "key_passes_per90": 1.31,
+   "minutes": 966,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Mohammed Kudus",
@@ -3653,7 +4646,10 @@
    "shots_per90": 1.83,
    "sot_per90": 0.32,
    "key_passes": 14.0,
-   "key_passes_per90": 1.51
+   "key_passes_per90": 1.51,
+   "minutes": 838,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Moisés Caicedo",
@@ -3664,7 +4660,10 @@
    "shots_per90": 0.49,
    "sot_per90": 0.12,
    "key_passes": 8.0,
-   "key_passes_per90": 0.98
+   "key_passes_per90": 0.98,
+   "minutes": 734,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Morgan Gibbs-White",
@@ -3675,7 +4674,10 @@
    "shots_per90": 2.23,
    "sot_per90": 0.69,
    "key_passes": 37.0,
-   "key_passes_per90": 2.85
+   "key_passes_per90": 2.85,
+   "minutes": 1170,
+   "pens_taken": 2,
+   "pen_goals": 2
   },
   {
    "name": "Morgan Rogers",
@@ -3686,7 +4688,10 @@
    "shots_per90": 2.61,
    "sot_per90": 1.01,
    "key_passes": 27.0,
-   "key_passes_per90": 1.96
+   "key_passes_per90": 1.96,
+   "minutes": 1243,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Murillo",
@@ -3697,7 +4702,10 @@
    "shots_per90": 1.43,
    "sot_per90": 0.43,
    "key_passes": 10.0,
-   "key_passes_per90": 0.71
+   "key_passes_per90": 0.71,
+   "minutes": 1258,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Mykhailo Mudryk",
@@ -3708,7 +4716,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 16,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Myles Lewis-Skelly",
@@ -3719,7 +4730,10 @@
    "shots_per90": 0.89,
    "sot_per90": 0.0,
    "key_passes": 4.0,
-   "key_passes_per90": 0.71
+   "key_passes_per90": 0.71,
+   "minutes": 504,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Nathan Collins",
@@ -3730,7 +4744,10 @@
    "shots_per90": 1.85,
    "sot_per90": 0.37,
    "key_passes": 2.0,
-   "key_passes_per90": 0.74
+   "key_passes_per90": 0.74,
+   "minutes": 242,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Neco Williams",
@@ -3741,7 +4758,10 @@
    "shots_per90": 1.19,
    "sot_per90": 0.22,
    "key_passes": 13.0,
-   "key_passes_per90": 0.96
+   "key_passes_per90": 0.96,
+   "minutes": 1215,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Nick Woltemade",
@@ -3752,7 +4772,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 1.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 19,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Nico Elvedi",
@@ -3763,7 +4786,10 @@
    "shots_per90": 0.53,
    "sot_per90": 0.18,
    "key_passes": 4.0,
-   "key_passes_per90": 0.35
+   "key_passes_per90": 0.35,
+   "minutes": 1030,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Nico González",
@@ -3774,7 +4800,10 @@
    "shots_per90": 0.3,
    "sot_per90": 0.0,
    "key_passes": 9.0,
-   "key_passes_per90": 1.36
+   "key_passes_per90": 1.36,
+   "minutes": 597,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Nico O'Reilly",
@@ -3785,7 +4814,10 @@
    "shots_per90": 1.45,
    "sot_per90": 0.16,
    "key_passes": 6.0,
-   "key_passes_per90": 0.97
+   "key_passes_per90": 0.97,
+   "minutes": 555,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Nicolas Jackson",
@@ -3796,7 +4828,10 @@
    "shots_per90": 2.92,
    "sot_per90": 1.06,
    "key_passes": 15.0,
-   "key_passes_per90": 1.33
+   "key_passes_per90": 1.33,
+   "minutes": 1017,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Nicolás Domínguez",
@@ -3807,7 +4842,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 75,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Nikola Milenković",
@@ -3818,7 +4856,10 @@
    "shots_per90": 0.38,
    "sot_per90": 0.0,
    "key_passes": 2.0,
-   "key_passes_per90": 0.25
+   "key_passes_per90": 0.25,
+   "minutes": 720,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Nilson Angulo",
@@ -3829,7 +4870,10 @@
    "shots_per90": 1.19,
    "sot_per90": 0.6,
    "key_passes": 4.0,
-   "key_passes_per90": 0.6
+   "key_passes_per90": 0.6,
+   "minutes": 606,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Noah Okafor",
@@ -3840,7 +4884,10 @@
    "shots_per90": 2.29,
    "sot_per90": 0.6,
    "key_passes": 9.0,
-   "key_passes_per90": 1.08
+   "key_passes_per90": 1.08,
+   "minutes": 744,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Noah Sadiki",
@@ -3851,7 +4898,10 @@
    "shots_per90": 0.68,
    "sot_per90": 0.23,
    "key_passes": 12.0,
-   "key_passes_per90": 0.9
+   "key_passes_per90": 0.9,
+   "minutes": 1199,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Nobel Mendy",
@@ -3862,7 +4912,10 @@
    "shots_per90": 0.82,
    "sot_per90": 0.41,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 883,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Noni Madueke",
@@ -3873,7 +4926,10 @@
    "shots_per90": 2.89,
    "sot_per90": 0.84,
    "key_passes": 23.0,
-   "key_passes_per90": 2.77
+   "key_passes_per90": 2.77,
+   "minutes": 747,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Nordi Mukiele",
@@ -3884,7 +4940,10 @@
    "shots_per90": 1.03,
    "sot_per90": 0.34,
    "key_passes": 5.0,
-   "key_passes_per90": 0.43
+   "key_passes_per90": 0.43,
+   "minutes": 1041,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Noussair Mazraoui",
@@ -3895,7 +4954,10 @@
    "shots_per90": 0.67,
    "sot_per90": 0.0,
    "key_passes": 5.0,
-   "key_passes_per90": 1.67
+   "key_passes_per90": 1.67,
+   "minutes": 272,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Ola Aina",
@@ -3906,7 +4968,10 @@
    "shots_per90": 0.61,
    "sot_per90": 0.2,
    "key_passes": 5.0,
-   "key_passes_per90": 1.02
+   "key_passes_per90": 1.02,
+   "minutes": 445,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Oliver McBurnie",
@@ -3917,7 +4982,10 @@
    "shots_per90": 1.33,
    "sot_per90": 0.7,
    "key_passes": 14.0,
-   "key_passes_per90": 1.09
+   "key_passes_per90": 1.09,
+   "minutes": 1152,
+   "pens_taken": 2,
+   "pen_goals": 2
   },
   {
    "name": "Olivier Boscagli",
@@ -3928,7 +4996,10 @@
    "shots_per90": 0.4,
    "sot_per90": 0.1,
    "key_passes": 15.0,
-   "key_passes_per90": 1.5
+   "key_passes_per90": 1.5,
+   "minutes": 897,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Omar Alderete",
@@ -3939,7 +5010,10 @@
    "shots_per90": 0.43,
    "sot_per90": 0.0,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 210,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Omar Marmoush",
@@ -3950,7 +5024,10 @@
    "shots_per90": 2.47,
    "sot_per90": 0.65,
    "key_passes": 9.0,
-   "key_passes_per90": 0.97
+   "key_passes_per90": 0.97,
+   "minutes": 841,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Oscar Bobb",
@@ -3961,7 +5038,10 @@
    "shots_per90": 1.76,
    "sot_per90": 0.66,
    "key_passes": 18.0,
-   "key_passes_per90": 1.98
+   "key_passes_per90": 1.98,
+   "minutes": 816,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Ousmane Diomande",
@@ -3972,7 +5052,10 @@
    "shots_per90": 0.69,
    "sot_per90": 0.0,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 524,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Paddy McNair",
@@ -3983,7 +5066,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 34,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Pascal Groß",
@@ -3994,7 +5080,10 @@
    "shots_per90": 1.67,
    "sot_per90": 0.51,
    "key_passes": 40.0,
-   "key_passes_per90": 2.9
+   "key_passes_per90": 2.9,
+   "minutes": 1241,
+   "pens_taken": 2,
+   "pen_goals": 2
   },
   {
    "name": "Pascal Struijk",
@@ -4005,7 +5094,10 @@
    "shots_per90": 0.71,
    "sot_per90": 0.0,
    "key_passes": 1.0,
-   "key_passes_per90": 0.24
+   "key_passes_per90": 0.24,
+   "minutes": 382,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Patrick Dorgu",
@@ -4016,7 +5108,10 @@
    "shots_per90": 2.27,
    "sot_per90": 0.68,
    "key_passes": 7.0,
-   "key_passes_per90": 1.59
+   "key_passes_per90": 1.59,
+   "minutes": 400,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Pau Torres",
@@ -4027,7 +5122,10 @@
    "shots_per90": 0.87,
    "sot_per90": 0.33,
    "key_passes": 1.0,
-   "key_passes_per90": 0.11
+   "key_passes_per90": 0.11,
+   "minutes": 832,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Pedro Neto",
@@ -4038,7 +5136,10 @@
    "shots_per90": 1.91,
    "sot_per90": 1.13,
    "key_passes": 22.0,
-   "key_passes_per90": 1.91
+   "key_passes_per90": 1.91,
+   "minutes": 1034,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Pedro Porro",
@@ -4049,7 +5150,10 @@
    "shots_per90": 2.58,
    "sot_per90": 0.16,
    "key_passes": 8.0,
-   "key_passes_per90": 1.29
+   "key_passes_per90": 1.29,
+   "minutes": 559,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Pep Chavarría",
@@ -4060,7 +5164,10 @@
    "shots_per90": 0.37,
    "sot_per90": 0.0,
    "key_passes": 6.0,
-   "key_passes_per90": 0.74
+   "key_passes_per90": 0.74,
+   "minutes": 730,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Phil Foden",
@@ -4071,7 +5178,10 @@
    "shots_per90": 2.73,
    "sot_per90": 0.36,
    "key_passes": 16.0,
-   "key_passes_per90": 2.91
+   "key_passes_per90": 2.91,
+   "minutes": 492,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Piero Hincapié",
@@ -4082,7 +5192,10 @@
    "shots_per90": 0.38,
    "sot_per90": 0.0,
    "key_passes": 2.0,
-   "key_passes_per90": 0.77
+   "key_passes_per90": 0.77,
+   "minutes": 238,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Promise David",
@@ -4093,7 +5206,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 23,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Quinten Timber",
@@ -4104,7 +5220,10 @@
    "shots_per90": 1.34,
    "sot_per90": 0.3,
    "key_passes": 6.0,
-   "key_passes_per90": 0.9
+   "key_passes_per90": 0.9,
+   "minutes": 601,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Rayan",
@@ -4115,7 +5234,10 @@
    "shots_per90": 3.03,
    "sot_per90": 0.98,
    "key_passes": 14.0,
-   "key_passes_per90": 1.06
+   "key_passes_per90": 1.06,
+   "minutes": 1188,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Rayan Cherki",
@@ -4126,7 +5248,10 @@
    "shots_per90": 3.03,
    "sot_per90": 1.21,
    "key_passes": 20.0,
-   "key_passes_per90": 3.03
+   "key_passes_per90": 3.03,
+   "minutes": 598,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Reece James",
@@ -4137,7 +5262,10 @@
    "shots_per90": 2.5,
    "sot_per90": 1.25,
    "key_passes": 2.0,
-   "key_passes_per90": 0.62
+   "key_passes_per90": 0.62,
+   "minutes": 292,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Regan Slater",
@@ -4148,7 +5276,10 @@
    "shots_per90": 0.81,
    "sot_per90": 0.22,
    "key_passes": 15.0,
-   "key_passes_per90": 1.11
+   "key_passes_per90": 1.11,
+   "minutes": 1214,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Reinildo Mandava",
@@ -4159,7 +5290,10 @@
    "shots_per90": 0.08,
    "sot_per90": 0.0,
    "key_passes": 5.0,
-   "key_passes_per90": 0.39
+   "key_passes_per90": 0.39,
+   "minutes": 1153,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Riccardo Calafiori",
@@ -4170,7 +5304,10 @@
    "shots_per90": 0.93,
    "sot_per90": 0.19,
    "key_passes": 10.0,
-   "key_passes_per90": 0.93
+   "key_passes_per90": 0.93,
+   "minutes": 967,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Richarlison",
@@ -4181,7 +5318,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 68,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Rico Henry",
@@ -4192,7 +5332,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 2,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Rico Lewis",
@@ -4203,7 +5346,10 @@
    "shots_per90": 0.91,
    "sot_per90": 0.91,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 102,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Rio Ngumoha",
@@ -4214,7 +5360,10 @@
    "shots_per90": 2.61,
    "sot_per90": 0.43,
    "key_passes": 8.0,
-   "key_passes_per90": 1.74
+   "key_passes_per90": 1.74,
+   "minutes": 416,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Robert Sánchez",
@@ -4225,7 +5374,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 90,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Robin Roefs",
@@ -4236,7 +5388,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 1.0,
-   "key_passes_per90": 0.07
+   "key_passes_per90": 0.07,
+   "minutes": 1260,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Robinio Vaz",
@@ -4247,7 +5402,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 1.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 60,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Rodrigo Bentancur",
@@ -4258,7 +5416,10 @@
    "shots_per90": 0.62,
    "sot_per90": 0.31,
    "key_passes": 2.0,
-   "key_passes_per90": 0.31
+   "key_passes_per90": 0.31,
+   "minutes": 589,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Rodrigo Muniz",
@@ -4269,7 +5430,10 @@
    "shots_per90": 3.06,
    "sot_per90": 1.63,
    "key_passes": 5.0,
-   "key_passes_per90": 1.02
+   "key_passes_per90": 1.02,
+   "minutes": 441,
+   "pens_taken": 1,
+   "pen_goals": 1
   },
   {
    "name": "Romaine Mundle",
@@ -4280,7 +5444,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 1,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Roméo Lavia",
@@ -4291,7 +5458,10 @@
    "shots_per90": 0.77,
    "sot_per90": 0.22,
    "key_passes": 5.0,
-   "key_passes_per90": 0.55
+   "key_passes_per90": 0.55,
+   "minutes": 818,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Ronald Araújo",
@@ -4302,7 +5472,10 @@
    "shots_per90": 0.77,
    "sot_per90": 0.19,
    "key_passes": 3.0,
-   "key_passes_per90": 0.29
+   "key_passes_per90": 0.29,
+   "minutes": 934,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Ross Barkley",
@@ -4313,7 +5486,10 @@
    "shots_per90": 2.65,
    "sot_per90": 0.82,
    "key_passes": 10.0,
-   "key_passes_per90": 2.04
+   "key_passes_per90": 2.04,
+   "minutes": 444,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Ryan Christie",
@@ -4324,7 +5500,10 @@
    "shots_per90": 1.94,
    "sot_per90": 0.15,
    "key_passes": 9.0,
-   "key_passes_per90": 1.34
+   "key_passes_per90": 1.34,
+   "minutes": 599,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Ryan Giles",
@@ -4335,7 +5514,10 @@
    "shots_per90": 0.1,
    "sot_per90": 0.0,
    "key_passes": 12.0,
-   "key_passes_per90": 1.24
+   "key_passes_per90": 1.24,
+   "minutes": 871,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Ryan Gravenberch",
@@ -4346,7 +5528,10 @@
    "shots_per90": 1.32,
    "sot_per90": 0.53,
    "key_passes": 5.0,
-   "key_passes_per90": 1.32
+   "key_passes_per90": 1.32,
+   "minutes": 344,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Ryan McAidoo",
@@ -4357,7 +5542,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 1.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 38,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Ryan Sessegnon",
@@ -4368,7 +5556,10 @@
    "shots_per90": 2.39,
    "sot_per90": 1.09,
    "key_passes": 3.0,
-   "key_passes_per90": 0.65
+   "key_passes_per90": 0.65,
+   "minutes": 410,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Ryan Yates",
@@ -4379,7 +5570,10 @@
    "shots_per90": 2.06,
    "sot_per90": 0.29,
    "key_passes": 4.0,
-   "key_passes_per90": 1.18
+   "key_passes_per90": 1.18,
+   "minutes": 309,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Rúben Dias",
@@ -4390,7 +5584,10 @@
    "shots_per90": 0.58,
    "sot_per90": 0.25,
    "key_passes": 4.0,
-   "key_passes_per90": 0.33
+   "key_passes_per90": 0.33,
+   "minutes": 1080,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Sander Berge",
@@ -4401,7 +5598,10 @@
    "shots_per90": 0.9,
    "sot_per90": 0.25,
    "key_passes": 11.0,
-   "key_passes_per90": 0.9
+   "key_passes_per90": 0.9,
+   "minutes": 1099,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Sandro Tonali",
@@ -4412,7 +5612,10 @@
    "shots_per90": 1.5,
    "sot_per90": 0.24,
    "key_passes": 11.0,
-   "key_passes_per90": 0.87
+   "key_passes_per90": 0.87,
+   "minutes": 1147,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Saša Lukić",
@@ -4423,7 +5626,10 @@
    "shots_per90": 0.11,
    "sot_per90": 0.0,
    "key_passes": 11.0,
-   "key_passes_per90": 1.18
+   "key_passes_per90": 1.18,
+   "minutes": 834,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Sean Longstaff",
@@ -4434,7 +5640,10 @@
    "shots_per90": 1.56,
    "sot_per90": 1.33,
    "key_passes": 7.0,
-   "key_passes_per90": 1.56
+   "key_passes_per90": 1.56,
+   "minutes": 402,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Sean Steur",
@@ -4445,7 +5654,10 @@
    "shots_per90": 0.23,
    "sot_per90": 0.0,
    "key_passes": 5.0,
-   "key_passes_per90": 1.16
+   "key_passes_per90": 1.16,
+   "minutes": 384,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Semi Ajayi",
@@ -4456,7 +5668,10 @@
    "shots_per90": 0.67,
    "sot_per90": 0.22,
    "key_passes": 3.0,
-   "key_passes_per90": 0.22
+   "key_passes_per90": 0.22,
+   "minutes": 1213,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Senne Lammens",
@@ -4467,7 +5682,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 1.0,
-   "key_passes_per90": 0.07
+   "key_passes_per90": 0.07,
+   "minutes": 1260,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Sepp van den Berg",
@@ -4478,7 +5696,10 @@
    "shots_per90": 0.39,
    "sot_per90": 0.26,
    "key_passes": 1.0,
-   "key_passes_per90": 0.13
+   "key_passes_per90": 0.13,
+   "minutes": 680,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Shea Charles",
@@ -4489,7 +5710,10 @@
    "shots_per90": 0.67,
    "sot_per90": 0.17,
    "key_passes": 13.0,
-   "key_passes_per90": 1.08
+   "key_passes_per90": 1.08,
+   "minutes": 1084,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Shea Lacey",
@@ -4500,7 +5724,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 2.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 66,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Sidiki Cherif",
@@ -4511,7 +5738,10 @@
    "shots_per90": 1.63,
    "sot_per90": 0.47,
    "key_passes": 1.0,
-   "key_passes_per90": 0.23
+   "key_passes_per90": 0.23,
+   "minutes": 383,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Sindre Walle Egeli",
@@ -4522,7 +5752,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 19,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Sorba Thomas",
@@ -4533,7 +5766,10 @@
    "shots_per90": 1.77,
    "sot_per90": 0.81,
    "key_passes": 11.0,
-   "key_passes_per90": 1.77
+   "key_passes_per90": 1.77,
+   "minutes": 557,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Stephen Mfuni",
@@ -4544,7 +5780,10 @@
    "shots_per90": 1.07,
    "sot_per90": 0.53,
    "key_passes": 6.0,
-   "key_passes_per90": 0.8
+   "key_passes_per90": 0.8,
+   "minutes": 672,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Sven Botman",
@@ -4555,7 +5794,10 @@
    "shots_per90": 0.7,
    "sot_per90": 0.42,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 638,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Sávio",
@@ -4566,7 +5808,10 @@
    "shots_per90": 2.25,
    "sot_per90": 0.75,
    "key_passes": 11.0,
-   "key_passes_per90": 2.75
+   "key_passes_per90": 2.75,
+   "minutes": 356,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Taiwo Awoniyi",
@@ -4577,7 +5822,10 @@
    "shots_per90": 2.36,
    "sot_per90": 0.91,
    "key_passes": 5.0,
-   "key_passes_per90": 0.91
+   "key_passes_per90": 0.91,
+   "minutes": 491,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Takehiro Tomiyasu",
@@ -4588,7 +5836,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 1.0,
-   "key_passes_per90": 0.48
+   "key_passes_per90": 0.48,
+   "minutes": 190,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Tammy Abraham",
@@ -4599,7 +5850,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 84,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Tarik Muharemović",
@@ -4610,7 +5864,10 @@
    "shots_per90": 0.71,
    "sot_per90": 0.14,
    "key_passes": 4.0,
-   "key_passes_per90": 0.29
+   "key_passes_per90": 0.29,
+   "minutes": 1260,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Tatsuhiro Sakamoto",
@@ -4621,7 +5878,10 @@
    "shots_per90": 1.22,
    "sot_per90": 0.37,
    "key_passes": 3.0,
-   "key_passes_per90": 0.37
+   "key_passes_per90": 0.37,
+   "minutes": 734,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Taylor Harwood-Bellis",
@@ -4632,7 +5892,10 @@
    "shots_per90": 0.7,
    "sot_per90": 0.0,
    "key_passes": 4.0,
-   "key_passes_per90": 0.93
+   "key_passes_per90": 0.93,
+   "minutes": 383,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Thierno Barry",
@@ -4643,7 +5906,10 @@
    "shots_per90": 3.48,
    "sot_per90": 1.29,
    "key_passes": 10.0,
-   "key_passes_per90": 0.76
+   "key_passes_per90": 0.76,
+   "minutes": 1185,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Thomas Meunier",
@@ -4654,7 +5920,10 @@
    "shots_per90": 1.13,
    "sot_per90": 0.56,
    "key_passes": 3.0,
-   "key_passes_per90": 0.42
+   "key_passes_per90": 0.42,
+   "minutes": 640,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Tim Iroegbunam",
@@ -4665,7 +5934,10 @@
    "shots_per90": 1.3,
    "sot_per90": 0.22,
    "key_passes": 1.0,
-   "key_passes_per90": 0.22
+   "key_passes_per90": 0.22,
+   "minutes": 412,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Timothy Castagne",
@@ -4676,7 +5948,10 @@
    "shots_per90": 0.65,
    "sot_per90": 0.33,
    "key_passes": 5.0,
-   "key_passes_per90": 0.54
+   "key_passes_per90": 0.54,
+   "minutes": 828,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Timur Tuterov",
@@ -4687,7 +5962,10 @@
    "shots_per90": 1.0,
    "sot_per90": 0.0,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 93,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Tino Livramento",
@@ -4698,7 +5976,10 @@
    "shots_per90": 0.48,
    "sot_per90": 0.0,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 185,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Tom Cairney",
@@ -4709,7 +5990,10 @@
    "shots_per90": 1.82,
    "sot_per90": 0.91,
    "key_passes": 2.0,
-   "key_passes_per90": 1.82
+   "key_passes_per90": 1.82,
+   "minutes": 100,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Tosin Adarabioyo",
@@ -4720,7 +6004,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 79,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Trai Hume",
@@ -4731,7 +6018,10 @@
    "shots_per90": 0.9,
    "sot_per90": 0.09,
    "key_passes": 9.0,
-   "key_passes_per90": 0.81
+   "key_passes_per90": 0.81,
+   "minutes": 1002,
+   "pens_taken": 1,
+   "pen_goals": 1
   },
   {
    "name": "Trey Nyoni",
@@ -4742,7 +6032,10 @@
    "shots_per90": 1.95,
    "sot_per90": 0.0,
    "key_passes": 4.0,
-   "key_passes_per90": 0.98
+   "key_passes_per90": 0.98,
+   "minutes": 368,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Tyler Adams",
@@ -4753,7 +6046,10 @@
    "shots_per90": 0.34,
    "sot_per90": 0.09,
    "key_passes": 4.0,
-   "key_passes_per90": 0.34
+   "key_passes_per90": 0.34,
+   "minutes": 1043,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Tyler Dibling",
@@ -4764,7 +6060,10 @@
    "shots_per90": 1.88,
    "sot_per90": 0.62,
    "key_passes": 6.0,
-   "key_passes_per90": 1.88
+   "key_passes_per90": 1.88,
+   "minutes": 285,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Tyrick Mitchell",
@@ -4775,7 +6074,10 @@
    "shots_per90": 0.57,
    "sot_per90": 0.25,
    "key_passes": 11.0,
-   "key_passes_per90": 0.9
+   "key_passes_per90": 0.9,
+   "minutes": 1101,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Tyrique George",
@@ -4786,7 +6088,10 @@
    "shots_per90": 2.0,
    "sot_per90": 0.5,
    "key_passes": 13.0,
-   "key_passes_per90": 1.62
+   "key_passes_per90": 1.62,
+   "minutes": 717,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Tyrone Mings",
@@ -4797,7 +6102,10 @@
    "shots_per90": 0.82,
    "sot_per90": 0.0,
    "key_passes": 1.0,
-   "key_passes_per90": 0.2
+   "key_passes_per90": 0.2,
+   "minutes": 441,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Valentín Barco",
@@ -4808,7 +6116,10 @@
    "shots_per90": 1.76,
    "sot_per90": 0.0,
    "key_passes": 2.0,
-   "key_passes_per90": 1.18
+   "key_passes_per90": 1.18,
+   "minutes": 156,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Victor Lindelöf",
@@ -4819,7 +6130,10 @@
    "shots_per90": 0.23,
    "sot_per90": 0.15,
    "key_passes": 3.0,
-   "key_passes_per90": 0.23
+   "key_passes_per90": 0.23,
+   "minutes": 1170,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Victor Torp",
@@ -4830,7 +6144,10 @@
    "shots_per90": 1.82,
    "sot_per90": 0.73,
    "key_passes": 10.0,
-   "key_passes_per90": 1.82
+   "key_passes_per90": 1.82,
+   "minutes": 492,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Viktor Gyökeres",
@@ -4841,7 +6158,10 @@
    "shots_per90": 2.16,
    "sot_per90": 0.81,
    "key_passes": 11.0,
-   "key_passes_per90": 2.97
+   "key_passes_per90": 2.97,
+   "minutes": 335,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Virgil van Dijk",
@@ -4852,7 +6172,10 @@
    "shots_per90": 0.79,
    "sot_per90": 0.21,
    "key_passes": 7.0,
-   "key_passes_per90": 0.5
+   "key_passes_per90": 0.5,
+   "minutes": 1260,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Vitaliy Mykolenko",
@@ -4863,7 +6186,10 @@
    "shots_per90": 0.31,
    "sot_per90": 0.08,
    "key_passes": 9.0,
-   "key_passes_per90": 0.7
+   "key_passes_per90": 0.7,
+   "minutes": 1154,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Vitaly Janelt",
@@ -4874,7 +6200,10 @@
    "shots_per90": 0.47,
    "sot_per90": 0.23,
    "key_passes": 9.0,
-   "key_passes_per90": 0.7
+   "key_passes_per90": 0.7,
+   "minutes": 1152,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Vitor Reis",
@@ -4885,7 +6214,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 1,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Víctor Muñoz",
@@ -4896,7 +6228,10 @@
    "shots_per90": 2.47,
    "sot_per90": 0.82,
    "key_passes": 10.0,
-   "key_passes_per90": 1.37
+   "key_passes_per90": 1.37,
+   "minutes": 660,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Walter Benítez",
@@ -4907,7 +6242,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 450,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Wesley Fofana",
@@ -4918,7 +6256,10 @@
    "shots_per90": 0.42,
    "sot_per90": 0.14,
    "key_passes": 2.0,
-   "key_passes_per90": 0.28
+   "key_passes_per90": 0.28,
+   "minutes": 641,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Will Hughes",
@@ -4929,7 +6270,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 2.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 52,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "William Osula",
@@ -4940,7 +6284,10 @@
    "shots_per90": 1.1,
    "sot_per90": 0.14,
    "key_passes": 8.0,
-   "key_passes_per90": 1.1
+   "key_passes_per90": 1.1,
+   "minutes": 657,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "William Saliba",
@@ -4951,7 +6298,10 @@
    "shots_per90": 1.0,
    "sot_per90": 0.0,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 90,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Wilson Isidor",
@@ -4962,7 +6312,10 @@
    "shots_per90": 2.62,
    "sot_per90": 0.62,
    "key_passes": 2.0,
-   "key_passes_per90": 0.31
+   "key_passes_per90": 0.31,
+   "minutes": 587,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Xaver Schlager",
@@ -4973,7 +6326,10 @@
    "shots_per90": 1.27,
    "sot_per90": 0.08,
    "key_passes": 9.0,
-   "key_passes_per90": 0.76
+   "key_passes_per90": 0.76,
+   "minutes": 1066,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Yankuba Minteh",
@@ -4984,7 +6340,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 76,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Yann Gboho",
@@ -4995,7 +6354,10 @@
    "shots_per90": 3.0,
    "sot_per90": 1.25,
    "key_passes": 5.0,
-   "key_passes_per90": 1.25
+   "key_passes_per90": 1.25,
+   "minutes": 364,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Yasin Ayari",
@@ -5006,7 +6368,10 @@
    "shots_per90": 2.88,
    "sot_per90": 0.99,
    "key_passes": 13.0,
-   "key_passes_per90": 1.17
+   "key_passes_per90": 1.17,
+   "minutes": 1003,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Yehor Yarmoliuk",
@@ -5017,7 +6382,10 @@
    "shots_per90": 0.71,
    "sot_per90": 0.36,
    "key_passes": 4.0,
-   "key_passes_per90": 0.71
+   "key_passes_per90": 0.71,
+   "minutes": 505,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Yoane Wissa",
@@ -5028,7 +6396,10 @@
    "shots_per90": 2.56,
    "sot_per90": 0.7,
    "key_passes": 5.0,
-   "key_passes_per90": 0.58
+   "key_passes_per90": 0.58,
+   "minutes": 773,
+   "pens_taken": 1,
+   "pen_goals": 0
   },
   {
    "name": "Youri Tielemans",
@@ -5039,7 +6410,10 @@
    "shots_per90": 1.3,
    "sot_per90": 0.37,
    "key_passes": 17.0,
-   "key_passes_per90": 1.57
+   "key_passes_per90": 1.57,
+   "minutes": 971,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Yéremy Pino",
@@ -5050,7 +6424,10 @@
    "shots_per90": 1.86,
    "sot_per90": 0.78,
    "key_passes": 19.0,
-   "key_passes_per90": 1.86
+   "key_passes_per90": 1.86,
+   "minutes": 917,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Zadok Yohanna",
@@ -5061,7 +6438,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 12,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Zavier Gozo",
@@ -5072,7 +6452,10 @@
    "shots_per90": null,
    "sot_per90": null,
    "key_passes": 0.0,
-   "key_passes_per90": null
+   "key_passes_per90": null,
+   "minutes": 42,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Zian Flemming",
@@ -5083,7 +6466,10 @@
    "shots_per90": 3.64,
    "sot_per90": 1.82,
    "key_passes": 4.0,
-   "key_passes_per90": 1.21
+   "key_passes_per90": 1.21,
+   "minutes": 294,
+   "pens_taken": 1,
+   "pen_goals": 1
   },
   {
    "name": "Zion Suzuki",
@@ -5094,7 +6480,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 1170,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Álvaro Rodriguez",
@@ -5105,7 +6494,10 @@
    "shots_per90": 4.0,
    "sot_per90": 2.0,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 91,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Óscar Mingueza",
@@ -5116,7 +6508,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 2.0,
-   "key_passes_per90": 0.56
+   "key_passes_per90": 0.56,
+   "minutes": 324,
+   "pens_taken": 0,
+   "pen_goals": 0
   },
   {
    "name": "Đorđe Petrović",
@@ -5127,7 +6522,10 @@
    "shots_per90": 0.0,
    "sot_per90": 0.0,
    "key_passes": 0.0,
-   "key_passes_per90": 0.0
+   "key_passes_per90": 0.0,
+   "minutes": 1260,
+   "pens_taken": 0,
+   "pen_goals": 0
   }
  ]
 }

@@ -193,7 +193,14 @@ def _cap_summary(p: dict[str, Any] | None, gw: int, tag: str) -> dict[str, Any] 
         "selected_by_percent": p["selected_by_percent"],
         "fixture": fx["label"] if fx else "-",
         "reason": tag,
+        "range": _next_range(p, gw),
     }
+
+
+def _next_range(p: dict[str, Any], gw: int) -> dict[str, float] | None:
+    """Points spread (P10/P50/P90, P(10+)) - only computed for the next GW."""
+    gws = [int(g) for g in (p.get("gw_xpts") or {})]
+    return p.get("next_gw_range") if gws and int(gw) == min(gws) else None
 
 
 def _evaluate_horizon_score(
@@ -765,6 +772,7 @@ def _serialize_lineup(lineup: dict[str, Any]) -> dict[str, Any]:
             "fixture": fx,
             "is_captain": p["id"] == lineup["captain_id"],
             "is_vice_captain": p["id"] == lineup["vice_captain_id"],
+            "range": _next_range(p, gw),
         }
 
     return {

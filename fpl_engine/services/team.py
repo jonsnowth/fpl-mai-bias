@@ -79,6 +79,8 @@ class TeamMixin:
                 "upcoming_fixtures": p["upcoming_fixtures"][:5],
                 "is_captain": p["id"] == lineup["captain_id"],
                 "is_vice_captain": p["id"] == lineup["vice_captain_id"],
+                # Next-GW points spread (P10/P50/P90, P(10+), P(<=2))
+                "range": p.get("next_gw_range") if next_gw == min(p["gw_xpts"] or [next_gw]) else None,
             }
 
         starters_enriched = [enrich_card(p) for p in lineup["starters"]]

@@ -106,7 +106,7 @@ SOFA_IMPERSONATE = "safari17_0"  # the chrome fingerprints get a Cloudflare chal
 
 
 def fetch_sofascore() -> dict[str, dict[str, Any]]:
-    """Premier League season totals (shots, shots on target, key passes, minutes) from Sofascore."""
+    """Premier League season totals (shots, shots on target, key passes, minutes, penalties) from Sofascore."""
     def get(path: str) -> dict[str, Any]:
         resp = requests.get(f"{SOFA}{path}", impersonate=SOFA_IMPERSONATE, headers=SOFA_HEADERS, timeout=40)
         if resp.status_code != 200:
@@ -114,7 +114,7 @@ def fetch_sofascore() -> dict[str, dict[str, Any]]:
         return resp.json()
 
     season_id = get("/unique-tournament/17/seasons")["seasons"][0]["id"]  # newest season first
-    fields = "totalShots%2CshotsOnTarget%2CkeyPasses%2CminutesPlayed"
+    fields = "totalShots%2CshotsOnTarget%2CkeyPasses%2CminutesPlayed%2CpenaltiesTaken%2CpenaltyGoals"
     out: dict[str, dict[str, Any]] = {}
     page, pages = 0, 1
     while page < pages and page < 15:
@@ -139,6 +139,10 @@ def fetch_sofascore() -> dict[str, dict[str, Any]]:
                 "sot_per90": per90(sot, n90),
                 "key_passes": kp,
                 "key_passes_per90": per90(kp, n90),
+                # Used by the xPts model to split penalty xG out of a player's xG (fpl_engine/penalties.py)
+                "minutes": int(num(r.get("minutesPlayed")) or 0),
+                "pens_taken": int(num(r.get("penaltiesTaken")) or 0),
+                "pen_goals": int(num(r.get("penaltyGoals")) or 0),
             }
         page += 1
     return out

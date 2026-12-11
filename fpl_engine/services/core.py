@@ -11,6 +11,7 @@ from typing import Any
 
 from fpl_engine.client import FPLClient, get_gw_context
 from fpl_engine.lru import LRUDict
+from fpl_engine.penalties import load_pens_taken
 from fpl_engine.model import build_player_projections
 from fpl_engine.valuation import (
     get_available_chips,
@@ -135,6 +136,7 @@ class ServiceCore:
                 clubelo_map=clubelo_map,
                 market_odds=market_odds,
                 model_weights=model_weights,
+                pens_taken=load_pens_taken(bootstrap),
             )
             proj["goal_sources_note"] = (
                 "แหล่งข้อมูลทำนายประตู: FPL Official 30% • League Prior 70% • สกอร์/CS: Dixon-Coles"
@@ -175,6 +177,7 @@ class ServiceCore:
             model_weights=model_weights,
             only_ids=set(missing),
             precomputed=base,
+            pens_taken=load_pens_taken(bootstrap),
         )
         merged = dict(base)
         merged["players"] = {**base["players"], **patch["players"]}

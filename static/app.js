@@ -2767,6 +2767,7 @@ function renderPitchTab(data) {
           <div>
             <span class="cap-tag-label">${s.badge} • <span class="muted" style="font-weight:600;">${risk}</span></span>
             <div><strong>${c.web_name}</strong> <span class="muted">${c.team_short} • ${c.fixture} • ถือ ${c.selected_by_percent}%</span></div>
+            ${xptsRangeHtml(c.range, true)}
           </div>
           <div class="node-xpts" style="font-size:15px">${c.xpts.toFixed(1)}</div>
         </div>`;
@@ -3793,6 +3794,13 @@ function autoPickLineup() {
   return true;
 }
 
+// Points spread from the model (P10-P90 = 8 in 10 GWs land in this range), next GW only
+function xptsRangeHtml(r, isCap = false) {
+  if (!r) return "";
+  const mult = isCap ? " (ยังไม่คูณ 2)" : "";
+  return `<div class="xpts-range" title="จำลองจากโมเดล: 8 ใน 10 ครั้งแต้มจะอยู่ในช่วงนี้">📊 ช่วงแต้ม <strong>${Math.round(r.p10)}–${Math.round(r.p90)}</strong> · โอกาส 10+ แต้ม <strong>${Math.round(r.p_ge10)}%</strong> · ได้แค่ ≤2 แต้ม ${Math.round(r.p_blank)}%${mult}</div>`;
+}
+
 function lineupActionsHtml(pid) {
   const lu = state.teamData?.lineup;
   if (!lu?.starters) return "";
@@ -3809,7 +3817,7 @@ function lineupActionsHtml(pid) {
   const armBlock = inXI
     ? `<div style="margin-top:10px;display:flex;gap:8px;"><button type="button" id="setCaptainModalBtn" class="btn btn-primary btn-sm" style="flex:1;"${me.is_captain ? " disabled" : ""}>©️ ${me.is_captain ? "เป็นกัปตันอยู่" : "ตั้งกัปตัน"}</button><button type="button" id="setViceModalBtn" class="btn btn-secondary btn-sm" style="flex:1;"${me.is_vice_captain ? " disabled" : ""}>Ⓥ ${me.is_vice_captain ? "เป็นรองกัปตันอยู่" : "ตั้งรองกัปตัน"}</button></div>`
     : "";
-  return armBlock + swapBlock;
+  return xptsRangeHtml(me.range) + armBlock + swapBlock;
 }
 
 let scoutTimer = null;
