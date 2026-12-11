@@ -6,9 +6,9 @@
   try {
     const keep = new Set([
       "fpl_theme", "fpl_font", "fpl_font_scale", "fpl_saved_teams", "fpl_std_cols",
-      "fpl_mw_cache", "fpl_scout_colset", "fpl_tr_adv", "fpl_shortlist_v1",
+      "fpl_mw_cache", "fpl_scout_colset", "fpl_tr_adv", "fpl_shortlist_v1", "fpl_last_team",
     ]);
-    const keepPrefix = ["fpl_lineup_", "fpl_wk_ticks_"];
+    const keepPrefix = ["fpl_lineup_", "fpl_wk_ticks_", "fpl_snap_"];
     const keys = [];
     for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
     keys.forEach((k) => {
@@ -144,8 +144,12 @@ function setLoadingProgress(pct) {
   if (lbl) lbl.textContent = `${loadingPct}%`;
 }
 
-function showLoading(text = "กำลังดึงข้อมูลและคำนวณ...") {
+const SK_LINES = '<div class="skeleton-line w-60"></div><div class="skeleton-line w-90"></div><div class="skeleton-line w-75"></div>';
+const SK_PITCH = `<div class="sk-pitch">${[1, 4, 4, 2].map((n) => `<div class="sk-row">${'<div class="sk-shirt"></div>'.repeat(n)}</div>`).join("")}</div>`;
+function showLoading(text = "กำลังดึงข้อมูลและคำนวณ...", { pitch = false } = {}) {
   $("#loadingText").textContent = text;
+  const box = $("#loadingOverlay .skeleton-card-box");
+  if (box) box.innerHTML = pitch ? SK_PITCH : SK_LINES;
   $("#loadingOverlay").classList.remove("hidden");
   clearInterval(loadingTimer);
   setLoadingProgress(5);
@@ -298,6 +302,7 @@ function netLoadStart() {
   if (netLoad.n !== 1) return;
   clearTimeout(netLoad.hideTimer);
   const el = netLoadUI();
+  el.classList.remove("is-soft");
   el.querySelector(".net-load-txt").textContent = "กำลังโหลดข้อมูล…";
   el.classList.remove("is-err");
   el.classList.add("on");
@@ -310,7 +315,7 @@ function netLoadStart() {
       if (netLoad.n <= 0) return clearInterval(netLoad.tick);
       const sec = Math.round((Date.now() - t0) / 1000);
       el.querySelector(".net-load-txt").textContent =
-        sec < 45 ? `😴 เซิร์ฟเวอร์กำลังตื่นจากโหมดพัก (${sec} วิ) ปกติไม่เกิน 30–50 วิ ครั้งต่อไปจะเร็วขึ้น` : `ยังโหลดอยู่ (${sec} วิ)… ถ้านานเกิน 1 นาที ลองรีเฟรชหน้า`;
+        sec < 45 ? "⏳ กำลังคำนวณข้อมูลล่าสุด อาจใช้เวลาสักครู่" : "ยังโหลดอยู่… ถ้านานเกิน 1 นาที ลองรีเฟรชหน้า";
     };
     paint();
     netLoad.tick = setInterval(paint, 1000);
@@ -335,7 +340,8 @@ function netLoadEnd(failed) {
   clearInterval(netLoad.tick);
   netLoad.hideTimer = setTimeout(() => el.classList.remove("on", "is-err"), failed || el.classList.contains("is-err") ? 2500 : 150);
 }
-async function trackedFetch(url, opts) {
+async function trackedFetch(url, opts, quiet = false) {
+  if (quiet) return fetch(url, opts); // background refresh: the page already shows cached data
   netLoadStart();
   let ok = false;
   try {
@@ -347,8 +353,8 @@ async function trackedFetch(url, opts) {
   }
 }
 
-async function apiGet(url) {
-  const res = await trackedFetch(`${API_BASE}${url}`);
+async function apiGet(url, { quiet = false } = {}) {
+  const res = await trackedFetch(`${API_BASE}${url}`, undefined, quiet);
   const data = await res.json();
   if (!res.ok) {
     // Server-side failures are worth knowing about; 4xx (bad team id etc.) are user input.
@@ -382,6 +388,80 @@ function clearApiCache(prefix = "") {
     if (k.startsWith(prefix)) apiCache.delete(k);
   });
 }
+// Saved answers (stale-while-revalidate): the page draws the last answer for the same request at once,
+// then refreshes it in the background. Kept on this device, per exact URL, for at most maxAgeMs.
+const SNAP_PREFIX = "fpl_snap_";
+const SNAP_MAX_TEAMS = 3;
+function snapKey(url) {
+  return SNAP_PREFIX + url;
+}
+function readSnap(url, maxAgeMs) {
+  try {
+    const v = JSON.parse(localStorage.getItem(snapKey(url)) || "null");
+    return v && Date.now() - v.at < maxAgeMs ? v : null;
+  } catch (_) {
+    return null;
+  }
+}
+function writeSnap(url, data) {
+  const put = () => localStorage.setItem(snapKey(url), JSON.stringify({ at: Date.now(), data }));
+  try {
+    // one snapshot per kind of page (overview) and the few most recent teams
+    const kind = url.split("?")[0].replace(/\/\d+$/, "/");
+    const same = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k?.startsWith(SNAP_PREFIX) && k !== snapKey(url) && k.slice(SNAP_PREFIX.length).split("?")[0].replace(/\/\d+$/, "/") === kind) same.push(k);
+    }
+    const keep = kind === "/api/team/" ? SNAP_MAX_TEAMS - 1 : 0;
+    same
+      .map((k) => [k, JSON.parse(localStorage.getItem(k) || "{}").at || 0])
+      .sort((a, b) => b[1] - a[1])
+      .slice(keep)
+      .forEach(([k]) => localStorage.removeItem(k));
+    put();
+  } catch (_) {
+    // quota full: drop every snapshot and try once more
+    try {
+      Object.keys(localStorage).filter((k) => k.startsWith(SNAP_PREFIX)).forEach((k) => localStorage.removeItem(k));
+      put();
+    } catch (__) {}
+  }
+}
+function snapAgeText(at) {
+  const min = Math.round((Date.now() - at) / 60000);
+  if (min < 1) return "เมื่อสักครู่";
+  if (min < 60) return `${min} นาทีที่แล้ว`;
+  return `${Math.round(min / 60)} ชม.ที่แล้ว`;
+}
+// Public, team-independent answers copied to a CDN by .github/workflows/cdn-data.yml
+const CDN_DATA = "https://raw.githubusercontent.com/jonsnowth/fpl-mai-bias/cdn-data/";
+function cdnSnap(name, maxAgeMs) {
+  return fetch(CDN_DATA + name, { cache: "no-cache" })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((v) => {
+      const atMs = v ? Date.parse(v.at) : NaN;
+      return v && Date.now() - atMs < maxAgeMs ? { ...v, atMs } : null;
+    })
+    .catch(() => null);
+}
+// Small "showing saved data, refreshing" pill while a background refresh runs (no blocking overlay)
+const refreshing = new Map(); // key -> snapshot time
+function setRefreshing(key, on, at) {
+  if (on) refreshing.set(key, at || Date.now());
+  else refreshing.delete(key);
+  const el = netLoadUI();
+  if (netLoad.n > 0) return; // a real (blocking) load owns the pill
+  if (refreshing.size > 0) {
+    const oldest = Math.min(...refreshing.values());
+    el.querySelector(".net-load-txt").textContent = `ข้อมูลเมื่อ ${snapAgeText(oldest)} · กำลังอัปเดต…`;
+    el.classList.remove("is-err");
+    el.classList.add("on", "is-soft");
+  } else {
+    el.classList.remove("on", "is-soft");
+  }
+}
+
 // ?team=<id> in the address (shared links) — it wins over the team saved in the cloud profile
 function urlTeamId() {
   const v = new URLSearchParams(window.location.search).get("team");
@@ -529,8 +609,10 @@ function syncOverviewWeights() {
   const mw = getModelWeightsParam();
   if (!overviewApplier || state.overviewMw === mw || overviewSyncing === mw) return;
   overviewSyncing = mw;
-  apiGet(`/api/overview?mw=${encodeURIComponent(mw)}`)
+  const url = `/api/overview?mw=${encodeURIComponent(mw)}`;
+  apiGet(url)
     .then((ov) => {
+      writeSnap(url, ov);
       if (getModelWeightsParam() !== mw) return;
       state.overviewMw = mw;
       playerListCache = null;
@@ -578,12 +660,70 @@ async function initApp() {
     renderBest11FormCard();
   };
 
+  // Last team opened on this device: start it now from its snapshot, without waiting for Firebase
+  const lastTeam = (() => {
+    const v = Number(localStorage.getItem("fpl_last_team") || 0);
+    return v > 0 ? v : null;
+  })();
   try {
-    showLoading("กำลังโหลดข้อมูลนักเตะและโปรแกรมพรีเมียร์ลีก...");
     overviewApplier = applyOverview;
     state.overviewMw = getModelWeightsParam();
-    const overview = await apiGet(`/api/overview?mw=${encodeURIComponent(state.overviewMw)}`);
-    applyOverview(overview);
+    const ovUrl = `/api/overview?mw=${encodeURIComponent(state.overviewMw)}`;
+    const ovSnap = readSnap(ovUrl, 24 * 3600 * 1000);
+    if (ovSnap) {
+      applyOverview(ovSnap.data);
+      setRefreshing("overview", true, ovSnap.at);
+      apiGet(ovUrl, { quiet: true })
+        .then((fresh) => {
+          writeSnap(ovUrl, fresh);
+          if (state.overviewMw === getModelWeightsParam() && ovUrl.endsWith(encodeURIComponent(state.overviewMw))) {
+            playerListCache = null;
+            playerListPromise = null;
+            applyOverview(fresh);
+          }
+        })
+        .catch(() => {})
+        .finally(() => setRefreshing("overview", false));
+    }
+    const urlTeamEarly = urlTeamId();
+    if (!urlTeamEarly && lastTeam && !state.teamId) loadTeam(lastTeam, false, false);
+    if (!ovSnap) {
+      // No copy on this device: race Render against the CDN copy (same weights only); the live
+      // answer replaces the CDN one when it lands.
+      showLoading("กำลังโหลดข้อมูลนักเตะและโปรแกรมพรีเมียร์ลีก...");
+      const live = apiGet(ovUrl);
+      const cdn = cdnSnap("overview.json", 6 * 3600 * 1000).then((v) => (v && v.mw === state.overviewMw ? v : null));
+      const first = await new Promise((resolve, reject) => {
+        let liveErr = null;
+        let cdnDone = false;
+        live.then((d) => resolve({ d, src: "live" }), (e) => {
+          liveErr = e;
+          if (cdnDone) reject(e);
+        });
+        cdn.then((v) => {
+          cdnDone = true;
+          if (v) resolve({ d: v.data, src: "cdn", at: v.atMs });
+          else if (liveErr) reject(liveErr);
+        });
+      });
+      applyOverview(first.d);
+      if (first.src === "live") writeSnap(ovUrl, first.d);
+      else {
+        hideLoading();
+        setRefreshing("overview", true, first.at);
+        live
+          .then((fresh) => {
+            writeSnap(ovUrl, fresh);
+            if (state.overviewMw === getModelWeightsParam()) {
+              playerListCache = null;
+              playerListPromise = null;
+              applyOverview(fresh);
+            }
+          })
+          .catch(() => {})
+          .finally(() => setRefreshing("overview", false));
+      }
+    }
     // Firebase loads lazily after first render; run the cloud-backed inits once it is ready.
     whenCloudReady().then(() => {
       syncSharedCreatorsFromCloud();
@@ -821,6 +961,7 @@ function getSavedOverrides(tid) {
   return state.cloudProfile?.savedOverrides?.[tid] || null;
 }
 let teamLoadInFlight = null;
+const teamFresh = new Map(); // url -> fresh answer that replaces a snapshot already on screen
 
 async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRefresh = false) {
   if (!teamId) {
@@ -855,7 +996,6 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
   const teamMw = getModelWeightsParam();
   params.set("mw", teamMw);
   try {
-    showLoading(`กำลังโหลดทีม #${teamId}...`);
     // force_refresh is sent on the URL only
     const forceParam = forceRefresh ? "&force_refresh=1" : "";
     const reqUrl = `/api/team/${teamId}?${params.toString()}${forceParam}`;
@@ -864,12 +1004,37 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
     teamLoadInFlight = reqUrl;
     if (forceRefresh) clearApiCache();
     let teamData;
+    let fromSnap = null;
     try {
-      teamData = await apiGet(reqUrl);
+      if (teamFresh.has(reqUrl)) {
+        teamData = teamFresh.get(reqUrl);
+        teamFresh.delete(reqUrl);
+      } else if (!forceRefresh && !useOverrides && (fromSnap = readSnap(reqUrl, 6 * 3600 * 1000))) {
+        teamData = fromSnap.data;
+      } else {
+        showLoading(`กำลังโหลดทีม #${teamId}...`, { pitch: true });
+        teamData = await apiGet(reqUrl);
+        writeSnap(reqUrl, teamData);
+      }
     } finally {
       if (teamLoadInFlight === reqUrl) teamLoadInFlight = null;
     }
     if (seq !== teamLoadSeq) return; // a newer load (other team or settings) took over
+    try { localStorage.setItem("fpl_last_team", String(teamId)); } catch (_) {}
+    if (fromSnap) {
+      // Drawn from this device's saved copy: fetch the current one quietly and redraw only if it changed
+      const snapJson = JSON.stringify(fromSnap.data);
+      setRefreshing("team", true, fromSnap.at);
+      apiGet(reqUrl, { quiet: true })
+        .then((fresh) => {
+          writeSnap(reqUrl, fresh);
+          if (seq !== teamLoadSeq || JSON.stringify(fresh) === snapJson) return;
+          teamFresh.set(reqUrl, fresh);
+          loadTeam(teamId, false, false);
+        })
+        .catch(() => {})
+        .finally(() => setRefreshing("team", false));
+    }
     state.teamData = teamData;
     state.teamMw = teamMw;
     // Saved weights arrived while this request was in flight: load again with them

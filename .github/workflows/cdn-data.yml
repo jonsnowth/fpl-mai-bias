@@ -1,0 +1,40 @@
+name: Publish CDN data
+
+# Every 20 minutes (GitHub may run it less often): copies the public, team-independent API answers
+# (overview with the live model weights, fixtures, injuries) to the cdn-data branch. The site shows
+# them first on devices with no saved copy, so a Render restart never blocks the first screen.
+# The branch is force-pushed with a single commit, so it never grows.
+on:
+  schedule:
+    - cron: "*/20 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cdn-data
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch API answers
+        run: python scripts/publish_cdn_data.py
+      - name: Force-push to cdn-data
+        run: |
+          cd cdn-out
+          git init -q -b cdn-data
+          git config user.name "cdn-data-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "data: CDN snapshot"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" cdn-data

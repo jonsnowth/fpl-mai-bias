@@ -12,3 +12,4 @@ firebase-debug.*.log
 backups/
 
 .bt_cache/
+cdn-out/

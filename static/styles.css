@@ -5010,3 +5010,14 @@ h2>.info-tip,h3>.info-tip,h4>.info-tip{margin-left:6px;vertical-align:2px;font-f
 .crc-stats { font-size: 11.5px; white-space: nowrap; }
 .crc-note { font-size: 11px; margin: 6px 0 0; }
 
+
+/* Background refresh over cached data: quiet pill, no progress bar */
+.net-load.is-soft .net-load-bar{display:none}
+.net-load.is-soft .net-load-pill{font-size:12px;font-weight:500;padding:5px 12px;opacity:.92;color:var(--text-2,var(--muted))}
+.net-load.is-soft .load-spin{width:10px;height:10px}
+/* Numbers line up in tables and stat rows */
+table,.stat-val,.node-xpts,.kpi-val,.lc-row,.pts,.crc-stats{font-variant-numeric:tabular-nums}
+/* Team skeleton shown while the first team load runs */
+.sk-pitch{display:grid;gap:14px;padding:6px 0 2px}
+.sk-row{display:flex;justify-content:center;gap:14px}
+.sk-shirt{width:34px;height:38px;border-radius:9px 9px 6px 6px;background:linear-gradient(90deg,rgba(255,255,255,.16) 25%,rgba(255,255,255,.4) 50%,rgba(255,255,255,.16) 75%);background-size:200% 100%;animation:skeletonShimmer 1.2s infinite linear}
