@@ -28,7 +28,7 @@ function renderPlanCardHtml(item, idx, nextGwLabel, horizon) {
           </div>`
           )
           .join("")
-      : `<div class="swap-line"><span>ไม่เปลี่ยนตัวสัปดาห์นี้ ➔ สัปดาห์หน้ามี <strong>${p.remaining_ft_next_gw} FT</strong></span></div>`;
+      : `<div class="swap-line"><span>ไม่เปลี่ยนตัวสัปดาห์นี้ ➔ GW ถัดไปมี <strong>${p.remaining_ft_next_gw} FT</strong></span></div>`;
 
   const lockedNote =
     p.locked_value_lost > 0 ? ` • เสียกำไรล็อก ${fmtCost(p.locked_value_lost)}` : "";
@@ -150,7 +150,7 @@ function rollFtValue(tr, pool) {
     const best = hit4.reduce((a, b) => (g(b, "gross_horizon_gain") > g(a, "gross_horizon_gain") ? b : a));
     const restLater = free ? Math.max(0, late(best) - late(free)) : 0; // what next GW's new FT still adds on the "use" path
     value = Math.max(0, late(best) - restLater);
-    note = `ถ้าเก็บไว้ สัปดาห์หน้าทำดีล ${best.num_transfers} ตัวได้ฟรี แต่ทุกดีลจะช้าไป 1 นัด`;
+    note = `ถ้าเก็บไว้ GW ถัดไปทำดีล ${best.num_transfers} ตัวได้ฟรี แต่ทุกดีลจะช้าไป 1 นัด`;
   } else if (free) {
     value = Math.max(0, late(free));
     note = "ถ้าเก็บไว้ จะได้ทำดีลเดิมช้าไป 1 นัด";
@@ -288,7 +288,7 @@ function trOptionList(tr, pool, roll) {
   const nextFt = tr.roll_ft_plan?.remaining_ft_next_gw;
   return [
     { key: "free", label: free && free.ft_used > 1 ? `ใช้ ${free.ft_used} FT` : "ใช้ FT ฟรี", gain: free ? Number(free.net_horizon_gain) : null, plan: free, sub: free ? "ไม่เสียแต้ม" : "ไม่มีดีลที่ผ่านเงื่อนไข" },
-    { key: "roll", label: "เก็บ FT", gain: Number(roll.value || 0), plan: null, sub: `สัปดาห์หน้ามี ${nextFt ?? "-"} FT • มูลค่าคาดการณ์`, tip: `มูลค่าคาดการณ์ของการเก็บ FT: ${roll.note}` },
+    { key: "roll", label: "เก็บ FT", gain: Number(roll.value || 0), plan: null, sub: `GW ถัดไปมี ${nextFt ?? "-"} FT • มูลค่าคาดการณ์`, tip: `มูลค่าคาดการณ์ของการเก็บ FT: ${roll.note}` },
     { key: "hit", label: hit ? `ติดลบ -${hit.hit_cost}` : "ติดลบ", gain: hit ? Number(hit.net_horizon_gain) : null, plan: hit, sub: hit ? `สุทธิหลังหัก -${hit.hit_cost}${hit.hit_verdict === "WORTH_HIT" ? " • คุ้ม" : " • ไม่คุ้ม"}` : "ไม่มีดีลที่ผ่านเงื่อนไข" },
   ];
 }
@@ -328,6 +328,32 @@ function trSwapLinesHtml(plan) {
     .join("");
 }
 
+// U7: answer "should I transfer?" in one line; the cards below keep the full comparison
+function renderTrVerdict(tr, opts, winner) {
+  const el = $("#trVerdict");
+  if (!el) return;
+  const roll = opts.find((o) => o.key === "roll");
+  const hz = `${tr.horizon} GW`;
+  const names = (plan) => plan.swaps.map((s) => `${s.out.web_name} ➔ <strong>${s.in.web_name}</strong>`).join(", ");
+  const margin = winner.plan && roll ? Number(winner.gain) - Number(roll.gain || 0) : 0;
+  let cls = "is-no";
+  let html;
+  if (!winner.plan) {
+    html = `🛑 <strong>ไม่ต้องย้าย GW นี้</strong> — เก็บ FT ไว้ดีกว่า (${winner.sub})`;
+  } else if (margin < 1) {
+    cls = "is-maybe";
+    html = `🤔 <strong>ย้ายหรือเก็บ FT ก็ได้</strong> — ดีลที่ดีสุด ${names(winner.plan)} ได้มากกว่าเก็บ FT แค่ ${margin.toFixed(1)} แต้มใน ${hz}`;
+  } else if (winner.key === "hit") {
+    cls = "is-hit";
+    html = `⚠️ <strong>ควรย้าย แม้ต้องติดลบ -${winner.plan.hit_cost}</strong>: ${names(winner.plan)} • สุทธิ +${Number(winner.gain).toFixed(1)} แต้มใน ${hz}`;
+  } else {
+    cls = "is-yes";
+    html = `✅ <strong>ควรย้าย</strong>: ${names(winner.plan)} • +${Number(winner.gain).toFixed(1)} แต้มใน ${hz} ไม่เสียแต้ม`;
+  }
+  el.className = `tr-verdict ${cls}`;
+  el.innerHTML = `<div>${html}</div><div class="muted tr-verdict-sub">เทียบทุกทางเลือกได้จากการ์ดด้านล่าง</div>`;
+}
+
 function renderTrDecision(tr, pool, roll, nextGwLabel) {
   const hero = $("#trHero");
   const box = $("#trOptions");
@@ -337,6 +363,7 @@ function renderTrDecision(tr, pool, roll, nextGwLabel) {
   const best = scored.length ? Math.max(...scored.map((o) => o.gain)) : 0;
   const winner = scored.find((o) => o.gain === best) || opts[1];
   state.trWinner = { key: winner.key, label: winner.label, gain: winner.gain, plan: winner.plan, sub: winner.sub };
+  renderTrVerdict(tr, opts, winner);
   let cur = opts.find((o) => o.key === state.trOption && o.gain !== null) || winner;
   state.trHeroPlan = cur.plan;
 
@@ -346,13 +373,13 @@ function renderTrDecision(tr, pool, roll, nextGwLabel) {
   let body;
   let metrics;
   if (cur.key === "roll") {
-    title = "เก็บ FT ไว้สัปดาห์หน้า";
+    title = "เก็บ FT ไว้ GW ถัดไป";
     body = `<p class="muted tr-hero-note">ไม่เปลี่ยนตัวสัปดาห์นี้ • ${roll.note}</p>`;
     metrics = [
       metric(`มูลค่า FT ที่เก็บ (ประมาณ)`, fmtGain(cur.gain), gainCls(cur.gain)),
       metric(nextGwLabel, fmtGain(0)),
       metric("เงินเหลือ", fmtCost(tr.bank)),
-      metric("FT สัปดาห์หน้า", `${tr.roll_ft_plan?.remaining_ft_next_gw ?? "-"}`),
+      metric("FT GW ถัดไป", `${tr.roll_ft_plan?.remaining_ft_next_gw ?? "-"}`),
     ];
   } else {
     const p = cur.plan;
@@ -363,7 +390,7 @@ function renderTrDecision(tr, pool, roll, nextGwLabel) {
       metric(`สุทธิ ${tr.horizon} GW${p.hit_cost ? ` (หัก -${p.hit_cost})` : ""}`, fmtGain(p.net_horizon_gain), gainCls(Number(p.net_horizon_gain))),
       metric(nextGwLabel, fmtGain(p.next_gw_gain), gainCls(Number(p.next_gw_gain))),
       metric("เงินหลังซื้อ", fmtCost(p.bank_after)),
-      metric("FT สัปดาห์หน้า", `${p.remaining_ft_next_gw}`),
+      metric("FT GW ถัดไป", `${p.remaining_ft_next_gw}`),
     ];
   }
   const isWin = cur === winner;
@@ -1201,7 +1228,7 @@ async function runWildcardOptimizer() {
   const budget = Math.round(parseFloat($("#wcBudgetInput").value || "100.0") * 10);
   const targetGw = $("#wcTargetGwSelect")?.value ? Number($("#wcTargetGwSelect").value) : null;
   try {
-    showLoading(`กำลังจัดทีม 15 คนสำหรับ ${targetGw ? "GW" + targetGw : "สัปดาห์ถัดไป"}...`);
+    showLoading(`กำลังจัดทีม 15 คนสำหรับ ${targetGw ? "GW" + targetGw : "GW ถัดไป"}...`);
     const mwParts = getModelWeightsParam().split(",").map(Number);
     const modelWeights = {
       prev_max: mwParts[0] ?? 10,

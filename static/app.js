@@ -3914,6 +3914,31 @@ function toggleWatchlist(id) {
   renderPriceWatch();
 }
 
+// U1: column groups for the scout table (21 columns is a lot on a phone). Phones start on "core".
+function applyScoutColset(name) {
+  const set = ["core", "attack", "value", "all"].includes(name) ? name : window.innerWidth < 760 ? "core" : "all";
+  $("#scoutTable")?.setAttribute("data-colset", set);
+  $$(".scout-colset-btn").forEach((b) => {
+    const on = b.dataset.colset === set;
+    b.classList.toggle("btn-primary", on);
+    b.classList.toggle("btn-secondary", !on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  return set;
+}
+$$(".scout-colset-btn").forEach((b) =>
+  b.addEventListener("click", () => {
+    try {
+      localStorage.setItem("fpl_scout_colset", applyScoutColset(b.dataset.colset));
+    } catch (_) {}
+  })
+);
+try {
+  applyScoutColset(localStorage.getItem("fpl_scout_colset"));
+} catch (_) {
+  applyScoutColset(null);
+}
+
 function renderScoutRows() {
   const getVal = (p, k) => {
     if (k === "eff_xgi90" || k === "eff_defcon90") return Number(p.rolling?.[k] ?? 0);
@@ -5308,7 +5333,7 @@ function qrDataUrl(text, cellSize = 6) {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = "425efc50";
+  const TAB_MODULE_V = "8ca07e40";
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);
@@ -5340,7 +5365,7 @@ function loadLazyExtras() {
   if (!lazyExtrasPromise) {
     lazyExtrasPromise = new Promise((resolve, reject) => {
       const s = document.createElement("script");
-      s.src = "/lazy-extras.js?v=3222c04b";
+      s.src = "/lazy-extras.js?v=7df294d3";
       s.async = true;
       s.onload = () => {
         if (window.FPLLazyExtras) resolve(window.FPLLazyExtras);
@@ -5872,7 +5897,7 @@ function bindEvents() {
           <span style="font-size:19px;font-weight:900;">FPL ไร้อคติ</span>
         </div>
         <div style="background:#fff;border:1px solid #e2e8f0;border-radius:99px;padding:2px 10px;font-size:15px;font-weight:700;color:#0f172a;">
-          <span style="color:#059669;">●</span> GW ${gwNum} • ${formation}
+          <span style="color:#059669;">●</span> GW${gwNum} • ${formation}
         </div>
       </div>
 
@@ -6130,7 +6155,7 @@ function bindEvents() {
         <div>ราคา: <strong>${fmtCost(p.now_cost)}</strong></div>
         <div>ถือครอง (Overall / ~Top10k): <strong>${p.selected_by_percent ?? 0}% / ${Math.min(99, Math.round(Number(p.selected_by_percent ?? 0) * 1.45))}%</strong></div>
         <div>นัดถัดไป: <strong id="pdNextFx">${ex.nextFx}</strong></div>
-        <div>xPts นัดหน้า: <strong style="color:var(--emerald);">${Number(p.xpts || 0).toFixed(1)}</strong></div>
+        <div>xPts GW ถัดไป: <strong style="color:var(--emerald);">${Number(p.xpts || 0).toFixed(1)}</strong></div>
         <div style="display:flex;align-items:center;gap:4px;">xMin: <input id="modalXminInput" type="number" min="0" max="90" value="${Math.round(p.xmins || 0)}" style="width:54px;padding:2px 4px;" /><button type="button" id="applyXminModalBtn" class="btn btn-secondary btn-sm" style="padding:2px 6px;">ปรับ</button></div>
         <div>คลีนชีต (CS%): <strong id="pdCs">${ex.cs}</strong></div>
         <div>xG (3 นัดหลัง): <strong>${Number(p.last3_xg ?? p.rolling?.last3_xg ?? 0).toFixed(2)}</strong></div>

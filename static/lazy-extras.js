@@ -79,7 +79,7 @@
     } else if (plan.projected_to_half_end) {
       body = `<div class="cp-sub">ไม่มี GW ว่างพอ ชิปนี้จะหมดอายุ</div>`;
     } else {
-      body = `<div class="cp-sub">ยังไม่คุ้มถึง GW${esc(lastGw)} • รอดูสัปดาห์ถัดไป</div>`;
+      body = `<div class="cp-sub">ยังไม่คุ้มถึง GW${esc(lastGw)} • รอดู GW ถัดไป</div>`;
     }
     return `<div class="cp-tile ${m.cls}">
       <div class="cp-tile-top"><span class="cp-icon">${m.icon}</span><div><div class="cp-name">${m.title}</div><div class="cp-what">${m.what}</div></div></div>

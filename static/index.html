@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=dd97a08d" />
+  <link rel="stylesheet" href="/styles.css?v=cb305ec3" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -219,7 +219,7 @@
           </div>
         </div>
         <div class="spotlight-wrap">
-          <div class="section-label">🔥 นักเตะแต้มคาดหวัง (xPts) สูงสุดสัปดาห์ถัดไป</div>
+          <div class="section-label">🔥 นักเตะแต้มคาดหวัง (xPts) สูงสุด GW ถัดไป</div>
           <div id="spotlightGrid" class="spotlight-grid"></div>
         </div>
       </div>
@@ -459,6 +459,8 @@
 
         <div id="transfersContent" class="hidden">
           <div id="trLockBar" class="tr-lockbar hidden"></div>
+          <!-- U7: one-line answer before the details -->
+          <div id="trVerdict" class="tr-verdict" role="status"></div>
           <!-- Step 1: strategy cards -->
           <div data-story="เลือกกลยุทธ์" data-story-sub="แตะการ์ดเพื่อเทียบแต่ละทาง การ์ดที่มีป้าย ดีที่สุด คือทางที่ได้แต้มสุทธิมากสุด"><div id="trOptions" class="tr-options"></div></div>
           <!-- Step 2: matchup card for the selected strategy + Step 3: alternative deals -->
@@ -492,7 +494,7 @@
           <div id="replacementBox" class="repl-box mt-8"></div>
         </details>
         <details class="tr-accordion mt-8">
-          <summary>🏦 จำลองเก็บ FT ไว้สัปดาห์หน้า</summary>
+          <summary>🏦 จำลองเก็บ FT ไว้ GW ถัดไป</summary>
           <div id="rollSimBox" class="card mt-8"></div>
         </details>
         <details class="tr-accordion mt-8">
@@ -782,7 +784,14 @@
             <button class="btn btn-secondary btn-sm minimal-pill scout-qf-btn" data-qf="watch" type="button">⭐ Watchlist</button>
           </div>
         </details>
-        <div class="table-wrap mt-12">
+        <div class="scout-colsets mt-12" role="group" aria-label="ชุดคอลัมน์ในตาราง">
+          <span class="muted">คอลัมน์:</span>
+          <button type="button" class="btn btn-secondary btn-sm minimal-pill scout-colset-btn" data-colset="core">⭐ หลัก</button>
+          <button type="button" class="btn btn-secondary btn-sm minimal-pill scout-colset-btn" data-colset="attack">⚽ เกมรุก</button>
+          <button type="button" class="btn btn-secondary btn-sm minimal-pill scout-colset-btn" data-colset="value">💰 ความคุ้ม/ฟอร์ม</button>
+          <button type="button" class="btn btn-secondary btn-sm minimal-pill scout-colset-btn" data-colset="all">ทั้งหมด</button>
+        </div>
+        <div class="table-wrap mt-8">
           <table class="data-table compact" id="scoutTable">
             <thead>
               <tr>
@@ -1320,7 +1329,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=a072676b" defer></script>
+  <script src="/app.js?v=da7d80a6" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.
