@@ -4987,3 +4987,12 @@ h2>.info-tip,h3>.info-tip,h4>.info-tip{margin-left:6px;vertical-align:2px;font-f
 .wk-tick-wrap { flex: none; display: flex; align-items: flex-start; padding-top: 2px; cursor: pointer; }
 .wk-tick { width: 20px; height: 20px; accent-color: #059669; cursor: pointer; }
 .wk-row.is-done .wk-main { opacity: 0.55; }
+
+/* Feature 6: accuracy page */
+.bt-h4 { margin: 14px 0 4px; font-size: 14px; }
+.bt-note { font-size: 11.5px; margin: 4px 0 8px; }
+
+/* Feature 6: the accuracy card is public - visitors without admin weights still see it */
+.mwx-guest .mwx-grid{display:block!important;margin-top:12px}
+.mwx-guest .mwx-left,.mwx-guest .mwx-right>section:not(#backtestCard){display:none!important}
+.mwx-guest .mwx-right{display:block}

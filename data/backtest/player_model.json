@@ -31,5 +31,218 @@
     "inside_p10_p90_%": 78.6,
     "pred_p_ge10_%": 3.0,
     "actual_ge10_%": 3.8
-  }
+  },
+  "by_gw": [
+    {
+      "gw": 6,
+      "n": 312,
+      "model": {
+        "mae": 2.042,
+        "rmse": 2.689,
+        "bias": 0.43,
+        "top20_avg_pts": 3.6
+      },
+      "last4": {
+        "mae": 2.173,
+        "rmse": 2.939,
+        "bias": 0.36,
+        "top20_avg_pts": 3.1
+      }
+    },
+    {
+      "gw": 7,
+      "n": 308,
+      "model": {
+        "mae": 2.19,
+        "rmse": 2.826,
+        "bias": 0.344,
+        "top20_avg_pts": 5.0
+      },
+      "last4": {
+        "mae": 2.291,
+        "rmse": 3.089,
+        "bias": 0.312,
+        "top20_avg_pts": 2.9
+      }
+    },
+    {
+      "gw": 8,
+      "n": 304,
+      "model": {
+        "mae": 2.278,
+        "rmse": 2.985,
+        "bias": 0.232,
+        "top20_avg_pts": 3.1
+      },
+      "last4": {
+        "mae": 2.448,
+        "rmse": 3.266,
+        "bias": 0.201,
+        "top20_avg_pts": 2.3
+      }
+    },
+    {
+      "gw": 9,
+      "n": 319,
+      "model": {
+        "mae": 2.005,
+        "rmse": 2.587,
+        "bias": 0.304,
+        "top20_avg_pts": 5.2
+      },
+      "last4": {
+        "mae": 1.989,
+        "rmse": 2.7,
+        "bias": 0.161,
+        "top20_avg_pts": 4.65
+      }
+    },
+    {
+      "gw": 10,
+      "n": 310,
+      "model": {
+        "mae": 2.098,
+        "rmse": 2.781,
+        "bias": 0.19,
+        "top20_avg_pts": 5.9
+      },
+      "last4": {
+        "mae": 2.162,
+        "rmse": 3.038,
+        "bias": 0.01,
+        "top20_avg_pts": 4.85
+      }
+    },
+    {
+      "gw": 11,
+      "n": 312,
+      "model": {
+        "mae": 2.265,
+        "rmse": 3.088,
+        "bias": 0.205,
+        "top20_avg_pts": 4.25
+      },
+      "last4": {
+        "mae": 2.233,
+        "rmse": 3.227,
+        "bias": 0.052,
+        "top20_avg_pts": 4.3
+      }
+    },
+    {
+      "gw": 12,
+      "n": 320,
+      "model": {
+        "mae": 2.205,
+        "rmse": 3.006,
+        "bias": 0.4,
+        "top20_avg_pts": 4.55
+      },
+      "last4": {
+        "mae": 2.15,
+        "rmse": 3.127,
+        "bias": 0.202,
+        "top20_avg_pts": 4.35
+      }
+    },
+    {
+      "gw": 13,
+      "n": 320,
+      "model": {
+        "mae": 1.96,
+        "rmse": 2.587,
+        "bias": 0.334,
+        "top20_avg_pts": 4.15
+      },
+      "last4": {
+        "mae": 2.129,
+        "rmse": 2.917,
+        "bias": 0.159,
+        "top20_avg_pts": 3.85
+      }
+    },
+    {
+      "gw": 14,
+      "n": 311,
+      "model": {
+        "mae": 2.289,
+        "rmse": 2.969,
+        "bias": 0.381,
+        "top20_avg_pts": 3.8
+      },
+      "last4": {
+        "mae": 2.273,
+        "rmse": 3.133,
+        "bias": 0.17,
+        "top20_avg_pts": 3.2
+      }
+    }
+  ],
+  "by_position": [
+    {
+      "pos": "GKP",
+      "n": 181,
+      "model": {
+        "mae": 2.228,
+        "rmse": 2.792,
+        "bias": -0.052,
+        "top20_avg_pts": 3.4
+      },
+      "last4": {
+        "mae": 2.33,
+        "rmse": 2.93,
+        "bias": 0.142,
+        "top20_avg_pts": 3.37
+      }
+    },
+    {
+      "pos": "DEF",
+      "n": 937,
+      "model": {
+        "mae": 2.266,
+        "rmse": 2.848,
+        "bias": 0.331,
+        "top20_avg_pts": 3.97
+      },
+      "last4": {
+        "mae": 2.372,
+        "rmse": 3.129,
+        "bias": 0.275,
+        "top20_avg_pts": 3.66
+      }
+    },
+    {
+      "pos": "MID",
+      "n": 1369,
+      "model": {
+        "mae": 2.039,
+        "rmse": 2.779,
+        "bias": 0.416,
+        "top20_avg_pts": 3.61
+      },
+      "last4": {
+        "mae": 2.058,
+        "rmse": 2.963,
+        "bias": 0.143,
+        "top20_avg_pts": 3.29
+      }
+    },
+    {
+      "pos": "FWD",
+      "n": 329,
+      "model": {
+        "mae": 2.212,
+        "rmse": 3.081,
+        "bias": 0.043,
+        "top20_avg_pts": 3.57
+      },
+      "last4": {
+        "mae": 2.258,
+        "rmse": 3.251,
+        "bias": 0.092,
+        "top20_avg_pts": 3.64
+      }
+    }
+  ],
+  "generated_at": "2026-12-11T11:14:47Z"
 }

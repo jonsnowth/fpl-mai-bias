@@ -143,6 +143,7 @@ def run(snaps, hist, pens, from_gw: int):
                     "last4": last4,
                     "ppg": ppg,
                     "range": p.get("next_gw_range"),
+                    "pos": int(p["pos"]),
                 }
             )
     return rows
@@ -214,6 +215,19 @@ def main():
         result["grid_best_mae"] = min(grid, key=lambda r: r["mae"])
 
     result["calibration"] = calibration(rows)
+    result["by_gw"] = [
+        {"gw": g, "n": len(gr), "model": score(gr), "last4": score(gr, "last4")}
+        for g in gws
+        for gr in [[r for r in rows if r["gw"] == g]]
+        if gr
+    ]
+    result["by_position"] = [
+        {"pos": name, "n": len(pr), "model": score(pr), "last4": score(pr, "last4")}
+        for pos, name in ((1, "GKP"), (2, "DEF"), (3, "MID"), (4, "FWD"))
+        for pr in [[r for r in rows if r["pos"] == pos]]
+        if pr
+    ]
+    result["generated_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     if a.out:
         Path(a.out).parent.mkdir(parents=True, exist_ok=True)
         Path(a.out).write_text(json.dumps(result, indent=2), encoding="utf-8")

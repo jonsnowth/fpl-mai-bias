@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+import json
 import difflib
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -169,6 +171,9 @@ class PlayersMixin:
             "by_position": by_pos,
             "model_backtest": model_bt,
             "snapshots_pending": sorted(g for g in snapshots if g not in finished),
+            # Weekly walk-forward backtests written by CI (scripts/backtest_players.py, backtest_goal_model.py)
+            "walkforward": _read_backtest_file("player_model.json"),
+            "goal_model": _slim_goal_backtest(_read_backtest_file("goal_model.json")),
         }
 
     @staticmethod
@@ -514,3 +519,19 @@ class PlayersMixin:
             "bbc_news": self.client.get_bbc_injury_news(),
             "players": items[:120],
         }
+
+
+_BACKTEST_DIR = Path(__file__).resolve().parents[2] / "data" / "backtest"
+
+
+def _read_backtest_file(name: str) -> dict[str, Any] | None:
+    try:
+        return json.loads((_BACKTEST_DIR / name).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _slim_goal_backtest(d: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not d:
+        return None
+    return {k: d.get(k) for k in ("updated_at", "matches", "gws", "live_params", "live_metrics", "live_poisson_metrics")}
