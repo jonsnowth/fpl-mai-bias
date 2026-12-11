@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=73" />
+  <link rel="stylesheet" href="/styles.css?v=74" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -307,6 +307,7 @@
           <div class="bench-dock">
             <div class="bench-label">ตัวสำรอง (เรียงตามโอกาสทำแต้ม) <span id="bbBadge" class="verdict-pill hidden"></span></div>
             <div class="bench-row" id="pitchBench"></div>
+            <div id="benchWhyBox" class="bench-why mt-8"></div>
             <div id="benchBoostScoreBox" class="mt-8" style="font-size:12px;padding:6px 10px;border-radius:8px;background:var(--bg-card);border:1px solid var(--border);"></div>
           </div>
 
@@ -1313,7 +1314,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=107" defer></script>
+  <script src="/app.js?v=108" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.

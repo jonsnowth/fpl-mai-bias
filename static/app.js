@@ -1483,6 +1483,52 @@ function renderBenchBoost(lu, getGwXpts, gwOffset) {
   }</span>`;
 }
 
+/* ---------- Why each bench player is on the bench (explains the lineup the optimiser picked) ---------- */
+
+function renderBenchWhy(lu, getGwXpts) {
+  const box = $("#benchWhyBox");
+  if (!box) return;
+  const bench = lu?.bench || [];
+  const starters = lu?.starters || [];
+  if (!bench.length || !starters.length) {
+    box.innerHTML = "";
+    return;
+  }
+  const xp = (p) => Number(getGwXpts(p) || 0);
+  const MIN = { 2: 3, 3: 2, 4: 1 }, MAX = { 2: 5, 3: 5, 4: 3 };
+  const POS = { 1: "ผู้รักษาประตู", 2: "กองหลัง", 3: "กองกลาง", 4: "กองหน้า" };
+  const counts = { 1: 0, 2: 0, 3: 0, 4: 0 };
+  starters.forEach((p) => counts[Number(p.pos)]++);
+  const gk = starters.find((p) => Number(p.pos) === 1);
+  const rows = bench.map((b) => {
+    const pos = Number(b.pos);
+    const xb = xp(b);
+    const why = [];
+    if (b.status && b.status !== "a") why.push(`⚠️ ${b.news || "ไม่แน่ใจว่าจะได้ลง"}`);
+    const mins = Number(b.xmins ?? b.next_gw_xmins ?? 0);
+    if (xb <= 0.05) why.push("ไม่มีแข่ง หรือคาดว่าไม่ได้ลงสนาม");
+    else if (mins > 0 && mins < 45) why.push(`คาดว่าได้ลงแค่ ~${Math.round(mins)} นาที`);
+    if (pos === 1) {
+      why.push(gk ? `ลงได้แค่ 1 คน — ${gk.web_name} ${xp(gk).toFixed(1)} xPts ดีกว่า (${xb.toFixed(1)})` : "ผู้รักษาประตูลงได้แค่ 1 คน");
+    } else {
+      // weakest outfield starter this player could legally replace (formation: DEF ≥3, MID ≥2, FWD ≥1, max 5/5/3)
+      const swappable = starters.filter((s) => {
+        const sp = Number(s.pos);
+        if (sp === 1) return false;
+        if (sp === pos) return true;
+        return counts[sp] - 1 >= MIN[sp] && counts[pos] + 1 <= MAX[pos];
+      });
+      const w = swappable.sort((a, c) => xp(a) - xp(c))[0];
+      if (!w) why.push(`ติดแผนการเล่น (ต้องมีกองหลัง ≥3 • กลาง ≥2 • หน้า ≥1)`);
+      else if (Math.abs(xb - xp(w)) < 0.05) why.push(`xPts ${xb.toFixed(1)} สูสีกับ ${w.web_name} (${xp(w).toFixed(1)}) ตัวจริงที่อ่อนสุดที่สลับได้ — สลับกันได้ถ้าชอบมากกว่า`);
+      else if (xb < xp(w)) why.push(`xPts ${xb.toFixed(1)} น้อยกว่าตัวจริงที่อ่อนสุดที่สลับได้: ${w.web_name} (${xp(w).toFixed(1)})`);
+      else why.push(`💡 สูงกว่า ${w.web_name} (+${(xb - xp(w)).toFixed(1)}) — ลองสลับเข้าตัวจริงได้`);
+    }
+    return `<li><strong>${b.web_name}</strong> <span class="muted">${POS[pos] || ""}</span><span class="bench-why-text">${why.join(" • ")}</span></li>`;
+  });
+  box.innerHTML = `<div class="bench-why-title">🤔 ทำไมเป็นตัวสำรอง</div><ul>${rows.join("")}</ul>`;
+}
+
 /* ---------- Chip Strategy Advisor (WC / FH / BB / TC over 5 GWs) ---------- */
 
 const CHIP_NAMES = { WC: "Wildcard", FH: "Free Hit", BB: "Bench Boost", TC: "Triple Captain" };
@@ -2857,6 +2903,7 @@ function renderPitchNodes(lu, prefix) {
     .join("");
 
   if (prefix === "pitch") renderBenchBoost(lu, getGwXpts, gwOffset);
+  if (prefix === "pitch") renderBenchWhy(lu, getGwXpts);
 }
 
 /* ==================== TAB 2: TRANSFERS / WC / FH (code in /tabs/transfers.js) ==================== */
