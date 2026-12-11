@@ -4942,3 +4942,7 @@ h2>.info-tip,h3>.info-tip,h4>.info-tip{margin-left:6px;vertical-align:2px;font-f
 .dc-row{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
 .dc-pill{font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;white-space:nowrap;background:var(--surface-2);color:var(--text-2)}
 .dc-pill.dc-1{background:#d1fae5;color:#065f46}.dc-pill.dc-2{background:#6ee7a8;color:#064e3b}.dc-pill.dc-3{background:#1f8a4c;color:#fff}
+
+/* Dixon-Coles win/draw/loss % under each fixture (W·D·L) */
+.fdr-table .fdr-wdl { font-size: 10px; font-weight: 600; opacity: 0.85; white-space: nowrap; line-height: 1.2; margin-top: 1px; font-variant-numeric: tabular-nums; }
+.fdr-table .fdr-wdl .w { font-weight: 800; }

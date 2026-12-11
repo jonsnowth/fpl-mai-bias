@@ -146,8 +146,16 @@ function renderFdrTable() {
             : c.is_double
             ? `<span class="gw-tag gw-tag-dgw">DGW</span>`
             : "";
-          const titleTxt = c.is_blank ? "Blank GW: ไม่มีแข่ง" : `FDR ${val}${c.is_double ? " (Double GW: 2 นัด)" : ""}`;
-          return `<td class="fdr-cell ${cls}${extra}" title="${titleTxt}">${c.label}${badge ? `<div class="gw-tags">${badge}</div>` : ""}</td>`;
+          const pct = (v) => Math.round(Number(v) * 100);
+          const wdl = (c.fixtures || []).filter((f) => f.win_prob != null);
+          const wdlHtml = wdl
+            .map((f) => `<div class="fdr-wdl"><span class="w">${pct(f.win_prob)}</span>·<span class="d">${pct(f.draw_prob)}</span>·<span class="l">${pct(f.loss_prob)}</span></div>`)
+            .join("");
+          const wdlTitle = wdl
+            .map((f) => `${f.label}: ชนะ ${pct(f.win_prob)}% • เสมอ ${pct(f.draw_prob)}% • แพ้ ${pct(f.loss_prob)}% • คลีนชีต ${pct(f.cs_prob)}%`)
+            .join("\n");
+          const titleTxt = c.is_blank ? "Blank GW: ไม่มีแข่ง" : `FDR ${val}${c.is_double ? " (Double GW: 2 นัด)" : ""}${wdlTitle ? `\n${wdlTitle}` : ""}`;
+          return `<td class="fdr-cell ${cls}${extra}" title="${titleTxt}">${c.label}${wdlHtml}${badge ? `<div class="gw-tags">${badge}</div>` : ""}</td>`;
         })
         .join("");
 
