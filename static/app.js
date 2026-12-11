@@ -297,9 +297,26 @@ function netLoadStart() {
   el.classList.remove("is-err");
   el.classList.add("on");
   clearTimeout(netLoad.slowTimer);
+  clearInterval(netLoad.tick);
+  const t0 = Date.now();
+  // Render's free server sleeps when idle: after a few seconds say so, with a running count
   netLoad.slowTimer = setTimeout(() => {
-    if (netLoad.n > 0) el.querySelector(".net-load-txt").textContent = "เซิร์ฟเวอร์กำลังตื่น อาจใช้ 10–30 วินาที…";
-  }, 6000);
+    const paint = () => {
+      if (netLoad.n <= 0) return clearInterval(netLoad.tick);
+      const sec = Math.round((Date.now() - t0) / 1000);
+      el.querySelector(".net-load-txt").textContent =
+        sec < 45 ? `😴 เซิร์ฟเวอร์กำลังตื่นจากโหมดพัก (${sec} วิ) ปกติไม่เกิน 30–50 วิ ครั้งต่อไปจะเร็วขึ้น` : `ยังโหลดอยู่ (${sec} วิ)… ถ้านานเกิน 1 นาที ลองรีเฟรชหน้า`;
+    };
+    paint();
+    netLoad.tick = setInterval(paint, 1000);
+  }, 5000);
+}
+// Wake the backend as soon as the page opens (cheap, fire-and-forget), so the first real request
+// is less likely to land on a sleeping server.
+if (typeof API_BASE !== "undefined") {
+  try {
+    fetch(`${API_BASE}/api/health`, { cache: "no-store" }).catch(() => {});
+  } catch (_) {}
 }
 function netLoadEnd(failed) {
   netLoad.n = Math.max(0, netLoad.n - 1);
@@ -310,6 +327,7 @@ function netLoadEnd(failed) {
   }
   if (netLoad.n > 0) return;
   clearTimeout(netLoad.slowTimer);
+  clearInterval(netLoad.tick);
   netLoad.hideTimer = setTimeout(() => el.classList.remove("on", "is-err"), failed || el.classList.contains("is-err") ? 2500 : 150);
 }
 async function trackedFetch(url, opts) {
@@ -698,6 +716,27 @@ function fetchTransfers(teamId, { forceRefresh = false } = {}) {
     .finally(() => setTransfersPending(false));
 }
 
+// Pitch sheet "sell this player": jump to the transfer tab's replacement finder with that player picked
+async function openReplacementsFor(pid, modal) {
+  modal?.classList.add("hidden");
+  const tid = state.teamId;
+  if (!tid) return;
+  switchToTab("transfers");
+  activateSubTab("data-tr-sub", "rec", "tr-sub-");
+  if (!(state.transferData && transfersLoadedForTeam === tid)) await loadTransfersForTeam(tid);
+  const sel = $("#replOutSelect");
+  if (!sel) return;
+  if ([...sel.options].some((o) => Number(o.value) === pid)) {
+    sel.value = String(pid);
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  const box = $("#replacementBox");
+  // the finder sits in nested accordions: open every one around it
+  for (let d = box?.closest("details"); d; d = d.parentElement?.closest("details")) d.open = true;
+  // after the tab switch / re-render settles, otherwise the page jumps back to the top
+  setTimeout(() => box?.scrollIntoView({ behavior: "smooth", block: "start" }), 350);
+}
+
 async function loadTransfersForTeam(teamId) {
   if (!teamId) return;
   try {
@@ -729,6 +768,31 @@ let teamLoadSeq = 0;
 function getSavedSquad(tid) {
   if (!tid) return null;
   return state.cloudProfile?.savedSquads?.[tid] || null;
+}
+// Lineup edits (swaps, C/VC, auto-pick) are also kept on this device per team + GW, so a refresh
+// doesn't throw them away even when signed out. Only who starts / sits / wears the armband is stored.
+const LOCAL_LINEUP_KEY = (tid) => `fpl_lineup_${tid}`;
+function saveLocalLineup() {
+  const tid = state.teamId;
+  const lu = state.teamData?.lineup;
+  if (!tid || !lu?.starters?.length) return;
+  const slim = (p) => ({ id: Number(p.id), is_captain: !!p.is_captain, is_vice_captain: !!p.is_vice_captain });
+  try {
+    localStorage.setItem(LOCAL_LINEUP_KEY(tid), JSON.stringify({ gw: Number(lu.gw), starters: lu.starters.map(slim), bench: (lu.bench || []).map(slim), at: Date.now() }));
+  } catch (_) {}
+}
+function getLocalLineup(tid, gw) {
+  try {
+    const v = JSON.parse(localStorage.getItem(LOCAL_LINEUP_KEY(tid)) || "null");
+    return v && Number(v.gw) === Number(gw) && v.starters?.length === 11 ? v : null;
+  } catch (_) {
+    return null;
+  }
+}
+function clearLocalLineup(tid) {
+  try {
+    localStorage.removeItem(LOCAL_LINEUP_KEY(tid));
+  } catch (_) {}
 }
 function getSavedOverrides(tid) {
   if (!tid) return null;
@@ -797,6 +861,15 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
     state.appliedSim = [];
     state.sandboxSimStatus = null;
     let savedSquad = forceRefresh ? null : getSavedSquad(teamId);
+    // No cloud save (or signed out): fall back to the lineup edited on this device for this GW,
+    // as long as it is still exactly the real 15 (a transfer since then makes it stale).
+    if (!savedSquad && !forceRefresh) {
+      const loc = getLocalLineup(teamId, teamData.lineup?.gw);
+      const real = new Set([...(teamData.lineup?.starters || []), ...(teamData.lineup?.bench || [])].map((p) => Number(p.id)));
+      const ids = loc ? [...loc.starters, ...loc.bench].map((p) => Number(p.id)) : [];
+      if (loc && ids.length === real.size && ids.every((i) => real.has(i))) savedSquad = { starters: loc.starters, bench: loc.bench, localOnly: true };
+      else if (loc) clearLocalLineup(teamId);
+    }
     // A save that still holds a player already sold on FPL is out of date: show the real squad.
     const soldOnFpl = new Set((teamData.manager?.pending_transfers || []).map((t) => Number(t.out)));
     if (savedSquad && [...(savedSquad.starters || []), ...(savedSquad.bench || [])].some((p) => soldOnFpl.has(Number(p.id)))) {
@@ -848,7 +921,7 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
       $("#ftOverrideInput").value = teamData.manager.available_ft;
       $("#bankOverrideInput").value = (teamData.manager.bank / 10).toFixed(1);
     }
-    const hasCloudSavedSquad = !!getSavedSquad(state.teamId);
+    const hasCloudSavedSquad = !!getSavedSquad(state.teamId) || !!savedSquad?.localOnly;
     $("#resetSavedSquadBtn")?.classList.toggle("hidden", !(hasCloudSavedSquad && !forceRefresh));
     // Transfers already made on FPL for the upcoming GW are applied by the server (squad, bank, FT),
     // so an older saved FT/bank override would undo them: skip it and say what was applied.
@@ -3703,6 +3776,7 @@ function recalcLineupTotals(lu) {
   const base = lu.starters.reduce((sum, s) => sum + Number(s.xpts || 0), 0);
   const cap = lu.starters.find((s) => s.is_captain);
   lu.starting_xpts_with_captain = base + (cap ? Number(cap.xpts || 0) : 0);
+  saveLocalLineup();
 }
 
 // Partners the player can legally swap with (keeps 1 GK, DEF 3-5, MID 2-5, FWD 1-3), lowest xPts first
@@ -3817,7 +3891,8 @@ function lineupActionsHtml(pid) {
   const armBlock = inXI
     ? `<div style="margin-top:10px;display:flex;gap:8px;"><button type="button" id="setCaptainModalBtn" class="btn btn-primary btn-sm" style="flex:1;"${me.is_captain ? " disabled" : ""}>©️ ${me.is_captain ? "เป็นกัปตันอยู่" : "ตั้งกัปตัน"}</button><button type="button" id="setViceModalBtn" class="btn btn-secondary btn-sm" style="flex:1;"${me.is_vice_captain ? " disabled" : ""}>Ⓥ ${me.is_vice_captain ? "เป็นรองกัปตันอยู่" : "ตั้งรองกัปตัน"}</button></div>`
     : "";
-  return xptsRangeHtml(me.range) + armBlock + swapBlock;
+  const sellBlock = `<button type="button" id="sellFindReplBtn" class="btn btn-secondary btn-sm" style="width:100%;margin-top:10px;">💸 ขายตัวนี้ → ดูตัวแทนที่งบพอ</button>`;
+  return xptsRangeHtml(me.range) + armBlock + sellBlock + swapBlock;
 }
 
 let scoutTimer = null;
@@ -4973,6 +5048,7 @@ $("#saveSquadBtn")?.addEventListener("click", () => {
 $("#resetSavedSquadBtn")?.addEventListener("click", () => {
   const tid = state.teamId || Number($("#teamIdInput")?.value);
   if (tid) {
+    clearLocalLineup(tid);
     if (state.savedSquadTid === Number(tid)) state.savedSquadTid = null;
     const savedSquads = { ...(state.cloudProfile?.savedSquads || {}) };
     const savedOverrides = { ...(state.cloudProfile?.savedOverrides || {}) };
@@ -6090,6 +6166,7 @@ function bindEvents() {
         renderPitchTab(state.teamData);
       });
     });
+    $("#sellFindReplBtn")?.addEventListener("click", () => openReplacementsFor(pid, modal));
     $("#setViceModalBtn")?.addEventListener("click", () => {
       const lu = state.teamData?.lineup;
       if (!lu?.starters) return;
