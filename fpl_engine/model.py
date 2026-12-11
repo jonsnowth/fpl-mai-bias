@@ -672,14 +672,28 @@ def compute_expected_minutes(
     return round(base_mins, 1), warnings
 
 
-def defcon_prob(pos: int, defcon90: float, min_ratio: float) -> float:
-    """Probability of the +2 defensive-contribution bonus (>=10 CBIT for DEF, >=12 CBIRT for MID/FWD)."""
+def defcon_pressure(exp_ga: float, l_avg: float) -> float:
+    """Opponent pressure multiplier for defensive actions.
+
+    A side expected to concede more (stronger opponent attack) spends longer defending, so it makes more
+    clearances/blocks/interceptions/tackles. 1.0 = league-average opponent; clamped to 0.85-1.20.
+    """
+    ratio = float(exp_ga) / max(0.7, float(l_avg))
+    return _clamp(ratio ** 0.6, 0.85, 1.20)
+
+
+def defcon_prob(pos: int, defcon90: float, min_ratio: float, pressure: float = 1.0) -> float:
+    """Probability of the +2 defensive-contribution bonus (>=10 CBIT for DEF, >=12 CBIRT for MID/FWD).
+
+    pressure (see defcon_pressure) scales the expected defensive actions for this opponent.
+    """
     if defcon90 <= 0:
         return 0.0
+    dc = defcon90 * min_ratio * pressure
     if pos == 2:
-        return _clamp((defcon90 * min_ratio - 4.0) / 8.5, 0.0, 0.65)
+        return _clamp((dc - 4.0) / 8.5, 0.0, 0.72)
     if pos in (3, 4):
-        return _clamp((defcon90 * min_ratio - 5.5) / 9.5, 0.0, 0.55)
+        return _clamp((dc - 5.5) / 9.5, 0.0, 0.60)
     return 0.0
 
 
@@ -695,7 +709,7 @@ def fixture_defcon_info(el: dict[str, Any], fx: dict[str, Any], rolling: dict[st
         dc90 = 0.70 * dc90 + 0.30 * rolling["home_rates"][2]
     elif (not fx.get("is_home")) and rolling.get("has_away_rates"):
         dc90 = 0.70 * dc90 + 0.30 * rolling["away_rates"][2]
-    prob = defcon_prob(pos, dc90, xmins / 90.0) if xmins > 1.0 else 0.0
+    prob = defcon_prob(pos, dc90, xmins / 90.0, defcon_pressure(fx["exp_goals_against"], l_avg)) if xmins > 1.0 else 0.0
     return prob, float(fx["exp_goals_against"]) / max(0.7, l_avg)
 
 
@@ -772,7 +786,7 @@ def player_single_fixture_xpts(
         save_pts = (saves90 / 3.0) * min_ratio * _clamp(exp_ga / max(0.7, l_avg), 0.7, 1.45)
 
     # Defensive contribution points (+2 for >=10 DEF or >=12 MID/FWD)
-    defcon_pts = defcon_prob(pos, base_dc90, min_ratio) * 2.0
+    defcon_pts = defcon_prob(pos, base_dc90, min_ratio, defcon_pressure(exp_ga, l_avg)) * 2.0
     # Dampen DefCon contribution so attacking defenders don't routinely outscore top forwards
     defcon_pts *= DEFCON_XPTS_SCALE
 
