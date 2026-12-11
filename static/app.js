@@ -1483,9 +1483,53 @@ function renderBenchBoost(lu, getGwXpts, gwOffset) {
   }</span>`;
 }
 
-/* ---------- Why each bench player is on the bench (explains the lineup the optimiser picked) ---------- */
+/* ---------- Why each bench player is on the bench (plain-language reasons vs the starter they'd replace) ---------- */
 
-function renderBenchWhy(lu, getGwXpts) {
+const fxAt = (p, off = 0) => (p?.upcoming_fixtures || [])[off] || null;
+const oppOf = (f) => (f?.label || "").replace(/\s*\((H|A)\)/g, "").trim();
+const venueOf = (f) => (/\(H\)/.test(f?.label || "") ? "เหย้า" : /\(A\)/.test(f?.label || "") ? "เยือน" : "");
+function oppWord(f) {
+  if (!f || f.is_blank) return "ไม่มีแข่ง";
+  const d = Number(f.fdr || 3);
+  return d >= 4 ? "ทีมใหญ่" : d >= 3.4 ? "ทีมแข็ง" : d <= 2.4 ? "ทีมอ่อน" : "ทีมกลางตาราง";
+}
+const pct = (v) => `${Math.round(Number(v || 0) * 100)}%`;
+
+// Reasons why bench player b ranks below starter w (and what b still has going for them)
+function benchReasons(b, w, off, xp) {
+  const pos = Number(b.pos);
+  const fb = fxAt(b, off), fw = fxAt(w, off);
+  const rb = b.rolling || {}, rw = w.rolling || {};
+  const minus = [], plus = [];
+  // 1) fixture difficulty
+  if (fb && fw && !fb.is_blank && !fw.is_blank) {
+    const d = Number(fb.fdr) - Number(fw.fdr);
+    if (d >= 0.4) minus.push(`เจอ${oppWord(fb)} ${oppOf(fb)} (${venueOf(fb)}) ยากกว่า ${w.web_name} ที่เจอ ${oppOf(fw)}`);
+    else if (d <= -0.4) plus.push(`คู่แข่งง่ายกว่า (${oppOf(fb)})`);
+    else if (venueOf(fb) === "เยือน" && venueOf(fw) === "เหย้า") minus.push(`เล่นนอกบ้านที่ ${oppOf(fb)} ส่วน ${w.web_name} ได้เล่นในบ้าน`);
+  }
+  // 2) recent form (points per game, last matches)
+  const ppgB = Number(rb.rolling_pts_pg || 0), ppgW = Number(rw.rolling_pts_pg || 0);
+  if (ppgW - ppgB >= 0.8) minus.push(`ฟอร์มช่วงหลังแย่กว่า (เฉลี่ย ${ppgB.toFixed(1)} แต้ม/นัด เทียบ ${ppgW.toFixed(1)})`);
+  else if (ppgB - ppgW >= 0.8) plus.push(`ฟอร์มช่วงหลังดีกว่า (${ppgB.toFixed(1)} แต้ม/นัด)`);
+  // 3) attacking threat (MID/FWD, attacking DEF)
+  const giB = Number(rb.rolling_xgi90 || 0), giW = Number(rw.rolling_xgi90 || 0);
+  if (pos >= 3 && giW - giB >= 0.12) minus.push(`มีโอกาสยิง/จ่ายน้อยกว่า (xGI ${giB.toFixed(2)} vs ${giW.toFixed(2)} ต่อ 90')`);
+  // 4) minutes security
+  const mB = Number(b.xmins || 0), mW = Number(w.xmins || 0);
+  if (mW - mB >= 12) minus.push(`ลุ้นลงเต็มเกมน้อยกว่า (~${Math.round(mB)}' vs ${Math.round(mW)}')`);
+  // 5) defenders: clean sheet + DefCon
+  if (pos === 2) {
+    const csB = Number(b.cs_prob || 0), csW = Number(w.cs_prob || 0);
+    if (Number(w.pos) === 2 && csW - csB >= 0.08) minus.push(`โอกาสคลีนชีตต่ำกว่า (${pct(csB)} vs ${pct(csW)})`);
+    const dc = Number(fb?.dc_prob || 0);
+    if (dc >= 0.3) plus.push(`ลุ้นแต้ม DC ${pct(dc)}${Number(fb?.opp_press || 0) >= 1.15 ? ` — ${oppOf(fb)} บุกหนัก ต้องตั้งรับเยอะ` : ""}`);
+  }
+  if (!minus.length) minus.push(`ภาพรวมเสียเปรียบเล็กน้อย (xPts ${xp(b).toFixed(1)} vs ${xp(w).toFixed(1)})`);
+  return { minus: minus.slice(0, 3), plus: plus.slice(0, 2) };
+}
+
+function renderBenchWhy(lu, getGwXpts, gwOffset = 0) {
   const box = $("#benchWhyBox");
   if (!box) return;
   const bench = lu?.bench || [];
@@ -1494,6 +1538,7 @@ function renderBenchWhy(lu, getGwXpts) {
     box.innerHTML = "";
     return;
   }
+  const off = Number(gwOffset || 0);
   const xp = (p) => Number(getGwXpts(p) || 0);
   const MIN = { 2: 3, 3: 2, 4: 1 }, MAX = { 2: 5, 3: 5, 4: 3 };
   const POS = { 1: "ผู้รักษาประตู", 2: "กองหลัง", 3: "กองกลาง", 4: "กองหน้า" };
@@ -1503,30 +1548,65 @@ function renderBenchWhy(lu, getGwXpts) {
   const rows = bench.map((b) => {
     const pos = Number(b.pos);
     const xb = xp(b);
-    const why = [];
-    if (b.status && b.status !== "a") why.push(`⚠️ ${b.news || "ไม่แน่ใจว่าจะได้ลง"}`);
-    const mins = Number(b.xmins ?? b.next_gw_xmins ?? 0);
-    if (xb <= 0.05) why.push("ไม่มีแข่ง หรือคาดว่าไม่ได้ลงสนาม");
-    else if (mins > 0 && mins < 45) why.push(`คาดว่าได้ลงแค่ ~${Math.round(mins)} นาที`);
+    const fb = fxAt(b, off);
+    let head = "";
+    let minus = [], plus = [];
+    if (b.status && b.status !== "a") minus.push(`⚠️ ${b.news || "ไม่แน่ใจว่าจะได้ลง"}`);
+    if (fb?.is_blank) minus.push("ทีมไม่มีแข่งใน GW นี้");
+    else if (xb <= 0.05 && !minus.length) minus.push("คาดว่าไม่ได้ลงสนาม");
     if (pos === 1) {
-      why.push(gk ? `ลงได้แค่ 1 คน — ${gk.web_name} ${xp(gk).toFixed(1)} xPts ดีกว่า (${xb.toFixed(1)})` : "ผู้รักษาประตูลงได้แค่ 1 คน");
+      head = gk ? `โกลลงได้คนเดียว — เลือก ${gk.web_name}` : "โกลลงได้คนเดียว";
+      if (gk && !fb?.is_blank && xb > 0.05) minus.push(...benchReasons(b, gk, off, xp).minus);
     } else {
-      // weakest outfield starter this player could legally replace (formation: DEF ≥3, MID ≥2, FWD ≥1, max 5/5/3)
-      const swappable = starters.filter((s) => {
-        const sp = Number(s.pos);
-        if (sp === 1) return false;
-        if (sp === pos) return true;
-        return counts[sp] - 1 >= MIN[sp] && counts[pos] + 1 <= MAX[pos];
-      });
-      const w = swappable.sort((a, c) => xp(a) - xp(c))[0];
-      if (!w) why.push(`ติดแผนการเล่น (ต้องมีกองหลัง ≥3 • กลาง ≥2 • หน้า ≥1)`);
-      else if (Math.abs(xb - xp(w)) < 0.05) why.push(`xPts ${xb.toFixed(1)} สูสีกับ ${w.web_name} (${xp(w).toFixed(1)}) ตัวจริงที่อ่อนสุดที่สลับได้ — สลับกันได้ถ้าชอบมากกว่า`);
-      else if (xb < xp(w)) why.push(`xPts ${xb.toFixed(1)} น้อยกว่าตัวจริงที่อ่อนสุดที่สลับได้: ${w.web_name} (${xp(w).toFixed(1)})`);
-      else why.push(`💡 สูงกว่า ${w.web_name} (+${(xb - xp(w)).toFixed(1)}) — ลองสลับเข้าตัวจริงได้`);
+      // weakest outfield starter this player could legally replace (DEF ≥3, MID ≥2, FWD ≥1, max 5/5/3)
+      const w = starters
+        .filter((s) => {
+          const sp = Number(s.pos);
+          if (sp === 1) return false;
+          if (sp === pos) return true;
+          return counts[sp] - 1 >= MIN[sp] && counts[pos] + 1 <= MAX[pos];
+        })
+        .sort((a, c) => xp(a) - xp(c))[0];
+      if (!w) head = "ติดแผนการเล่น (ต้องมีกองหลัง ≥3 • กลาง ≥2 • หน้า ≥1)";
+      else {
+        const gap = xb - xp(w);
+        head = gap > 0.05 ? `💡 น่าสลับกับ ${w.web_name} (+${gap.toFixed(1)} xPts)` : Math.abs(gap) <= 0.05 ? `สูสีกับ ${w.web_name} — สลับกันได้` : `แพ้ ${w.web_name} (ตัวจริงที่อ่อนสุดที่สลับได้)`;
+        if (!fb?.is_blank && xb > 0.05) {
+          const r = benchReasons(b, w, off, xp);
+          minus.push(...r.minus);
+          plus.push(...r.plus);
+        }
+      }
     }
-    return `<li><strong>${b.web_name}</strong> <span class="muted">${POS[pos] || ""}</span><span class="bench-why-text">${why.join(" • ")}</span></li>`;
+    const li = (arr, cls) => arr.map((t) => `<li class="${cls}">${t}</li>`).join("");
+    return `<li><div><strong>${b.web_name}</strong> <span class="muted">${POS[pos] || ""}${fb && !fb.is_blank ? ` • vs ${fb.label}` : ""}</span></div>
+      <div class="bench-why-head">${head}</div>
+      <ul class="bench-why-pts">${li(minus, "neg")}${li(plus, "pos")}</ul></li>`;
   });
-  box.innerHTML = `<div class="bench-why-title">🤔 ทำไมเป็นตัวสำรอง</div><ul>${rows.join("")}</ul>`;
+  box.innerHTML = `<div class="bench-why-title">🤔 ทำไมเป็นตัวสำรอง</div><ul>${rows.join("")}</ul>${renderDcOutlook(lu, off)}`;
+}
+
+// All squad defenders: model chance of the +2 DefCon bonus in each of the next 3 GWs
+function renderDcOutlook(lu, off) {
+  const defs = [...(lu.starters || []), ...(lu.bench || [])].filter((p) => Number(p.pos) === 2);
+  if (!defs.length || !defs.some((p) => (p.upcoming_fixtures || []).some((f) => f.dc_prob !== undefined))) return "";
+  const cell = (f) => {
+    if (!f) return "";
+    if (f.is_blank) return `<span class="dc-pill dc-0">ว่าง</span>`;
+    const v = Number(f.dc_prob || 0);
+    const lvl = v >= 0.45 ? 3 : v >= 0.3 ? 2 : v >= 0.15 ? 1 : 0;
+    const hot = Number(f.opp_press || 0) >= 1.15 ? " 🔥" : "";
+    return `<span class="dc-pill dc-${lvl}" title="${oppOf(f)} บุก ${Number(f.opp_press || 0).toFixed(2)}× ค่าเฉลี่ยลีก">${f.label} ${pct(v)}${hot}</span>`;
+  };
+  const rows = defs
+    .map((p) => ({ p, best: Math.max(0, ...(p.upcoming_fixtures || []).slice(off, off + 3).map((f) => Number(f.dc_prob || 0))) }))
+    .sort((a, c) => c.best - a.best)
+    .map(({ p, best }) => `<li><strong>${p.web_name}</strong> <span class="muted">DC/90 ${Number(p.rolling?.rolling_defcon90 || 0).toFixed(1)}${best >= 0.3 ? " • มีลุ้น" : best < 0.15 ? " • ลุ้นยาก" : ""}</span>
+      <div class="dc-row">${(p.upcoming_fixtures || []).slice(off, off + 3).map(cell).join("")}</div></li>`)
+    .join("");
+  return `<div class="bench-why-title mt-8">🛡️ กองหลังคนไหนลุ้นแต้ม DC (+2)</div>
+    <div class="muted" style="font-size:11px">โอกาสทำ CBIT ≥10 ครั้ง จากสถิติตั้งรับย้อนหลัง เวลาลงเล่น และเหย้า/เยือน • 🔥 = คู่แข่งบุกหนัก (ต้องตั้งรับเยอะ)</div>
+    <ul>${rows}</ul>`;
 }
 
 /* ---------- Chip Strategy Advisor (WC / FH / BB / TC over 5 GWs) ---------- */
@@ -2903,7 +2983,7 @@ function renderPitchNodes(lu, prefix) {
     .join("");
 
   if (prefix === "pitch") renderBenchBoost(lu, getGwXpts, gwOffset);
-  if (prefix === "pitch") renderBenchWhy(lu, getGwXpts);
+  if (prefix === "pitch") renderBenchWhy(lu, getGwXpts, gwOffset);
 }
 
 /* ==================== TAB 2: TRANSFERS / WC / FH (code in /tabs/transfers.js) ==================== */

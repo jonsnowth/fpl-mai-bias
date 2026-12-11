@@ -672,6 +672,33 @@ def compute_expected_minutes(
     return round(base_mins, 1), warnings
 
 
+def defcon_prob(pos: int, defcon90: float, min_ratio: float) -> float:
+    """Probability of the +2 defensive-contribution bonus (>=10 CBIT for DEF, >=12 CBIRT for MID/FWD)."""
+    if defcon90 <= 0:
+        return 0.0
+    if pos == 2:
+        return _clamp((defcon90 * min_ratio - 4.0) / 8.5, 0.0, 0.65)
+    if pos in (3, 4):
+        return _clamp((defcon90 * min_ratio - 5.5) / 9.5, 0.0, 0.55)
+    return 0.0
+
+
+def fixture_defcon_info(el: dict[str, Any], fx: dict[str, Any], rolling: dict[str, Any], xmins: float, ratings: dict[int, dict[str, Any]]) -> tuple[float, float]:
+    """(model DefCon probability for this fixture, opponent pressure = opponent expected goals / league avg).
+
+    Uses the same venue blend as player_single_fixture_xpts, so the probability matches the xPts model.
+    """
+    pos = int(el["element_type"])
+    l_avg = ratings.get(int(el["team"]), {}).get("league_avg", 1.35)
+    dc90 = rolling["eff_defcon90"]
+    if fx.get("is_home") and rolling.get("has_home_rates"):
+        dc90 = 0.70 * dc90 + 0.30 * rolling["home_rates"][2]
+    elif (not fx.get("is_home")) and rolling.get("has_away_rates"):
+        dc90 = 0.70 * dc90 + 0.30 * rolling["away_rates"][2]
+    prob = defcon_prob(pos, dc90, xmins / 90.0) if xmins > 1.0 else 0.0
+    return prob, float(fx["exp_goals_against"]) / max(0.7, l_avg)
+
+
 def player_single_fixture_xpts(
     el: dict[str, Any],
     fx: dict[str, Any],
@@ -745,14 +772,7 @@ def player_single_fixture_xpts(
         save_pts = (saves90 / 3.0) * min_ratio * _clamp(exp_ga / max(0.7, l_avg), 0.7, 1.45)
 
     # Defensive contribution points (+2 for >=10 DEF or >=12 MID/FWD)
-    defcon_pts = 0.0
-    defcon90 = base_dc90
-    if pos == 2 and defcon90 > 0:
-        prob_defcon = _clamp((defcon90 * min_ratio - 4.0) / 8.5, 0.0, 0.65)
-        defcon_pts = prob_defcon * 2.0
-    elif pos in (3, 4) and defcon90 > 0:
-        prob_defcon = _clamp((defcon90 * min_ratio - 5.5) / 9.5, 0.0, 0.55)
-        defcon_pts = prob_defcon * 2.0
+    defcon_pts = defcon_prob(pos, base_dc90, min_ratio) * 2.0
     # Dampen DefCon contribution so attacking defenders don't routinely outscore top forwards
     defcon_pts *= DEFCON_XPTS_SCALE
 
@@ -986,6 +1006,10 @@ def build_player_projections(
                     fdr_show = round(sum(f["defensive_fdr"] for f in fxs) / len(fxs), 1)
                 else:
                     fdr_show = round(sum(f["attacking_fdr"] for f in fxs) / len(fxs), 1)
+                dc_infos = [fixture_defcon_info(el, fx, rolling, dgw_mins, ratings) for fx in fxs]
+                dc_none = 1.0
+                for prob, _ in dc_infos:
+                    dc_none *= 1.0 - prob
                 upcoming_fixtures.append(
                     {
                         "gw": gw,
@@ -993,6 +1017,9 @@ def build_player_projections(
                         "fdr": fdr_show,
                         "is_blank": False,
                         "is_double": len(fxs) > 1,
+                        # chance of at least one DefCon bonus in this GW, and opponent attacking pressure (1.0 = league avg)
+                        "dc_prob": round(1.0 - dc_none, 3),
+                        "opp_press": round(sum(x[1] for x in dc_infos) / len(dc_infos), 2),
                     }
                 )
             gw_xpts[gw] = round(pts, 2)
