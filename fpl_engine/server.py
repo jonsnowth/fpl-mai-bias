@@ -244,8 +244,64 @@ def _injuries(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     )
 
 
-_HEALTH_WARM_PATHS = ["/api/team/100", "/api/injuries", "/api/overview", "/api/fixtures", "/api/standings"]
 _health_warm_lock = threading.Lock()
+
+# The site sends the admin's live model weights (Firestore app_config/model_weights) with every
+# xPts request, and caches are keyed by them. Warming with default weights filled keys no visitor
+# ever asked for, so after each restart the first visitor paid the whole compute (~2 min seen).
+_LIVE_MW_URL = (
+    "https://firestore.googleapis.com/v1/projects/pes-nbcc-2026/databases/(default)/documents/app_config/model_weights"
+)
+_MW_ORDER = ("prev_max", "l5", "season", "l3", "l1", "l10", "venue")
+_live_mw_cache: dict[str, Any] = {"at": 0.0, "value": ""}
+
+
+def live_mw_param() -> str:
+    """`mw` query value the frontend sends (e.g. "5,30,20,20,10,15,50"); "" if unavailable."""
+    if time.time() - _live_mw_cache["at"] < 600:
+        return _live_mw_cache["value"]
+    value = ""
+    try:
+        import urllib.request
+
+        with urllib.request.urlopen(_LIVE_MW_URL, timeout=8) as resp:
+            fields = json.load(resp).get("fields", {})
+        nums = []
+        for k in _MW_ORDER:
+            f = fields.get(k) or {}
+            v = f.get("integerValue", f.get("doubleValue"))
+            if v is None:
+                raise ValueError(f"missing {k}")
+            n = float(v)
+            nums.append(str(int(n)) if n.is_integer() else str(n))
+        value = ",".join(nums)
+    except Exception as exc:  # warm-up must never fail because of this
+        print(f"[warm] live model weights unavailable: {exc}", flush=True)
+        value = _live_mw_cache["value"]
+    _live_mw_cache.update(at=time.time(), value=value)
+    return value
+
+
+def warm_routes(h: Any = None) -> None:
+    """Run the heavy GET routes with exactly the query strings the site sends, so caches hit."""
+    mw = live_mw_param()
+    mwq = f"mw={mw}" if mw else ""
+    jobs = [
+        ("/api/overview", mwq),
+        ("/api/team/100", f"horizon=5&{mwq}"),
+        ("/api/chip-plan/100", mwq),
+        ("/api/injuries", "min_eo=0&status=all"),
+        ("/api/fixtures", "horizon=24"),
+        ("/api/standings", ""),
+    ]
+    for path, qs in jobs:
+        hit = match_get_route(path)
+        if not hit:
+            continue
+        try:
+            hit[0](h, hit[1], Query(qs.strip("&")))
+        except Exception as exc:
+            print(f"[warm] {path} failed: {exc}", flush=True)
 
 
 def _health(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
@@ -256,13 +312,7 @@ def _health(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
         if not _health_warm_lock.acquire(blocking=False):
             return
         try:
-            for path in _HEALTH_WARM_PATHS:
-                hit = match_get_route(path)
-                if hit:
-                    try:
-                        hit[0](h, hit[1], Query(""))
-                    except Exception as exc:
-                        print(f"[health warm] {path} failed: {exc}", flush=True)
+            warm_routes(h)
         finally:
             _health_warm_lock.release()
 
@@ -445,6 +495,9 @@ def run_server(host: str | None = None, port: int | None = None) -> None:
     print(f"FPL MAI BIAS running at http://{bind_host}:{bind_port}", flush=True)
 
     def _warm_up() -> None:
+        t0 = time.time()
+        warm_routes()  # what the first visitor will actually request
+        print(f"[warmup] site routes (live weights) {time.time() - t0:.0f}s", flush=True)
         for name, fn in [
             (f"overview:{_mw_key(None)}", SERVICE.get_overview),
             ("fixtures:6", lambda: SERVICE.get_fixtures_data(horizon=6)),
