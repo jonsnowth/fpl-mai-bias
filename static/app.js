@@ -2846,6 +2846,7 @@ function renderPitchTab(data) {
         </div>`;
     })
     .join("");
+  $("#captainCards").insertAdjacentHTML("beforeend", captainRiskChartHtml(lu));
 
   const cmBox = $("#captainMatrixBox");
   if (cmBox) {
@@ -3976,6 +3977,39 @@ function autoPickLineup() {
 }
 
 // Points spread from the model (P10-P90 = 8 in 10 GWs land in this range), next GW only
+// Feature 3: captain risk chart - each option's captained (x2) points range P10-P90 on one scale
+function captainRiskChartHtml(lu) {
+  const opts = (lu?.starters || [])
+    .filter((p) => p.range && !OUT_STATUSES.has(String(p.status)))
+    .sort((a, b) => b.xpts - a.xpts)
+    .slice(0, 5);
+  if (opts.length < 2) return "";
+  const max = Math.max(...opts.map((p) => p.range.p90 * 2), 10);
+  const pct = (v) => Math.min(100, (v / max) * 100).toFixed(1);
+  const rows = opts
+    .map((p) => {
+      const r = p.range;
+      const lo = r.p10 * 2, hi = r.p90 * 2, med = r.p50 * 2, mean = p.xpts * 2;
+      return `
+      <div class="crc-row${p.is_captain ? " is-cap" : ""}">
+        <div class="crc-name"><strong>${escapeHtmlAttr(p.web_name)}</strong>${p.is_captain ? " 🎖️" : ""}<span class="muted"> ${escapeHtmlAttr(p.fixture?.label || "")}</span><div class="crc-stats"><span class="gain-pos">10+ ${Math.round(r.p_ge10)}%</span> · <span class="gain-neg">≤2 ${Math.round(r.p_blank)}%</span></div></div>
+        <div class="crc-track" title="8 ใน 10 ครั้ง ถ้าเป็นกัปตันจะได้ ${Math.round(lo)}–${Math.round(hi)} แต้ม • ค่ากลาง ${Math.round(med)} • เฉลี่ย ${mean.toFixed(1)}">
+          <span class="crc-bar" style="left:${pct(lo)}%;width:${(pct(hi) - pct(lo)).toFixed(1)}%"></span>
+          <span class="crc-med" style="left:${pct(med)}%"></span>
+          <span class="crc-mean" style="left:${pct(mean)}%"></span>
+        </div>
+      </div>`;
+    })
+    .join("");
+  return `
+    <details class="tr-accordion crc" open>
+      <summary>📊 ความเสี่ยงกัปตัน: ช่วงแต้มถ้าใส่ปลอก (×2)</summary>
+      <div class="crc-scale muted"><span>0</span><span>${Math.round(max / 2)}</span><span>${Math.round(max)} แต้ม</span></div>
+      ${rows}
+      <p class="muted crc-note">แถบ = ช่วงที่แต้มจะตก 8 ใน 10 ครั้ง • ขีด = ค่ากลาง • จุด = ค่าเฉลี่ย (xPts×2) • "10+" = โอกาสได้ 10+ แต้มก่อนคูณ, "≤2" = โอกาสแป้ก • แถบยาว = เสี่ยงแต่เพดานสูง, แถบสั้น = เซฟ</p>
+    </details>`;
+}
+
 function xptsRangeHtml(r, isCap = false) {
   if (!r) return "";
   const mult = isCap ? " (ยังไม่คูณ 2)" : "";

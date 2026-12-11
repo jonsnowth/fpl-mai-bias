@@ -4996,3 +4996,17 @@ h2>.info-tip,h3>.info-tip,h4>.info-tip{margin-left:6px;vertical-align:2px;font-f
 .mwx-guest .mwx-grid{display:block!important;margin-top:12px}
 .mwx-guest .mwx-left,.mwx-guest .mwx-right>section:not(#backtestCard){display:none!important}
 .mwx-guest .mwx-right{display:block}
+
+/* Feature 3: captain risk chart */
+.crc { margin-top: 10px; }
+.crc-scale { display: flex; justify-content: space-between; font-size: 11px; margin: 8px 0 2px calc(38% + 8px); }
+.crc-row { display: grid; grid-template-columns: 38% 1fr; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--border); font-size: 13px; }
+.crc-row.is-cap { background: color-mix(in srgb, var(--emerald) 8%, transparent); }
+.crc-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crc-track { position: relative; height: 14px; background: color-mix(in srgb, var(--border) 60%, transparent); border-radius: 7px; }
+.crc-bar { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--emerald) 55%, transparent); border-radius: 7px; }
+.crc-med { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--text, #0f172a); }
+.crc-mean { position: absolute; top: 3px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: #f59e0b; }
+.crc-stats { font-size: 11.5px; white-space: nowrap; }
+.crc-note { font-size: 11px; margin: 6px 0 0; }
+
