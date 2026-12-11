@@ -3741,6 +3741,51 @@ function applyLineupSwap(pid, otherId) {
   recalcLineupTotals(lu);
 }
 
+// Best legal XI from the 15 by xPts: best GK, formation minimums, then the top remaining outfielders
+// within the maximums (greedy is optimal for these box constraints). C = top xPts, VC = second.
+function autoPickLineup() {
+  const lu = state.teamData?.lineup;
+  if (!lu?.starters || !lu?.bench) return false;
+  const all = [...lu.starters, ...lu.bench];
+  const xp = (p) => Number(p.xpts || 0);
+  const byXp = (a, b) => xp(b) - xp(a);
+  const gks = all.filter((p) => Number(p.pos) === 1).sort(byXp);
+  if (!gks.length) return false;
+  const xi = [gks[0]];
+  const count = { 1: 1, 2: 0, 3: 0, 4: 0 };
+  const outf = all.filter((p) => Number(p.pos) !== 1).sort(byXp);
+  for (const pos of [2, 3, 4]) {
+    outf.filter((p) => Number(p.pos) === pos).slice(0, LINEUP_MIN[pos]).forEach((p) => {
+      xi.push(p);
+      count[pos] += 1;
+    });
+  }
+  for (const p of outf) {
+    if (xi.length >= 11) break;
+    if (xi.includes(p) || count[p.pos] >= LINEUP_MAX[p.pos]) continue;
+    xi.push(p);
+    count[p.pos] += 1;
+  }
+  const bench = all.filter((p) => !xi.includes(p));
+  const benchGk = bench.filter((p) => Number(p.pos) === 1);
+  const benchOut = bench.filter((p) => Number(p.pos) !== 1).sort(byXp); // bench order = autosub priority
+  all.forEach((p) => {
+    p.is_captain = false;
+    p.is_vice_captain = false;
+  });
+  const order = [...xi].sort((a, b) => Number(a.pos) - Number(b.pos));
+  const ranked = [...xi].sort(byXp);
+  if (ranked[0]) ranked[0].is_captain = true;
+  if (ranked[1]) {
+    ranked[1].is_vice_captain = true;
+    lu.vice_captain_id = Number(ranked[1].id);
+  }
+  lu.starters = order;
+  lu.bench = [...benchGk, ...benchOut];
+  recalcLineupTotals(lu);
+  return true;
+}
+
 function lineupActionsHtml(pid) {
   const lu = state.teamData?.lineup;
   if (!lu?.starters) return "";
@@ -6079,6 +6124,18 @@ function bindEvents() {
       paintPlayerDetailExtras(p, liveRow);
       paintExplain();
     });
+  });
+  $("#autoLineupBtn")?.addEventListener("click", () => {
+    if (!state.teamData?.lineup) return showError("กรุณาโหลดทีมก่อนครับ");
+    const before = Number(state.teamData.lineup.starting_xpts_with_captain || 0);
+    if (!autoPickLineup()) return;
+    renderPitchTab(state.teamData);
+    const after = Number(state.teamData.lineup.starting_xpts_with_captain || 0);
+    const btn = $("#autoLineupBtn");
+    if (btn) {
+      btn.textContent = after > before + 0.05 ? `✅ +${(after - before).toFixed(1)} xPts` : "✅ ดีที่สุดแล้ว";
+      setTimeout(() => (btn.textContent = "✨ จัดตัว Auto"), 2500);
+    }
   });
   $("#playerDetailModal")?.addEventListener("click", (e) => {
     if (e.target === $("#playerDetailModal")) $("#playerDetailModal").classList.add("hidden");
