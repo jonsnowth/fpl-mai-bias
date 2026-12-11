@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=8400b643" />
+  <link rel="stylesheet" href="/styles.css?v=a1ce905c" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -55,6 +55,7 @@
       document.documentElement.setAttribute("data-theme", theme);
       var savedFont = localStorage.getItem("fpl_font");
       if (savedFont) document.documentElement.style.setProperty("--font-family", savedFont);
+      if (localStorage.getItem("fpl_density") === "compact") document.documentElement.classList.add("density-compact");
       var savedScale = localStorage.getItem("fpl_font_scale") || "1.12";
       document.documentElement.style.setProperty("--ui-scale", savedScale);
     })();
@@ -111,6 +112,10 @@
             <div class="popover-row">
               <span class="popover-label">โหมดสี</span>
               <button id="themeToggleBtn" class="btn btn-secondary btn-sm" type="button">☀️ โหมดสว่าง</button>
+            </div>
+            <div class="popover-row">
+              <span class="popover-label">ความแน่นข้อมูล</span>
+              <button id="densityToggleBtn" class="btn btn-secondary btn-sm" type="button">📏 แบบแน่น</button>
             </div>
             <div class="popover-row">
               <span class="popover-label">ฟอนต์</span>
@@ -206,6 +211,7 @@
     <div id="groupChips" class="group-chips hidden" role="tablist" aria-label="หน้าในกลุ่มนี้"></div>
     <!-- Shown while looking at someone else's team -->
     <div id="viewingBar" class="viewing-bar hidden" role="status"></div>
+    <div id="offlineBar" class="offline-bar hidden" role="status">📴 ออฟไลน์อยู่ · แสดงข้อมูลล่าสุดที่บันทึกไว้ในเครื่อง</div>
 
     <!-- ==================== TAB 1: PITCH & LINEUP ==================== -->
     <main id="tab-pitch" class="tab-panel">
@@ -1329,7 +1335,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=2c97b9d9" defer></script>
+  <script src="/app.js?v=75598677" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.

@@ -6,7 +6,7 @@
   try {
     const keep = new Set([
       "fpl_theme", "fpl_font", "fpl_font_scale", "fpl_saved_teams", "fpl_std_cols",
-      "fpl_mw_cache", "fpl_scout_colset", "fpl_tr_adv", "fpl_shortlist_v1", "fpl_last_team", "fpl_my_team",
+      "fpl_mw_cache", "fpl_scout_colset", "fpl_tr_adv", "fpl_shortlist_v1", "fpl_last_team", "fpl_my_team", "fpl_density",
     ]);
     const keepPrefix = ["fpl_lineup_", "fpl_wk_ticks_", "fpl_snap_"];
     const keys = [];
@@ -354,7 +354,18 @@ async function trackedFetch(url, opts, quiet = false) {
 }
 
 async function apiGet(url, { quiet = false } = {}) {
-  const res = await trackedFetch(`${API_BASE}${url}`, undefined, quiet);
+  let res;
+  try {
+    res = await trackedFetch(`${API_BASE}${url}`, undefined, quiet);
+  } catch (err) {
+    // No network (or server unreachable): fall back to this device's saved copy, up to a week old
+    const snap = readSnap(url, 7 * 24 * 3600 * 1000);
+    if (snap) {
+      if (!quiet) showQuickToast?.(`📴 เชื่อมต่อไม่ได้ · แสดงข้อมูลที่บันทึกไว้เมื่อ ${snapAgeText(snap.at)}`);
+      return snap.data;
+    }
+    throw err;
+  }
   const data = await res.json();
   if (!res.ok) {
     // Server-side failures are worth knowing about; 4xx (bad team id etc.) are user input.
@@ -5666,6 +5677,94 @@ async function loadModelBacktest() {
 
 // Mobile bottom nav (CSS shows it under 760px). The "ทั้งหมด" sheet lists every tab by category,
 // built from the top dropdown nav so the two can never drift apart.
+/* ---- Phase 3 polish: haptics, swipe-to-close sheets, density, offline bar, change flash ---- */
+// Tiny vibration on touch devices that support it (Android); iOS Safari ignores navigator.vibrate
+function haptic(ms = 8) {
+  try {
+    if (window.matchMedia("(pointer: coarse)").matches) navigator.vibrate?.(ms);
+  } catch (_) {}
+}
+// Drag a bottom sheet down to close it (only when its content is scrolled to the top)
+function enableSwipeClose(backdrop, panel, close) {
+  if (!backdrop || !panel || panel.dataset.swipe) return;
+  panel.dataset.swipe = "1";
+  let y0 = null;
+  let dy = 0;
+  panel.addEventListener("touchstart", (e) => {
+    if (panel.scrollTop > 0 || e.touches.length !== 1) {
+      y0 = null;
+      return;
+    }
+    y0 = e.touches[0].clientY;
+    dy = 0;
+    panel.style.transition = "none";
+  }, { passive: true });
+  panel.addEventListener("touchmove", (e) => {
+    if (y0 === null) return;
+    dy = Math.max(0, e.touches[0].clientY - y0);
+    if (dy > 0) panel.style.transform = `translateY(${dy}px)`;
+  }, { passive: true });
+  panel.addEventListener("touchend", () => {
+    if (y0 === null) return;
+    y0 = null;
+    panel.style.transition = "transform .18s ease";
+    if (dy > 90) {
+      panel.style.transform = "translateY(100%)";
+      setTimeout(() => {
+        close();
+        panel.style.transform = "";
+        panel.style.transition = "";
+      }, 170);
+    } else {
+      panel.style.transform = "";
+    }
+  });
+}
+function applyDensity(mode) {
+  const compact = mode === "compact";
+  document.documentElement.classList.toggle("density-compact", compact);
+  try {
+    localStorage.setItem("fpl_density", compact ? "compact" : "comfy");
+  } catch (_) {}
+  const b = $("#densityToggleBtn");
+  if (b) b.textContent = compact ? "🛋️ แบบสบายตา" : "📏 แบบแน่น";
+}
+function bindPolish() {
+  applyDensity(document.documentElement.classList.contains("density-compact") ? "compact" : "comfy");
+  $("#densityToggleBtn")?.addEventListener("click", () =>
+    applyDensity(document.documentElement.classList.contains("density-compact") ? "comfy" : "compact")
+  );
+  const offline = () => $("#offlineBar")?.classList.toggle("hidden", navigator.onLine !== false);
+  window.addEventListener("online", () => {
+    offline();
+    showQuickToast?.("🟢 กลับมาออนไลน์แล้ว");
+  });
+  window.addEventListener("offline", offline);
+  offline();
+  enableSwipeClose($("#bnSheet"), $("#bnSheet .bn-sheet-panel"), () => $("#bnSheet").classList.add("hidden"));
+  enableSwipeClose($("#teamSheet"), $("#teamSheet .team-sheet-panel"), () => $("#teamSheet").classList.add("hidden"));
+  if (window.matchMedia("(max-width: 760px)").matches) {
+    enableSwipeClose($("#playerDetailModal"), $("#playerDetailBody"), () => $("#playerDetailModal").classList.add("hidden"));
+  }
+  // light tap feedback on the main navigation
+  document.addEventListener("click", (e) => {
+    if (e.target.closest?.(".bn-btn, .gc-chip, .bn-item, .ts-team, .swap-opt")) haptic();
+  }, true);
+}
+// Brief highlight on the pitch cards that just changed (swap, armband)
+function flashPlayers(ids) {
+  setTimeout(() => {
+    ids.forEach((id) => {
+      $$(`#pitchContent .player-node[data-pid="${id}"]`).forEach((el) => {
+        el.classList.toggle("chg-flash", false);
+        void el.offsetWidth;
+        el.classList.add("chg-flash");
+        setTimeout(() => el.classList.toggle("chg-flash", false), 1000);
+      });
+    });
+  }, 30);
+}
+
 // Menu groups by weekly job. The bottom bar shows one button per group; the top nav and the chip row
 // below it use the same groups. Order inside a group = order of its chips.
 const NAV_GROUPS = [
@@ -6239,6 +6338,7 @@ function switchToTab(tabName, updateUrl = true) {
 function bindEvents() {
   bindBottomNav();
   bindTeamSwitcher();
+  bindPolish();
   $$(".tab-cat-btn").forEach((catBtn) => {
     catBtn.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -6783,6 +6883,7 @@ function bindEvents() {
         applyLineupSwap(pid, Number(btn.dataset.with));
         modal.classList.add("hidden");
         renderPitchTab(state.teamData);
+        flashPlayers([pid, Number(btn.dataset.with)]);
       });
     });
     $("#sellFindReplBtn")?.addEventListener("click", () => openReplacementsFor(pid, modal));
@@ -6803,6 +6904,8 @@ function bindEvents() {
       recalcLineupTotals(lu);
       modal.classList.add("hidden");
       renderPitchTab(state.teamData);
+      flashPlayers([pid]);
+      haptic();
     });
     $("#applyXminModalBtn")?.addEventListener("click", () => {
       const newXm = Math.max(0, Math.min(90, Number($("#modalXminInput")?.value || 0)));
@@ -6835,6 +6938,8 @@ function bindEvents() {
       recalcLineupTotals(lu);
       modal.classList.add("hidden");
       renderPitchTab(state.teamData);
+      flashPlayers([pid, Number(oldCap?.id)].filter(Boolean));
+      haptic();
     });
     modal.classList.remove("hidden");
     // Explain block: uses the scout record's own explain, or the cached /api/players row.
