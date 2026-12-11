@@ -1856,9 +1856,9 @@ body.dev-mode-on [data-dev-key]:hover {
 .mw-seg-elo { background: #0ea5e9; }
 .mw-seg-mkt { background: #7c3aed; }
 
-.mw-bar .mw-seg-fpl { flex: 40 1 0%; }
+.mw-bar .mw-seg-fpl { flex: 30 1 0%; }
 .mw-bar .mw-seg-elo { flex: 30 1 0%; }
-.mw-bar .mw-seg-mkt { flex: 30 1 0%; }
+.mw-bar .mw-seg-mkt { flex: 70 1 0%; }
 
 .mw-legend {
   display: grid;

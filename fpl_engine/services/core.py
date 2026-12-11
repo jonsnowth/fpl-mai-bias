@@ -105,7 +105,7 @@ class ServiceCore:
             if include_candidates:
                 target_ids = list(dict.fromkeys(target_ids + self._get_top_candidate_ids(bootstrap, limit=100)))
             summaries = self.client.get_element_summaries_bulk(target_ids)
-            clubelo_map = self.client.get_clubelo_ratings()
+            clubelo_map = None  # ClubElo dropped from the goal model
             market_odds = self.client.get_market_odds_epl()
             proj = build_player_projections(
                 bootstrap,
@@ -119,8 +119,7 @@ class ServiceCore:
                 model_weights=model_weights,
             )
             proj["goal_sources_note"] = (
-                f"แหล่งข้อมูลทำนายประตู: FPL Official 40% • ClubElo 30% • "
-                f"{'The Odds API 30%' if market_odds else 'League Prior 30%'} • สกอร์/CS: Dixon-Coles"
+                "แหล่งข้อมูลทำนายประตู: FPL Official 30% • League Prior 70% • สกอร์/CS: Dixon-Coles"
             )
             return bootstrap, fixtures, gw_ctx, proj
 

@@ -21,10 +21,11 @@ def _poisson_pmf(lam: float, k: int) -> float:
 DC_RHO = -0.06
 DC_MAX_GOALS = 8
 # Exponential time decay for team strength from results: w = exp(-xi * days_ago)
-DC_TIME_DECAY_XI = 0.004
-# Pre-match goal sources (FPL, ClubElo, league prior) and shrink toward league average
-GOAL_SOURCE_WEIGHTS = (0.40, 0.30, 0.30)
-GOAL_PRIOR_SHRINK = 0.25
+DC_TIME_DECAY_XI = 0.006
+# Pre-match goal sources (FPL, ClubElo, league prior) and shrink toward league average.
+# Tuned by scripts/backtest_goal_model.py (walk-forward, GW4-14 2026-27): ClubElo dropped (API unreliable).
+GOAL_SOURCE_WEIGHTS = (0.30, 0.0, 0.70)
+GOAL_PRIOR_SHRINK = 0.0
 
 
 def _dc_tau(x: int, y: int, lam: float, mu: float, rho: float) -> float:
@@ -260,7 +261,7 @@ def index_fixtures_by_team_gw(
     prior_shrink: float | None = None,
     rho: float | None = None,
 ) -> dict[int, dict[int, list[dict[str, Any]]]]:
-    """Map team_id -> gw -> list of enriched fixture dicts (FPL 40%, ClubElo 30%, Market/Prior 30%; CS & W/D/L from Dixon-Coles)."""
+    """Map team_id -> gw -> list of enriched fixture dicts (FPL 30%, League Prior 70%; CS & W/D/L from Dixon-Coles)."""
     by_team_gw: dict[int, dict[int, list[dict[str, Any]]]] = defaultdict(lambda: defaultdict(list))
     bias_map = team_goal_bias or {}
     elo_data = clubelo_map or {}

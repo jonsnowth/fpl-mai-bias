@@ -278,7 +278,7 @@ class TransfersMixin:
 
         target_ids = list(dict.fromkeys(list(locked_ids) + self._get_top_candidate_ids(bootstrap, limit=100)))
         summaries = self.client.get_element_summaries_bulk(target_ids)
-        clubelo_map = self.client.get_clubelo_ratings()
+        clubelo_map = None  # ClubElo dropped from the goal model
         market_odds = self.client.get_market_odds_epl()
         proj = build_player_projections(
             bootstrap,
