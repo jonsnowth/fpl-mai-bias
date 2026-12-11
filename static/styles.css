@@ -1856,9 +1856,9 @@ body.dev-mode-on [data-dev-key]:hover {
 .mw-seg-elo { background: #0ea5e9; }
 .mw-seg-mkt { background: #7c3aed; }
 
-.mw-bar .mw-seg-fpl { flex: 30 1 0%; }
+.mw-bar .mw-seg-fpl { flex: 25 1 0%; }
 .mw-bar .mw-seg-elo { flex: 30 1 0%; }
-.mw-bar .mw-seg-mkt { flex: 70 1 0%; }
+.mw-bar .mw-seg-mkt { flex: 75 1 0%; }
 
 .mw-legend {
   display: grid;
@@ -4946,3 +4946,7 @@ h2>.info-tip,h3>.info-tip,h4>.info-tip{margin-left:6px;vertical-align:2px;font-f
 /* Dixon-Coles win/draw/loss % under each fixture (W·D·L) */
 .fdr-table .fdr-wdl { font-size: 10px; font-weight: 600; opacity: 0.85; white-space: nowrap; line-height: 1.2; margin-top: 1px; font-variant-numeric: tabular-nums; }
 .fdr-table .fdr-wdl .w { font-weight: 800; }
+
+/* FDR GW range: dropdown pair beside the slider (easier than dragging thumbs) */
+.gw-range-selects { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.gw-range-selects select { min-height: 34px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--card, #fff); color: inherit; font: inherit; font-weight: 700; cursor: pointer; }

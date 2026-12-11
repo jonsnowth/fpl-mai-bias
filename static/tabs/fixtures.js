@@ -29,9 +29,6 @@ function syncFdrRangeSlider(lo, hi, first, last) {
   }
   const na = $("#fdrRangeNa");
   if (na) na.style.width = `${pct(first)}%`; // GWs already played (no fixtures left to show)
-  const tS = $("#fdrTagStart"), tE = $("#fdrTagEnd");
-  if (tS) { tS.textContent = `GW${lo}`; tS.style.left = `${pct(lo)}%`; }
-  if (tE) { tE.textContent = `GW${hi}`; tE.style.left = `${pct(hi)}%`; tE.hidden = hi === lo; }
   // when the thumbs meet, keep the one that can still move on top
   sIn.style.zIndex = lo >= last ? "5" : "4";
   eIn.style.zIndex = lo >= last ? "4" : "5";
@@ -53,7 +50,7 @@ function renderFdrTable() {
   const gws = keepIdx.map((i) => data.gws[i]);
   const fdrHeading = $("#fdrHeading");
   if (fdrHeading) {
-    fdrHeading.textContent = `ตารางแข่ง GW${lo}${hi > lo ? `–GW${hi}` : ""} (${gws.length} นัด)`;
+    fdrHeading.textContent = "ตารางแข่ง";
   }
   const round2 = (x) => Math.round(x * 100) / 100;
   const avgOf = (cells, key) => (cells.length ? round2(cells.reduce((s, c) => s + Number(c[key] ?? 3), 0) / cells.length) : 0);

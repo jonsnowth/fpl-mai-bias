@@ -4607,7 +4607,7 @@ function renderBiasGrid() {
   const matches = state.teamData?.next_gw_matches || [];
   const noteEl = $("#biasSourcesNote");
   if (noteEl) {
-    noteEl.textContent = state.teamData?.goal_sources_note || "แหล่งข้อมูล: FPL Official 30% • League Prior 70% • สกอร์/CS: Dixon-Coles";
+    noteEl.textContent = state.teamData?.goal_sources_note || "แหล่งข้อมูล: FPL Official 25% • League Prior 75% • สกอร์/CS: Dixon-Coles";
   }
   if (!grid) return;
   if (!matches.length) {
@@ -5087,7 +5087,7 @@ function qrDataUrl(text, cellSize = 6) {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = 28;
+  const TAB_MODULE_V = 29;
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);

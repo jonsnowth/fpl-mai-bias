@@ -24,7 +24,7 @@ DC_MAX_GOALS = 8
 DC_TIME_DECAY_XI = 0.006
 # Pre-match goal sources (FPL, ClubElo, league prior) and shrink toward league average.
 # Tuned by scripts/backtest_goal_model.py (walk-forward, GW4-14 2026-27): ClubElo dropped (API unreliable).
-GOAL_SOURCE_WEIGHTS = (0.30, 0.0, 0.70)
+GOAL_SOURCE_WEIGHTS = (0.25, 0.0, 0.75)
 GOAL_PRIOR_SHRINK = 0.0
 
 

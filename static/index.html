@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=77" />
+  <link rel="stylesheet" href="/styles.css?v=78" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -833,22 +833,23 @@
       <!-- Sub 1: FDR Matrix -->
       <div id="fx-sub-fdr" class="card">
         <div class="section-toolbar">
-          <h2 id="fdrHeading">ตารางแข่ง 6 สัปดาห์หน้า</h2>
+          <h2 id="fdrHeading">ตารางแข่ง</h2>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <div class="fx-ctrl">
               <div class="gw-range" id="fdrRange">
                 <div class="gw-range-track">
                   <span class="gw-range-na" id="fdrRangeNa"></span>
                   <span class="gw-range-fill" id="fdrRangeFill"></span>
-                  <span class="gw-range-tag" id="fdrTagStart">GW–</span>
-                  <span class="gw-range-tag" id="fdrTagEnd">GW–</span>
                   <input type="range" id="fdrRangeStart" min="1" max="38" step="1" value="1" aria-label="GW เริ่มต้น">
                   <input type="range" id="fdrRangeEnd" min="1" max="38" step="1" value="38" aria-label="GW สุดท้าย">
                 </div>
                 <div class="gw-range-ends"><span>GW1</span><span>GW38</span></div>
               </div>
-              <select id="fdrStartGwSelect" class="tip-hidden" aria-hidden="true" tabindex="-1"></select>
-              <select id="fdrEndGwSelect" class="tip-hidden" aria-hidden="true" tabindex="-1"></select>
+              <div class="gw-range-selects">
+                <select id="fdrStartGwSelect" aria-label="GW เริ่มต้น"></select>
+                <span class="muted">ถึง</span>
+                <select id="fdrEndGwSelect" aria-label="GW สุดท้าย"></select>
+              </div>
             </div>
             <div style="display:flex;align-items:center;gap:6px;">
               <span class="muted" style="font-size:12px;">โหมด FDR</span>
@@ -1212,12 +1213,12 @@
 
             <section class="mwx-card">
               <div class="mwx-card-head"><h3>🎯 แหล่งทำนายประตูก่อนเตะ</h3><span class="mwx-tag">🔒 สัดส่วนคงที่</span></div>
-              <div class="mw-bar" role="img" aria-label="FPL 30%, League Prior 70%">
+              <div class="mw-bar" role="img" aria-label="FPL 25%, League Prior 75%">
                 <span class="mw-seg mw-seg-fpl"></span><span class="mw-seg mw-seg-mkt"></span>
               </div>
               <div class="mw-legend">
-                <span><i class="mw-dot mw-seg-fpl"></i>FPL <strong>30%</strong></span>
-                <span><i class="mw-dot mw-seg-mkt"></i>League Prior <strong>70%</strong></span>
+                <span><i class="mw-dot mw-seg-fpl"></i>FPL <strong>25%</strong></span>
+                <span><i class="mw-dot mw-seg-mkt"></i>League Prior <strong>75%</strong></span>
               </div>
               <p class="muted" style="font-size:12px;margin:8px 0 0;">ประตูคาดการณ์ทั้งสองฝั่ง → ตารางสกอร์ <strong>Dixon-Coles</strong> (ρ = −0.06 ปรับโอกาส 0-0 / 1-1) → คลีนชีต, แพ้/ชนะ/เสมอ และแต้มเสียประตู • ผลแข่งเก่าน้ำหนักลดลงตามเวลา • สัดส่วนนี้ได้จากการทดสอบย้อนหลัง GW4–14</p>
             </section>
@@ -1317,7 +1318,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=113" defer></script>
+  <script src="/app.js?v=114" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.
