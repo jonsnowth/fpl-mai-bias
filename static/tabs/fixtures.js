@@ -161,69 +161,7 @@ function renderFdrTable() {
     .join("");
 }
 
-// ---- Shooting stats (static/data/shooting_stats.json, refreshed twice a day by GitHub Actions) ----
-// Read straight from the repo via CDN so new data shows without a Firebase redeploy; local copy as last resort.
-const SHOOT_URLS = [
-  "https://raw.githubusercontent.com/jonsnowth/fpl-mai-bias/main/static/data/shooting_stats.json",
-  "https://cdn.jsdelivr.net/gh/jonsnowth/fpl-mai-bias@main/static/data/shooting_stats.json",
-  "/data/shooting_stats.json",
-];
-let shootingPromise = null;
-function loadShootingStats() {
-  if (!shootingPromise) {
-    shootingPromise = (async () => {
-      for (const url of SHOOT_URLS) {
-        try {
-          const r = await fetch(url, { cache: "no-cache" });
-          if (!r.ok) continue;
-          const j = await r.json();
-          if (Array.isArray(j?.players) && j.players.length) return j;
-        } catch {
-          // try the next source
-        }
-      }
-      return null;
-    })();
-  }
-  return shootingPromise;
-}
-const TRANSLIT = { ø: "o", Ø: "O", æ: "ae", Æ: "Ae", ß: "ss", ł: "l", Ł: "L", đ: "d", Đ: "D", ı: "i" };
-const normName = (s) =>
-  String(s || "")
-    .replace(/[øØæÆßłŁđĐı]/g, (c) => TRANSLIT[c])
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[-.]/g, " ")
-    .replace(/[^a-z0-9 ]+/g, "")
-    .trim();
-// FBref / Understat club names -> FPL short codes
-const CLUB_SHORT = {
-  arsenal: "ARS", "aston villa": "AVL", bournemouth: "BOU", brentford: "BRE", brighton: "BHA", "brighton and hove albion": "BHA", "brighton & hove albion": "BHA", "liverpool fc": "LIV",
-  burnley: "BUR", chelsea: "CHE", "crystal palace": "CRY", everton: "EVE", fulham: "FUL", ipswich: "IPS", "ipswich town": "IPS",
-  leeds: "LEE", "leeds united": "LEE", leicester: "LEI", "leicester city": "LEI", liverpool: "LIV", "luton town": "LUT",
-  "manchester city": "MCI", "man city": "MCI", "manchester united": "MUN", "manchester utd": "MUN", "man utd": "MUN",
-  "newcastle united": "NEW", "newcastle utd": "NEW", newcastle: "NEW", "nottingham forest": "NFO", "nottm forest": "NFO", "nott'm forest": "NFO",
-  southampton: "SOU", sunderland: "SUN", "tottenham": "TOT", "tottenham hotspur": "TOT", spurs: "TOT", "west ham": "WHU", "west ham united": "WHU",
-  wolves: "WOL", "wolverhampton wanderers": "WOL", coventry: "COV", "coventry city": "COV", "hull city": "HUL", hull: "HUL",
-  "sheffield utd": "SHU", "sheffield united": "SHU", watford: "WAT", norwich: "NOR", "norwich city": "NOR", middlesbrough: "MID",
-};
-const clubShort = (t) => CLUB_SHORT[String(t || "").toLowerCase().replace(/^the /, "").trim()] || "";
-function matchShooting(data, p) {
-  if (!data || !p) return null;
-  const rows = data.players;
-  const full = normName(p.full_name), web = normName(p.web_name);
-  const sameClub = (r) => !clubShort(r.team) || clubShort(r.team) === p.team_short;
-  let hit = rows.find((r) => normName(r.name) === full) || rows.find((r) => normName(r.name) === web && sameClub(r));
-  if (!hit) {
-    // web_name is usually the surname: match a token of the source name, same club only
-    const last = web.split(" ").pop();
-    const cands = rows.filter((r) => clubShort(r.team) === p.team_short && normName(r.name).split(" ").includes(last));
-    if (cands.length === 1) hit = cands[0];
-  }
-  return hit || null;
-}
-
+// Shooting stats loader + name matcher live in app.js (shared with the scout table)
 async function runCompare() {
   const id1 = parseDatalistPlayerId($("#cmpSearch1").value);
   const id2 = parseDatalistPlayerId($("#cmpSearch2").value);

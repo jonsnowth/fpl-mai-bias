@@ -3611,6 +3611,82 @@ function runCompare() {
   return loadTabModule("fixtures").then((m) => m.runCompare()).catch((err) => showError(err.message));
 }
 
+// ---- Shooting stats (static/data/shooting_stats.json, refreshed twice a day by GitHub Actions) ----
+// Read straight from the repo via CDN so new data shows without a Firebase redeploy; local copy as last resort.
+const SHOOT_URLS = [
+  "https://raw.githubusercontent.com/jonsnowth/fpl-mai-bias/main/static/data/shooting_stats.json",
+  "https://cdn.jsdelivr.net/gh/jonsnowth/fpl-mai-bias@main/static/data/shooting_stats.json",
+  "/data/shooting_stats.json",
+];
+let shootingPromise = null;
+function loadShootingStats() {
+  if (!shootingPromise) {
+    shootingPromise = (async () => {
+      for (const url of SHOOT_URLS) {
+        try {
+          const r = await fetch(url, { cache: "no-cache" });
+          if (!r.ok) continue;
+          const j = await r.json();
+          if (Array.isArray(j?.players) && j.players.length) return j;
+        } catch {
+          // try the next source
+        }
+      }
+      return null;
+    })();
+  }
+  return shootingPromise;
+}
+const TRANSLIT = { ø: "o", Ø: "O", æ: "ae", Æ: "Ae", ß: "ss", ł: "l", Ł: "L", đ: "d", Đ: "D", ı: "i" };
+const normName = (s) =>
+  String(s || "")
+    .replace(/[øØæÆßłŁđĐı]/g, (c) => TRANSLIT[c])
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[-.]/g, " ")
+    .replace(/[^a-z0-9 ]+/g, "")
+    .trim();
+// FBref / Understat club names -> FPL short codes
+const CLUB_SHORT = {
+  arsenal: "ARS", "aston villa": "AVL", bournemouth: "BOU", brentford: "BRE", brighton: "BHA", "brighton and hove albion": "BHA", "brighton & hove albion": "BHA", "liverpool fc": "LIV",
+  burnley: "BUR", chelsea: "CHE", "crystal palace": "CRY", everton: "EVE", fulham: "FUL", ipswich: "IPS", "ipswich town": "IPS",
+  leeds: "LEE", "leeds united": "LEE", leicester: "LEI", "leicester city": "LEI", liverpool: "LIV", "luton town": "LUT",
+  "manchester city": "MCI", "man city": "MCI", "manchester united": "MUN", "manchester utd": "MUN", "man utd": "MUN",
+  "newcastle united": "NEW", "newcastle utd": "NEW", newcastle: "NEW", "nottingham forest": "NFO", "nottm forest": "NFO", "nott'm forest": "NFO",
+  southampton: "SOU", sunderland: "SUN", "tottenham": "TOT", "tottenham hotspur": "TOT", spurs: "TOT", "west ham": "WHU", "west ham united": "WHU",
+  wolves: "WOL", "wolverhampton wanderers": "WOL", coventry: "COV", "coventry city": "COV", "hull city": "HUL", hull: "HUL",
+  "sheffield utd": "SHU", "sheffield united": "SHU", watford: "WAT", norwich: "NOR", "norwich city": "NOR", middlesbrough: "MID",
+};
+const clubShort = (t) => CLUB_SHORT[String(t || "").toLowerCase().replace(/^the /, "").trim()] || "";
+function matchShooting(data, p) {
+  if (!data || !p) return null;
+  const rows = data.players;
+  const full = normName(p.full_name), web = normName(p.web_name);
+  const sameClub = (r) => !clubShort(r.team) || clubShort(r.team) === p.team_short;
+  let hit = rows.find((r) => normName(r.name) === full) || rows.find((r) => normName(r.name) === web && sameClub(r));
+  if (!hit) {
+    // web_name is usually the surname: match a token of the source name, same club only
+    const last = web.split(" ").pop();
+    const cands = rows.filter((r) => clubShort(r.team) === p.team_short && normName(r.name).split(" ").includes(last));
+    if (cands.length === 1) hit = cands[0];
+  }
+  return hit || null;
+}
+
+
+// Adds real shooting stats (Sofascore/FBref/Understat file) to scout rows: null when no match or < 90 mins
+async function enrichScoutShooting(players) {
+  const data = await loadShootingStats();
+  for (const p of players) {
+    const m = data ? matchShooting(data, p) : null;
+    p.sh_shots90 = m?.shots_per90 ?? null;
+    p.sh_sot90 = m?.sot_per90 ?? null;
+    p.sh_kp90 = m?.key_passes_per90 ?? null;
+  }
+  return data;
+}
+
 let scoutTimer = null;
 
 let scoutPlayersCache = [];
@@ -3635,6 +3711,7 @@ function renderScoutRows() {
     if (k === "eff_xgi90" || k === "eff_defcon90") return Number(p.rolling?.[k] ?? 0);
     if (k === "ga") return Number(p.goals ?? 0) + Number(p.assists ?? 0);
     if ((k === "xg90_home" || k === "xg90_away") && p[k] == null) return -1;
+    if (k.startsWith("sh_") && p[k] == null) return -1;
     return Number(p[k] ?? 0);
   };
   const watchSet = getWatchlistSet();
@@ -3654,7 +3731,7 @@ function renderScoutRows() {
     scoutSortDesc ? getVal(b, scoutSortKey) - getVal(a, scoutSortKey) : getVal(a, scoutSortKey) - getVal(b, scoutSortKey)
   );
   if (!rows.length) {
-    $("#scoutTable tbody").innerHTML = `<tr><td colspan="19" class="muted" style="text-align:center;padding:18px;">ไม่พบนักเตะในเงื่อนไขนี้ (หากเลือก ⭐ Watchlist ให้กดดาว ☆ หน้าชื่อนักเตะเพื่อเพิ่มก่อนครับ)<div class="mt-sm"><button class="btn btn-secondary btn-sm" type="button" data-reset-filters="scout">🔄 ล้างตัวกรอง</button></div></td></tr>`;
+    $("#scoutTable tbody").innerHTML = `<tr><td colspan="21" class="muted" style="text-align:center;padding:18px;">ไม่พบนักเตะในเงื่อนไขนี้ (หากเลือก ⭐ Watchlist ให้กดดาว ☆ หน้าชื่อนักเตะเพื่อเพิ่มก่อนครับ)<div class="mt-sm"><button class="btn btn-secondary btn-sm" type="button" data-reset-filters="scout">🔄 ล้างตัวกรอง</button></div></td></tr>`;
     return;
   }
   $("#scoutTable tbody").innerHTML = rows
@@ -3677,7 +3754,9 @@ function renderScoutRows() {
         <td>${p.xg90_away == null ? '<span class="muted">-</span>' : Number(p.xg90_away).toFixed(2)}</td>
         <td>${Number(p.xa90 ?? 0).toFixed(2)}</td>
         <td>${p.rolling.eff_xgi90.toFixed(2)}</td>
-        <td>${Number(p.shots_p90 ?? 0).toFixed(2)}</td>
+        <td>${p.sh_shots90 == null ? '<span class="muted" title="ไม่มีข้อมูล หรือลงไม่ถึง 90 นาที">—</span>' : Number(p.sh_shots90).toFixed(2)}</td>
+        <td>${p.sh_sot90 == null ? '<span class="muted" title="ไม่มีข้อมูล หรือลงไม่ถึง 90 นาที">—</span>' : Number(p.sh_sot90).toFixed(2)}</td>
+        <td>${p.sh_kp90 == null ? '<span class="muted" title="ไม่มีข้อมูล หรือลงไม่ถึง 90 นาที">—</span>' : Number(p.sh_kp90).toFixed(2)}</td>
         <td>${Number(p.bps90 ?? 0).toFixed(1)}</td>
         <td>${Number(p.pts_per_m ?? 0).toFixed(2)}</td>
         <td>${Number(p.form ?? 0).toFixed(1)}</td>
@@ -3825,7 +3904,7 @@ async function loadScoutTable(options) {
   const forceRefresh = options?.forceRefresh === true;
   const tbody = $("#scoutTable tbody");
   if (tbody && (!scoutPlayersCache.length || forceRefresh)) {
-    tbody.innerHTML = `<tr><td colspan="19" class="muted" style="text-align:center;padding:18px;">⏳ กำลังโหลดรายชื่อนักเตะ...</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="21" class="muted" style="text-align:center;padding:18px;">⏳ กำลังโหลดรายชื่อนักเตะ...</td></tr>`;
   }
   try {
     const params = new URLSearchParams({
@@ -3840,6 +3919,11 @@ async function loadScoutTable(options) {
     if (forceRefresh) params.set("force_refresh", "1");
     const res = await apiGet(`/api/players?${params.toString()}`);
     scoutPlayersCache = res.players || [];
+    try {
+      await enrichScoutShooting(scoutPlayersCache);
+    } catch {
+      // shooting stats are optional
+    }
     renderScoutRows();
   } catch (err) {
     showError(err.message);
@@ -5003,7 +5087,7 @@ function qrDataUrl(text, cellSize = 6) {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = 26;
+  const TAB_MODULE_V = 27;
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);
