@@ -119,7 +119,7 @@ class ServiceCore:
                 model_weights=model_weights,
             )
             proj["goal_sources_note"] = (
-                "แหล่งข้อมูลทำนายประตู: FPL Official 25% • League Prior 75% • สกอร์/CS: Dixon-Coles"
+                "แหล่งข้อมูลทำนายประตู: FPL Official 30% • League Prior 70% • สกอร์/CS: Dixon-Coles"
             )
             return bootstrap, fixtures, gw_ctx, proj
 
