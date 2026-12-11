@@ -1,0 +1,43 @@
+name: Backtest goal model
+
+# Weekly walk-forward backtest of the pre-match goal / Dixon-Coles model on this season's results.
+# Writes data/backtest/goal_model.json (+ .md summary). Reports only: the live weights are not changed.
+on:
+  schedule:
+    - cron: "0 3 * * 2" # Tuesday 03:00 UTC, after Monday night games
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: goal-model-backtest
+  cancel-in-progress: false
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install deps
+        run: pip install -r requirements.txt
+      - name: Run backtest
+        run: python scripts/backtest_goal_model.py .bt_cache data/backtest/goal_model.json
+      - name: Job summary
+        run: cat data/backtest/goal_model.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Commit result
+        run: |
+          if [ -n "$(git status --porcelain data/backtest)" ]; then
+            git config user.name "backtest-bot"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/backtest
+            git commit -m "data: weekly goal model backtest"
+            git pull --rebase origin main
+            git push
+          else
+            echo "nothing to commit"
+          fi

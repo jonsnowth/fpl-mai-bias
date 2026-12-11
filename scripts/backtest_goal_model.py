@@ -66,9 +66,12 @@ with ThreadPoolExecutor(8) as ex:
 
 
 ELO_MISSING: list[str] = []
+USE_ELO = False  # ClubElo dropped from the live model; set True to re-evaluate it
 
 
 def elo_on(day: str) -> dict[str, float]:
+    if not USE_ELO:
+        return {}
     if day in ELO_MISSING:
         return {}
     try:
@@ -176,15 +179,21 @@ def metrics(rows, w, shrink, rho):
 
 
 RHOS = [round(-0.15 + 0.01 * i, 2) for i in range(16)]
-WEIGHTS = [(a / 10, b / 10, round(1 - a / 10 - b / 10, 1)) for a in range(11) for b in range(11 - a)]
+WEIGHTS = (
+    [(a / 10, b / 10, round(1 - a / 10 - b / 10, 1)) for a in range(11) for b in range(11 - a)]
+    if USE_ELO
+    else [(a / 20, 0.0, round(1 - a / 20, 2)) for a in range(21)]
+)
 SHRINKS = [0.0, 0.1, 0.2, 0.25, 0.3, 0.4]
 XIS = [0.0, 0.002, 0.004, 0.006, 0.01]
 
+LIVE_XI = model.DC_TIME_DECAY_XI
+LIVE = {"weights": model.GOAL_SOURCE_WEIGHTS, "shrink": model.GOAL_PRIOR_SHRINK, "rho": model.DC_RHO, "xi": LIVE_XI}
 results = {}
 best = None
 for xi in XIS:
     rows = components(xi)
-    cur = {"w": model.GOAL_SOURCE_WEIGHTS, "shrink": model.GOAL_PRIOR_SHRINK, "rho": -0.06}
+    cur = {"w": model.GOAL_SOURCE_WEIGHTS, "shrink": model.GOAL_PRIOR_SHRINK, "rho": model.DC_RHO}
     # coordinate search: weights x shrink at rho=-0.06, then rho, then weights again
     rho = -0.06
     for _ in range(2):
@@ -193,8 +202,8 @@ for xi in XIS:
     ll = loglik(rows, w, sh, rho)
     results[xi] = {"w": w, "shrink": sh, "rho": rho, "ll": ll, "n": len(rows),
                    "fit": metrics(rows, w, sh, rho),
-                   "current": metrics(rows, cur["w"], cur["shrink"], cur["rho"]) if xi == 0.004 else None,
-                   "poisson_current": metrics(rows, cur["w"], cur["shrink"], 0.0) if xi == 0.004 else None}
+                   "current": metrics(rows, cur["w"], cur["shrink"], cur["rho"]) if xi == LIVE_XI else None,
+                   "poisson_current": metrics(rows, cur["w"], cur["shrink"], 0.0) if xi == LIVE_XI else None}
     print(xi, results[xi])
     if best is None or ll > best[1]["ll"]:
         best = (xi, results[xi])
@@ -206,7 +215,28 @@ solo = {name: metrics(rows, w, b["shrink"], b["rho"]) for name, w in
         (("FPL only", (1, 0, 0)), ("ClubElo only", (0, 1, 0)), ("Prior only", (0, 0, 1)))}
 # rho profile at best weights
 prof = {rr: round(-loglik(rows, b["w"], b["shrink"], rr) / len(rows), 5) for rr in RHOS + [0.0]}
-out = {"elo_missing_days": sorted(set(ELO_MISSING)), "best_xi": xi, "best": b, "solo": solo, "rho_profile_logloss": prof, "all": {str(k): v for k, v in results.items()}}
+live = results[LIVE_XI]
+out = {"updated_at": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"), "matches": b["n"],
+       "gws": [g for g in gws if g >= TEST_FROM], "live_params": LIVE, "live_metrics": live["current"],
+       "live_poisson_metrics": live["poisson_current"],
+       "best_params": {"weights": b["w"], "shrink": b["shrink"], "rho": b["rho"], "xi": xi}, "best_metrics": b["fit"],
+       "elo_missing_days": sorted(set(ELO_MISSING)), "best_xi": xi, "best": b, "solo": solo, "rho_profile_logloss": prof, "all": {str(k): v for k, v in results.items()}}
 (CACHE / "result.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
+OUT = Path(sys.argv[2]) if len(sys.argv) > 2 else None
+if OUT:
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text(json.dumps(out, indent=1), encoding="utf-8")
+    gain = round(out["live_metrics"]["logloss"] - out["best_metrics"]["logloss"], 4)
+    md = [
+        f"## Goal model backtest ({out['matches']} matches, GW{out['gws'][0]}-{out['gws'][-1]})",
+        "| | weights FPL/Elo/Prior | shrink | rho | xi | logloss | Brier 1X2 | Brier CS |",
+        "|---|---|---|---|---|---|---|---|",
+        f"| live | {LIVE['weights']} | {LIVE['shrink']} | {LIVE['rho']} | {LIVE['xi']} | {out['live_metrics']['logloss']} | {out['live_metrics']['brier_1x2']} | {out['live_metrics']['brier_cs']} |",
+        f"| best | {tuple(b['w'])} | {b['shrink']} | {b['rho']} | {xi} | {b['fit']['logloss']} | {b['fit']['brier_1x2']} | {b['fit']['brier_cs']} |",
+        f"| Poisson (live, rho 0) | | | 0 | | {out['live_poisson_metrics']['logloss']} | {out['live_poisson_metrics']['brier_1x2']} | {out['live_poisson_metrics']['brier_cs']} |",
+        "",
+        f"Log-loss gain if switched to best: **{gain}** " + ("(worth reviewing)" if gain >= 0.005 else "(noise level, keep live)"),
+    ]
+    Path(OUT.with_suffix(".md")).write_text("\n".join(md) + "\n", encoding="utf-8")
 print("ClubElo missing for", len(set(ELO_MISSING)), "GW dates")
 print(json.dumps({"best_xi": xi, "best": b, "solo": solo}, indent=1))
