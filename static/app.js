@@ -366,6 +366,14 @@ async function apiGet(url, { quiet = false } = {}) {
     }
     throw err;
   }
+  // FPL itself is down (usually the game update right after a deadline): use the saved copy if there is one
+  if (res.status === 503) {
+    const snap = readSnap(url, 7 * 24 * 3600 * 1000);
+    if (snap) {
+      if (!quiet) showQuickToast?.(`⏳ FPL กำลังอัปเดตเกม · แสดงข้อมูลที่บันทึกไว้เมื่อ ${snapAgeText(snap.at)}`);
+      return snap.data;
+    }
+  }
   const data = await res.json();
   if (!res.ok) {
     // Server-side failures are worth knowing about; 4xx (bad team id etc.) are user input.
@@ -1165,7 +1173,12 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
   } catch (err) {
     const eb = $("#errorBanner");
     if (eb) {
-      eb.innerHTML = `<span>❌ โหลดทีมไม่สำเร็จ: ${err.message || "เกิดข้อผิดพลาด"}</span> <button type="button" id="retryLoadTeamBtn" class="btn btn-secondary btn-sm" style="margin-left:8px;">🔄 ลองใหม่</button>`;
+      // FPL answers 503 for a while after each deadline while it updates the game
+      const fplBusy = /FPL API ไม่ว่าง \(5\d\d\)/.test(err.message || "");
+      const msg = fplBusy
+        ? "⏳ FPL กำลังอัปเดตเกมหลังปิด Deadline (ปกติ 30–90 นาที) ระหว่างนี้ยังดึงทีมไม่ได้ ลองใหม่อีกครั้งภายหลังครับ"
+        : `❌ โหลดทีมไม่สำเร็จ: ${err.message || "เกิดข้อผิดพลาด"}`;
+      eb.innerHTML = `<span>${msg}</span> <button type="button" id="retryLoadTeamBtn" class="btn btn-secondary btn-sm" style="margin-left:8px;">🔄 ลองใหม่</button>`;
       eb.classList.remove("hidden");
       $("#retryLoadTeamBtn")?.addEventListener("click", () => {
         eb.classList.add("hidden");
