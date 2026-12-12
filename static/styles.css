@@ -5160,3 +5160,6 @@ table,.stat-val,.node-xpts,.kpi-val,.lc-row,.pts,.crc-stats{font-variant-numeric
 .ts-team { cursor: pointer; }
 .ts-team text { font-size: 11px; font-weight: 800; pointer-events: none; }
 .ts-team.is-sel { filter: drop-shadow(0 2px 4px rgba(249,115,22,.45)); }
+.ts-grid { stroke: var(--border, #e2e8f0); stroke-width: .5; opacity: .5; }
+.ts-grid.is-major { stroke-width: 1; opacity: .9; }
+.ts-avg { stroke: #94a3b8 !important; stroke-width: 1.2; }

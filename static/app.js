@@ -5664,7 +5664,7 @@ function renderTeamStrength() {
   const pad = 0.08;
   const aMin = Math.min(...atk) - pad, aMax = Math.max(...atk) + pad;
   const dMin = Math.min(...def) - pad, dMax = Math.max(...def) + pad;
-  const W = 600, H = 420, L = 34, R = 14, T = 16, B = 34;
+  const W = 600, H = 420, L = 34, R = 14, T = 16, B = 40;
   const x = (d) => L + ((dMax - d) / (dMax - dMin)) * (W - L - R);
   const y = (a) => T + ((aMax - a) / (aMax - aMin)) * (H - T - B);
   const avgA = atk.reduce((s, v) => s + v, 0) / atk.length;
@@ -5698,13 +5698,26 @@ function renderTeamStrength() {
       </g>`;
     })
     .join("");
+  // Grid every 0.1 goals (labels every 0.2)
+  const tickVals = (lo, hi) => {
+    const out = [];
+    for (let v = Math.ceil(lo * 10) / 10; v <= hi + 1e-9; v = Math.round((v + 0.1) * 10) / 10) out.push(v);
+    return out;
+  };
+  const major = (v) => Math.round(v * 10) % 2 === 0;
+  const ticks =
+    tickVals(aMin, aMax)
+      .map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="ts-grid${major(v) ? " is-major" : ""}"/>` +
+        (major(v) ? `<text x="${L - 4}" y="${y(v) + 4}" text-anchor="end" class="ts-axis">${v.toFixed(1)}</text>` : ""))
+      .join("") +
+    tickVals(dMin, dMax)
+      .map((v) => `<line y1="${T}" y2="${H - B}" x1="${x(v)}" x2="${x(v)}" class="ts-grid${major(v) ? " is-major" : ""}"/>` +
+        (major(v) ? `<text x="${x(v)}" y="${H - B + 14}" text-anchor="middle" class="ts-axis">${v.toFixed(1)}</text>` : ""))
+      .join("");
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="กราฟความแข็งแกร่งทีม บุกเทียบรับ">
     <line x1="${x(avgD)}" y1="${T}" x2="${x(avgD)}" y2="${H - B}" class="ts-avg"/>
     <line x1="${L}" y1="${y(avgA)}" x2="${W - R}" y2="${y(avgA)}" class="ts-avg"/>
-    <text x="${L}" y="${T + 4}" class="ts-axis">${aMax.toFixed(1)}</text>
-    <text x="${L}" y="${H - B - 4}" class="ts-axis">${aMin.toFixed(1)}</text>
-    <text x="${L}" y="${H - 8}" class="ts-axis">${dMax.toFixed(1)}</text>
-    <text x="${W - R}" y="${H - 8}" text-anchor="end" class="ts-axis">${dMin.toFixed(1)}</text>
+    ${ticks}
     <text x="${(W + L) / 2}" y="${H - 8}" text-anchor="middle" class="ts-axis-title">เสียประตูน้อยลง →</text>
     <text x="${L + 30}" y="${T + 4}" class="ts-axis-title">↑ ยิงประตูได้มากขึ้น</text>
     ${labels}
