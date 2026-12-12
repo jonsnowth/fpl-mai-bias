@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=63a09c2f" />
+  <link rel="stylesheet" href="/styles.css?v=6a6cea6b" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -898,7 +898,16 @@
 
       <!-- Club xG / xGA summary -->
       <div id="clubXgCard" class="card mt-12 hidden"></div>
-    </main>
+          <div id="teamStrengthCard" class="card mt-16">
+        <div class="section-toolbar">
+          <h2 style="margin:0;">💪 ความแข็งแกร่งทีม (บุก vs รับ)</h2>
+          <select id="tsTeamSelect" aria-label="เลือกทีม"></select>
+        </div>
+        <div id="tsInfo" class="ts-info muted"></div>
+        <div id="tsChart" class="ts-chart"></div>
+        <div class="muted" style="font-size:11.5px;margin-top:6px;">จากเรตติ้งโมเดลเรา (เฉลี่ยเหย้า/เยือน) · ขวา = รับดี (เสียน้อย) · บน = บุกดี (ยิงเยอะ) · ป้ายมีขอบเขียว = ทีมที่คุณมีนักเตะ · แตะป้ายทีมเพื่อดูตัวเลข</div>
+      </div>
+</main>
 
     <!-- ==================== TAB: SET PIECES ==================== -->
     <main id="tab-setpieces" class="tab-panel">
@@ -1343,7 +1352,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=2cfd9ec9" defer></script>
+  <script src="/app.js?v=c4faad8b" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.

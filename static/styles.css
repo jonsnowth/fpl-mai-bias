@@ -5149,3 +5149,14 @@ table,.stat-val,.node-xpts,.kpi-val,.lc-row,.pts,.crc-stats{font-variant-numeric
 .bias-num-input { width: 38px !important; height: 24px !important; font-size: 12.5px !important; }
 .bias-mid-col { min-width: 0; }
 .bias-ko { font-size: 9.5px; white-space: normal; max-width: 52px; }
+
+/* Team strength scatter (fixtures tab) */
+#teamStrengthCard .section-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ts-info { font-size: 13px; margin: 6px 0; }
+.ts-chart svg { width: 100%; height: auto; display: block; }
+.ts-avg { stroke: var(--border, #e2e8f0); stroke-dasharray: 3 4; }
+.ts-axis { font-size: 11px; fill: var(--muted, #64748b); }
+.ts-axis-title { font-size: 12px; fill: var(--muted, #64748b); }
+.ts-team { cursor: pointer; }
+.ts-team text { font-size: 11px; font-weight: 800; pointer-events: none; }
+.ts-team.is-sel { filter: drop-shadow(0 2px 4px rgba(249,115,22,.45)); }

@@ -271,7 +271,9 @@ window.onFplCloudAuthChange = function (user, saved) {
     }
   if (saved.lastLeagueId && $("#leagueIdInput") && !$("#leagueIdInput").value) {
     $("#leagueIdInput").value = saved.lastLeagueId;
-    $("#loadLeagueBtn")?.click();
+    // Load the saved league only when its page is open (or opened later), not on every visit
+    pendingLeagueLoad = true;
+    if ($("#tab-league")?.classList.contains("active")) runPendingLeagueLoad();
   }
   } finally {
     isApplyingCloudData = false;
@@ -5648,6 +5650,73 @@ if (window.matchMedia && window.matchMedia("(hover: hover)").matches) {
   });
 }
 
+// Team strength scatter: x = goals conceded per game (reversed: right = better defence), y = goals scored per game
+let tsSelected = null;
+function renderTeamStrength() {
+  const box = $("#tsChart");
+  const teams = (state.fixturesData?.teams || []).filter((t) => t.atk_rating && t.def_rating);
+  if (!box || !teams.length) return;
+  const mine = new Set(
+    [...(state.teamData?.lineup?.starters || []), ...(state.teamData?.lineup?.bench || [])].map((p) => Number(p.team_id))
+  );
+  const atk = teams.map((t) => t.atk_rating);
+  const def = teams.map((t) => t.def_rating);
+  const pad = 0.08;
+  const aMin = Math.min(...atk) - pad, aMax = Math.max(...atk) + pad;
+  const dMin = Math.min(...def) - pad, dMax = Math.max(...def) + pad;
+  const W = 600, H = 420, L = 34, R = 14, T = 16, B = 34;
+  const x = (d) => L + ((dMax - d) / (dMax - dMin)) * (W - L - R);
+  const y = (a) => T + ((aMax - a) / (aMax - aMin)) * (H - T - B);
+  const avgA = atk.reduce((s, v) => s + v, 0) / atk.length;
+  const avgD = def.reduce((s, v) => s + v, 0) / def.length;
+  const sel = $("#tsTeamSelect");
+  if (sel && !sel.options.length) {
+    sel.innerHTML = [...teams].sort((a, b) => a.short_name.localeCompare(b.short_name)).map((t) => `<option value="${t.team_id}">${t.short_name}</option>`).join("");
+    sel.addEventListener("change", () => {
+      tsSelected = Number(sel.value);
+      renderTeamStrength();
+    });
+  }
+  if (!tsSelected) tsSelected = Number([...mine][0] || teams[0].team_id);
+  if (sel) sel.value = String(tsSelected);
+  const cur = teams.find((t) => Number(t.team_id) === tsSelected) || teams[0];
+  const info = $("#tsInfo");
+  if (info) info.innerHTML = `<b>${cur.name}</b> · ⚽ ยิง <b>${cur.atk_rating.toFixed(2)}</b>/นัด · เสีย <b>${cur.def_rating.toFixed(2)}</b>/นัด`;
+  const labels = [...teams]
+    .sort((a, b) => (Number(a.team_id) === tsSelected) - (Number(b.team_id) === tsSelected))
+    .map((t) => {
+      const kit = CLUB_KIT_COLORS[t.short_name] || { body: "#334155" };
+      const light = LIGHT_KIT_TEAMS.has(t.short_name);
+      const isSel = Number(t.team_id) === tsSelected;
+      const own = mine.has(Number(t.team_id));
+      const cx = x(t.def_rating), cy = y(t.atk_rating);
+      const stroke = isSel ? "#f97316" : own ? "#10b981" : light ? "#cbd5e1" : "none";
+      return `<g class="ts-team${isSel ? " is-sel" : ""}" data-tid="${t.team_id}" style="transform:translate(${cx.toFixed(1)}px,${cy.toFixed(1)}px)">
+        <rect x="-21" y="-12" width="42" height="22" rx="3" fill="${kit.body}" stroke="${stroke}" stroke-width="${isSel || own ? 2.5 : 1}"/>
+        <path d="M-4 10 L0 15 L4 10 Z" fill="${kit.body}"/>
+        <text x="0" y="4" text-anchor="middle" fill="${light ? "#0f172a" : "#fff"}">${t.short_name}</text>
+      </g>`;
+    })
+    .join("");
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="กราฟความแข็งแกร่งทีม บุกเทียบรับ">
+    <line x1="${x(avgD)}" y1="${T}" x2="${x(avgD)}" y2="${H - B}" class="ts-avg"/>
+    <line x1="${L}" y1="${y(avgA)}" x2="${W - R}" y2="${y(avgA)}" class="ts-avg"/>
+    <text x="${L}" y="${T + 4}" class="ts-axis">${aMax.toFixed(1)}</text>
+    <text x="${L}" y="${H - B - 4}" class="ts-axis">${aMin.toFixed(1)}</text>
+    <text x="${L}" y="${H - 8}" class="ts-axis">${dMax.toFixed(1)}</text>
+    <text x="${W - R}" y="${H - 8}" text-anchor="end" class="ts-axis">${dMin.toFixed(1)}</text>
+    <text x="${(W + L) / 2}" y="${H - 8}" text-anchor="middle" class="ts-axis-title">รับดีขึ้น →</text>
+    <text transform="translate(14 ${(H - B) / 2}) rotate(-90)" text-anchor="middle" class="ts-axis-title">บุกดีขึ้น →</text>
+    ${labels}
+  </svg>`;
+  $$("#tsChart .ts-team").forEach((g) =>
+    g.addEventListener("click", () => {
+      tsSelected = Number(g.dataset.tid);
+      renderTeamStrength();
+    })
+  );
+}
+
 async function ensureFixturesLoaded() {
   if (fixturesLoadedOnce && state.fixturesData) return;
   fixturesLoadedOnce = true;
@@ -5657,6 +5726,7 @@ async function ensureFixturesLoaded() {
     populateFdrGwSelects(state.fixturesData);
     renderFdrTable();
     renderBdgwSeasonStrip(state.fixturesData);
+    renderTeamStrength();
     renderFormFixtureMatrix();
     renderBiasGrid();
     loadSetPieceMatrix();
@@ -6355,8 +6425,16 @@ function resetInjuryFilters() {
   else renderInjuriesRows();
 }
 
+let pendingLeagueLoad = false;
+function runPendingLeagueLoad() {
+  if (!pendingLeagueLoad) return;
+  pendingLeagueLoad = false;
+  $("#loadLeagueBtn")?.click();
+}
+
 function switchToTab(tabName, updateUrl = true) {
   const target = VALID_TABS.has(tabName) ? tabName : "live";
+  if (target === "league") setTimeout(runPendingLeagueLoad, 0);
   $$(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === target));
   $$(".tab-cat-btn").forEach((c) => c.classList.remove("active"));
   const activeBtn = document.querySelector(`.tab-btn[data-tab="${target}"]`);
