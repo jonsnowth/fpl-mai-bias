@@ -5110,3 +5110,6 @@ table,.stat-val,.node-xpts,.kpi-val,.lc-row,.pts,.crc-stats{font-variant-numeric
 .lf-sc-home { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 8px; }
 .lf-sc-away { display: flex; flex-wrap: wrap; gap: 2px 8px; }
 .lf-scorer.is-mine { color: #059669; font-weight: 800; background: rgba(16,185,129,.14); border-radius: 6px; padding: 0 5px; }
+.lf-scorer.is-dc-near { opacity: .8; font-style: italic; }
+.lf-scorer.is-dc-done:not(.is-mine) { color: #0369a1; }
+.lf-legend { font-size: 11px; color: var(--muted, #64748b); margin-top: 8px; }

@@ -403,6 +403,36 @@ class TeamMixin:
                     el = elements_by_id.get(int(row.get("element", 0)), {})
                     out.append({"id": int(row.get("element", 0)), "name": el.get("web_name", "?"), "goals": int(row.get("value", 1) or 1), "og": own})
             return out
+
+        def _events(fx: dict[str, Any], side: str, ident: str) -> list[dict[str, Any]]:
+            """Players of one side with an FPL stat (assists, yellow_cards, red_cards) in this fixture."""
+            out: list[dict[str, Any]] = []
+            for st in fx.get("stats") or []:
+                if st.get("identifier") != ident:
+                    continue
+                for row in st.get(side) or []:
+                    el = elements_by_id.get(int(row.get("element", 0)), {})
+                    out.append({"id": int(row.get("element", 0)), "name": el.get("web_name", "?"), "n": int(row.get("value", 1) or 1)})
+            return out
+
+        def _dc(fx: dict[str, Any], team_id: int) -> list[dict[str, Any]]:
+            """Defensive contribution race: DEF need 10 (CBIT), MID/FWD 12 (CBIRT) for +2. Shows done + within 4."""
+            if not fx.get("started"):
+                return []
+            out: list[dict[str, Any]] = []
+            for eid, st in live_map.items():
+                el = elements_by_id.get(eid)
+                if not el or int(el.get("team", 0) or 0) != team_id or int(st.get("minutes", 0) or 0) <= 0:
+                    continue
+                pos = int(el.get("element_type", 0) or 0)
+                if pos == 1:
+                    continue
+                need = 10 if pos == 2 else 12
+                val = int(st.get("defensive_contribution", 0) or 0)
+                if val >= need - 4:
+                    out.append({"id": eid, "name": el.get("web_name", "?"), "dc": val, "need": need, "done": val >= need})
+            out.sort(key=lambda r: (not r["done"], r["need"] - r["dc"]))
+            return out
         matches_live = sum(1 for fx in gw_fx if fx.get("started") and not (fx.get("finished") or fx.get("finished_provisional")))
         upcoming = sorted(fx["kickoff_time"] for fx in gw_fx if not fx.get("started") and fx.get("kickoff_time"))
         return {
@@ -427,6 +457,12 @@ class TeamMixin:
                     "minutes": int(fx.get("minutes") or 0),
                     "home_scorers": _scorers(fx, "h"),
                     "away_scorers": _scorers(fx, "a"),
+                    "home_assists": _events(fx, "h", "assists"),
+                    "away_assists": _events(fx, "a", "assists"),
+                    "home_cards": [dict(c, red=False) for c in _events(fx, "h", "yellow_cards")] + [dict(c, red=True) for c in _events(fx, "h", "red_cards")],
+                    "away_cards": [dict(c, red=False) for c in _events(fx, "a", "yellow_cards")] + [dict(c, red=True) for c in _events(fx, "a", "red_cards")],
+                    "home_dc": _dc(fx, int(fx["team_h"])),
+                    "away_dc": _dc(fx, int(fx["team_a"])),
                 }
                 for fx in sorted(gw_fx, key=lambda f: (f.get("kickoff_time") or "", f["id"]))
             ],

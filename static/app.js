@@ -1352,8 +1352,19 @@ function renderLiveFixtures(res) {
             return `<span class="lf-scorer${me ? " is-mine" : ""}"${me ? ' title="นักเตะในทีมคุณ"' : ""}>⚽ ${g.name}${g.og ? " (OG)" : ""}${n}</span>`;
           })
           .join("");
-      const hs = scorerHtml(f.home_scorers);
-      const as = scorerHtml(f.away_scorers);
+      const chip = (g, icon, text, extra = "") => {
+        const me = myPids.has(Number(g.id));
+        return `<span class="lf-scorer${me ? " is-mine" : ""}${extra}"${me ? ' title="นักเตะในทีมคุณ"' : ""}>${icon} ${text}</span>`;
+      };
+      const evHtml = (side) =>
+        scorerHtml(f[`${side}_scorers`]) +
+        (f[`${side}_assists`] || []).map((g) => chip(g, "🅰️", g.name + (g.n > 1 ? ` ×${g.n}` : ""))).join("") +
+        (f[`${side}_cards`] || []).map((g) => chip(g, g.red ? "🟥" : "🟨", g.name)).join("") +
+        (f[`${side}_dc`] || [])
+          .map((g) => chip(g, g.done ? "🛡️" : "⏳", `${g.name} ${g.dc}/${g.need}`, g.done ? " is-dc-done" : " is-dc-near"))
+          .join("");
+      const hs = evHtml("home");
+      const as = evHtml("away");
       const scorers = hs || as ? `<div class="lf-scorers"><div class="lf-sc-home">${hs}</div><div></div><div class="lf-sc-away">${as}</div></div>` : "";
       return `${head}<div class="lf-row${isLive ? " is-live" : ""}${hm ? " is-mine" : ""}">
         <span class="lf-team lf-home">${f.home_short}</span>${mid}<span class="lf-team lf-away">${f.away_short}</span>${status}
