@@ -390,6 +390,19 @@ class TeamMixin:
                             break
         # How many GW matches are being played now, and the next kickoff: the page polls only while it matters
         gw_fx = [fx for fx in fixtures if fx.get("event") == current_gw]
+
+        def _scorers(fx: dict[str, Any], side: str) -> list[dict[str, Any]]:
+            """Goal scorers of one side (own goals count for the other side), from the fixture's stats."""
+            out: list[dict[str, Any]] = []
+            for st in fx.get("stats") or []:
+                ident = st.get("identifier")
+                if ident not in ("goals_scored", "own_goals"):
+                    continue
+                own = ident == "own_goals"
+                for row in st.get("a" if (side == "h") == own else "h") or []:
+                    el = elements_by_id.get(int(row.get("element", 0)), {})
+                    out.append({"id": int(row.get("element", 0)), "name": el.get("web_name", "?"), "goals": int(row.get("value", 1) or 1), "og": own})
+            return out
         matches_live = sum(1 for fx in gw_fx if fx.get("started") and not (fx.get("finished") or fx.get("finished_provisional")))
         upcoming = sorted(fx["kickoff_time"] for fx in gw_fx if not fx.get("started") and fx.get("kickoff_time"))
         return {
@@ -412,6 +425,8 @@ class TeamMixin:
                     "started": bool(fx.get("started")),
                     "finished": bool(fx.get("finished") or fx.get("finished_provisional")),
                     "minutes": int(fx.get("minutes") or 0),
+                    "home_scorers": _scorers(fx, "h"),
+                    "away_scorers": _scorers(fx, "a"),
                 }
                 for fx in sorted(gw_fx, key=lambda f: (f.get("kickoff_time") or "", f["id"]))
             ],

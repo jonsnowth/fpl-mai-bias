@@ -1327,6 +1327,7 @@ function renderLiveFixtures(res) {
   const myTeams = new Set();
   [...(state.teamData?.lineup?.starters || []), ...(state.teamData?.lineup?.bench || [])].forEach((p) => myTeams.add(Number(p.team_id)));
   const owned = myTeams.size ? myTeams : mine;
+  const myPids = new Set((res.players || []).map((p) => Number(p.id)));
   const live = fx.filter((f) => f.started && !f.finished).length;
   const sub = $("#liveFixturesSub");
   if (sub) sub.textContent = live ? `🔴 กำลังแข่ง ${live} คู่ · อัปเดตทุก 1 นาที` : `GW${res.gw} · ${fx.filter((f) => f.finished).length}/${fx.length} คู่จบแล้ว`;
@@ -1343,8 +1344,20 @@ function renderLiveFixtures(res) {
         : `<span class="lf-time">${kickoffText(f.kickoff, false) || "–"}</span>`;
       const status = isLive ? `<span class="lf-status is-live">${f.minutes ? f.minutes + "'" : "LIVE"}</span>` : f.finished ? `<span class="lf-status">จบ</span>` : `<span class="lf-status"></span>`;
       const hm = owned.has(Number(f.home_id)) || owned.has(Number(f.away_id));
+      const scorerHtml = (list) =>
+        (list || [])
+          .map((g) => {
+            const me = myPids.has(Number(g.id));
+            const n = g.goals > 1 ? ` ×${g.goals}` : "";
+            return `<span class="lf-scorer${me ? " is-mine" : ""}"${me ? ' title="นักเตะในทีมคุณ"' : ""}>⚽ ${g.name}${g.og ? " (OG)" : ""}${n}</span>`;
+          })
+          .join("");
+      const hs = scorerHtml(f.home_scorers);
+      const as = scorerHtml(f.away_scorers);
+      const scorers = hs || as ? `<div class="lf-scorers"><div class="lf-sc-home">${hs}</div><div></div><div class="lf-sc-away">${as}</div></div>` : "";
       return `${head}<div class="lf-row${isLive ? " is-live" : ""}${hm ? " is-mine" : ""}">
         <span class="lf-team lf-home">${f.home_short}</span>${mid}<span class="lf-team lf-away">${f.away_short}</span>${status}
+        ${scorers}
       </div>`;
     })
     .join("");
@@ -5340,10 +5353,9 @@ function renderBiasGrid() {
       </div>`;
   };
 
+  // Kickoff order (unscheduled matches last)
   const mineFirst = [...matches].sort(
-    (a, b) =>
-      (ownedByTeam.get(Number(b.home_id)) || 0) + (ownedByTeam.get(Number(b.away_id)) || 0) -
-      ((ownedByTeam.get(Number(a.home_id)) || 0) + (ownedByTeam.get(Number(a.away_id)) || 0))
+    (a, b) => (Date.parse(a.kickoff) || Infinity) - (Date.parse(b.kickoff) || Infinity) || Number(a.fixture_id) - Number(b.fixture_id)
   );
   grid.innerHTML = mineFirst
     .map((m) => {
