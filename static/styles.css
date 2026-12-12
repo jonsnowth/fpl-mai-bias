@@ -5087,3 +5087,22 @@ table,.stat-val,.node-xpts,.kpi-val,.lc-row,.pts,.crc-stats{font-variant-numeric
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 }
+
+/* Live tab: this GW's fixtures with live scores */
+#liveFixturesCard .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.lf-list { display: flex; flex-direction: column; gap: 4px; max-width: 560px; }
+.lf-day { font-size: 12px; font-weight: 700; color: var(--muted, #64748b); margin: 8px 0 2px; }
+.lf-day:first-child { margin-top: 0; }
+.lf-row { display: grid; grid-template-columns: 1fr 72px 1fr 40px; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px; background: var(--surface-2, rgba(148,163,184,.08)); font-size: 14px; font-variant-numeric: tabular-nums; }
+.lf-row.is-mine { box-shadow: inset 3px 0 0 #10b981; }
+.lf-home { text-align: right; font-weight: 700; }
+.lf-away { font-weight: 700; }
+.lf-score, .lf-time { text-align: center; font-weight: 800; }
+.lf-time { font-weight: 600; color: var(--muted, #64748b); }
+.lf-score.is-live { color: #ef4444; }
+.lf-status { font-size: 11px; color: var(--muted, #64748b); text-align: right; }
+.lf-status.is-live { color: #ef4444; font-weight: 700; animation: lfPulse 1.6s ease-in-out infinite; }
+@keyframes lfPulse { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .lf-status.is-live { animation: none; } }
+.bias-mid-col { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.bias-ko { font-size: 10.5px; line-height: 1.2; color: var(--muted, #64748b); white-space: nowrap; text-align: center; }

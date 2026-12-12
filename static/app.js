@@ -1302,6 +1302,54 @@ function renderSavedTeamsPills() {
 
 // Per-starter comparison: projected xPts (lineup, fallback /api/players cache) vs live points x multiplier.
 // Diff = Actual - xPts. Totals/MAE only use starters that have an xPts value.
+// Thai short date + time of a kickoff ("ส. 13 ธ.ค. 22:00"), local time zone
+function kickoffText(iso, withDay = true) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d)) return "";
+  const t = d.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", hour12: false });
+  if (!withDay) return t;
+  return `${d.toLocaleDateString("th-TH", { weekday: "short", day: "numeric", month: "short" })} ${t}`;
+}
+
+// This GW's matches with live scores (refreshed with the live poll: every 60 s while a match is on)
+function renderLiveFixtures(res) {
+  const card = $("#liveFixturesCard");
+  const body = $("#liveFixturesBody");
+  const fx = res?.fixtures || [];
+  if (!card || !body) return;
+  if (!fx.length) {
+    card.classList.add("hidden");
+    return;
+  }
+  card.classList.remove("hidden");
+  const mine = new Set((res.players || []).map((p) => Number(p.team_id)).filter(Boolean));
+  const myTeams = new Set();
+  [...(state.teamData?.lineup?.starters || []), ...(state.teamData?.lineup?.bench || [])].forEach((p) => myTeams.add(Number(p.team_id)));
+  const owned = myTeams.size ? myTeams : mine;
+  const live = fx.filter((f) => f.started && !f.finished).length;
+  const sub = $("#liveFixturesSub");
+  if (sub) sub.textContent = live ? `🔴 กำลังแข่ง ${live} คู่ · อัปเดตทุก 1 นาที` : `GW${res.gw} · ${fx.filter((f) => f.finished).length}/${fx.length} คู่จบแล้ว`;
+  let lastDay = "";
+  body.innerHTML = fx
+    .map((f) => {
+      const d = f.kickoff ? new Date(f.kickoff) : null;
+      const day = d ? d.toLocaleDateString("th-TH", { weekday: "long", day: "numeric", month: "short" }) : "ยังไม่กำหนดวัน";
+      const head = day !== lastDay ? `<div class="lf-day">${day}</div>` : "";
+      lastDay = day;
+      const isLive = f.started && !f.finished;
+      const mid = f.started
+        ? `<span class="lf-score${isLive ? " is-live" : ""}">${f.home_score ?? 0} - ${f.away_score ?? 0}</span>`
+        : `<span class="lf-time">${kickoffText(f.kickoff, false) || "–"}</span>`;
+      const status = isLive ? `<span class="lf-status is-live">${f.minutes ? f.minutes + "'" : "LIVE"}</span>` : f.finished ? `<span class="lf-status">จบ</span>` : `<span class="lf-status"></span>`;
+      const hm = owned.has(Number(f.home_id)) || owned.has(Number(f.away_id));
+      return `${head}<div class="lf-row${isLive ? " is-live" : ""}${hm ? " is-mine" : ""}">
+        <span class="lf-team lf-home">${f.home_short}</span>${mid}<span class="lf-team lf-away">${f.away_short}</span>${status}
+      </div>`;
+    })
+    .join("");
+}
+
 async function renderLiveXptsVsActual(res) {
   const card = $("#liveXptsActualCard");
   const body = $("#liveXptsActualBody");
@@ -1473,6 +1521,7 @@ async function loadLivePoints(tid, { force = false } = {}) {
     const res = await cachedApiGet(liveUrl, 60 * 1000);
     state.lastLiveData = res;
     scheduleLivePoll(tid, res);
+    renderLiveFixtures(res);
     const all = res.players || [];
     const nameCounts = {};
     all.forEach((p) => {
@@ -5308,6 +5357,7 @@ function renderBiasGrid() {
         ${renderSide(m.home_id, m.home_short, m.pred_home, "home")}
         <div class="bias-mid-col">
           ${hasMatchBias ? `<button class="bias-row-reset" type="button" data-reset-h="${m.home_id}" data-reset-a="${m.away_id}" title="รีเซ็ตคู่นี้">↺</button>` : `<span class="bias-vs">vs</span>`}
+          ${m.kickoff ? `<span class="bias-ko" title="เวลาเตะ (เวลาเครื่องคุณ)">${kickoffText(m.kickoff)}</span>` : ""}
         </div>
         ${renderSide(m.away_id, m.away_short, m.pred_away, "away")}
         <div class="bias-share" title="สัดส่วนประตูคาดหวัง ${homeShare}% : ${100 - homeShare}%"><i style="width:${homeShare}%"></i></div>

@@ -165,6 +165,7 @@ class TeamMixin:
                         "away_short": h_fx["opponent_short"],
                         "pred_home": h_fx["exp_goals_for"],
                         "pred_away": h_fx["exp_goals_against"],
+                        "kickoff": fx.get("kickoff_time"),
                     }
                 )
 
@@ -398,6 +399,22 @@ class TeamMixin:
             "players": players,
             "matches_live": matches_live,
             "next_kickoff": upcoming[0] if upcoming else None,
+            "fixtures": [
+                {
+                    "id": int(fx["id"]),
+                    "kickoff": fx.get("kickoff_time"),
+                    "home_id": int(fx["team_h"]),
+                    "away_id": int(fx["team_a"]),
+                    "home_short": teams_by_id.get(int(fx["team_h"]), {}).get("short_name", ""),
+                    "away_short": teams_by_id.get(int(fx["team_a"]), {}).get("short_name", ""),
+                    "home_score": fx.get("team_h_score"),
+                    "away_score": fx.get("team_a_score"),
+                    "started": bool(fx.get("started")),
+                    "finished": bool(fx.get("finished") or fx.get("finished_provisional")),
+                    "minutes": int(fx.get("minutes") or 0),
+                }
+                for fx in sorted(gw_fx, key=lambda f: (f.get("kickoff_time") or "", f["id"]))
+            ],
         }
 
     def get_creator_team(self, team_id: int) -> dict[str, Any]:
