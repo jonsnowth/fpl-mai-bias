@@ -5705,8 +5705,8 @@ function renderTeamStrength() {
     <text x="${L}" y="${H - B - 4}" class="ts-axis">${aMin.toFixed(1)}</text>
     <text x="${L}" y="${H - 8}" class="ts-axis">${dMax.toFixed(1)}</text>
     <text x="${W - R}" y="${H - 8}" text-anchor="end" class="ts-axis">${dMin.toFixed(1)}</text>
-    <text x="${(W + L) / 2}" y="${H - 8}" text-anchor="middle" class="ts-axis-title">รับดีขึ้น →</text>
-    <text transform="translate(14 ${(H - B) / 2}) rotate(-90)" text-anchor="middle" class="ts-axis-title">บุกดีขึ้น →</text>
+    <text x="${(W + L) / 2}" y="${H - 8}" text-anchor="middle" class="ts-axis-title">เสียประตูน้อยลง →</text>
+    <text x="${L + 30}" y="${T + 4}" class="ts-axis-title">↑ ยิงประตูได้มากขึ้น</text>
     ${labels}
   </svg>`;
   $$("#tsChart .ts-team").forEach((g) =>
