@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=b091665c" />
+  <link rel="stylesheet" href="/styles.css?v=63a09c2f" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -341,7 +341,10 @@
                 <h3>🔥 โหมด BIAS (ทายประตู 10 คู่)</h3>
                 <span class="muted" id="biasLiveStatus">ปรับ +/− ประตูคาดหวัง</span>
               </div>
-              <button id="biasResetBtn" class="btn btn-ghost btn-sm" type="button">รีเซ็ต</button>
+              <div class="bias-head-actions">
+                <button id="biasMineOnlyBtn" class="bias-filter-pill" type="button" aria-pressed="false" title="แสดงเฉพาะคู่ที่มีนักเตะของคุณ">👤 เฉพาะทีมฉัน</button>
+                <button id="biasResetBtn" class="btn btn-ghost btn-sm" type="button">รีเซ็ต</button>
+              </div>
             </div>
             <div id="biasTeamsGrid" class="bias-matches-list"></div>
             <div id="biasSourcesNote" class="muted" style="margin-top:8px;font-size:11px;"></div>
@@ -1340,7 +1343,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=f6f52c23" defer></script>
+  <script src="/app.js?v=2cfd9ec9" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.

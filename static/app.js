@@ -5348,27 +5348,45 @@ function renderBiasGrid() {
     const kit = CLUB_KIT_COLORS[shortName] || { body: "#334155" };
     const isLight = LIGHT_KIT_TEAMS.has(shortName);
     const fg = isLight ? "#0f172a" : "#ffffff";
-    const valCls = delta > 0 ? "gain-pos" : delta < 0 ? "gain-neg" : "";
+    const valCls = delta ? "is-mod" : "";
     return `
       <div class="bias-side ${sideCls} ${owned ? "is-owned" : ""} ${delta ? "is-biased" : ""}" data-hover-tid="${tid}">
         <span class="bias-team-id">
-          <span class="bias-team-pill" style="background:${kit.body};color:${fg};">${shortName}</span>
+          <span class="bias-team-pill${isLight ? " is-light" : ""}" style="background:${kit.body};color:${fg};">${shortName}</span>
           ${owned ? `<span class="bias-own-badge" title="นักเตะของคุณในทีมนี้">👤${owned}</span>` : ""}
-          ${delta ? `<span class="bias-delta ${valCls}">${delta > 0 ? "+" : ""}${delta.toFixed(2)}</span>` : ""}
         </span>
         <div class="bias-stepper">
           <button class="bias-step-btn" type="button" data-bias-tid="${tid}" data-delta="-0.25">−</button>
-          <input class="bias-num-input ${valCls}" type="number" step="0.25" min="0.1" max="5.0" value="${val}" data-bias-input-tid="${tid}" data-base-goal="${baseVal.toFixed(2)}" title="พิมพ์แก้ประตูคาดหวัง (ทีละ 0.25)" />
+          <input class="bias-num-input ${valCls}"${delta ? ` title="ค่าโมเดล ${baseVal.toFixed(2)} · ปรับ ${delta > 0 ? "+" : ""}${delta.toFixed(2)}"` : ""} type="number" step="0.25" min="0.1" max="5.0" value="${val}" data-bias-input-tid="${tid}" data-base-goal="${baseVal.toFixed(2)}" title="พิมพ์แก้ประตูคาดหวัง (ทีละ 0.25)" />
           <button class="bias-step-btn" type="button" data-bias-tid="${tid}" data-delta="0.25">+</button>
         </div>
       </div>`;
   };
 
+  // "Only my teams" filter (header pill); kept for the session
+  const mineBtn = $("#biasMineOnlyBtn");
+  if (mineBtn) {
+    mineBtn.setAttribute("aria-pressed", state.biasMineOnly ? "true" : "false");
+    mineBtn.classList.toggle("is-on", !!state.biasMineOnly);
+    mineBtn.onclick = () => {
+      state.biasMineOnly = !state.biasMineOnly;
+      renderBiasGrid();
+    };
+  }
+  const ownsMatch = (m) => (ownedByTeam.get(Number(m.home_id)) || 0) + (ownedByTeam.get(Number(m.away_id)) || 0) > 0;
+  const shown = state.biasMineOnly && ownedByTeam.size ? matches.filter(ownsMatch) : matches;
+  // Short kickoff for the centre column: "อา. 20 • 21:00"
+  const koShort = (iso) => {
+    const d = iso ? new Date(iso) : null;
+    if (!d || isNaN(d)) return "";
+    const wd = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."][d.getDay()];
+    return `${wd} ${d.getDate()} • ${kickoffText(iso, false)}`;
+  };
   // Kickoff order (unscheduled matches last)
-  const mineFirst = [...matches].sort(
+  const mineFirst = [...shown].sort(
     (a, b) => (Date.parse(a.kickoff) || Infinity) - (Date.parse(b.kickoff) || Infinity) || Number(a.fixture_id) - Number(b.fixture_id)
   );
-  grid.innerHTML = mineFirst
+  grid.innerHTML = (mineFirst.length ? "" : `<div class="muted bias-empty">ไม่มีคู่ที่มีนักเตะของคุณ</div>`) + mineFirst
     .map((m) => {
       const mine = (ownedByTeam.get(Number(m.home_id)) || 0) + (ownedByTeam.get(Number(m.away_id)) || 0);
       const hg = Math.max(0.1, Number(m.pred_home));
@@ -5380,7 +5398,7 @@ function renderBiasGrid() {
         ${renderSide(m.home_id, m.home_short, m.pred_home, "home")}
         <div class="bias-mid-col">
           ${hasMatchBias ? `<button class="bias-row-reset" type="button" data-reset-h="${m.home_id}" data-reset-a="${m.away_id}" title="รีเซ็ตคู่นี้">↺</button>` : `<span class="bias-vs">vs</span>`}
-          ${m.kickoff ? `<span class="bias-ko" title="เวลาเตะ (เวลาเครื่องคุณ)">${kickoffText(m.kickoff)}</span>` : ""}
+          ${m.kickoff ? `<span class="bias-ko" title="${kickoffText(m.kickoff)} (เวลาเครื่องคุณ)">${koShort(m.kickoff)}</span>` : ""}
         </div>
         ${renderSide(m.away_id, m.away_short, m.pred_away, "away")}
         <div class="bias-share" title="สัดส่วนประตูคาดหวัง ${homeShare}% : ${100 - homeShare}%"><i style="width:${homeShare}%"></i></div>

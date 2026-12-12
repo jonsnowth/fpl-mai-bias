@@ -5113,3 +5113,39 @@ table,.stat-val,.node-xpts,.kpi-val,.lc-row,.pts,.crc-stats{font-variant-numeric
 .lf-scorer.is-dc-near { opacity: .8; font-style: italic; }
 .lf-scorer.is-dc-done:not(.is-mine) { color: #0369a1; }
 .lf-legend { font-size: 11px; color: var(--muted, #64748b); margin-top: 8px; }
+
+/* ===== BIAS mode: compact list redesign ===== */
+.bias-head-actions { display: flex; align-items: center; gap: 6px; }
+.bias-filter-pill { font: inherit; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border, #e2e8f0); background: transparent; color: var(--muted, #64748b); cursor: pointer; white-space: nowrap; }
+.bias-filter-pill.is-on { background: rgba(249, 115, 22, 0.12); border-color: rgba(249, 115, 22, 0.45); color: #c2410c; }
+.bias-matches-list { display: flex !important; flex-direction: column; gap: 0 !important; border: 1px solid var(--border, #e2e8f0); border-radius: 12px; overflow: hidden; background: var(--bg-card); }
+.bias-matches-list > .bias-match-row { border: 0 !important; border-radius: 0 !important; box-shadow: none !important; margin: 0 !important; padding: 6px 10px 8px !important; background: transparent !important; }
+.bias-matches-list > .bias-match-row + .bias-match-row { border-top: 1px solid var(--border, #e2e8f0) !important; }
+.bias-matches-list > .bias-match-row.is-mine { background: rgba(249, 115, 22, 0.05) !important; }
+.bias-empty { padding: 14px; text-align: center; font-size: 12.5px; }
+.bias-team-pill.is-light { border: 1px solid #e2e8f0; }
+.bias-own-badge { padding: 0 5px; line-height: 1.5; }
+/* Unified pill stepper [- | 2.31 | +] */
+.bias-side .bias-stepper { display: inline-flex !important; align-items: stretch; border: 1px solid var(--border, #e2e8f0); border-radius: 999px; overflow: hidden; background: var(--bg-card); gap: 0 !important; width: auto !important; }
+.bias-side .bias-step-btn { border: 0 !important; border-radius: 0 !important; background: transparent !important; width: 26px !important; min-width: 26px !important; height: 26px !important; min-height: 26px !important; padding: 0 !important; font-size: 15px; color: var(--muted, #64748b); }
+.bias-side .bias-step-btn:hover { background: var(--bg-soft, rgba(148,163,184,.12)) !important; color: inherit; }
+.bias-num-input { border: 0 !important; border-left: 1px solid var(--border, #e2e8f0) !important; border-right: 1px solid var(--border, #e2e8f0) !important; border-radius: 0 !important; width: 46px !important; height: 26px !important; padding: 0 !important; text-align: center; font-weight: 600; background: transparent !important; -moz-appearance: textfield; }
+.bias-num-input::-webkit-outer-spin-button, .bias-num-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.bias-num-input.is-mod { color: #ea580c !important; font-weight: 800; }
+.bias-side.is-biased .bias-stepper { border-color: rgba(234, 88, 12, 0.5); }
+.bias-side.is-biased .bias-num-input { border-color: var(--border, #e2e8f0) !important; }
+.bias-row-reset { color: #ea580c; border: 1px solid rgba(234, 88, 12, 0.4) !important; background: transparent !important; border-radius: 999px !important; width: 22px; height: 22px; min-height: 22px !important; padding: 0 !important; line-height: 1; font-size: 12px; cursor: pointer; }
+.bias-ko { font-size: 10px; }
+/* Slim goal-share bar: teal vs light grey */
+.bias-share { height: 3px !important; bottom: 2px !important; background: #e2e8f0 !important; opacity: .9; }
+.bias-share i { background: #14b8a6 !important; }
+[data-theme="dark"] .bias-share, .dark .bias-share { background: rgba(148, 163, 184, 0.22) !important; }
+[data-theme="dark"] .bias-filter-pill.is-on { color: #fdba74; }
+.bias-matches-list > .bias-match-row { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) !important; gap: 4px !important; padding: 6px 8px 8px !important; }
+.bias-side { min-width: 0; gap: 3px !important; }
+.bias-team-id { flex-direction: column !important; align-items: flex-start !important; gap: 2px !important; flex-wrap: nowrap !important; }
+.bias-side.away .bias-team-id { align-items: flex-end !important; }
+.bias-side .bias-step-btn { width: 22px !important; min-width: 22px !important; height: 24px !important; min-height: 24px !important; }
+.bias-num-input { width: 38px !important; height: 24px !important; font-size: 12.5px !important; }
+.bias-mid-col { min-width: 0; }
+.bias-ko { font-size: 9.5px; white-space: normal; max-width: 52px; }
