@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = "fpl-pro-shell-18aa9758";
+const CACHE_NAME = "fpl-pro-shell-18aa9758";
 const SHELL_ASSETS = ["/", "/styles.css", "/app.js", "/lazy-extras.js", "/manifest.json", "/icon.svg"];
 
 // Do not skipWaiting on install: a new worker should wait until the user accepts
@@ -23,7 +23,10 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
-  if (url.pathname.startsWith("/api/")) {
+  // Only this site's own GET files. Everything else (Firebase/Firestore streams, Google sign-in,
+  // the Render API, the CDN data) goes straight to the network: proxying Firestore's long-lived
+  // channel through the worker (and trying to cache it) stalled writes such as saving model weights.
+  if (event.request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) {
     return;
   }
   event.respondWith(
