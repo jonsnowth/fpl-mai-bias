@@ -1527,13 +1527,23 @@ document.addEventListener("visibilitychange", () => {
   if (Number(livePoll.res.matches_live) > 0 && $("#tab-live")?.classList.contains("active")) livePollTick();
 });
 
-async function loadLivePoints(tid, { force = false } = {}) {
+async function loadLivePoints(tid, { force = false, preset = null } = {}) {
   if (!tid) return;
+  // Draw this device's last copy of the live points at once, then fetch the fresh one
+  let shownSnap = false;
+  if (!preset && !force && !state.lastLiveData) {
+    const snap = readSnap(`/api/live/${tid}`, 12 * 3600 * 1000);
+    if (snap) {
+      await loadLivePoints(tid, { preset: snap.data });
+      shownSnap = true;
+      setRefreshing("live", true, snap.at);
+    }
+  }
   $("#welcomeCard")?.classList.add("hidden");
   $("#livePointsCard")?.classList.remove("hidden");
   const strip = $("#livePointsStrip");
   if (!strip) return;
-  const refreshBtn = $("#refreshLiveBtn");
+  const refreshBtn = preset ? null : $("#refreshLiveBtn");
   if (refreshBtn) {
     refreshBtn.disabled = true;
     refreshBtn.innerHTML = `<span class="live-spin"></span> กำลังโหลด`;
@@ -1544,9 +1554,13 @@ async function loadLivePoints(tid, { force = false } = {}) {
     // Live points change every few minutes at most; tab switches reuse the last answer for 60 s
     const liveUrl = `/api/live/${tid}`;
     if (force) clearApiCache(liveUrl);
-    const res = await cachedApiGet(liveUrl, 60 * 1000);
+    const res = preset || (await cachedApiGet(liveUrl, 60 * 1000));
+    if (!preset) {
+      writeSnap(liveUrl, res);
+      if (shownSnap) setRefreshing("live", false);
+    }
     state.lastLiveData = res;
-    scheduleLivePoll(tid, res);
+    if (!preset) scheduleLivePoll(tid, res);
     renderLiveFixtures(res);
     const all = res.players || [];
     const nameCounts = {};
@@ -1735,6 +1749,12 @@ async function loadLivePoints(tid, { force = false } = {}) {
     }
     await renderLiveXptsVsActual(res);
   } catch (err) {
+    if (shownSnap) {
+      // keep the saved copy on screen; just say the refresh failed
+      setRefreshing("live", false);
+      showQuickToast?.(`อัปเดตคะแนนสดไม่สำเร็จ · แสดงข้อมูลที่บันทึกไว้ (${err.message})`);
+      return;
+    }
     $("#liveXptsActualCard")?.classList.add("hidden");
     $("#liveWhyCard")?.classList.add("hidden");
     $("#liveSquadCard")?.classList.add("hidden");
