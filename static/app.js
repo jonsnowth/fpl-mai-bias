@@ -1629,8 +1629,10 @@ function renderLiveBottomLine(res, tid) {
     });
     q("arrow").textContent = up ? "▲" : "▼";
     q("verdict").textContent = up ? "You're on a GREEN ARROW" : "You're on a RED ARROW";
+    const absMargin = Math.round(Math.abs(side.margin) * 10) / 10;
+    const marginTxt = Number.isInteger(absMargin) ? String(absMargin) : absMargin.toFixed(1);
     q("margin").textContent =
-      side.margin >= 0 ? `ห่างอยู่ +${side.margin.toFixed(1)} แต้ม` : `ตามอยู่ ${Math.abs(side.margin).toFixed(1)} แต้ม`;
+      side.margin >= 0 ? `นำเส้นปลอดภัยอยู่ +${marginTxt} แต้ม` : `ตามเส้นปลอดภัยอยู่ ${marginTxt} แต้ม`;
     q("rank").textContent = Number(side.live_rank).toLocaleString("en-US");
     q("change").textContent = `${up ? "▲" : "▼"} ${blRankK(Math.abs(side.rank_diff))} (${blPct(side.rank_pct)}) · จาก ${blRankK(bl.old_rank)}`;
     q("pts").textContent = side.pts;
