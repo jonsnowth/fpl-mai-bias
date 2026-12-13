@@ -3925,6 +3925,68 @@ td.chip-pick { font-weight: 700; background: var(--emerald-dim); }
   .live-node .live-meta { font-size: 8.5px; min-height: 11px; }
 }
 
+/* ==================== THE BOTTOM LINE: LiveFPL-style green/red arrow card ==================== */
+.live-bottom-line {
+  --bl-c: #dc2626; --bl-tint: rgba(220, 38, 38, 0.08); --bl-on: rgba(220, 38, 38, 0.14);
+  display: grid; gap: 12px; margin-bottom: 12px; padding: 14px; border-radius: 16px;
+  background: var(--bg-card); border: 1px solid var(--border);
+}
+.live-bottom-line.is-green { --bl-c: #16a34a; --bl-tint: rgba(22, 163, 74, 0.09); --bl-on: rgba(22, 163, 74, 0.16); }
+.live-bottom-line.hidden { display: none; }
+.bl-head { display: flex; flex-direction: column; gap: 8px; }
+.bl-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bl-title strong { font-size: 16px; font-weight: 900; color: var(--text); }
+.bl-title .muted { font-size: 12px; }
+.bl-toggle {
+  display: inline-flex; align-self: flex-start; padding: 3px; gap: 2px; border-radius: 999px;
+  background: var(--bg-soft); border: 1px solid var(--border);
+}
+.bl-pill {
+  border: 0; background: transparent; cursor: pointer; padding: 5px 12px; border-radius: 999px;
+  font-size: 12px; font-weight: 800; color: var(--muted); white-space: nowrap;
+}
+.bl-pill.is-on { background: var(--bl-on); color: var(--bl-c); box-shadow: inset 0 0 0 1px var(--bl-c); }
+.bl-main {
+  display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px; background: var(--bl-tint); min-width: 0;
+}
+.bl-arrow {
+  flex: 0 0 44px; width: 44px; height: 44px; border-radius: 50%; display: inline-grid; place-items: center;
+  background: var(--bl-c); color: #fff; font-size: 20px; font-weight: 900; line-height: 1;
+}
+.bl-main-txt { min-width: 0; }
+.bl-verdict { font-size: 15px; font-weight: 900; color: var(--bl-c); }
+.bl-margin { margin-top: 2px; font-size: 13px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.bl-rank-box { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+.bl-label { font-size: 11px; font-weight: 800; letter-spacing: 0.4px; color: var(--muted); }
+.bl-rank { font-size: 40px; font-weight: 900; line-height: 1.1; color: var(--text); font-variant-numeric: tabular-nums; }
+.bl-change { font-size: 13px; font-weight: 800; color: var(--bl-c); font-variant-numeric: tabular-nums; }
+.bl-spark { padding-top: 10px; border-top: 1px dashed var(--border); }
+.bl-spark .bl-label { display: block; margin-bottom: 4px; }
+.bl-spark-svg { display: block; width: 100%; height: auto; max-height: 90px; overflow: visible; }
+.bl-spark-f {
+  display: flex; justify-content: space-between; gap: 8px; margin-top: 2px;
+  font-size: 11px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums;
+}
+.bl-foot { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.bl-cell {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 8px 4px;
+  border-radius: 12px; background: var(--bg-soft); border: 1px solid var(--border); text-align: center;
+}
+.bl-cell .bl-label { font-size: 9.5px; line-height: 1.25; }
+.bl-cell strong { font-size: 20px; font-weight: 900; color: var(--text); font-variant-numeric: tabular-nums; }
+@media (min-width: 640px) {
+  .live-bottom-line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 18px; column-gap: 16px; }
+  .bl-head, .bl-spark, .bl-foot { grid-column: 1 / -1; }
+  .bl-head { flex-direction: row; align-items: center; justify-content: space-between; }
+  .bl-title { flex-direction: row; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .bl-rank { font-size: 48px; }
+  .bl-foot { gap: 12px; }
+  .bl-cell strong { font-size: 24px; }
+}
+[data-theme="dark"] .live-bottom-line.is-green { --bl-c: #4ade80; --bl-tint: rgba(34, 197, 94, 0.12); --bl-on: rgba(34, 197, 94, 0.2); }
+[data-theme="dark"] .live-bottom-line { --bl-c: #f87171; --bl-tint: rgba(239, 68, 68, 0.14); --bl-on: rgba(239, 68, 68, 0.22); }
+[data-theme="dark"] .bl-arrow { color: #052e16; }
+
 /* ==================== BEST XI: header KPIs + mini pitch / clean table ==================== */
 .b11-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .b11-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }

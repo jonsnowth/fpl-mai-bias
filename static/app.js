@@ -8,7 +8,7 @@
       "fpl_theme", "fpl_font", "fpl_font_scale", "fpl_saved_teams", "fpl_std_cols",
       "fpl_mw_cache", "fpl_scout_colset", "fpl_tr_adv", "fpl_shortlist_v1", "fpl_last_team", "fpl_my_team", "fpl_density",
     ]);
-    const keepPrefix = ["fpl_lineup_", "fpl_wk_ticks_", "fpl_snap_"];
+    const keepPrefix = ["fpl_lineup_", "fpl_wk_ticks_", "fpl_snap_", "fpl_live_rank_hist_"];
     const keys = [];
     for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
     keys.forEach((k) => {
@@ -1534,6 +1534,114 @@ document.addEventListener("visibilitychange", () => {
   if (Number(livePoll.res.matches_live) > 0 && $("#tab-live")?.classList.contains("active")) livePollTick();
 });
 
+// ---- The Bottom Line (LiveFPL-style rank card) ----
+let liveBlMode = "post";
+const blRankK = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
+const blPct = (v) => `${v >= 0 ? "+" : ""}${Number(v).toFixed(1)}%`;
+
+// Rank history for this GW: [old rank, then each distinct post-autosub rank seen on this device]
+function blRankHistory(tid, gw, oldRank, nowRank) {
+  const key = `fpl_live_rank_hist_${tid}_gw${gw}`;
+  let hist = [];
+  try {
+    hist = JSON.parse(localStorage.getItem(key) || "[]");
+  } catch {
+    hist = [];
+  }
+  if (!Array.isArray(hist) || hist[0] !== oldRank) hist = [oldRank];
+  if (hist[hist.length - 1] !== nowRank) hist.push(nowRank);
+  if (hist.length > 200) hist = [hist[0], ...hist.slice(-199)];
+  try {
+    localStorage.setItem(key, JSON.stringify(hist));
+  } catch {
+    // storage full or unavailable: the chart still draws this session's points
+  }
+  return hist;
+}
+
+// Sparkline: lower rank number = higher on the chart
+function blSparkSvg(hist, green) {
+  const vals = hist.length > 1 ? hist : [hist[0], hist[0]];
+  const W = 300, H = 70, P = 6;
+  const min = Math.min(...vals);
+  const span = Math.max(1, Math.max(...vals) - min);
+  const pts = vals.map((v, i) => [P + (i * (W - 2 * P)) / (vals.length - 1), P + ((v - min) / span) * (H - 2 * P)]);
+  const line = pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+  const area = `${pts[0][0].toFixed(1)},${H} ${line} ${pts[pts.length - 1][0].toFixed(1)},${H}`;
+  const col = green ? "#16a34a" : "#dc2626";
+  const last = pts[pts.length - 1];
+  return `
+    <svg class="bl-spark-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="กราฟอันดับ GW นี้">
+      <polygon points="${area}" fill="${col}" fill-opacity="0.14"/>
+      <polyline points="${line}" fill="none" stroke="${col}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="3.5" fill="${col}"/>
+    </svg>`;
+}
+
+function renderLiveBottomLine(res, tid) {
+  const el = $("#liveBottomLine");
+  const bl = res?.bottom_line;
+  if (!el || !bl) return;
+  const hist = blRankHistory(tid, bl.gw, bl.old_rank, bl.post.live_rank);
+  el.classList.remove("hidden");
+  el.innerHTML = `
+    <div class="bl-head">
+      <div class="bl-title"><strong>The Bottom Line</strong><span class="muted">คุณใกล้ลูกศรเขียวแค่ไหน?</span></div>
+      <div class="bl-toggle" role="group" aria-label="เลือกการคำนวณ">
+        <button type="button" class="bl-pill" data-bl-mode="post" aria-pressed="false">Post autosubs</button>
+        <button type="button" class="bl-pill" data-bl-mode="pre" aria-pressed="false">Pre autosubs</button>
+      </div>
+    </div>
+    <div class="bl-main">
+      <span class="bl-arrow" data-bl="arrow" aria-hidden="true"></span>
+      <div class="bl-main-txt">
+        <div class="bl-verdict" data-bl="verdict"></div>
+        <div class="bl-margin" data-bl="margin"></div>
+      </div>
+    </div>
+    <div class="bl-rank-box">
+      <div class="bl-label">LIVE RANK · GW ${bl.gw}</div>
+      <div class="bl-rank" data-bl="rank"></div>
+      <div class="bl-change" data-bl="change"></div>
+    </div>
+    <div class="bl-spark">
+      <div class="bl-label">Rank this gameweek</div>
+      ${blSparkSvg(hist, bl.post.arrow === "green")}
+      <div class="bl-spark-f"><span>GW Start · ${blRankK(hist[0])}</span><span>Now · ${blRankK(hist[hist.length - 1])}</span></div>
+    </div>
+    <div class="bl-foot">
+      <div class="bl-cell"><span class="bl-label">GAMEWEEK POINTS</span><strong data-bl="pts"></strong></div>
+      <div class="bl-cell"><span class="bl-label">SAFETY SCORE</span><strong>${bl.safety_score}</strong></div>
+      <div class="bl-cell"><span class="bl-label">🎯 TEMPLATE RATING</span><strong>${bl.template_rating}%</strong></div>
+    </div>`;
+
+  const q = (k) => el.querySelector(`[data-bl="${k}"]`);
+  const paint = (mode) => {
+    liveBlMode = mode;
+    const side = bl[mode] || bl.post;
+    const up = side.arrow === "green";
+    el.classList.toggle("is-green", up);
+    el.classList.toggle("is-red", !up);
+    el.querySelectorAll("[data-bl-mode]").forEach((b) => {
+      const on = b.dataset.blMode === mode;
+      b.classList.toggle("is-on", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
+    q("arrow").textContent = up ? "▲" : "▼";
+    q("verdict").textContent = up ? "You're on a GREEN ARROW" : "You're on a RED ARROW";
+    q("margin").textContent =
+      side.margin >= 0 ? `ห่างอยู่ +${side.margin.toFixed(1)} แต้ม` : `ตามอยู่ ${Math.abs(side.margin).toFixed(1)} แต้ม`;
+    q("rank").textContent = Number(side.live_rank).toLocaleString("en-US");
+    q("change").textContent = `${up ? "▲" : "▼"} ${blRankK(Math.abs(side.rank_diff))} (${blPct(side.rank_pct)}) · จาก ${blRankK(bl.old_rank)}`;
+    q("pts").textContent = side.pts;
+  };
+  el.onclick = (e) => {
+    const btn = e.target.closest("[data-bl-mode]");
+    if (btn && el.contains(btn)) paint(btn.dataset.blMode);
+  };
+  paint(liveBlMode);
+}
+
 async function loadLivePoints(tid, { force = false, preset = null } = {}) {
   if (!tid) return;
   // Draw this device's last copy of the live points at once, then fetch the fresh one
@@ -1568,6 +1676,7 @@ async function loadLivePoints(tid, { force = false, preset = null } = {}) {
     }
     state.lastLiveData = res;
     if (!preset) scheduleLivePoll(tid, res);
+    if (res.bottom_line) renderLiveBottomLine(res, tid);
     renderLiveFixtures(res);
     const all = res.players || [];
     const nameCounts = {};
