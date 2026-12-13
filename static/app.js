@@ -1346,17 +1346,19 @@ function renderLiveFixtures(res) {
         : `<span class="lf-time">${kickoffText(f.kickoff, false) || "–"}</span>`;
       const status = isLive ? `<span class="lf-status is-live">${f.minutes ? f.minutes + "'" : "LIVE"}</span>` : f.finished ? `<span class="lf-status">จบ</span>` : `<span class="lf-status"></span>`;
       const hm = owned.has(Number(f.home_id)) || owned.has(Number(f.away_id));
+      // The player's live FPL points this GW
+      const ptsTag = (g) => (g.pts === undefined ? "" : `<b class="lf-pts${g.pts < 0 ? " is-neg" : ""}" title="แต้มแฟนตาซี GW นี้">${g.pts}</b>`);
       const scorerHtml = (list) =>
         (list || [])
           .map((g) => {
             const me = myPids.has(Number(g.id));
             const n = g.goals > 1 ? ` ×${g.goals}` : "";
-            return `<span class="lf-scorer${me ? " is-mine" : ""}"${me ? ' title="นักเตะในทีมคุณ"' : ""}>⚽ ${g.name}${g.og ? " (OG)" : ""}${n}</span>`;
+            return `<span class="lf-scorer${me ? " is-mine" : ""}"${me ? ' title="นักเตะในทีมคุณ"' : ""}>⚽ ${g.name}${g.og ? " (OG)" : ""}${n}${ptsTag(g)}</span>`;
           })
           .join("");
       const chip = (g, icon, text, extra = "") => {
         const me = myPids.has(Number(g.id));
-        return `<span class="lf-scorer${me ? " is-mine" : ""}${extra}"${me ? ' title="นักเตะในทีมคุณ"' : ""}>${icon} ${text}</span>`;
+        return `<span class="lf-scorer${me ? " is-mine" : ""}${extra}"${me ? ' title="นักเตะในทีมคุณ"' : ""}>${icon} ${text}${ptsTag(g)}</span>`;
       };
       const evHtml = (side) =>
         scorerHtml(f[`${side}_scorers`]) +
@@ -1367,10 +1369,15 @@ function renderLiveFixtures(res) {
           .join("");
       const hs = evHtml("home");
       const as = evHtml("away");
+      // Bonus summary for the match: official, or provisional from BPS while it is not confirmed
+      const bon = [...(f.home_bonus || []), ...(f.away_bonus || [])].sort((a, b) => b.n - a.n);
+      const bonusLine = bon.length
+        ? `<div class="lf-bonus">⭐ โบนัส${bon.some((b) => b.est) ? " (คาดการณ์จาก BPS)" : ""}: ${bon.map((b) => chip(b, `+${b.n}`, b.name)).join("")}</div>`
+        : "";
       const scorers = hs || as ? `<div class="lf-scorers"><div class="lf-sc-home">${hs}</div><div></div><div class="lf-sc-away">${as}</div></div>` : "";
       return `${head}<div class="lf-row${isLive ? " is-live" : ""}${hm ? " is-mine" : ""}">
         <span class="lf-team lf-home">${f.home_short}</span>${mid}<span class="lf-team lf-away">${f.away_short}</span>${status}
-        ${scorers}
+        ${scorers}${bonusLine}
       </div>`;
     })
     .join("");

@@ -391,6 +391,10 @@ class TeamMixin:
         # How many GW matches are being played now, and the next kickoff: the page polls only while it matters
         gw_fx = [fx for fx in fixtures if fx.get("event") == current_gw]
 
+        def _pts(eid: int) -> int:
+            """The player's live FPL points this GW (bonus counted once confirmed)."""
+            return int((live_map.get(eid) or {}).get("total_points", 0) or 0)
+
         def _scorers(fx: dict[str, Any], side: str) -> list[dict[str, Any]]:
             """Goal scorers of one side (own goals count for the other side), from the fixture's stats."""
             out: list[dict[str, Any]] = []
@@ -401,7 +405,7 @@ class TeamMixin:
                 own = ident == "own_goals"
                 for row in st.get("a" if (side == "h") == own else "h") or []:
                     el = elements_by_id.get(int(row.get("element", 0)), {})
-                    out.append({"id": int(row.get("element", 0)), "name": el.get("web_name", "?"), "goals": int(row.get("value", 1) or 1), "og": own})
+                    out.append({"id": int(row.get("element", 0)), "name": el.get("web_name", "?"), "goals": int(row.get("value", 1) or 1), "og": own, "pts": _pts(int(row.get("element", 0)))})
             return out
 
         def _events(fx: dict[str, Any], side: str, ident: str) -> list[dict[str, Any]]:
@@ -412,8 +416,22 @@ class TeamMixin:
                     continue
                 for row in st.get(side) or []:
                     el = elements_by_id.get(int(row.get("element", 0)), {})
-                    out.append({"id": int(row.get("element", 0)), "name": el.get("web_name", "?"), "n": int(row.get("value", 1) or 1)})
+                    out.append({"id": int(row.get("element", 0)), "name": el.get("web_name", "?"), "n": int(row.get("value", 1) or 1), "pts": _pts(int(row.get("element", 0)))})
             return out
+
+        def _bonus(fx: dict[str, Any], side: str, team_id: int) -> list[dict[str, Any]]:
+            """Bonus points of one side: official once FPL adds them, else the provisional 3/2/1 from BPS."""
+            official = _events(fx, side, "bonus")
+            if official:
+                return [dict(b, est=False) for b in sorted(official, key=lambda b: -b["n"])]
+            if not fx.get("started"):
+                return []
+            out = []
+            for eid, b in est_bonus_map.items():
+                el = elements_by_id.get(eid)
+                if b > 0 and el and int(el.get("team", 0) or 0) == team_id:
+                    out.append({"id": eid, "name": el.get("web_name", "?"), "n": int(b), "pts": _pts(eid) + int(b), "est": True})
+            return sorted(out, key=lambda b: -b["n"])
 
         def _dc(fx: dict[str, Any], team_id: int) -> list[dict[str, Any]]:
             """Defensive contribution race: DEF need 10 (CBIT), MID/FWD 12 (CBIRT) for +2. Shows done + within 4."""
@@ -430,7 +448,7 @@ class TeamMixin:
                 need = 10 if pos == 2 else 12
                 val = int(st.get("defensive_contribution", 0) or 0)
                 if val >= need - 4:
-                    out.append({"id": eid, "name": el.get("web_name", "?"), "dc": val, "need": need, "done": val >= need})
+                    out.append({"id": eid, "name": el.get("web_name", "?"), "dc": val, "need": need, "done": val >= need, "pts": _pts(eid)})
             out.sort(key=lambda r: (not r["done"], r["need"] - r["dc"]))
             return out
         matches_live = sum(1 for fx in gw_fx if fx.get("started") and not (fx.get("finished") or fx.get("finished_provisional")))
@@ -461,6 +479,8 @@ class TeamMixin:
                     "away_assists": _events(fx, "a", "assists"),
                     "home_cards": [dict(c, red=False) for c in _events(fx, "h", "yellow_cards")] + [dict(c, red=True) for c in _events(fx, "h", "red_cards")],
                     "away_cards": [dict(c, red=False) for c in _events(fx, "a", "yellow_cards")] + [dict(c, red=True) for c in _events(fx, "a", "red_cards")],
+                    "home_bonus": _bonus(fx, "h", int(fx["team_h"])),
+                    "away_bonus": _bonus(fx, "a", int(fx["team_a"])),
                     "home_dc": _dc(fx, int(fx["team_h"])),
                     "away_dc": _dc(fx, int(fx["team_a"])),
                 }
