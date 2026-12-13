@@ -400,13 +400,15 @@ def recommend_transfers(
     )
 
     squad_players = [players_map[eid] for eid in squad_ids if eid in players_map]
+    has_playable_gk = any(p["pos"] == 1 and p["gw_xmins"].get(next_gw, 0.0) >= 45.0 for p in squad_players)
+    outgoing_pool = [p for p in squad_players if not (has_playable_gk and p["pos"] == 1)]
     base_clubs = Counter(p["team_id"] for p in squad_players)
     cand_pool = _select_candidate_pool(squad_ids, players_map, use_gws, per_pos=22)
 
     all_plans: list[dict[str, Any]] = []
 
     # 1-Transfer Search
-    for out_p in squad_players:
+    for out_p in outgoing_pool:
         sell_val = valuations_by_id[out_p["id"]]["selling_cost"]
         max_afford = sell_val + bank
         for in_p in cand_pool[out_p["pos"]]:
@@ -442,7 +444,7 @@ def recommend_transfers(
     }
 
     two_swap_candidates: list[tuple[float, dict[str, Any], dict[str, Any], dict[str, Any], dict[str, Any]]] = []
-    for o1, o2 in combinations(squad_players, 2):
+    for o1, o2 in combinations(outgoing_pool, 2):
         total_budget = valuations_by_id[o1["id"]]["selling_cost"] + valuations_by_id[o2["id"]]["selling_cost"] + bank
         out_raw = player_h_xpts[o1["id"]] + player_h_xpts[o2["id"]]
         for i1 in cand_pool[o1["pos"]][:14]:
@@ -507,7 +509,7 @@ def recommend_transfers(
             rem_bank = base_plan["bank_after"]
             curr_ids = base_plan["new_squad_ids"]
             curr_clubs = Counter(players_map[eid]["team_id"] for eid in curr_ids)
-            rem_out = [p for p in squad_players if p["id"] not in swapped_out_ids]
+            rem_out = [p for p in outgoing_pool if p["id"] not in swapped_out_ids]
 
             best_next = []
             for o_next in rem_out:
