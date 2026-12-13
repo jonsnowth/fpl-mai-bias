@@ -13,15 +13,42 @@ from fpl_engine.model import build_player_projections
 from fpl_engine.optimizer import optimize_lineup
 
 
-def _safety_score(bootstrap: dict[str, Any], current_gw: int, old_rank: int) -> float:
+def _safety_score(
+    bootstrap: dict[str, Any],
+    current_gw: int,
+    old_rank: int,
+    elements_by_id: dict[int, dict[str, Any]] | None = None,
+    live_map: dict[int, dict[str, Any]] | None = None,
+    est_bonus_map: dict[int, int] | None = None,
+) -> float:
     """Average GW score plus a small bonus for higher-ranked managers (they sit above the average)."""
-    avg = 0.0
+    official_avg = 0.0
     for e in bootstrap.get("events", []):
         if int(e.get("id", 0) or 0) == current_gw:
-            avg = float(e.get("average_entry_score") or 0)
+            official_avg = float(e.get("average_entry_score") or 0)
             break
-    tier = 4 if old_rank <= 10_000 else 3 if old_rank <= 100_000 else 2 if old_rank <= 500_000 else 1
-    return round(avg + tier, 1)
+    base_avg = official_avg
+    if elements_by_id and live_map:
+        raw_eo_pts = 0.0
+        for eid, el in elements_by_id.items():
+            st = live_map.get(eid, {})
+            own = float(el.get("selected_by_percent") or 0) / 100.0
+            est_bonus = est_bonus_map.get(eid, 0) if (est_bonus_map and int(st.get("bonus", 0) or 0) == 0) else 0
+            raw_eo_pts += own * (int(st.get("total_points", 0) or 0) + est_bonus)
+        playing = []
+        for eid, el in elements_by_id.items():
+            if int(el.get("element_type", 0) or 0) == 1:
+                continue
+            st = live_map.get(eid, {})
+            pts = int(st.get("total_points", 0) or 0)
+            if int(st.get("minutes", 0) or 0) > 0 or pts != 0:
+                playing.append((float(el.get("selected_by_percent") or 0), pts))
+        playing.sort(key=lambda x: x[0], reverse=True)
+        cap_pts = sum(w * pts for w, (_, pts) in zip([0.35, 0.13, 0.07], playing[:3]))
+        live_overall = raw_eo_pts * 0.85 + cap_pts
+        base_avg = max(official_avg, live_overall)
+    tier = 6 if old_rank <= 10_000 else 5 if old_rank <= 100_000 else 4 if old_rank <= 500_000 else 3 if old_rank <= 1_000_000 else 1.5
+    return round(base_avg + tier, 1)
 
 
 def _bottom_line_side(net_pts: int, safety: float, old_rank: int) -> dict[str, Any]:
@@ -511,7 +538,7 @@ class TeamMixin:
                 old_rank = int(self.client.get_entry(team_id).get("summary_overall_rank") or 1_000_000)
             except Exception:
                 old_rank = 1_000_000
-        safety = _safety_score(bootstrap, current_gw, old_rank)
+        safety = _safety_score(bootstrap, current_gw, old_rank, elements_by_id=elements_by_id, live_map=live_map, est_bonus_map=est_bonus_map)
         starters_el = [elements_by_id.get(p["id"], {}) for p in players if p["mult"] > 0]
         bottom_line = {
             "gw": current_gw,
