@@ -24,12 +24,12 @@ DC_MAX_GOALS = 8
 DC_TIME_DECAY_XI = 0.006
 # Pre-match goal sources (FPL, ClubElo, league prior) and shrink toward league average.
 # Tuned by scripts/backtest_goal_model.py (walk-forward, GW4-14 2026-27): ClubElo dropped (API unreliable).
-GOAL_SOURCE_WEIGHTS = (0.30, 0.0, 0.70)
+GOAL_SOURCE_WEIGHTS = (0.55, 0.0, 0.45)
 # Opponent attack multiplier bounds (expected goals for / league average) and the share of
 # home/away-specific form blended into overall form. Tuned by scripts/backtest_players.py.
-ATK_MULT_MIN = 0.82
-ATK_MULT_MAX = 1.24
-VENUE_BLEND = 0.30
+ATK_MULT_MIN = 0.75
+ATK_MULT_MAX = 1.35
+VENUE_BLEND = 0.05
 GOAL_PRIOR_SHRINK = 0.0
 
 
@@ -627,18 +627,18 @@ def compute_rolling_stats(
             r_saves90 = season_saves90
             r_bps90 = season_bps90
 
-        # Multi-window blend: prev season (10% -> 0% by 1800 mins) + current (35% L5, 25% season, 15% L3, 10% L1, 5% L10)
+        # Multi-window blend: prev season (15% -> 0% by 1800 mins) + current (45% season, 20% L10, 15% L5, 5% L3, 0% L1)
         _, l1_xg90, l1_xa90, l1_dc90, l1_sv90, l1_bps90 = _window_rates(last1)
         _, l3_xg90, l3_xa90, l3_dc90, l3_sv90, l3_bps90 = _window_rates(last3)
         _, l10_xg90, l10_xa90, l10_dc90, l10_sv90, l10_bps90 = _window_rates(last10)
 
-        w_prev = max(0.0, 0.10 * (1.0 - season_mins / 1800.0)) if has_prev else 0.0
+        w_prev = max(0.0, 0.15 * (1.0 - season_mins / 1800.0)) if has_prev else 0.0
         w_curr = 1.0 - w_prev
-        w5 = w_curr * (25.0 / 90.0)
-        ws = w_curr * (30.0 / 90.0)
-        w3 = w_curr * (10.0 / 90.0)
-        w1 = w_curr * (5.0 / 90.0)
-        w10 = w_curr * (20.0 / 90.0)
+        ws = w_curr * (45.0 / 85.0)
+        w10 = w_curr * (20.0 / 85.0)
+        w5 = w_curr * (15.0 / 85.0)
+        w3 = w_curr * (5.0 / 85.0)
+        w1 = 0.0
 
         eff_xg90 = w5 * r_xg90 + ws * season_xg90 + w3 * l3_xg90 + w1 * l1_xg90 + w10 * l10_xg90 + w_prev * prev_xg90
         eff_xa90 = w5 * r_xa90 + ws * season_xa90 + w3 * l3_xa90 + w1 * l1_xa90 + w10 * l10_xa90 + w_prev * prev_xa90
@@ -1044,7 +1044,8 @@ def _fixture_parts(
     # Expected Bonus Points
     bps_norm = _clamp((base_bps90 - 10.0) / 26.0, 0.0, 1.0)
     raw_attack_share = ((xg90 + pen_xg90) * atk_mult * 0.45) + (xa90 * atk_mult * 0.35)
-    bonus_pts = (0.40 * bps_norm + 0.50 * min(1.0, raw_attack_share) + (0.12 * cs_prob if pos in (1, 2) else 0.0)) * p_60
+    fwd_goal_bonus = min(0.85, (xg90 + pen_xg90) * atk_mult * min_ratio * 0.65) if pos == 4 else 0.0
+    bonus_pts = (0.40 * bps_norm + 0.50 * min(1.0, raw_attack_share) + (0.12 * cs_prob if pos in (1, 2) else 0.0) + fwd_goal_bonus) * p_60
 
     yc_pen = 0.08 * min_ratio
 
@@ -1173,11 +1174,11 @@ def points_range(pmfs: list[Pmf], mean_xpts: float) -> dict[str, float]:
 # Default model weights (mirrors the "balanced" preset in static/app.js).
 # Form weights (prev_max, l5, season, l3, l1, l10) sum to 100; venue is a 0-100 blend strength.
 MODEL_WEIGHT_DEFAULTS: dict[str, float] = {
-    "prev_max": 10.0,
-    "l5": 25.0,
-    "season": 30.0,
-    "l3": 10.0,
-    "l1": 5.0,
+    "prev_max": 15.0,
+    "l5": 15.0,
+    "season": 45.0,
+    "l3": 5.0,
+    "l1": 0.0,
     "l10": 20.0,
     "venue": VENUE_BLEND * 100.0,
 }

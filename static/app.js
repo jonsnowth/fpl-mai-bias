@@ -3822,7 +3822,7 @@ function explainBlockHtml(p) {
   const downSum = downs.reduce((s, c) => s + c.v, 0);
   const maxAbs = Math.max(0.01, ...adj.map((c) => Math.abs(c.v)));
   // Each row is the effect of YOUR weight vs the default weight for that window, not how well the player played
-  const MW_DEFAULT = { prev_max: 10, l5: 25, season: 30, l3: 10, l1: 5, l10: 20, venue: 30 };
+  const MW_DEFAULT = { prev_max: 15, l5: 15, season: 45, l3: 5, l1: 0, l10: 20, venue: 5 };
   const wTag = (c) => {
     if (c.weight == null) return "";
     const d = MW_DEFAULT[c.key];
@@ -5159,13 +5159,13 @@ function readModelWeightInputs() {
     return v === "" || v === undefined ? def : Number(v);
   };
   return {
-    prev_max: readNum("#mwPrevMax", 10),
-    l5: readNum("#mwL5", 25),
-    season: readNum("#mwSeason", 30),
-    l3: readNum("#mwL3", 10),
-    l1: readNum("#mwL1", 5),
+    prev_max: readNum("#mwPrevMax", 15),
+    l5: readNum("#mwL5", 15),
+    season: readNum("#mwSeason", 45),
+    l3: readNum("#mwL3", 5),
+    l1: readNum("#mwL1", 0),
     l10: readNum("#mwL10", 20),
-    venue: readNum("#mwVenue", 30),
+    venue: readNum("#mwVenue", 5),
   };
 }
 
@@ -7443,7 +7443,7 @@ function bindEvents() {
   // Standings header sort / drag reorder: wired inside tabs/standings.js (header is rendered there)
 
   const FORM_PRESETS = {
-    balanced: { prev_max: 10, l5: 25, season: 30, l3: 10, l1: 5, l10: 20, venue: 30 },
+    balanced: { prev_max: 15, l5: 15, season: 45, l3: 5, l1: 0, l10: 20, venue: 5 },
     l1: { prev_max: 5, l5: 15, season: 10, l3: 15, l1: 50, l10: 5, venue: 30 },
     l3: { prev_max: 5, l5: 20, season: 10, l3: 50, l1: 10, l10: 5, venue: 30 },
     l5: { prev_max: 5, l5: 55, season: 15, l3: 15, l1: 5, l10: 5, venue: 30 },
@@ -7618,13 +7618,13 @@ function bindEvents() {
       return v === "" || v === undefined ? def : Number(v);
     };
     const payload = {
-      prev_max: readNum("#mwPrevMax", 10),
-      l5: readNum("#mwL5", 25),
-      season: readNum("#mwSeason", 30),
-      l3: readNum("#mwL3", 10),
-      l1: readNum("#mwL1", 5),
+      prev_max: readNum("#mwPrevMax", 15),
+      l5: readNum("#mwL5", 15),
+      season: readNum("#mwSeason", 45),
+      l3: readNum("#mwL3", 5),
+      l1: readNum("#mwL1", 0),
       l10: readNum("#mwL10", 20),
-      venue: readNum("#mwVenue", 30),
+      venue: readNum("#mwVenue", 5),
     };
     const formSum = payload.prev_max + payload.l5 + payload.season + payload.l3 + payload.l1 + payload.l10;
     if (Math.round(formSum) !== 100) {
@@ -7655,14 +7655,14 @@ function bindEvents() {
     }
   });
   $("#modelResetBtn")?.addEventListener("click", async () => {
-    const defaults = { prev_max: 10, l5: 25, season: 30, l3: 10, l1: 5, l10: 20, venue: 30 };
-    $("#mwPrevMax").value = 10;
-    $("#mwL5").value = 25;
-    $("#mwSeason").value = 30;
-    $("#mwL3").value = 10;
-    $("#mwL1").value = 5;
+    const defaults = { prev_max: 15, l5: 15, season: 45, l3: 5, l1: 0, l10: 20, venue: 5 };
+    $("#mwPrevMax").value = 15;
+    $("#mwL5").value = 15;
+    $("#mwSeason").value = 45;
+    $("#mwL3").value = 5;
+    $("#mwL1").value = 0;
     $("#mwL10").value = 20;
-    $("#mwVenue").value = 30;
+    $("#mwVenue").value = 5;
     updateModelWeightSummary();
     await window.FPLCloud?.saveModelWeights?.(defaults);
     setMwPresetStatus("↺ คืนค่าเริ่มต้นแล้ว");
