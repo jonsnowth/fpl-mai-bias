@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -11,72 +10,6 @@ from fpl_engine.client import get_gw_context
 from fpl_engine.review import review_gameweek
 from fpl_engine.model import build_player_projections
 from fpl_engine.optimizer import optimize_lineup
-
-
-def _safety_score(
-    bootstrap: dict[str, Any],
-    current_gw: int,
-    old_rank: int,
-    elements_by_id: dict[int, dict[str, Any]] | None = None,
-    live_map: dict[int, dict[str, Any]] | None = None,
-    est_bonus_map: dict[int, int] | None = None,
-) -> float:
-    """Average GW score plus a small bonus for higher-ranked managers (they sit above the average)."""
-    official_avg = 0.0
-    for e in bootstrap.get("events", []):
-        if int(e.get("id", 0) or 0) == current_gw:
-            official_avg = float(e.get("average_entry_score") or 0)
-            break
-    base_avg = official_avg
-    if elements_by_id and live_map:
-        raw_eo_pts = 0.0
-        for eid, el in elements_by_id.items():
-            st = live_map.get(eid, {})
-            own = float(el.get("selected_by_percent") or 0) / 100.0
-            est_bonus = est_bonus_map.get(eid, 0) if (est_bonus_map and int(st.get("bonus", 0) or 0) == 0) else 0
-            raw_eo_pts += own * (int(st.get("total_points", 0) or 0) + est_bonus)
-        playing = []
-        for eid, el in elements_by_id.items():
-            if int(el.get("element_type", 0) or 0) == 1:
-                continue
-            st = live_map.get(eid, {})
-            pts = int(st.get("total_points", 0) or 0)
-            if int(st.get("minutes", 0) or 0) > 0 or pts != 0:
-                playing.append((float(el.get("selected_by_percent") or 0), pts))
-        playing.sort(key=lambda x: x[0], reverse=True)
-        cap_pts = sum(w * pts for w, (_, pts) in zip([0.35, 0.13, 0.07], playing[:3]))
-        live_overall = raw_eo_pts * 0.85 + cap_pts
-        base_avg = max(official_avg, live_overall)
-    tier = 6 if old_rank <= 10_000 else 5 if old_rank <= 100_000 else 4 if old_rank <= 500_000 else 3 if old_rank <= 1_000_000 else 1.5
-    return round(base_avg + tier, 1)
-
-
-def _bottom_line_side(net_pts: int, safety: float, old_rank: int) -> dict[str, Any]:
-    """Estimated live rank for one auto-sub view. The rank move is a smooth tanh of the margin, capped at ±35%."""
-    margin = round(net_pts - safety, 1)
-    live_rank = max(1, round(old_rank * (1 - 0.35 * math.tanh(margin / 12))))
-    rank_diff = old_rank - live_rank
-    return {
-        "pts": net_pts,
-        "margin": margin,
-        "live_rank": live_rank,
-        "rank_diff": rank_diff,
-        "rank_pct": round(rank_diff / max(1, old_rank) * 100, 1),
-        "arrow": "green" if rank_diff >= 0 else "red",
-    }
-
-
-def _template_rating(elements: list[dict[str, Any]], starters: list[dict[str, Any]]) -> int:
-    """0-100: starters' total ownership as a share of the most-owned template XI (1-4-4-2)."""
-    need = {1: 1, 2: 4, 3: 4, 4: 2}
-    template = 0.0
-    for pos, n in need.items():
-        owned = sorted((float(e.get("selected_by_percent") or 0) for e in elements if int(e.get("element_type", 0) or 0) == pos), reverse=True)
-        template += sum(owned[:n])
-    if template <= 0:
-        return 0
-    user = sum(float(e.get("selected_by_percent") or 0) for e in starters)
-    return max(0, min(100, round(user / template * 100)))
 
 
 class TeamMixin:
@@ -435,7 +368,6 @@ class TeamMixin:
                 "mult": mult,
                 "is_vice": bool(p.get("is_vice_captain")),
             })
-        pre_autosubs_pts = total_live
         # Live Auto-Sub (#1): sub in bench players for 0-min starters (respecting FPL formation minimums)
         auto_subs = []
         starters_lv = [p for p in players if p["mult"] > 0]
@@ -456,7 +388,6 @@ class TeamMixin:
                             total_live += b_p["pts"]
                             auto_subs.append(f"{st_p['web_name']} ➔ {b_p['web_name']} (+{b_p['pts']})")
                             break
-        post_autosubs_pts = total_live
         # How many GW matches are being played now, and the next kickoff: the page polls only while it matters
         gw_fx = [fx for fx in fixtures if fx.get("event") == current_gw]
 
@@ -523,32 +454,6 @@ class TeamMixin:
         matches_live = sum(1 for fx in gw_fx if fx.get("started") and not (fx.get("finished") or fx.get("finished_provisional")))
         upcoming = sorted(fx["kickoff_time"] for fx in gw_fx if not fx.get("started") and fx.get("kickoff_time"))
 
-        # The Bottom Line (LiveFPL-style): estimated rank move vs the overall rank before this GW
-        hit_cost = int(picks_data.get("entry_history", {}).get("event_transfers_cost", 0) or 0)
-        old_rank = None
-        try:
-            old_rank = next(
-                (int(r["overall_rank"]) for r in self.client.get_entry_history(team_id).get("current", []) if int(r.get("event", 0) or 0) == current_gw - 1 and r.get("overall_rank")),
-                None,
-            )
-        except Exception:
-            old_rank = None
-        if old_rank is None:
-            try:
-                old_rank = int(self.client.get_entry(team_id).get("summary_overall_rank") or 1_000_000)
-            except Exception:
-                old_rank = 1_000_000
-        safety = _safety_score(bootstrap, current_gw, old_rank, elements_by_id=elements_by_id, live_map=live_map, est_bonus_map=est_bonus_map)
-        starters_el = [elements_by_id.get(p["id"], {}) for p in players if p["mult"] > 0]
-        bottom_line = {
-            "gw": current_gw,
-            "old_rank": old_rank,
-            "safety_score": safety,
-            "template_rating": _template_rating(bootstrap.get("elements", []), starters_el),
-            "hit_cost": hit_cost,
-            "post": _bottom_line_side(post_autosubs_pts - hit_cost, safety, old_rank),
-            "pre": _bottom_line_side(pre_autosubs_pts - hit_cost, safety, old_rank),
-        }
         return {
             "gw": current_gw,
             "total_live_pts": total_live,
@@ -556,7 +461,6 @@ class TeamMixin:
             "players": players,
             "matches_live": matches_live,
             "next_kickoff": upcoming[0] if upcoming else None,
-            "bottom_line": bottom_line,
             "fixtures": [
                 {
                     "id": int(fx["id"]),
