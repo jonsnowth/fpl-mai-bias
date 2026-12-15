@@ -578,7 +578,7 @@ def compute_rolling_stats(
             (sum(float(h.get("bps", 0) or 0) for h in matches) * 90.0) / w_mins,
         )
 
-    # Previous season per-90 baseline (10% max weight, decays linearly to 0% by 1,800 mins)
+    # Previous season per-90 baseline (25% max weight, decays linearly to 0% by 2,500 mins)
     has_prev = False
     prev_xg90 = season_xg90
     prev_xa90 = season_xa90
@@ -607,12 +607,17 @@ def compute_rolling_stats(
         r_pts = sum(float(h.get("total_points", 0) or 0) for h in recent)
 
         n_matches = len(recent)
-        avg_mins_recent = r_mins / n_matches
-        if str(el.get("status", "a")) == "a":
-            last_min = float(recent[-1].get("minutes", 0) or 0)
-            active_mins = [float(h.get("minutes", 0) or 0) for h in recent if float(h.get("minutes", 0) or 0) > 0]
-            if last_min >= 45 and active_mins:
-                avg_mins_recent = 0.60 * last_min + 0.40 * (sum(active_mins) / len(active_mins))
+        mins_list = [float(h.get("minutes", 0) or 0) for h in recent]
+        raw_w = [1.0, 1.0, 2.0, 2.0, 3.0][-n_matches:]
+        w_avg = sum(w * m for w, m in zip(raw_w, mins_list)) / sum(raw_w)
+        active_mins = [m for m in mins_list if m > 0]
+        played_last2 = sum(1 for m in mins_list[-2:] if m >= 45)
+        status_val = str(el.get("status", "a"))
+        if status_val == "a" and active_mins and played_last2 >= 2:
+            w_avg = max(w_avg, 0.35 * mins_list[-1] + 0.65 * (sum(active_mins) / len(active_mins)))
+        elif status_val == "d" and len(active_mins) >= 3 and mins_list[-1] == 0:
+            w_avg = 0.50 * w_avg + 0.50 * (sum(active_mins) / len(active_mins))
+        avg_mins_recent = w_avg
 
         if r_mins >= 90:
             r_xg90 = (r_xg * 90.0) / r_mins
@@ -627,17 +632,17 @@ def compute_rolling_stats(
             r_saves90 = season_saves90
             r_bps90 = season_bps90
 
-        # Multi-window blend: prev season (15% -> 0% by 1800 mins) + current (45% season, 20% L10, 15% L5, 5% L3, 0% L1)
+        # Multi-window blend: prev season (25% -> 0% by 2500 mins) + current (40% season, 15% L10, 15% L5, 5% L3, 0% L1)
         _, l1_xg90, l1_xa90, l1_dc90, l1_sv90, l1_bps90 = _window_rates(last1)
         _, l3_xg90, l3_xa90, l3_dc90, l3_sv90, l3_bps90 = _window_rates(last3)
         _, l10_xg90, l10_xa90, l10_dc90, l10_sv90, l10_bps90 = _window_rates(last10)
 
-        w_prev = max(0.0, 0.15 * (1.0 - season_mins / 1800.0)) if has_prev else 0.0
+        w_prev = max(0.0, 0.25 * (1.0 - season_mins / 2500.0)) if has_prev else 0.0
         w_curr = 1.0 - w_prev
-        ws = w_curr * (45.0 / 85.0)
-        w10 = w_curr * (20.0 / 85.0)
-        w5 = w_curr * (15.0 / 85.0)
-        w3 = w_curr * (5.0 / 85.0)
+        ws = w_curr * (40.0 / 75.0)
+        w10 = w_curr * (15.0 / 75.0)
+        w5 = w_curr * (15.0 / 75.0)
+        w3 = w_curr * (5.0 / 75.0)
         w1 = 0.0
 
         eff_xg90 = w5 * r_xg90 + ws * season_xg90 + w3 * l3_xg90 + w1 * l1_xg90 + w10 * l10_xg90 + w_prev * prev_xg90
@@ -729,9 +734,14 @@ def compute_expected_minutes(
         if season_mins > 0 and team_played > 0:
             season_share = _clamp(season_mins / max(1.0, team_played * 90.0), 0.0, 1.0)
             season_anchor = 90.0 * season_share
-            if str(el.get("status", "a")) == "a" and starts > 0 and rolling["rolling_mins_avg"] >= 55:
-                season_anchor = max(season_anchor, 0.80 * min(90.0, season_mins / max(1.0, starts)))
-            base_mins = 0.65 * base_mins + 0.35 * season_anchor
+            if (
+                str(el.get("status", "a")) == "a"
+                and starts > 0
+                and rolling["rolling_mins_avg"] >= 55
+                and season_share >= 0.45
+            ):
+                season_anchor = max(season_anchor, 0.85 * min(90.0, season_mins / max(1.0, starts)))
+            base_mins = 0.55 * base_mins + 0.45 * season_anchor
     else:
         if team_played > 0:
             share = _clamp(season_mins / (team_played * 90.0), 0.0, 1.0)
@@ -1174,12 +1184,12 @@ def points_range(pmfs: list[Pmf], mean_xpts: float) -> dict[str, float]:
 # Default model weights (mirrors the "balanced" preset in static/app.js).
 # Form weights (prev_max, l5, season, l3, l1, l10) sum to 100; venue is a 0-100 blend strength.
 MODEL_WEIGHT_DEFAULTS: dict[str, float] = {
-    "prev_max": 15.0,
+    "prev_max": 25.0,
     "l5": 15.0,
-    "season": 45.0,
+    "season": 40.0,
     "l3": 5.0,
     "l1": 0.0,
-    "l10": 20.0,
+    "l10": 15.0,
     "venue": VENUE_BLEND * 100.0,
 }
 # Recency index per form window: more recent windows carry a higher expected signal.
@@ -1211,9 +1221,9 @@ def _form_mult(weights: dict[str, float], window_index: dict[str, float], form_s
 MW_MULT_MIN = 0.75
 MW_MULT_MAX = 1.25
 # Scale applied to expected DefCon points (defenders' DefCon bonus was inflating DEF xPts)
-DEFCON_XPTS_SCALE = 0.75
+DEFCON_XPTS_SCALE = 0.60
 # Scale applied to the Dixon-Coles clean-sheet probability
-CS_PROB_SCALE = 0.95
+CS_PROB_SCALE = 0.88
 
 
 def _resolve_model_weights(raw: dict[str, Any]) -> dict[str, float]:
