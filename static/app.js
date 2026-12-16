@@ -1,4 +1,4 @@
-/* FPL MAI BIAS — Clean UX/UI Frontend Controller */
+/* FPL NBA — Clean UX/UI Frontend Controller */
 
 // Startup cleanup: drop localStorage keys this app no longer uses. Every key the app writes
 // must be listed here (exact or prefix), or it is wiped on the next page load.
@@ -6257,7 +6257,7 @@ function loadLazyExtras() {
   if (!lazyExtrasPromise) {
     lazyExtrasPromise = new Promise((resolve, reject) => {
       const s = document.createElement("script");
-      s.src = "/lazy-extras.js?v=046c7884";
+      s.src = "/lazy-extras.js?v=74e1d64d";
       s.async = true;
       s.onload = () => {
         if (window.FPLLazyExtras) resolve(window.FPLLazyExtras);
@@ -6684,7 +6684,7 @@ function bindEvents() {
       }
     }
     const mgr = state.teamData?.manager || {};
-    const mgrName = mgr.team_name || "FPL MAI BIAS";
+    const mgrName = mgr.team_name || "FPL NBA";
     const posLabel = { 1: "GKP", 2: "DEF", 3: "MID", 4: "FWD" };
 
     let starters = [];
@@ -6959,10 +6959,10 @@ function bindEvents() {
   });
 
   $("#exportPitchBtn")?.addEventListener("click", (e) =>
-    exportNodeAsPng("#pitchGraphic", `fpl-mai-bias-gw${state.overview?.gw_ctx?.next_gw || "team"}.png`, false, e.currentTarget)
+    exportNodeAsPng("#pitchGraphic", `fpl-nba-gw${state.overview?.gw_ctx?.next_gw || "team"}.png`, false, e.currentTarget)
   );
   $("#exportLiveBtn")?.addEventListener("click", (e) =>
-    exportNodeAsPng("#tab-live .football-pitch", `fpl-mai-bias-live.png`, true, e.currentTarget)
+    exportNodeAsPng("#tab-live .football-pitch", `fpl-nba-live.png`, true, e.currentTarget)
   );
 
   $("#shareGwCardBtn")?.addEventListener("click", () => shareGwSummaryCard());
@@ -7239,7 +7239,7 @@ function bindEvents() {
     const perm = await Notification.requestPermission();
     if (perm === "granted") {
       const dl = state.overview?.gw_ctx?.deadline_thai || "ก่อนปิดตลาด";
-      new Notification("FPL MAI BIAS", { body: `เปิดแจ้งเตือนแล้ว! Deadline ถัดไป: ${dl}` });
+      new Notification("FPL NBA", { body: `เปิดแจ้งเตือนแล้ว! Deadline ถัดไป: ${dl}` });
       $("#notifyDeadlineBtn").textContent = "✅ เปิดแจ้งเตือนแล้ว";
     } else {
       showError("กรุณาอนุญาตการแจ้งเตือนในเบราว์เซอร์");

@@ -1,6 +1,6 @@
 {
-  "name": "FPL MAI BIAS",
-  "short_name": "FPL MAI BIAS",
+  "name": "FPL NBA",
+  "short_name": "FPL NBA",
   "description": "วิเคราะห์และจัดตัว Fantasy Premier League ด้วยโมเดล xPts, ราคาขายจริง และตัวจัดทีมอัตโนมัติ",
   "start_url": "/",
   "display": "standalone",

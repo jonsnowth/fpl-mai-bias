@@ -1,4 +1,4 @@
-/* FPL MAI BIAS — lazy-loaded extras (Chip Planner + Backtest chart).
+/* FPL NBA — lazy-loaded extras (Chip Planner + Backtest chart).
  * Loaded on demand by app.js (loadLazyExtras). Does not run on page load.
  * Exposes window.FPLLazyExtras = { renderChipPlanner, renderBacktestChart }.
  */

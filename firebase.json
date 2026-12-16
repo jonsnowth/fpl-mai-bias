@@ -2,7 +2,7 @@
   "auth": {
     "providers": {
       "googleSignIn": {
-        "oAuthBrandDisplayName": "FPL MAI BIAS",
+        "oAuthBrandDisplayName": "FPL NBA",
         "supportEmail": "jakkrit.sskj@gmail.com",
         "authorizedRedirectUris": [
           "https://pes-nbcc-2026.firebaseapp.com/__/auth/handler",

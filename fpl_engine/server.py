@@ -492,7 +492,7 @@ def run_server(host: str | None = None, port: int | None = None) -> None:
     bind_port = port or int(os.environ.get("PORT", "8000"))
     bind_host = host or ("0.0.0.0" if os.environ.get("PORT") else "127.0.0.1")
     server = ThreadingHTTPServer((bind_host, bind_port), FPLRequestHandler)
-    print(f"FPL MAI BIAS running at http://{bind_host}:{bind_port}", flush=True)
+    print(f"FPL NBA running at http://{bind_host}:{bind_port}", flush=True)
 
     def _warm_up() -> None:
         t0 = time.time()
