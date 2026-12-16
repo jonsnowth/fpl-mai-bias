@@ -82,6 +82,9 @@ def snapshot(boot, fixtures, hist, g: int):
             total_points=sum(int(r["total_points"]) for r in h),
             news="",
             yellow_cards=0,
+            expected_goals=round(sum(float(r.get("expected_goals", 0) or 0) for r in h), 2),
+            expected_assists=round(sum(float(r.get("expected_assists", 0) or 0) for r in h), 2),
+            expected_goals_conceded=round(sum(float(r.get("expected_goals_conceded", 0) or 0) for r in h), 2),
         )
         for k, src in (
             ("expected_goals_per_90", "expected_goals"),

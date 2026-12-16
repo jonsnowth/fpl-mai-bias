@@ -8,6 +8,11 @@ from typing import Any
 
 GOAL_PTS = {1: 6.0, 2: 6.0, 3: 5.0, 4: 4.0}
 CS_PTS = {1: 4.0, 2: 4.0, 3: 1.0, 4: 0.0}
+POS_XG_PRIOR = {1: 0.0, 2: 0.05, 3: 0.16, 4: 0.38}
+POS_XA_PRIOR = {1: 0.0, 2: 0.06, 3: 0.13, 4: 0.10}
+POS_YC_RATE = {1: 0.04, 2: 0.17, 3: 0.15, 4: 0.09}
+XG_SHRINK_MINS = 270.0
+PREV_MINS_CREDIT = 0.50
 POS_NAMES = {1: "GK", 2: "DEF", 3: "MID", 4: "FWD"}
 
 
@@ -555,6 +560,7 @@ def compute_rolling_stats(
     # Estimate season appearances played by player's team
     history = (summary or {}).get("history", [])
     history_past = (summary or {}).get("history_past", [])
+    prev_mins = float(history_past[-1].get("minutes", 0) or 0) if history_past else 0.0
     completed_hist = [h for h in history if h.get("kickoff_time")]
     recent = completed_hist[-5:]
     last1 = completed_hist[-1:]
@@ -608,14 +614,11 @@ def compute_rolling_stats(
 
         n_matches = len(recent)
         mins_list = [float(h.get("minutes", 0) or 0) for h in recent]
-        raw_w = [1.0, 1.0, 2.0, 2.0, 3.0][-n_matches:]
+        raw_w = [1.0, 1.0, 1.0, 2.0, 3.0][-n_matches:]
         w_avg = sum(w * m for w, m in zip(raw_w, mins_list)) / sum(raw_w)
         active_mins = [m for m in mins_list if m > 0]
-        played_last2 = sum(1 for m in mins_list[-2:] if m >= 45)
         status_val = str(el.get("status", "a"))
-        if status_val == "a" and active_mins and played_last2 >= 2:
-            w_avg = max(w_avg, 0.35 * mins_list[-1] + 0.65 * (sum(active_mins) / len(active_mins)))
-        elif status_val == "d" and len(active_mins) >= 3 and mins_list[-1] == 0:
+        if status_val == "d" and len(active_mins) >= 3 and mins_list[-1] == 0:
             w_avg = 0.50 * w_avg + 0.50 * (sum(active_mins) / len(active_mins))
         avg_mins_recent = w_avg
 
@@ -667,6 +670,7 @@ def compute_rolling_stats(
             "has_rolling": True,
             "window_index": window_index,
             "matches_sampled": n_matches,
+            "prev_mins": prev_mins,
             "last3_xg": last3_xg,
             "last3_xgi": last3_xgi,
             "rolling_mins_avg": round(avg_mins_recent, 1),
@@ -697,6 +701,7 @@ def compute_rolling_stats(
     return {
         "has_rolling": False,
         "matches_sampled": 0,
+        "prev_mins": prev_mins,
         "last3_xg": 0.0,
         "last3_xgi": 0.0,
         "rolling_mins_avg": round(est_avg_mins, 1),
@@ -730,18 +735,10 @@ def compute_expected_minutes(
 
     if rolling["has_rolling"]:
         base_mins = rolling["rolling_mins_avg"]
-        # Regular starter whose club had 1 rested cup/rotation game still averages ~78
         if season_mins > 0 and team_played > 0:
             season_share = _clamp(season_mins / max(1.0, team_played * 90.0), 0.0, 1.0)
             season_anchor = 90.0 * season_share
-            if (
-                str(el.get("status", "a")) == "a"
-                and starts > 0
-                and rolling["rolling_mins_avg"] >= 55
-                and season_share >= 0.45
-            ):
-                season_anchor = max(season_anchor, 0.85 * min(90.0, season_mins / max(1.0, starts)))
-            base_mins = 0.55 * base_mins + 0.45 * season_anchor
+            base_mins = 0.75 * base_mins + 0.25 * season_anchor
     else:
         if team_played > 0:
             share = _clamp(season_mins / (team_played * 90.0), 0.0, 1.0)
@@ -984,7 +981,8 @@ def _fixture_parts(
 
     pos = int(el["element_type"])
     team_id = int(el["team"])
-    l_avg = ratings.get(team_id, {}).get("league_avg", 1.35)
+    team_rating = ratings.get(team_id, {})
+    l_avg = team_rating.get("league_avg", 1.35)
     min_ratio = xmins / 90.0
 
     scen = minutes_scenarios(xmins, rolling.get("min_profile"))
@@ -994,7 +992,8 @@ def _fixture_parts(
     # Opponent-adjusted attacking & defensive multipliers
     exp_gf = fx["exp_goals_for"]
     exp_ga = fx["exp_goals_against"]
-    atk_mult = _clamp(exp_gf / max(0.7, l_avg), ATK_MULT_MIN, ATK_MULT_MAX)
+    own_avg_gf = 0.5 * (team_rating.get("atk_home", l_avg) + team_rating.get("atk_away", l_avg))
+    atk_mult = _clamp(exp_gf / max(0.7, own_avg_gf), ATK_MULT_MIN, ATK_MULT_MAX)
 
     # Blend overall form (70%) with venue-specific Home/Away form (30%) when available
     base_xg90 = rolling["eff_xg90"]
@@ -1016,6 +1015,12 @@ def _fixture_parts(
         base_dc90 = (1.0 - VENUE_BLEND) * base_dc90 + VENUE_BLEND * adc
         base_sv90 = (1.0 - VENUE_BLEND) * base_sv90 + VENUE_BLEND * asv
         base_bps90 = (1.0 - VENUE_BLEND) * base_bps90 + VENUE_BLEND * abps
+
+    # Empirical Bayes shrinkage of per-90 xG/xA toward position priors for small samples
+    eff_sample_mins = float(el.get("minutes", 0) or 0) + PREV_MINS_CREDIT * float(rolling.get("prev_mins", 0.0))
+    w_obs = eff_sample_mins / (eff_sample_mins + XG_SHRINK_MINS)
+    base_xg90 = w_obs * base_xg90 + (1.0 - w_obs) * POS_XG_PRIOR[pos]
+    base_xa90 = w_obs * base_xa90 + (1.0 - w_obs) * POS_XA_PRIOR[pos]
 
     # Penalties: take out the pens a player already took (in his xG), add back his share of his
     # team's expected pens for this fixture. Follows the current taker order, not last season's.
@@ -1046,7 +1051,10 @@ def _fixture_parts(
     save_pts = 0.0
     if pos == 1:
         saves90 = max(1.8, base_sv90)
-        save_pts = (saves90 / 3.0) * min_ratio * _clamp(exp_ga / max(0.7, l_avg), 0.7, 1.45)
+        own_avg_ga = 0.5 * (team_rating.get("def_home", l_avg) + team_rating.get("def_away", l_avg))
+        sv_mult = _clamp(exp_ga / max(0.7, own_avg_ga), 0.7, 1.45)
+        lam_sv = saves90 * min_ratio * sv_mult
+        save_pts = sum((k // 3) * _poisson_pmf(lam_sv, k) for k in range(15))
 
     # Defensive contribution points (+2 for >=10 DEF or >=12 MID/FWD), dampened
     defcon_pts = defcon_prob(pos, base_dc90, min_ratio, defcon_pressure(exp_ga, l_avg)) * 2.0 * DEFCON_XPTS_SCALE
@@ -1055,9 +1063,10 @@ def _fixture_parts(
     bps_norm = _clamp((base_bps90 - 10.0) / 26.0, 0.0, 1.0)
     raw_attack_share = ((xg90 + pen_xg90) * atk_mult * 0.45) + (xa90 * atk_mult * 0.35)
     fwd_goal_bonus = min(0.85, (xg90 + pen_xg90) * atk_mult * min_ratio * 0.65) if pos == 4 else 0.0
-    bonus_pts = (0.40 * bps_norm + 0.50 * min(1.0, raw_attack_share) + (0.12 * cs_prob if pos in (1, 2) else 0.0) + fwd_goal_bonus) * p_60
+    cs_bonus = (0.40 if pos == 1 else (0.12 if pos == 2 else 0.0)) * cs_prob
+    bonus_pts = (0.40 * bps_norm + 0.50 * min(1.0, raw_attack_share) + cs_bonus + fwd_goal_bonus) * p_60
 
-    yc_pen = 0.08 * min_ratio
+    yc_pen = POS_YC_RATE.get(pos, 0.10) * min_ratio
 
     total = app_pts + goal_pts + assist_pts + cs_pts - gc_pen + save_pts + defcon_pts + bonus_pts - yc_pen
     return {
