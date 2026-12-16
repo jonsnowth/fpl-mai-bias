@@ -147,12 +147,12 @@ def main() -> None:
             errs.append((model._clamp(rate, 0.01, 0.45) * r["f_mr"] - r["act_yc"]) ** 2)
         print(f"  prior_mins={int(pm):4d}: MSE={float(np.mean(errs)):.5f} (delta vs const={float(np.mean(errs)) - const_yc_mse:+.5f})")
 
-    # 3. DefCon Overdispersion & Brier
-    print("\n[3] DefCon Overdispersion & NegBin Brier:")
+    # 3. DefCon Brier
+    print("\n[3] DefCon Brier:")
     for pos, nm in ((2, "DEF"), (3, "MID")):
         sub = [r for r in rows if r["pos"] == pos]
         brier = float(np.mean([(min(1.0, r["dc_pred"] / 2.0) - r["act_dc"]) ** 2 for r in sub]))
-        print(f"  {nm} (n={len(sub):4d}): NegBin r={model.DEFCON_NB_R[pos]:.1f}, Brier={brier:.4f}")
+        print(f"  {nm} (n={len(sub):4d}): Brier={brier:.4f}")
 
 
 if __name__ == "__main__":
