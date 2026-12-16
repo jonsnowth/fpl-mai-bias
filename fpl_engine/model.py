@@ -11,6 +11,12 @@ CS_PTS = {1: 4.0, 2: 4.0, 3: 1.0, 4: 0.0}
 POS_XG_PRIOR = {1: 0.0, 2: 0.05, 3: 0.16, 4: 0.38}
 POS_XA_PRIOR = {1: 0.0, 2: 0.06, 3: 0.13, 4: 0.10}
 POS_YC_RATE = {1: 0.04, 2: 0.17, 3: 0.15, 4: 0.09}
+POS_DC_PRIOR = {1: 0.0, 2: 7.5, 3: 7.0, 4: 3.5}
+DC_SHRINK_MINS = 450.0
+DEFCON_NB_R = {2: 8.0, 3: 12.0, 4: 12.0}
+YC_SHRINK_MINS = 1200.0
+TEAM_GOAL_REC_ALPHA = 0.50
+TEAM_ASSIST_TO_GOAL = 0.85
 XG_SHRINK_MINS = 270.0
 PREV_MINS_CREDIT = 0.50
 POS_NAMES = {1: "GK", 2: "DEF", 3: "MID", 4: "FWD"}
@@ -20,6 +26,20 @@ def _poisson_pmf(lam: float, k: int) -> float:
     if lam <= 0:
         return 1.0 if k == 0 else 0.0
     return math.exp(-lam) * (lam ** k) / math.factorial(k)
+
+
+def _negbin_sf_ge(mu: float, r: float, k: int) -> float:
+    if mu <= 1e-9:
+        return 0.0
+    if k <= 0:
+        return 1.0
+    q = mu / (r + mu)
+    p = math.exp(r * math.log(r / (r + mu)))
+    cdf = p
+    for i in range(1, k):
+        p *= ((r + i - 1.0) / i) * q
+        cdf += p
+    return max(0.0, min(1.0, 1.0 - cdf))
 
 
 # Dixon-Coles low-score correlation (rho < 0 lifts 0-0 / 1-1, trims 1-0 / 0-1)
@@ -562,6 +582,9 @@ def compute_rolling_stats(
     history_past = (summary or {}).get("history_past", [])
     prev_mins = float(history_past[-1].get("minutes", 0) or 0) if history_past else 0.0
     completed_hist = [h for h in history if h.get("kickoff_time")]
+    hist_yc = sum(float(h.get("yellow_cards", 0) or 0) for h in completed_hist)
+    hist_mins_yc = sum(float(h.get("minutes", 0) or 0) for h in completed_hist)
+    prev_yc = float(history_past[-1].get("yellow_cards", 0) or 0) if history_past else 0.0
     recent = completed_hist[-5:]
     last1 = completed_hist[-1:]
     last3 = completed_hist[-3:]
@@ -671,6 +694,9 @@ def compute_rolling_stats(
             "window_index": window_index,
             "matches_sampled": n_matches,
             "prev_mins": prev_mins,
+            "hist_yc": hist_yc,
+            "hist_mins_yc": hist_mins_yc,
+            "prev_yc": prev_yc,
             "last3_xg": last3_xg,
             "last3_xgi": last3_xgi,
             "rolling_mins_avg": round(avg_mins_recent, 1),
@@ -702,6 +728,9 @@ def compute_rolling_stats(
         "has_rolling": False,
         "matches_sampled": 0,
         "prev_mins": prev_mins,
+        "hist_yc": 0.0,
+        "hist_mins_yc": 0.0,
+        "prev_yc": prev_yc,
         "last3_xg": 0.0,
         "last3_xgi": 0.0,
         "rolling_mins_avg": round(est_avg_mins, 1),
@@ -787,19 +816,18 @@ def defcon_pressure(exp_ga: float, l_avg: float) -> float:
     return _clamp(ratio ** 0.6, 0.85, 1.20)
 
 
-def defcon_prob(pos: int, defcon90: float, min_ratio: float, pressure: float = 1.0) -> float:
+def defcon_prob(pos: int, defcon90: float, min_ratio: float, pressure: float = 1.0, scenarios: list[tuple[float, float, int]] | None = None) -> float:
     """Probability of the +2 defensive-contribution bonus (>=10 CBIT for DEF, >=12 CBIRT for MID/FWD).
 
     pressure (see defcon_pressure) scales the expected defensive actions for this opponent.
     """
-    if defcon90 <= 0:
+    if defcon90 <= 0 or pos not in (2, 3, 4):
         return 0.0
-    dc = defcon90 * min_ratio * pressure
-    if pos == 2:
-        return _clamp((dc - 4.0) / 8.5, 0.0, 0.72)
-    if pos in (3, 4):
-        return _clamp((dc - 5.5) / 9.5, 0.0, 0.60)
-    return 0.0
+    k = 10 if pos == 2 else 12
+    r = DEFCON_NB_R.get(pos, 12.0)
+    if scenarios:
+        return sum(prob * _negbin_sf_ge(defcon90 * pressure * (mins / 90.0), r, k) for prob, mins, _ in scenarios if mins > 1.0)
+    return _negbin_sf_ge(defcon90 * pressure * min_ratio, r, k)
 
 
 def fixture_defcon_info(el: dict[str, Any], fx: dict[str, Any], rolling: dict[str, Any], xmins: float, ratings: dict[int, dict[str, Any]]) -> tuple[float, float]:
@@ -814,7 +842,16 @@ def fixture_defcon_info(el: dict[str, Any], fx: dict[str, Any], rolling: dict[st
         dc90 = (1.0 - VENUE_BLEND) * dc90 + VENUE_BLEND * rolling["home_rates"][2]
     elif (not fx.get("is_home")) and rolling.get("has_away_rates"):
         dc90 = (1.0 - VENUE_BLEND) * dc90 + VENUE_BLEND * rolling["away_rates"][2]
-    prob = defcon_prob(pos, dc90, xmins / 90.0, defcon_pressure(fx["exp_goals_against"], l_avg)) if xmins > 1.0 else 0.0
+    eff_sample_mins = float(el.get("minutes", 0) or 0) + PREV_MINS_CREDIT * float(rolling.get("prev_mins", 0.0))
+    w_dc = eff_sample_mins / (eff_sample_mins + DC_SHRINK_MINS)
+    dc90 = w_dc * dc90 + (1.0 - w_dc) * POS_DC_PRIOR.get(pos, 0.0)
+    prob = defcon_prob(
+        pos,
+        dc90,
+        xmins / 90.0,
+        defcon_pressure(fx["exp_goals_against"], l_avg),
+        scenarios=minutes_scenarios(xmins, rolling.get("min_profile")),
+    ) if xmins > 1.0 else 0.0
     return prob, float(fx["exp_goals_against"]) / max(0.7, l_avg)
 
 
@@ -974,6 +1011,7 @@ def _fixture_parts(
     rolling: dict[str, Any],
     xmins: float,
     ratings: dict[int, dict[str, Any]],
+    team_rec: tuple[float, float] | None = None,
 ) -> dict[str, Any] | None:
     """All pieces of one fixture's xPts. Expected values plus what the points distribution needs."""
     if xmins <= 1.0:
@@ -1033,9 +1071,12 @@ def _fixture_parts(
     # Cap per-90 xG/xA slightly to avoid extreme low-minute outliers
     xg90 = _clamp(base_xg90, 0.0, 1.45)
     xa90 = _clamp(base_xa90, 0.0, 0.95)
+    eff_g_mult, eff_a_mult = team_rec if team_rec is not None else (atk_mult, atk_mult)
+    goal90 = xg90 * eff_g_mult + pen_xg90 * atk_mult
+    assist90 = xa90 * eff_a_mult
     # Pens come more often when a side attacks more, so they follow the same opponent multiplier
-    goal_pts = (xg90 + pen_xg90) * atk_mult * min_ratio * GOAL_PTS[pos]
-    assist_pts = xa90 * min_ratio * atk_mult * 3.0
+    goal_pts = goal90 * min_ratio * GOAL_PTS[pos]
+    assist_pts = assist90 * min_ratio * 3.0
 
     # Clean Sheet & Goals Conceded
     conceded = dc_conceded_pmf(exp_gf, exp_ga)
@@ -1045,8 +1086,12 @@ def _fixture_parts(
     gc_pen = 0.0
     if pos in (1, 2):
         # Expected -1 pt per 2 goals conceded while on pitch (Dixon-Coles conceded distribution)
-        pmf = conceded if min_ratio >= 0.999 else dc_conceded_pmf(exp_gf * min_ratio, exp_ga * min_ratio)
-        gc_pen = sum((k // 2) * pk for k, pk in enumerate(pmf) if k >= 2)
+        for prob, m_s, _ in scen:
+            if m_s <= 1.0:
+                continue
+            mr_s = m_s / 90.0
+            pmf_c = conceded if mr_s >= 0.999 else dc_conceded_pmf(exp_gf * mr_s, exp_ga * mr_s)
+            gc_pen += prob * sum((k // 2) * pk for k, pk in enumerate(pmf_c) if k >= 2)
 
     save_pts = 0.0
     if pos == 1:
@@ -1056,25 +1101,31 @@ def _fixture_parts(
         lam_sv = saves90 * min_ratio * sv_mult
         save_pts = sum((k // 3) * _poisson_pmf(lam_sv, k) for k in range(15))
 
-    # Defensive contribution points (+2 for >=10 DEF or >=12 MID/FWD), dampened
-    defcon_pts = defcon_prob(pos, base_dc90, min_ratio, defcon_pressure(exp_ga, l_avg)) * 2.0 * DEFCON_XPTS_SCALE
+    # Defensive contribution points (+2 for >=10 DEF or >=12 MID/FWD), NegBin tail + 4 scenarios + EB shrinkage
+    w_dc = eff_sample_mins / (eff_sample_mins + DC_SHRINK_MINS)
+    dc90_sh = w_dc * base_dc90 + (1.0 - w_dc) * POS_DC_PRIOR.get(pos, 0.0)
+    defcon_pts = defcon_prob(pos, dc90_sh, min_ratio, defcon_pressure(exp_ga, l_avg), scenarios=scen) * 2.0 * DEFCON_XPTS_SCALE
 
     # Expected Bonus Points
     bps_norm = _clamp((base_bps90 - 10.0) / 26.0, 0.0, 1.0)
-    raw_attack_share = ((xg90 + pen_xg90) * atk_mult * 0.45) + (xa90 * atk_mult * 0.35)
-    fwd_goal_bonus = min(0.85, (xg90 + pen_xg90) * atk_mult * min_ratio * 0.65) if pos == 4 else 0.0
+    raw_attack_share = (goal90 * 0.45) + (assist90 * 0.35)
+    fwd_goal_bonus = min(0.85, goal90 * min_ratio * 0.65) if pos == 4 else 0.0
     cs_bonus = (0.40 if pos == 1 else (0.12 if pos == 2 else 0.0)) * cs_prob
     bonus_pts = (0.40 * bps_norm + 0.50 * min(1.0, raw_attack_share) + cs_bonus + fwd_goal_bonus) * p_60
 
-    yc_pen = POS_YC_RATE.get(pos, 0.10) * min_ratio
+    prior_yc = POS_YC_RATE.get(pos, 0.10)
+    eff_m_yc = float(rolling.get("hist_mins_yc", 0.0)) + float(rolling.get("prev_mins", 0.0))
+    eff_yc = float(rolling.get("hist_yc", 0.0)) + float(rolling.get("prev_yc", 0.0))
+    yc_rate = (eff_yc + prior_yc * (YC_SHRINK_MINS / 90.0)) / ((eff_m_yc + YC_SHRINK_MINS) / 90.0)
+    yc_pen = _clamp(yc_rate, 0.01, 0.45) * min_ratio
 
     total = app_pts + goal_pts + assist_pts + cs_pts - gc_pen + save_pts + defcon_pts + bonus_pts - yc_pen
     return {
         "total": max(0.0, total),
         "pos": pos,
         "scenarios": scen,
-        "goal90": (xg90 + pen_xg90) * atk_mult,
-        "assist90": xa90 * atk_mult,
+        "goal90": goal90,
+        "assist90": assist90,
         "cs_prob": cs_prob,
         "p_60": p_60,
         "bonus": bonus_pts,
@@ -1129,32 +1180,61 @@ def _coin(p: float, pts: int) -> Pmf:
 def fixture_points_pmf(parts: dict[str, Any] | None) -> Pmf:
     """Distribution of whole FPL points for one fixture.
 
-    Per minutes scenario: goals / assists / save points are Poisson, clean sheet a coin flip when
-    reaching 60', bonus ~ 2 pts and DefCon 2 pts as coin flips with the model's means, -1 for
-    2+ goals conceded and for a yellow card as coin flips.
+    Per minutes scenario: goals, assists, clean sheet, and conditional bonus are jointly
+    evaluated so right-tail outcomes (P90, P(10+)) reflect goal/assist/CS -> bonus correlation;
+    save points, DefCon, goals conceded, and yellow cards are convolved per scenario.
     """
     if not parts:
         return {0: 1.0}
     pos = parts["pos"]
     p60 = parts["p_60"]
+    avg_mr = max(0.05, sum(sc[0] * sc[1] for sc in parts["scenarios"]) / 90.0)
     mix: Pmf = defaultdict(float)
     for prob, mins, app in parts["scenarios"]:
         if mins <= 0:
             mix[0] += prob
             continue
         r = mins / 90.0
-        pmf: Pmf = {app: 1.0}
-        pmf = _conv(pmf, _count_pmf(parts["goal90"] * r, int(GOAL_PTS[pos])))
-        pmf = _conv(pmf, _count_pmf(parts["assist90"] * r, 3))
+        if app == 2 and p60 > 0:
+            g_pmf = _poisson_trunc(max(0.0, parts["goal90"] * r), kmax=5)
+            a_pmf = _poisson_trunc(max(0.0, parts["assist90"] * r), kmax=4)
+            cs_p = _clamp(parts["cs_prob"], 0.0, 1.0) if CS_PTS[pos] > 0 else 0.0
+            cs_opts = ((1, cs_p), (0, 1.0 - cs_p)) if cs_p > 0 else ((0, 1.0),)
+            base_pmf: Pmf = defaultdict(float)
+            for kg, pg in enumerate(g_pmf):
+                if pg < 1e-9:
+                    continue
+                for ka, pa in enumerate(a_pmf):
+                    if pa < 1e-9:
+                        continue
+                    for has_cs, pcs in cs_opts:
+                        if pcs < 1e-9:
+                            continue
+                        p_joint = pg * pa * pcs
+                        pts_core = app + kg * int(GOAL_PTS[pos]) + ka * 3 + has_cs * int(CS_PTS[pos])
+                        if kg >= 2 or (kg == 1 and ka >= 1):
+                            base_pmf[pts_core + 3] += p_joint
+                        elif kg == 1 or ka >= 2 or (ka == 1 and has_cs and pos in (1, 2)):
+                            base_pmf[pts_core + 2] += p_joint
+                        elif ka == 1:
+                            base_pmf[pts_core + 1] += p_joint
+                        elif has_cs and pos in (1, 2):
+                            b_p = _clamp(parts["bonus"] / p60 / 1.5, 0.0, 0.45)
+                            base_pmf[pts_core + 2] += p_joint * (b_p * 0.5)
+                            base_pmf[pts_core + 1] += p_joint * (b_p * 0.5)
+                            base_pmf[pts_core] += p_joint * (1.0 - b_p)
+                        else:
+                            base_pmf[pts_core] += p_joint
+            pmf: Pmf = dict(base_pmf)
+        else:
+            pmf = {app: 1.0}
+            pmf = _conv(pmf, _count_pmf(parts["goal90"] * r, int(GOAL_PTS[pos])))
+            pmf = _conv(pmf, _count_pmf(parts["assist90"] * r, 3))
         if parts["saves"] > 0:
-            pmf = _conv(pmf, _count_pmf(parts["saves"] * r / max(0.05, sum(sc[0] * sc[1] for sc in parts["scenarios"]) / 90.0), 1))
-        if app == 2:
-            if CS_PTS[pos] > 0:
-                pmf = _conv(pmf, _coin(parts["cs_prob"], int(CS_PTS[pos])))
-            if p60 > 0:
-                pmf = _conv(pmf, _coin(parts["bonus"] / p60 / 2.0, 2))
-                pmf = _conv(pmf, _coin(parts["defcon"] / p60 / 2.0, 2))
-                pmf = _conv(pmf, _coin(parts["gc"] / p60, -1))
+            pmf = _conv(pmf, _count_pmf(parts["saves"] * r / avg_mr, 1))
+        if app == 2 and p60 > 0:
+            pmf = _conv(pmf, _coin(parts["defcon"] / p60 / 2.0, 2))
+            pmf = _conv(pmf, _coin(parts["gc"] / p60, -1))
         pmf = _conv(pmf, _coin(parts["yc"] * 90.0 / max(mins, 1.0) * r, -1))
         for k, p in pmf.items():
             mix[k] += prob * p
@@ -1230,7 +1310,7 @@ def _form_mult(weights: dict[str, float], window_index: dict[str, float], form_s
 MW_MULT_MIN = 0.75
 MW_MULT_MAX = 1.25
 # Scale applied to expected DefCon points (defenders' DefCon bonus was inflating DEF xPts)
-DEFCON_XPTS_SCALE = 0.60
+DEFCON_XPTS_SCALE = 0.75
 # Scale applied to the Dixon-Coles clean-sheet probability
 CS_PROB_SCALE = 0.88
 
@@ -1415,6 +1495,55 @@ def build_player_projections(
     )
     gw_list = [gw for gw in range(next_gw, min(39, next_gw + horizon))]
 
+    # Pre-pass for Team Goal Reconciliation (when full squad universe is projected)
+    pre_player_cache: dict[int, tuple[dict[str, Any] | None, int, dict[str, Any], dict[int, tuple[float, list[str]]]]] = {}
+    team_raw_npxg: dict[tuple[int, int, int], float] = defaultdict(float)
+    team_raw_xa: dict[tuple[int, int, int], float] = defaultdict(float)
+    team_pen_g: dict[tuple[int, int, int], float] = defaultdict(float)
+    if only_ids is None and TEAM_GOAL_REC_ALPHA > 0:
+        for el in bootstrap.get("elements", []):
+            eid = int(el["id"])
+            tid = int(el["team"])
+            pos = int(el["element_type"])
+            team_played = ratings.get(tid, {}).get("played", 0)
+            summary, moved_rows = summary_for_current_team(summaries.get(eid), tid, fixtures_by_id)
+            rolling = compute_rolling_stats(el, summary)
+            rolling["min_profile"] = minutes_profile(el, summary)
+            if eid in pen_info:
+                rolling["pen"] = pen_info[eid]
+            gw_xm_map: dict[int, tuple[float, list[str]]] = {}
+            for idx, gw in enumerate(gw_list):
+                xm, w_list = compute_expected_minutes(el, rolling, team_played, gw_offset=idx)
+                gw_xm_map[gw] = (xm, w_list)
+                fxs = by_team_gw[tid].get(gw, [])
+                if xm <= 1.0 or not fxs:
+                    continue
+                dgw_m = xm * 0.93 if (len(fxs) > 1 and pos != 1) else xm
+                mr = dgw_m / 90.0
+                for fx in fxs:
+                    fid = int(fx["fixture_id"])
+                    b_xg = rolling["eff_xg90"]
+                    b_xa = rolling["eff_xa90"]
+                    if fx.get("is_home") and rolling.get("has_home_rates"):
+                        b_xg = (1.0 - VENUE_BLEND) * b_xg + VENUE_BLEND * rolling["home_rates"][0]
+                        b_xa = (1.0 - VENUE_BLEND) * b_xa + VENUE_BLEND * rolling["home_rates"][1]
+                    elif (not fx.get("is_home")) and rolling.get("has_away_rates"):
+                        b_xg = (1.0 - VENUE_BLEND) * b_xg + VENUE_BLEND * rolling["away_rates"][0]
+                        b_xa = (1.0 - VENUE_BLEND) * b_xa + VENUE_BLEND * rolling["away_rates"][1]
+                    esm = float(el.get("minutes", 0) or 0) + PREV_MINS_CREDIT * float(rolling.get("prev_mins", 0.0))
+                    wo = esm / (esm + XG_SHRINK_MINS)
+                    b_xg = wo * b_xg + (1.0 - wo) * POS_XG_PRIOR[pos]
+                    b_xa = wo * b_xa + (1.0 - wo) * POS_XA_PRIOR[pos]
+                    pen = rolling.get("pen")
+                    pxg = 0.0
+                    if pen:
+                        b_xg = max(b_xg * 0.25, b_xg - pen["hist_xg90"])
+                        pxg = pen["team_rate"] * pen["share"] * PEN_XG
+                    team_raw_npxg[(tid, gw, fid)] += _clamp(b_xg, 0.0, 1.45) * mr
+                    team_raw_xa[(tid, gw, fid)] += _clamp(b_xa, 0.0, 0.95) * mr
+                    team_pen_g[(tid, gw, fid)] += pxg * mr
+            pre_player_cache[eid] = (summary, moved_rows, rolling, gw_xm_map)
+
     players: dict[int, dict[str, Any]] = {}
     for el in bootstrap.get("elements", []):
         eid = int(el["id"])
@@ -1424,11 +1553,15 @@ def build_player_projections(
         pos = int(el["element_type"])
         team_info = teams_by_id.get(tid, {})
         team_played = ratings.get(tid, {}).get("played", 0)
-        summary, moved_rows = summary_for_current_team(summaries.get(eid), tid, fixtures_by_id)
-        rolling = compute_rolling_stats(el, summary)
-        rolling["min_profile"] = minutes_profile(el, summary)
-        if eid in pen_info:
-            rolling["pen"] = pen_info[eid]
+        if eid in pre_player_cache:
+            summary, moved_rows, rolling, gw_xm_map = pre_player_cache[eid]
+        else:
+            summary, moved_rows = summary_for_current_team(summaries.get(eid), tid, fixtures_by_id)
+            rolling = compute_rolling_stats(el, summary)
+            rolling["min_profile"] = minutes_profile(el, summary)
+            if eid in pen_info:
+                rolling["pen"] = pen_info[eid]
+            gw_xm_map = {}
         next_pmfs: list[Pmf] = []
 
         gw_xpts: dict[int, float] = {}
@@ -1446,7 +1579,10 @@ def build_player_projections(
             warnings.append(f"ย้ายทีมกลางฤดู: ฟอร์มล่าสุดนับเฉพาะนัดกับทีมใหม่ (ตัด {moved_rows} นัดของทีมเก่า)")
 
         for idx, gw in enumerate(gw_list):
-            xmins, w_list = compute_expected_minutes(el, rolling, team_played, gw_offset=idx)
+            if gw in gw_xm_map:
+                xmins, w_list = gw_xm_map[gw]
+            else:
+                xmins, w_list = compute_expected_minutes(el, rolling, team_played, gw_offset=idx)
             if idx == 0:
                 for w in w_list:
                     if w not in warnings:
@@ -1458,7 +1594,27 @@ def build_player_projections(
                 upcoming_fixtures.append({"gw": gw, "label": "BLANK", "fdr": 5.0, "is_blank": True, "is_double": False})
             else:
                 dgw_mins = xmins * 0.93 if (len(fxs) > 1 and pos != 1) else xmins
-                parts_list = [_fixture_parts(el, fx, rolling, dgw_mins, ratings) for fx in fxs]
+                parts_list = []
+                team_rating = ratings.get(tid, {})
+                l_avg = team_rating.get("league_avg", 1.35)
+                own_avg_gf = 0.5 * (team_rating.get("atk_home", l_avg) + team_rating.get("atk_away", l_avg))
+                for fx in fxs:
+                    if only_ids is None and TEAM_GOAL_REC_ALPHA > 0:
+                        fid = int(fx["fixture_id"])
+                        exp_gf = fx["exp_goals_for"]
+                        atk_mult = _clamp(exp_gf / max(0.7, own_avg_gf), ATK_MULT_MIN, ATK_MULT_MAX)
+                        t_raw_g = team_raw_npxg.get((tid, gw, fid), 0.0)
+                        t_raw_a = team_raw_xa.get((tid, gw, fid), 0.0)
+                        t_pen_g = team_pen_g.get((tid, gw, fid), 0.0)
+                        rec_g = _clamp(max(0.05, exp_gf - t_pen_g * atk_mult) / max(0.25, t_raw_g), 0.65, 1.45) if t_raw_g > 0.05 else atk_mult
+                        rec_a = _clamp((exp_gf * TEAM_ASSIST_TO_GOAL) / max(0.20, t_raw_a), 0.65, 1.45) if t_raw_a > 0.05 else atk_mult
+                        team_rec = (
+                            (1.0 - TEAM_GOAL_REC_ALPHA) * atk_mult + TEAM_GOAL_REC_ALPHA * rec_g,
+                            (1.0 - TEAM_GOAL_REC_ALPHA) * atk_mult + TEAM_GOAL_REC_ALPHA * rec_a,
+                        )
+                    else:
+                        team_rec = None
+                    parts_list.append(_fixture_parts(el, fx, rolling, dgw_mins, ratings, team_rec=team_rec))
                 pts = sum(pt["total"] for pt in parts_list if pt)
                 if idx == 0:
                     next_pmfs = [fixture_points_pmf(pt) for pt in parts_list]
