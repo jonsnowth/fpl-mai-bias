@@ -17,6 +17,11 @@ VALID_FORMATIONS = [
     (5, 4, 1),
 ]
 
+HORIZON_DECAY = 0.95
+OUT_BAD_XMINS = 45.0
+OUT_BAD_HXPTS = 10.0
+HIT_MIN_IN_XMINS = 75.0
+
 
 def validate_squad(
     squad_ids: list[int],
@@ -207,14 +212,15 @@ def _evaluate_horizon_score(
     squad_ids: list[int],
     players_map: dict[int, dict[str, Any]],
     gws: list[int],
+    decay: float = HORIZON_DECAY,
 ) -> tuple[float, float, list[dict[str, Any]]]:
     """Return (horizon_xpts_with_cap, next_gw_xpts_with_cap, per_gw_breakdown)."""
     total = 0.0
     breakdown: list[dict[str, Any]] = []
-    for gw in gws:
+    for idx, gw in enumerate(gws):
         res = optimize_lineup(squad_ids, players_map, gw)
         pts = res["starting_xpts_with_captain"]
-        total += pts
+        total += pts * (decay ** idx)
         breakdown.append({"gw": gw, "xpts": round(pts, 2), "formation": res["formation"]})
     next_pts = breakdown[0]["xpts"] if breakdown else 0.0
     return round(total, 2), round(next_pts, 2), breakdown
@@ -308,14 +314,33 @@ def _build_plan_record(
     bank_after = bank + total_sell - total_buy
     locked_lost = sum(valuations_by_id[o["id"]]["locked_profit"] for o, _ in swaps)
 
-    new_horizon, new_next, breakdown = _evaluate_horizon_score(new_squad_ids, players_map, gws)
-    gross_gain = round(new_horizon - baseline_horizon, 2)
+    use_undiscounted = False
+    if swaps and HORIZON_DECAY < 1.0 and gws:
+        ngw = gws[0]
+        for out_p, _ in swaps:
+            if out_p["gw_xmins"].get(ngw, 0.0) < OUT_BAD_XMINS or sum(out_p["gw_xpts"].get(g, 0.0) for g in gws) < OUT_BAD_HXPTS:
+                use_undiscounted = True
+                break
+
+    if use_undiscounted:
+        in_to_out = {i["id"]: o["id"] for o, i in swaps}
+        old_squad_ids = [in_to_out.get(eid, eid) for eid in new_squad_ids]
+        base_h_eval, _, _ = _evaluate_horizon_score(old_squad_ids, players_map, gws, decay=1.0)
+        new_horizon, new_next, breakdown = _evaluate_horizon_score(new_squad_ids, players_map, gws, decay=1.0)
+    else:
+        base_h_eval = baseline_horizon
+        new_horizon, new_next, breakdown = _evaluate_horizon_score(new_squad_ids, players_map, gws)
+    gross_gain = round(new_horizon - base_h_eval, 2)
     next_gain = round(new_next - baseline_next, 2)
     net_gain = round(gross_gain - hit_cost, 2)
 
+    min_in_xm = min((in_p["gw_xmins"].get(gws[0], 0.0) for _, in_p in swaps), default=90.0) if gws else 90.0
     if hit_cost == 0:
         verdict = "FREE_TRANSFER"
         verdict_label = "ใช้ Free Transfer (ไม่เสียแต้ม)"
+    elif baseline_playable >= 11 and min_in_xm < HIT_MIN_IN_XMINS:
+        verdict = "AVOID_HIT"
+        verdict_label = f"ไม่คุ้ม: ตัวเข้าคาดลง ~{min_in_xm:.0f} นาที (<{int(HIT_MIN_IN_XMINS)}) ไม่แนะนำกด Hit"
     elif (net_gain >= 1.5 and next_gain >= 1.0) or (baseline_playable < 11 and net_gain >= -0.5):
         verdict = "WORTH_HIT"
         verdict_label = f"คุ้มค่า: ค่าปรับ -{hit_cost} • สุทธิหลังหัก {net_gain:+.1f} แต้ม"
