@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=a8c501ab" />
+  <link rel="stylesheet" href="/styles.css?v=0497a85c" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -203,6 +203,7 @@
         <button class="tab-cat-btn" type="button">🏅 ลีก ▾</button>
         <div class="tab-dropdown hidden">
           <button class="tab-btn" data-tab="league">🏅 ลีกเพื่อน</button>
+          <button class="tab-btn" data-tab="nbcc">💰 ลีก NBCC</button>
           <button class="tab-btn" data-tab="creators">🌟 FPL คนดัง</button>
         </div>
       </div>
@@ -1089,6 +1090,85 @@
       </div>
     </main>
 
+    <!-- ==================== TAB: NBCC LEAGUE 165167 ==================== -->
+    <main id="tab-nbcc" class="tab-panel">
+      <div class="card">
+        <div class="section-toolbar">
+          <div>
+            <h2 id="nbccTitle">💰 C&amp;I FPL NBCC LEAGUE 26/27</h2>
+            <p class="muted" id="nbccMeta">ลีก #165167 · 🥇 60฿ · 🥈 40฿ · 🥉 20฿ (คิดจากคะแนนสุทธิหลังหัก Hit)</p>
+          </div>
+          <div class="filter-row">
+            <span class="badge-pill" title="กติกาเงินรางวัลรายสัปดาห์">🥇 60฿ · 🥈 40฿ · 🥉 20฿</span>
+            <button id="nbccRefreshBtn" class="btn btn-secondary btn-sm" type="button">🔄 รีเฟรช</button>
+          </div>
+        </div>
+        <div id="nbccKpiGrid" class="nbcc-kpi-grid"></div>
+      </div>
+
+      <div class="card mt-16">
+        <div class="section-toolbar">
+          <div>
+            <h3>🏆 ตารางสรุปเงินรางวัลสะสม &amp; อันดับลีก</h3>
+            <p class="muted">คลิกชื่อทีมเพื่อส่องตัวผู้เล่นล่าสุด · หากคะแนนสุทธิเท่ากันจะหารเงินรางวัลในอันดับนั้น</p>
+          </div>
+          <div class="filter-row">
+            <button id="nbccSortPrizeBtn" class="btn btn-primary btn-sm" type="button">💰 เรียงตามเงินรางวัล</button>
+            <button id="nbccSortPtsBtn" class="btn btn-secondary btn-sm" type="button">📊 เรียงตามคะแนนรวม</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="nbccLeaderboardTable" class="data-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>ทีม / ผู้จัดการ</th>
+                <th class="num">คะแนนรวม</th>
+                <th class="num">🥇</th>
+                <th class="num">🥈</th>
+                <th class="num">🥉</th>
+                <th class="num">โพเดียม</th>
+                <th class="num">เงินรางวัลรวม</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td colspan="8" class="muted">กำลังโหลดข้อมูลลีก #165167...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card mt-16">
+        <div class="section-toolbar">
+          <div>
+            <h3>📅 ประวัติอันดับ 1–3 ย้อนหลังทุก Gameweek</h3>
+            <p class="muted">คลิกที่แถวของแต่ละ GW เพื่อกางดูคะแนนของทุกคนในสัปดาห์นั้น</p>
+          </div>
+          <div class="filter-row">
+            <select id="nbccMemberFilter" aria-label="กรองตามผู้จัดการ">
+              <option value="all">👥 ทุกคน</option>
+            </select>
+            <button id="nbccOrderToggle" class="btn btn-secondary btn-sm" type="button" data-order="desc">⬇️ ล่าสุดก่อน</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="nbccHistoryTable" class="data-table">
+            <thead>
+              <tr>
+                <th>GW</th>
+                <th>🥇 อันดับ 1 (60฿)</th>
+                <th>🥈 อันดับ 2 (40฿)</th>
+                <th>🥉 อันดับ 3 (20฿)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td colspan="4" class="muted">กำลังโหลดประวัติ...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+
     <!-- ==================== TAB 6: FPL CREATORS ==================== -->
     <main id="tab-creators" class="tab-panel">
       <div class="card">
@@ -1352,7 +1432,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=b97e9896" defer></script>
+  <script src="/app.js?v=60279a35" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.

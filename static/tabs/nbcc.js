@@ -1,0 +1,260 @@
+/* FPL NBA — C&I FPL NBCC LEAGUE 26/27 (#165167) Prize History & Leaderboard
+ * Lazy-loaded by app.js via loadTabModule("nbcc").
+ * Exposes window.FPLTabs.nbcc = { load }.
+ */
+(function () {
+  "use strict";
+
+  const NBCC_LEAGUE_ID = 165167;
+  let nbccCache = null;
+  let sortMode = "prize"; // "prize" | "pts"
+  let gwOrder = "desc"; // "desc" | "asc"
+  let memberFilter = "all";
+  let expandedGws = new Set();
+  let wiredOnce = false;
+
+  const esc = (s) =>
+    String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+
+  const fmtBaht = (val) => {
+    const n = Number(val || 0);
+    return `${Number.isInteger(n) ? n.toLocaleString("th-TH") : n.toFixed(2)}฿`;
+  };
+
+  function wireControls() {
+    if (wiredOnce) return;
+    wiredOnce = true;
+
+    $("#nbccRefreshBtn")?.addEventListener("click", () => loadNbccLeague(true));
+
+    $("#nbccSortPrizeBtn")?.addEventListener("click", () => {
+      sortMode = "prize";
+      $("#nbccSortPrizeBtn")?.classList.replace("btn-secondary", "btn-primary");
+      $("#nbccSortPtsBtn")?.classList.replace("btn-primary", "btn-secondary");
+      renderLeaderboard();
+    });
+
+    $("#nbccSortPtsBtn")?.addEventListener("click", () => {
+      sortMode = "pts";
+      $("#nbccSortPtsBtn")?.classList.replace("btn-secondary", "btn-primary");
+      $("#nbccSortPrizeBtn")?.classList.replace("btn-primary", "btn-secondary");
+      renderLeaderboard();
+    });
+
+    $("#nbccMemberFilter")?.addEventListener("change", (e) => {
+      memberFilter = e.target.value || "all";
+      renderHistory();
+    });
+
+    $("#nbccOrderToggle")?.addEventListener("click", (e) => {
+      gwOrder = gwOrder === "desc" ? "asc" : "desc";
+      e.currentTarget.dataset.order = gwOrder;
+      e.currentTarget.textContent = gwOrder === "desc" ? "⬇️ ล่าสุดก่อน" : "⬆️ GW1 ก่อน";
+      renderHistory();
+    });
+  }
+
+  function renderKpis(data) {
+    const grid = $("#nbccKpiGrid");
+    if (!grid) return;
+    const sum = data.summary || {};
+    const top = sum.top_earner;
+    const leader = sum.leader;
+    const inProg = sum.in_progress_gw ? ` · GW${sum.in_progress_gw} กำลังแข่ง` : "";
+    const meta = $("#nbccMeta");
+    if (meta) {
+      meta.textContent = `ลีก #${data.league_id} · สรุปแล้ว ${sum.total_gws || 0} GW${inProg} · คิดจากคะแนนสุทธิ (Net = คะแนน - Hit)`;
+    }
+    const title = $("#nbccTitle");
+    if (title && data.league_name) {
+      title.textContent = `💰 ${data.league_name}`;
+    }
+
+    grid.innerHTML = `
+      <div class="nbcc-kpi-card">
+        <span class="nbcc-kpi-label">จำนวน GW ที่สรุปแล้ว</span>
+        <strong class="nbcc-kpi-val num">${sum.total_gws || 0} GW</strong>
+        <span class="nbcc-kpi-sub muted">${sum.in_progress_gw ? `GW${sum.in_progress_gw} รอจบวีค` : "อัปเดตล่าสุด"}</span>
+      </div>
+      <div class="nbcc-kpi-card">
+        <span class="nbcc-kpi-label">เงินรางวัลแจกรวม</span>
+        <strong class="nbcc-kpi-val num nbcc-money">${fmtBaht(sum.total_payout || 0)}</strong>
+        <span class="nbcc-kpi-sub muted">120฿ / สัปดาห์</span>
+      </div>
+      <div class="nbcc-kpi-card">
+        <span class="nbcc-kpi-label">แชมป์เงินรางวัลสะสม</span>
+        <strong class="nbcc-kpi-val">${top ? esc(top.entry_name) : "–"}</strong>
+        <span class="nbcc-kpi-sub muted">${top ? `${fmtBaht(top.total_prize)} (${top.podiums} โพเดียม)` : "–"}</span>
+      </div>
+      <div class="nbcc-kpi-card">
+        <span class="nbcc-kpi-label">จ่าฝูงคะแนนรวม</span>
+        <strong class="nbcc-kpi-val">${leader ? esc(leader.entry_name) : "–"}</strong>
+        <span class="nbcc-kpi-sub muted">${leader ? `${Number(leader.total || 0).toLocaleString("th-TH")} คะแนน` : "–"}</span>
+      </div>
+    `;
+  }
+
+  function renderLeaderboard() {
+    const tbody = $("#nbccLeaderboardTable tbody");
+    if (!tbody || !nbccCache) return;
+    const rows = sortMode === "pts" ? nbccCache.standings || [] : nbccCache.prize_leaderboard || [];
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="8" class="muted">ไม่พบข้อมูลสมาชิกในลีก</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = rows
+      .map((r, idx) => {
+        const isMine = Number(r.entry) === Number(state.teamId);
+        const displayRank = sortMode === "pts" ? r.rank || idx + 1 : idx + 1;
+        const leagueRankHint =
+          sortMode === "prize" && r.rank ? ` <span class="muted" style="font-size:11px;">(ลีก #${r.rank})</span>` : "";
+        return `
+          <tr${isMine ? ' class="league-my-row"' : ""}>
+            <td class="num"><strong>#${displayRank}</strong>${isMine ? ' <span title="ทีมของคุณ">⭐</span>' : ""}</td>
+            <td>
+              <button type="button" class="nbcc-team-link" data-entry="${r.entry}" title="คลิกเพื่อส่องทีม">
+                <strong>${esc(r.entry_name)}</strong>
+              </button>
+              <span class="muted">(${esc(r.player_name)})</span>${leagueRankHint}
+            </td>
+            <td class="num"><strong>${Number(r.total || 0).toLocaleString("th-TH")}</strong></td>
+            <td class="num">${r.wins_1st || 0}</td>
+            <td class="num">${r.wins_2nd || 0}</td>
+            <td class="num">${r.wins_3rd || 0}</td>
+            <td class="num">${r.podiums || 0}</td>
+            <td class="num"><strong class="nbcc-money">${fmtBaht(r.total_prize || 0)}</strong></td>
+          </tr>`;
+      })
+      .join("");
+
+    $$("#nbccLeaderboardTable .nbcc-team-link").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const eid = Number(btn.dataset.entry);
+        if (!eid) return;
+        switchToTab("creators", true);
+        loadCreatorTeam(eid);
+      });
+    });
+  }
+
+  function renderPodiumSlot(entries, placeTarget) {
+    const matched = entries.filter((p) => p.place === placeTarget);
+    if (!matched.length) return `<span class="muted">–</span>`;
+    return matched
+      .map((p) => {
+        const isMine = Number(p.entry) === Number(state.teamId);
+        const hitTag = p.hit > 0 ? `<span class="nbcc-hit-tag">-${p.hit}</span>` : "";
+        const tieTag = p.tied ? `<span class="nbcc-tie-tag">เสมอ</span>` : "";
+        return `
+          <div class="nbcc-podium-item${isMine ? " is-mine" : ""}">
+            <div class="nbcc-podium-name">
+              <strong>${esc(p.entry_name)}</strong>
+              <span class="muted">(${esc(p.player_name)})</span>
+            </div>
+            <div class="nbcc-podium-meta num">
+              <strong>${p.net_points}</strong> คะแนน ${hitTag} ${tieTag}
+              <span class="nbcc-money">${fmtBaht(p.prize)}</span>
+            </div>
+          </div>`;
+      })
+      .join("");
+  }
+
+  function renderHistory() {
+    const tbody = $("#nbccHistoryTable tbody");
+    if (!tbody || !nbccCache) return;
+    let list = [...(nbccCache.gw_history || [])];
+    if (gwOrder === "asc") list.reverse();
+
+    const filterId = memberFilter !== "all" ? Number(memberFilter) : null;
+    if (filterId) {
+      list = list.filter((g) => (g.podium || []).some((p) => Number(p.entry) === filterId));
+    }
+
+    if (!list.length) {
+      tbody.innerHTML = `<tr><td colspan="4" class="muted">ไม่มีประวัติ GW ที่ตรงกับเงื่อนไข</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = list
+      .map((g) => {
+        const podium = g.podium || [];
+        const isOpen = expandedGws.has(g.gw);
+        const detailRows = (g.all_scores || [])
+          .map((s) => {
+            const medal = s.place === 1 ? "🥇" : s.place === 2 ? "🥈" : s.place === 3 ? "🥉" : `#${s.place}`;
+            const hitStr = s.hit > 0 ? ` <span class="nbcc-hit-tag">-${s.hit}</span>` : "";
+            const chipStr = s.chip ? ` <span class="cap-mini">${esc(s.chip)}</span>` : "";
+            const prizeStr = s.prize > 0 ? ` · <strong class="nbcc-money">${fmtBaht(s.prize)}</strong>` : "";
+            return `<div class="nbcc-all-item"><span>${medal} <strong>${esc(s.entry_name)}</strong>${chipStr}</span><span class="num"><strong>${s.net_points}</strong>${hitStr}${prizeStr}</span></div>`;
+          })
+          .join("");
+
+        return `
+          <tr class="nbcc-gw-row" data-gw="${g.gw}" title="คลิกเพื่อดูคะแนนทุกคนใน GW${g.gw}">
+            <td class="num"><strong>GW${g.gw}</strong><div class="muted" style="font-size:11px;">${isOpen ? "▲ ซ่อน" : "▼ ดูทั้งหมด"}</div></td>
+            <td class="nbcc-podium-cell">${renderPodiumSlot(podium, 1)}</td>
+            <td class="nbcc-podium-cell">${renderPodiumSlot(podium, 2)}</td>
+            <td class="nbcc-podium-cell">${renderPodiumSlot(podium, 3)}</td>
+          </tr>
+          ${
+            isOpen
+              ? `<tr class="nbcc-gw-detail-row"><td colspan="4"><div class="nbcc-all-grid">${detailRows}</div></td></tr>`
+              : ""
+          }`;
+      })
+      .join("");
+
+    $$("#nbccHistoryTable .nbcc-gw-row").forEach((tr) => {
+      tr.addEventListener("click", () => {
+        const gw = Number(tr.dataset.gw);
+        if (expandedGws.has(gw)) expandedGws.delete(gw);
+        else expandedGws.add(gw);
+        renderHistory();
+      });
+    });
+  }
+
+  function populateMemberFilter(data) {
+    const sel = $("#nbccMemberFilter");
+    if (!sel) return;
+    const prev = sel.value || "all";
+    const members = data.standings || [];
+    sel.innerHTML =
+      `<option value="all">👥 ทุกคน (${members.length} ทีม)</option>` +
+      members.map((m) => `<option value="${m.entry}">${esc(m.entry_name)} (${esc(m.player_name)})</option>`).join("");
+    if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
+  }
+
+  async function loadNbccLeague(force = false) {
+    wireControls();
+    if (nbccCache && !force) {
+      renderKpis(nbccCache);
+      populateMemberFilter(nbccCache);
+      renderLeaderboard();
+      renderHistory();
+      return;
+    }
+    try {
+      showLoading(`กำลังโหลดประวัติลีก #${NBCC_LEAGUE_ID}...`);
+      const data = await apiGet(`/api/league/${NBCC_LEAGUE_ID}/history`);
+      nbccCache = data;
+      renderKpis(data);
+      populateMemberFilter(data);
+      renderLeaderboard();
+      renderHistory();
+    } catch (err) {
+      showError(err.message || "โหลดข้อมูลลีก NBCC ไม่สำเร็จ");
+    } finally {
+      hideLoading();
+    }
+  }
+
+  window.FPLTabs = window.FPLTabs || {};
+  window.FPLTabs.nbcc = { load: loadNbccLeague };
+})();

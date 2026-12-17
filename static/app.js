@@ -5509,13 +5509,19 @@ function renderBiasGrid() {
   });
 }
 
-const VALID_TABS = new Set(["pitch", "live", "transfers", "scout", "price", "form", "fixtures", "standings", "setpieces", "league", "injuries", "creators", "model"]);
+const VALID_TABS = new Set(["pitch", "live", "transfers", "scout", "price", "form", "fixtures", "standings", "setpieces", "league", "nbcc", "injuries", "creators", "model"]);
 
 let standingsData = null;
 let standingsLoadedOnce = false;
 let standingsMode = "all";
 let standingsSortKey = "pts";
 let standingsSortDesc = true;
+
+let nbccLoadedOnce = false;
+function loadNbccLeague(force = false) {
+  nbccLoadedOnce = true;
+  return loadTabModule("nbcc").then((m) => m.load(force)).catch((err) => showError(err.message));
+}
 
 // Standings tab lives in /tabs/standings.js (loaded on first use).
 function renderStandingsTable(mode) {
@@ -6015,7 +6021,7 @@ const NAV_GROUPS = [
   { key: "team", icon: "⚽", label: "ทีม", tabs: ["pitch"] },
   { key: "transfers", icon: "🔄", label: "ย้ายตัว", tabs: ["transfers"] },
   { key: "explore", icon: "🔍", label: "สำรวจ", tabs: ["scout", "fixtures", "price", "form", "injuries", "setpieces", "standings", "model"] },
-  { key: "league", icon: "🏅", label: "ลีก", tabs: ["league", "creators"] },
+  { key: "league", icon: "🏅", label: "ลีก", tabs: ["league", "nbcc", "creators"] },
 ];
 // The desktop top nav keeps "my team" as one dropdown, so its chip row lists live/pitch/transfers together
 const CHIP_GROUPS = [["live", "pitch", "transfers"], NAV_GROUPS[3].tabs, NAV_GROUPS[4].tabs];
@@ -6254,7 +6260,7 @@ function qrDataUrl(text, cellSize = 6) {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = "4cc306cb";
+  const TAB_MODULE_V = "2bdbf8c5";
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);
@@ -6572,6 +6578,9 @@ function switchToTab(tabName, updateUrl = true) {
   }
   if (target === "zonal") {
     renderZonalTable();
+  }
+  if (target === "nbcc" && !nbccLoadedOnce) {
+    loadNbccLeague();
   }
   if (target === "creators") {
     loadAllCreatorsForConsensus(); // auto-compute consensus across all visible creators

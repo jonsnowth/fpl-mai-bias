@@ -273,3 +273,193 @@ class LeagueMixin:
             "gws_left": gws_left,
             **analysis,
         }
+
+    def get_league_prize_history(
+        self, league_id: int, prizes: tuple[int, int, int] = (60, 40, 20)
+    ) -> dict[str, Any]:
+        """GW-by-GW Top 1-3 prize history & cumulative leaderboard for a mini-league."""
+        league, results = self._fetch_league_page(league_id)
+        bootstrap = self.client.get_bootstrap()
+        events = bootstrap.get("events", []) or []
+        finished_gws = sorted(
+            int(e["id"])
+            for e in events
+            if e.get("id") and (e.get("finished") or e.get("data_checked"))
+        )
+        current_gw = next(
+            (int(e["id"]) for e in events if e.get("is_current")),
+            finished_gws[-1] if finished_gws else 0,
+        )
+        in_progress_gw = current_gw if (current_gw and current_gw not in finished_gws) else None
+
+        members = [r for r in results if int(r.get("entry", 0) or 0)]
+        entry_ids = [int(r["entry"]) for r in members]
+
+        def fetch_hist(entry_id: int) -> dict[str, Any]:
+            try:
+                return self.client.get_entry_history(entry_id) or {}
+            except Exception:
+                return {}
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            histories = dict(zip(entry_ids, pool.map(fetch_hist, entry_ids)))
+
+        member_meta: dict[int, dict[str, Any]] = {}
+        gw_scores_by_entry: dict[int, dict[int, dict[str, Any]]] = {}
+        for r in members:
+            eid = int(r["entry"])
+            hist = histories.get(eid, {})
+            chip_map = {
+                int(c["event"]): str(c.get("name") or "")
+                for c in (hist.get("chips", []) or [])
+                if c.get("event")
+            }
+            ev_map: dict[int, dict[str, Any]] = {}
+            for ev in hist.get("current", []) or []:
+                gw = int(ev.get("event", 0) or 0)
+                if not gw:
+                    continue
+                gross = int(ev.get("points", 0) or 0)
+                hit = int(ev.get("event_transfers_cost", 0) or 0)
+                ev_map[gw] = {
+                    "gw": gw,
+                    "gross_points": gross,
+                    "hit": hit,
+                    "net_points": gross - hit,
+                    "chip": chip_map.get(gw),
+                }
+            gw_scores_by_entry[eid] = ev_map
+            member_meta[eid] = {
+                "entry": eid,
+                "entry_name": r.get("entry_name", ""),
+                "player_name": r.get("player_name", ""),
+                "rank": int(r.get("rank") or 0),
+                "last_rank": int(r.get("last_rank") or 0),
+                "event_total": int(r.get("event_total") or 0),
+                "total": int(r.get("total") or 0),
+                "total_prize": 0,
+                "wins_1st": 0,
+                "wins_2nd": 0,
+                "wins_3rd": 0,
+                "podiums": 0,
+                "best_gw_pts": None,
+                "best_gw": None,
+                "gws_played": 0,
+                "total_net_sum": 0,
+            }
+
+        gw_history: list[dict[str, Any]] = []
+        total_payout_all = 0
+
+        for gw in finished_gws:
+            rows_gw: list[dict[str, Any]] = []
+            for eid in entry_ids:
+                sc = gw_scores_by_entry.get(eid, {}).get(gw)
+                if not sc:
+                    continue
+                m = member_meta[eid]
+                net_pts = sc["net_points"]
+                m["gws_played"] += 1
+                m["total_net_sum"] += net_pts
+                if m["best_gw_pts"] is None or net_pts > m["best_gw_pts"]:
+                    m["best_gw_pts"] = net_pts
+                    m["best_gw"] = gw
+                rows_gw.append({
+                    "entry": eid,
+                    "entry_name": m["entry_name"],
+                    "player_name": m["player_name"],
+                    "net_points": net_pts,
+                    "gross_points": sc["gross_points"],
+                    "hit": sc["hit"],
+                    "chip": sc["chip"],
+                })
+
+            if not rows_gw:
+                continue
+
+            rows_gw.sort(key=lambda x: (-x["net_points"], -x["gross_points"], x["entry_name"].lower()))
+
+            podium: list[dict[str, Any]] = []
+            gw_payout = 0
+            idx = 0
+            n_rows = len(rows_gw)
+            while idx < n_rows:
+                net_val = rows_gw[idx]["net_points"]
+                end = idx + 1
+                while end < n_rows and rows_gw[end]["net_points"] == net_val:
+                    end += 1
+                k = end - idx
+                pool = sum(prizes[p] for p in range(idx, min(idx + k, len(prizes))))
+                share: int | float = 0
+                if pool > 0:
+                    share = pool // k if pool % k == 0 else round(pool / k, 2)
+                place = idx + 1
+                tied = k > 1
+                for j in range(idx, end):
+                    row = rows_gw[j]
+                    row["place"] = place
+                    row["tied"] = tied
+                    row["prize"] = share
+                    if share > 0:
+                        m = member_meta[row["entry"]]
+                        m["total_prize"] = round(m["total_prize"] + share, 2)
+                        if isinstance(m["total_prize"], float) and m["total_prize"].is_integer():
+                            m["total_prize"] = int(m["total_prize"])
+                        m["podiums"] += 1
+                        if place == 1:
+                            m["wins_1st"] += 1
+                        elif place == 2:
+                            m["wins_2nd"] += 1
+                        elif place == 3:
+                            m["wins_3rd"] += 1
+                        gw_payout += share
+                        podium.append(dict(row))
+                idx = end
+
+            if isinstance(gw_payout, float) and gw_payout.is_integer():
+                gw_payout = int(gw_payout)
+            else:
+                gw_payout = round(gw_payout, 2)
+            total_payout_all += gw_payout
+
+            gw_history.append({
+                "gw": gw,
+                "total_payout": gw_payout,
+                "podium": podium,
+                "all_scores": rows_gw,
+            })
+
+        gw_history.sort(key=lambda x: -x["gw"])
+
+        standings = sorted(member_meta.values(), key=lambda m: (m["rank"] or 9999, -m["total"]))
+        prize_leaderboard = sorted(
+            member_meta.values(),
+            key=lambda m: (-m["total_prize"], -m["wins_1st"], -m["wins_2nd"], -m["wins_3rd"], -m["total"]),
+        )
+
+        if isinstance(total_payout_all, float) and total_payout_all.is_integer():
+            total_payout_all = int(total_payout_all)
+        else:
+            total_payout_all = round(total_payout_all, 2)
+
+        top_earner = prize_leaderboard[0] if prize_leaderboard else None
+        leader = standings[0] if standings else None
+
+        return {
+            "league_id": league_id,
+            "league_name": league.get("name", f"League #{league_id}"),
+            "current_gw": current_gw,
+            "in_progress_gw": in_progress_gw,
+            "prizes": list(prizes),
+            "summary": {
+                "total_gws": len(gw_history),
+                "total_payout": total_payout_all,
+                "prizes": list(prizes),
+                "top_earner": top_earner,
+                "leader": leader,
+                "in_progress_gw": in_progress_gw,
+            },
+            "standings": standings,
+            "prize_leaderboard": prize_leaderboard,
+            "gw_history": gw_history,
+        }
