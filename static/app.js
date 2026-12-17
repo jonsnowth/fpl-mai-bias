@@ -254,14 +254,23 @@ window.onFplCloudAuthChange = function (user, saved) {
     if (savedId && !(urlId && urlId !== savedId)) {
       // (a shared ?team= link for another team keeps that team on screen)
       $("#teamIdInput").value = saved.teamId;
-      const hasOverride =
+      const curNextGw = Number(state.overview?.gw_ctx?.next_gw || state.teamData?.gw_ctx?.next_gw || 0);
+      const ovGw = Number(saved.overrideGw || 0);
+      const rawHasOverride =
         (saved.ftOverride !== undefined && saved.ftOverride !== null) ||
         (saved.bankOverride !== undefined && saved.bankOverride !== null);
-      if (saved.ftOverride !== undefined && saved.ftOverride !== null) {
-        $("#ftOverrideInput").value = saved.ftOverride;
-      }
-      if (saved.bankOverride !== undefined && saved.bankOverride !== null) {
-        $("#bankOverrideInput").value = Number(saved.bankOverride).toFixed(1);
+      const ovValid = ovGw > 0 && (!curNextGw || ovGw === curNextGw);
+      const hasOverride = rawHasOverride && ovValid;
+      if (hasOverride) {
+        if (saved.ftOverride !== undefined && saved.ftOverride !== null) {
+          $("#ftOverrideInput").value = saved.ftOverride;
+        }
+        if (saved.bankOverride !== undefined && saved.bankOverride !== null) {
+          $("#bankOverrideInput").value = Number(saved.bankOverride).toFixed(1);
+        }
+      } else if (rawHasOverride) {
+        state.cloudProfile = { ...(state.cloudProfile || {}), ftOverride: null, bankOverride: null, overrideGw: null };
+        syncProfileToCloud({ ftOverride: null, bankOverride: null, overrideGw: null });
       }
       // The same team may already be loading from the ?team= link; only reload when the saved
       // settings change what the server would return.
@@ -977,9 +986,12 @@ function clearLocalLineup(tid) {
     localStorage.removeItem(LOCAL_LINEUP_KEY(tid));
   } catch (_) {}
 }
-function getSavedOverrides(tid) {
+function getSavedOverrides(tid, nextGw = 0) {
   if (!tid) return null;
-  return state.cloudProfile?.savedOverrides?.[tid] || null;
+  const ov = state.cloudProfile?.savedOverrides?.[tid];
+  if (!ov || !ov.gw) return null;
+  if (nextGw && Number(ov.gw) !== Number(nextGw)) return null;
+  return ov;
 }
 let teamLoadInFlight = null;
 const teamFresh = new Map(); // url -> fresh answer that replaces a snapshot already on screen
@@ -1125,7 +1137,15 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
       state.appliedSim = valid.map((x) => ({ out_id: Number(x.out_id), in_id: Number(x.in_id) }));
     }
 
-    if (!useOverrides && !forceRefresh) {
+    // If a cloud-restored FT/bank override was for an older GW (before deadline), clear it and reload real FPL values.
+    const curNextGw = Number(teamData.gw_ctx?.next_gw || 0);
+    if (useOverrides && !saveCloud && curNextGw && Number(state.cloudProfile?.overrideGw || 0) !== curNextGw) {
+      state.cloudProfile = { ...(state.cloudProfile || {}), ftOverride: null, bankOverride: null, overrideGw: null };
+      syncProfileToCloud({ ftOverride: null, bankOverride: null, overrideGw: null });
+      return loadTeam(teamId, false, false, forceRefresh);
+    }
+
+    if (!useOverrides) {
       $("#ftOverrideInput").value = teamData.manager.available_ft;
       $("#bankOverrideInput").value = (teamData.manager.bank / 10).toFixed(1);
     }
@@ -1134,7 +1154,14 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
     // Transfers already made on FPL for the upcoming GW are applied by the server (squad, bank, FT),
     // so an older saved FT/bank override would undo them: skip it and say what was applied.
     const pendingTr = teamData.manager?.pending_transfers || [];
-    const savedOv = forceRefresh || useOverrides || pendingTr.length ? null : getSavedOverrides(teamId);
+    const rawSavedOv = state.cloudProfile?.savedOverrides?.[teamId];
+    if (rawSavedOv && (!rawSavedOv.gw || (curNextGw && Number(rawSavedOv.gw) !== curNextGw))) {
+      const savedOverrides = { ...(state.cloudProfile?.savedOverrides || {}) };
+      delete savedOverrides[teamId];
+      state.cloudProfile = { ...(state.cloudProfile || {}), savedOverrides };
+      syncProfileToCloud({ savedOverrides });
+    }
+    const savedOv = forceRefresh || useOverrides || pendingTr.length ? null : getSavedOverrides(teamId, curNextGw);
     if (pendingTr.length && !useOverrides) {
       showQuickToast(
         `รวมการย้ายตัวที่ทำไปแล้ว ${pendingTr.length} ตัว: ${pendingTr.map((t) => `${t.out_name} ➔ ${t.in_name}`).join(", ")} • เงิน/FT คำนวณจากของจริงแล้ว`
@@ -1154,6 +1181,7 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
           useOverrides && $("#ftOverrideInput").value !== "" ? parseInt($("#ftOverrideInput").value, 10) : null,
         bankOverride:
           useOverrides && $("#bankOverrideInput").value !== "" ? parseFloat($("#bankOverrideInput").value) : null,
+        overrideGw: useOverrides ? (curNextGw || null) : null,
         horizon: state.horizon,
       });
     }
@@ -5571,6 +5599,7 @@ $("#saveSquadBtn")?.addEventListener("click", () => {
     const overrides = {
       ft: $("#ftOverrideInput")?.value ?? "",
       bank: $("#bankOverrideInput")?.value ?? "",
+      gw: Number(state.teamData?.gw_ctx?.next_gw || lu.gw || 0) || null,
     };
     state.savedSquadTid = Number(tid);
     const savedSquads = { ...(state.cloudProfile?.savedSquads || {}), [tid]: payload };
