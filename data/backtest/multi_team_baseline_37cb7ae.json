@@ -1,0 +1,51 @@
+{
+  "gws": "6-14",
+  "n_teams": 30,
+  "seed": 42,
+  "horizon": 5,
+  "median_net_pts": 525.5,
+  "mean_net_pts": 530.17,
+  "p10_worst_case_pts": 481,
+  "mean_hold_pts": 451.47,
+  "mean_alpha_vs_hold": 78.7,
+  "median_alpha_vs_hold": 75.0,
+  "beat_hold_pct": 100.0,
+  "avg_captain_pts": 8.21,
+  "avg_transfers": 12.9,
+  "total_hits": 117,
+  "hit_win_rate_1gw_pct": 49.6,
+  "hit_win_rate_3gw_pct": 67.5,
+  "avg_hit_roi_3gw": 7.03,
+  "by_style": {
+    "template": {
+      "n": 10,
+      "median_net": 578.5,
+      "mean_net": 561.4,
+      "mean_alpha_vs_hold": 52.1
+    },
+    "premium": {
+      "n": 10,
+      "median_net": 520.5,
+      "mean_net": 512.7,
+      "mean_alpha_vs_hold": 68.8
+    },
+    "spread": {
+      "n": 10,
+      "median_net": 516.5,
+      "mean_net": 516.4,
+      "mean_alpha_vs_hold": 115.2
+    }
+  },
+  "pooled_90_teams": {
+    "seeds": [42, 100, 2026],
+    "n_teams": 90,
+    "mean_net_pts": 533.24,
+    "median_net_pts": 529.5,
+    "p10_worst_case_pts": 485,
+    "by_seed": {
+      "42": {"mean_net_pts": 530.17, "median_net_pts": 525.5, "p10_worst_case_pts": 481, "total_hits": 117, "hit_win_rate_3gw_pct": 67.5, "avg_hit_roi_3gw": 7.03},
+      "100": {"mean_net_pts": 534.40, "median_net_pts": 540.0, "p10_worst_case_pts": 485, "total_hits": 99, "hit_win_rate_3gw_pct": 70.7, "avg_hit_roi_3gw": 7.54},
+      "2026": {"mean_net_pts": 535.17, "median_net_pts": 529.0, "p10_worst_case_pts": 495, "total_hits": 102, "hit_win_rate_3gw_pct": 77.5, "avg_hit_roi_3gw": 8.98}
+    }
+  }
+}
