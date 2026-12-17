@@ -57,9 +57,8 @@ class TestLeaguePrizeHistory(unittest.TestCase):
         )
         return _DummyLeagueService(client)
 
-    def test_standard_ranking_uses_net_points_and_skips_unfinished_gw(self):
-        # GW1: Alpha 70-4=66 (1st=60), Beta 68-0=68 (actually 1st=60!), Gamma 60-0=60 (3rd=20)
-        # Wait: Beta 68 > Alpha 66 > Gamma 60 > Delta 50
+    def test_standard_ranking_ignores_hit_and_skips_unfinished_gw(self):
+        # GW1: Alpha 70 (hit -4 ignored -> 70, 1st=60), Beta 68 (2nd=40), Gamma 60 (3rd=20)
         svc = self._make_service(
             {
                 1: [(1, 70, 4), (2, 68, 0), (3, 60, 0), (4, 50, 0)],
@@ -73,8 +72,8 @@ class TestLeaguePrizeHistory(unittest.TestCase):
 
         podium = res["gw_history"][0]["podium"]
         self.assertEqual([(p["entry"], p["place"], p["net_points"], p["prize"]) for p in podium], [
-            (2, 1, 68, 60),
-            (1, 2, 66, 40),
+            (1, 1, 70, 60),
+            (2, 2, 68, 40),
             (3, 3, 60, 20),
         ])
 

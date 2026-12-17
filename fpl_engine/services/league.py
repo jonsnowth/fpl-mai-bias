@@ -325,7 +325,7 @@ class LeagueMixin:
                     "gw": gw,
                     "gross_points": gross,
                     "hit": hit,
-                    "net_points": gross - hit,
+                    "net_points": gross,
                     "chip": chip_map.get(gw),
                 }
             gw_scores_by_entry[eid] = ev_map

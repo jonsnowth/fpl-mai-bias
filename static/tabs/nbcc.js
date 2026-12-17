@@ -67,7 +67,7 @@
     const inProg = sum.in_progress_gw ? ` · GW${sum.in_progress_gw} กำลังแข่ง` : "";
     const meta = $("#nbccMeta");
     if (meta) {
-      meta.textContent = `ลีก #${data.league_id} · สรุปแล้ว ${sum.total_gws || 0} GW${inProg} · คิดจากคะแนนสุทธิ (Net = คะแนน - Hit)`;
+      meta.textContent = `ลีก #${data.league_id} · สรุปแล้ว ${sum.total_gws || 0} GW${inProg} · คิดจากคะแนนประจำวีค (ไม่หักแต้ม Hit)`;
     }
     const title = $("#nbccTitle");
     if (title && data.league_name) {
@@ -107,6 +107,13 @@
       return;
     }
 
+    const totalPayout = Number(nbccCache.summary?.total_payout || 0);
+    const totalRow = `
+      <tr class="nbcc-total-row" style="border-top:2px solid var(--border);background:var(--bg-soft);font-weight:700;">
+        <td colspan="7" style="text-align:right;">รวมเงินรางวัลทั้งหมด (${nbccCache.summary?.total_gws || 0} GW)</td>
+        <td class="num"><strong class="nbcc-money">${fmtBaht(totalPayout)}</strong></td>
+      </tr>`;
+
     tbody.innerHTML = rows
       .map((r, idx) => {
         const isMine = Number(r.entry) === Number(state.teamId);
@@ -130,7 +137,7 @@
             <td class="num"><strong class="nbcc-money">${fmtBaht(r.total_prize || 0)}</strong></td>
           </tr>`;
       })
-      .join("");
+      .join("") + totalRow;
 
     $$("#nbccLeaderboardTable .nbcc-team-link").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -197,7 +204,7 @@
 
         return `
           <tr class="nbcc-gw-row" data-gw="${g.gw}" title="คลิกเพื่อดูคะแนนทุกคนใน GW${g.gw}">
-            <td class="num"><strong>GW${g.gw}</strong><div class="muted" style="font-size:11px;">${isOpen ? "▲ ซ่อน" : "▼ ดูทั้งหมด"}</div></td>
+            <td class="num"><strong>GW${g.gw}</strong><div class="nbcc-money" style="font-size:11px;">รวม ${fmtBaht(g.total_payout || 0)}</div><div class="muted" style="font-size:11px;">${isOpen ? "▲ ซ่อน" : "▼ ดูทั้งหมด"}</div></td>
             <td class="nbcc-podium-cell">${renderPodiumSlot(podium, 1)}</td>
             <td class="nbcc-podium-cell">${renderPodiumSlot(podium, 2)}</td>
             <td class="nbcc-podium-cell">${renderPodiumSlot(podium, 3)}</td>
