@@ -1,0 +1,39 @@
+{
+  "gws": "6-15",
+  "n_teams": 30,
+  "seed": 42,
+  "horizon": 5,
+  "median_net_pts": 578.0,
+  "mean_net_pts": 576.27,
+  "p10_worst_case_pts": 516,
+  "mean_hold_pts": 508.33,
+  "mean_alpha_vs_hold": 67.93,
+  "median_alpha_vs_hold": 66.5,
+  "beat_hold_pct": 96.7,
+  "avg_captain_pts": 7.95,
+  "avg_transfers": 13.5,
+  "total_hits": 105,
+  "hit_win_rate_1gw_pct": 53.3,
+  "hit_win_rate_3gw_pct": 68.6,
+  "avg_hit_roi_3gw": 6.6,
+  "by_style": {
+    "template": {
+      "n": 10,
+      "median_net": 607.5,
+      "mean_net": 611.8,
+      "mean_alpha_vs_hold": 32.1
+    },
+    "premium": {
+      "n": 10,
+      "median_net": 568.5,
+      "mean_net": 558.7,
+      "mean_alpha_vs_hold": 61
+    },
+    "spread": {
+      "n": 10,
+      "median_net": 571.5,
+      "mean_net": 558.3,
+      "mean_alpha_vs_hold": 110.7
+    }
+  }
+}

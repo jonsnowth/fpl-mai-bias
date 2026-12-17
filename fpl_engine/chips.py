@@ -13,6 +13,7 @@ from __future__ import annotations
 from itertools import product
 from typing import Any, Callable
 
+from .model import minutes_scenarios
 from .optimizer import optimize_lineup
 
 CHIP_KEYS = ("wildcard", "freehit", "bboost", "3xc")
@@ -33,6 +34,16 @@ def _confidence(offset: int) -> str:
 
 def _xi_with_cap(squad_ids: list[int], players_map: dict[int, dict[str, Any]], gw: int) -> float:
     return float(optimize_lineup(squad_ids, players_map, gw)["starting_xpts_with_captain"])
+
+
+def _player_min_probs(p: dict[str, Any], gw: int) -> tuple[float, float]:
+    """Return (p_60, p_none) from minutes_scenarios for player p at gw."""
+    xmins = float((p.get("gw_xmins") or {}).get(gw, 0.0))
+    prof = (p.get("rolling") or {}).get("min_profile")
+    scen = minutes_scenarios(xmins, prof)
+    p_60 = sum(prob for prob, _, app in scen if app == 2)
+    p_none = sum(prob for prob, mins, _ in scen if mins <= 0.0)
+    return p_60, p_none
 
 
 def solver_jobs(gws: list[int], half_end: int) -> list[tuple[list[int], str]]:
@@ -62,19 +73,57 @@ def compute_chip_values(
         cur_xi_cap = float(lu["starting_xpts_with_captain"])
         captain = players_map.get(lu["captain_id"]) if lu["captain_id"] else None
         tc_val = float(captain["gw_xpts"].get(gw, 0.0)) if captain else 0.0
+        cap_range = captain.get("next_gw_range") if captain and i == 0 else None
+        cap_p60, cap_pnone = _player_min_probs(captain, gw) if captain else (0.0, 1.0)
+        if cap_range:
+            tc_upside = 0.05 * max(0.0, float(cap_range.get("p90", tc_val)) - tc_val) + 0.015 * float(cap_range.get("p_ge10", 0.0))
+            tc_score = round(max(0.0, tc_val + tc_upside - 1.5 * cap_pnone), 2)
+        else:
+            tc_score = round(max(0.0, tc_val - 1.5 * cap_pnone), 2)
+
+        bench_players = lu.get("bench") or []
+        bench_probs = [_player_min_probs(bp, gw) for bp in bench_players]
+        bb_val = float(lu["bench_xpts"])
+        bb_expected_playing = round(sum(1.0 - pn for _, pn in bench_probs), 2)
+        bb_avg_p60 = round(sum(p6 for p6, _ in bench_probs) / max(1, len(bench_probs)), 3)
+        bb_pnone_risk = round(sum(pn for _, pn in bench_probs), 3)
+        bb_score = round(max(0.0, bb_val - 0.5 * bb_pnone_risk), 2)
 
         fh_val: float | None = None
+        fh_score: float | None = None
         fh_ids = solver(gws[i:], "freehit")
         if fh_ids:
             # Floor at 0: the manager can always keep the current team for that GW.
             fh_val = max(0.0, _xi_with_cap(fh_ids, players_map, gw) - cur_xi_cap)
+            fh_lu = optimize_lineup(fh_ids, players_map, gw)
+            cur_xi_pnone = sum(_player_min_probs(p, gw)[1] for p in lu["starters"])
+            fh_xi_pnone = sum(_player_min_probs(p, gw)[1] for p in fh_lu["starters"])
+            fh_p90_gain = 0.0
+            if i == 0:
+                def _xi_p90(lineup_d: dict[str, Any]) -> float:
+                    cap_id = lineup_d.get("captain_id")
+                    tot = 0.0
+                    for sp in lineup_d["starters"]:
+                        rng = sp.get("next_gw_range") or {}
+                        p90_v = float(rng.get("p90", sp["gw_xpts"].get(gw, 0.0)))
+                        tot += p90_v * (2.0 if sp["id"] == cap_id else 1.0)
+                    return tot
+                fh_p90_gain = _xi_p90(fh_lu) - _xi_p90(lu)
+            fh_score = round(max(0.0, fh_val + 0.03 * max(0.0, fh_p90_gain) + 0.35 * max(0.0, cur_xi_pnone - fh_xi_pnone)), 2)
 
         window = gws[i : i + WC_WINDOW]
         wc_val: float | None = None
+        wc_score: float | None = None
         wc_ids = solver(window, "wildcard")
         if wc_ids and window:
             gain = sum(_xi_with_cap(wc_ids, players_map, g) - _xi_with_cap(squad_ids, players_map, g) for g in window)
             wc_val = max(0.0, gain / len(window) * WC_WINDOW)
+            pnone_red = sum(
+                sum(_player_min_probs(p, g)[1] for p in optimize_lineup(squad_ids, players_map, g)["starters"])
+                - sum(_player_min_probs(p, g)[1] for p in optimize_lineup(wc_ids, players_map, g)["starters"])
+                for g in window
+            ) / len(window)
+            wc_score = round(max(0.0, wc_val + 0.5 * max(0.0, pnone_red)), 2)
 
         rows.append(
             {
@@ -83,14 +132,29 @@ def compute_chip_values(
                 "current_xi_xpts": round(cur_xi_cap, 2),
                 "3xc": {
                     "value": round(tc_val, 2),
+                    "score": tc_score,
                     "player": captain["web_name"] if captain else None,
+                    "p_ge10": cap_range.get("p_ge10") if cap_range else None,
+                    "p90": cap_range.get("p90") if cap_range else None,
+                    "p_60": round(cap_p60, 3),
+                    "p_none": round(cap_pnone, 3),
                     # points spread of the captain (next GW only): P(10+) matters most for a TC
-                    "range": captain.get("next_gw_range") if captain and i == 0 else None,
+                    "range": cap_range,
                 },
-                "bboost": {"value": round(float(lu["bench_xpts"]), 2)},
-                "freehit": {"value": None if fh_val is None else round(fh_val, 2)},
+                "bboost": {
+                    "value": round(bb_val, 2),
+                    "score": bb_score,
+                    "expected_playing": bb_expected_playing,
+                    "avg_p60": bb_avg_p60,
+                    "p_none_risk": bb_pnone_risk,
+                },
+                "freehit": {
+                    "value": None if fh_val is None else round(fh_val, 2),
+                    "score": fh_score,
+                },
                 "wildcard": {
                     "value": None if wc_val is None else round(wc_val, 2),
+                    "score": wc_score,
                     "window": [window[0], window[-1]] if window else None,
                     "partial": len(window) < WC_WINDOW,
                 },
@@ -152,7 +216,19 @@ def assign_chips(
             key = (rows[wc_idx]["gw"], rows[idx]["gw"], chip)
             if key in after_wildcard:
                 return after_wildcard[key]
-        v = rows[idx][chip]["value"]
+        v = rows[idx][chip].get("value")
+        return None if v is None else float(v)
+
+    def score_val(chip: str, idx: int, wc_idx: int | None) -> float | None:
+        if after_wildcard and wc_idx is not None and idx > wc_idx and chip != "wildcard":
+            key = (rows[wc_idx]["gw"], rows[idx]["gw"], chip)
+            if key in after_wildcard:
+                return after_wildcard[key]
+        cell = rows[idx][chip]
+        s = cell.get("score")
+        if s is not None:
+            return float(s)
+        v = cell.get("value")
         return None if v is None else float(v)
 
     best_key: tuple[int, float] = (-1, float("-inf"))
@@ -169,13 +245,14 @@ def assign_chips(
             if idx is None:
                 continue
             v = val(chip, idx, wc_idx)
-            if v is None:
+            sv = score_val(chip, idx, wc_idx)
+            if v is None or sv is None:
                 ok = False
                 break
             if not must_use_all and v <= 0:
                 ok = False
                 break
-            total += v
+            total += sv
         if not ok:
             continue
         # When unplayed chips expire, playing more chips beats holding any of them.
@@ -188,17 +265,20 @@ def assign_chips(
 
     plan = []
     wc_idx = best_combo[chips.index("wildcard")] if "wildcard" in chips else None
+    best_value_total = 0.0
     for chip, idx in zip(chips, best_combo):
         if idx is None:
             plan.append({"chip": chip, "gw": None, "value": None})
         else:
             v = val(chip, idx, wc_idx)
+            if v is not None:
+                best_value_total += v
             entry = {"chip": chip, "gw": rows[idx]["gw"], "value": None if v is None else round(v, 2)}
             if wc_idx is not None and idx > wc_idx and chip != "wildcard":
                 entry["after_wildcard"] = True  # value judged on the post-Wildcard squad
             plan.append(entry)
     plan.sort(key=lambda p: (p["gw"] is None, p["gw"] or 0))
-    return plan, round(best_total, 2)
+    return plan, round(best_value_total, 2)
 
 
 # ---------------- Long range (beyond the 6-GW projection) ----------------

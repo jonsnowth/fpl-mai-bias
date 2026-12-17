@@ -38,9 +38,9 @@ from fpl_engine.penalties import load_pens_taken  # noqa: E402
 API = "https://fantasy.premierleague.com/api"
 
 
-def _get(sess: requests.Session, cache: Path, name: str, url: str):
+def _get(sess: requests.Session, cache: Path, name: str, url: str, refresh: bool = False):
     f = cache / name
-    if f.exists():
+    if f.exists() and not refresh:
         return json.loads(f.read_text(encoding="utf-8"))
     for attempt in range(4):
         try:
@@ -54,15 +54,15 @@ def _get(sess: requests.Session, cache: Path, name: str, url: str):
             time.sleep(2 * (attempt + 1))
 
 
-def load_data(cache: Path):
+def load_data(cache: Path, refresh: bool = False):
     cache.mkdir(parents=True, exist_ok=True)
     sess = requests.Session()
     sess.headers["User-Agent"] = "Mozilla/5.0"
-    boot = _get(sess, cache, "bootstrap.json", f"{API}/bootstrap-static/")
-    fixtures = _get(sess, cache, "fixtures.json", f"{API}/fixtures/")
+    boot = _get(sess, cache, "bootstrap.json", f"{API}/bootstrap-static/", refresh=refresh)
+    fixtures = _get(sess, cache, "fixtures.json", f"{API}/fixtures/", refresh=refresh)
     ids = [e["id"] for e in boot["elements"] if int(e.get("minutes") or 0) > 0]
     with ThreadPoolExecutor(8) as ex:
-        got = list(ex.map(lambda i: (i, _get(sess, cache, f"el_{i}.json", f"{API}/element-summary/{i}/")), ids))
+        got = list(ex.map(lambda i: (i, _get(sess, cache, f"el_{i}.json", f"{API}/element-summary/{i}/", refresh=refresh)), ids))
     return boot, fixtures, dict(got)
 
 
@@ -188,9 +188,10 @@ def main():
     ap.add_argument("--grid", action="store_true")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--out", help="also write the result JSON here (e.g. data/backtest/player_model.json)")
+    ap.add_argument("--refresh", action="store_true", help="force re-fetch API data into cache")
     a = ap.parse_args()
 
-    boot, fixtures, hist = load_data(Path(a.cache))
+    boot, fixtures, hist = load_data(Path(a.cache), refresh=a.refresh)
     done = sorted({int(f["event"]) for f in fixtures if f.get("finished") and f.get("event")})
     gws = [g for g in done if g >= a.from_gw]
     snaps = {g: snapshot(boot, fixtures, hist, g) for g in gws}

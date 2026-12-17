@@ -273,5 +273,50 @@ class TestChipPlanService(unittest.TestCase):
         self.assertEqual(len(sh_gws), len(set(sh_gws)))
 
 
+class TestCalibratedChipScoring(unittest.TestCase):
+    def test_tc_score_rewards_upside_and_penalizes_pnone(self) -> None:
+        pm = make_players(seed=3)
+        squad = cheapest_valid_squad(pm)
+        lu = optimize_lineup(squad, pm, GWS[0])
+        cap_id = lu["captain_id"]
+        pm[cap_id]["gw_xpts"][GWS[0]] = 8.0
+        pm[cap_id]["gw_xmins"][GWS[0]] = 85.0
+        pm[cap_id]["next_gw_range"] = {"p10": 2.0, "p50": 7.0, "p90": 15.0, "p_ge10": 25.0, "p_blank": 15.0}
+        rows_hi = compute_chip_values(squad, pm, GWS[:2], half_end=GWS[1], solver=lambda g, m: None)
+
+        pm[cap_id]["next_gw_range"] = {"p10": 2.0, "p50": 7.0, "p90": 10.0, "p_ge10": 5.0, "p_blank": 15.0}
+        rows_lo = compute_chip_values(squad, pm, GWS[:2], half_end=GWS[1], solver=lambda g, m: None)
+        self.assertGreater(rows_hi[0]["3xc"]["score"], rows_lo[0]["3xc"]["score"])
+        self.assertAlmostEqual(rows_hi[0]["3xc"]["value"], rows_lo[0]["3xc"]["value"])
+
+        # High rotation/no-appearance risk lowers TC score
+        pm[cap_id]["gw_xmins"][GWS[0]] = 25.0
+        rows_risk = compute_chip_values(squad, pm, GWS[:2], half_end=GWS[1], solver=lambda g, m: None)
+        self.assertLess(rows_risk[0]["3xc"]["score"], rows_lo[0]["3xc"]["score"])
+        self.assertGreater(rows_risk[0]["3xc"]["p_none"], rows_lo[0]["3xc"]["p_none"])
+
+    def test_bb_score_prefers_nailed_bench_and_assign_chips_uses_score(self) -> None:
+        pm = make_players(seed=4)
+        squad = cheapest_valid_squad(pm)
+        lu = optimize_lineup(squad, pm, GWS[0])
+        for bp in lu["bench"]:
+            pm[bp["id"]]["gw_xmins"][GWS[0]] = 85.0
+        rows_nailed = compute_chip_values(squad, pm, GWS[:2], half_end=GWS[1], solver=lambda g, m: None)
+        for bp in lu["bench"]:
+            pm[bp["id"]]["gw_xmins"][GWS[0]] = 20.0
+        rows_risky = compute_chip_values(squad, pm, GWS[:2], half_end=GWS[1], solver=lambda g, m: None)
+        self.assertGreater(rows_nailed[0]["bboost"]["expected_playing"], rows_risky[0]["bboost"]["expected_playing"])
+        self.assertGreater(rows_nailed[0]["bboost"]["score"], rows_risky[0]["bboost"]["score"])
+
+        # assign_chips breaks ties on value using score
+        tie_rows = [
+            {"gw": 15, "3xc": {"value": 8.0, "score": 8.1}},
+            {"gw": 16, "3xc": {"value": 8.0, "score": 9.2}},
+        ]
+        plan, total = assign_chips(tie_rows, ["3xc"], must_use_all=False)
+        self.assertEqual(plan[0]["gw"], 16)
+        self.assertAlmostEqual(total, 8.0)
+
+
 if __name__ == "__main__":
     unittest.main()

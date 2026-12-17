@@ -41,12 +41,12 @@ MAX_FT = 5
 
 
 def fetch_entry(
-    sess: requests.Session, cache: Path, team_id: int, start_gw: int
+    sess: requests.Session, cache: Path, team_id: int, start_gw: int, refresh: bool = False
 ) -> tuple[dict, dict]:
     """Entry history plus the picks from the GW before the backtest starts."""
-    entry_hist = _get(sess, cache, f"entry_{team_id}_history.json", f"{API}/entry/{team_id}/history/")
+    entry_hist = _get(sess, cache, f"entry_{team_id}_history.json", f"{API}/entry/{team_id}/history/", refresh=refresh)
     prev_gw = start_gw - 1
-    picks = _get(sess, cache, f"entry_{team_id}_picks_{prev_gw}.json", f"{API}/entry/{team_id}/event/{prev_gw}/picks/")
+    picks = _get(sess, cache, f"entry_{team_id}_picks_{prev_gw}.json", f"{API}/entry/{team_id}/event/{prev_gw}/picks/", refresh=refresh)
     return entry_hist, picks
 
 
@@ -430,6 +430,7 @@ def main() -> None:
     ap.add_argument("--to", dest="to_gw", type=int, help="last GW to simulate (default: last finished GW)")
     ap.add_argument("--horizon", type=int, default=5, help="projection/transfer-planning horizon")
     ap.add_argument("--cache", default=str(ROOT / ".bt_cache"), help="cache directory")
+    ap.add_argument("--refresh", action="store_true", help="force re-fetch API data into cache")
     a = ap.parse_args()
 
     if not a.multi_team and a.team is None:
@@ -444,7 +445,7 @@ def main() -> None:
     sess = requests.Session()
     sess.headers["User-Agent"] = "Mozilla/5.0"
 
-    boot, fixtures, hist = load_data(cache)
+    boot, fixtures, hist = load_data(cache, refresh=a.refresh)
     finished = sorted({int(f["event"]) for f in fixtures if f.get("finished") and f.get("event")})
     if not finished:
         sys.exit("No finished gameweeks found in the fixtures data.")
@@ -459,7 +460,7 @@ def main() -> None:
         run_multi_team(boot, fixtures, hist, gws, a.horizon, a.multi_team, a.seed, a.out)
         return
 
-    entry_hist, picks = fetch_entry(sess, cache, a.team, a.from_gw)
+    entry_hist, picks = fetch_entry(sess, cache, a.team, a.from_gw, refresh=a.refresh)
 
     pick_rows = sorted(picks.get("picks", []), key=lambda p: int(p.get("position", 0)))
     squad_ids = [int(p["element"]) for p in pick_rows]
