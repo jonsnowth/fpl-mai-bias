@@ -9,6 +9,7 @@
   let nbccCache = null;
   let sortMode = "prize"; // "prize" | "pts"
   let gwOrder = "desc"; // "desc" | "asc"
+  let gwFilter = "all";
   let memberFilter = "all";
   let expandedGws = new Set();
   let wiredOnce = false;
@@ -43,6 +44,12 @@
       $("#nbccSortPtsBtn")?.classList.replace("btn-secondary", "btn-primary");
       $("#nbccSortPrizeBtn")?.classList.replace("btn-primary", "btn-secondary");
       renderLeaderboard();
+    });
+
+    $("#nbccGwFilter")?.addEventListener("change", (e) => {
+      gwFilter = e.target.value || "all";
+      if (gwFilter !== "all") expandedGws.add(Number(gwFilter));
+      renderHistory();
     });
 
     $("#nbccMemberFilter")?.addEventListener("change", (e) => {
@@ -81,9 +88,9 @@
         <span class="nbcc-kpi-sub muted">${sum.in_progress_gw ? `GW${sum.in_progress_gw} รอจบวีค` : "อัปเดตล่าสุด"}</span>
       </div>
       <div class="nbcc-kpi-card">
-        <span class="nbcc-kpi-label">เงินรางวัลแจกรวม</span>
-        <strong class="nbcc-kpi-val num nbcc-money">${fmtBaht(sum.total_payout || 0)}</strong>
-        <span class="nbcc-kpi-sub muted">120฿ / สัปดาห์</span>
+        <span class="nbcc-kpi-label">เงินรางวัลรวม (38 GW)</span>
+        <strong class="nbcc-kpi-val num nbcc-money">${fmtBaht(120 * 38)}</strong>
+        <span class="nbcc-kpi-sub muted">แจกแล้ว ${fmtBaht(sum.total_payout || 0)} (${sum.total_gws || 0}/38 GW)</span>
       </div>
       <div class="nbcc-kpi-card">
         <span class="nbcc-kpi-label">แชมป์เงินรางวัลสะสม</span>
@@ -178,6 +185,11 @@
     let list = [...(nbccCache.gw_history || [])];
     if (gwOrder === "asc") list.reverse();
 
+    if (gwFilter !== "all") {
+      const targetGw = Number(gwFilter);
+      list = list.filter((g) => Number(g.gw) === targetGw);
+    }
+
     const filterId = memberFilter !== "all" ? Number(memberFilter) : null;
     if (filterId) {
       list = list.filter((g) => (g.podium || []).some((p) => Number(p.entry) === filterId));
@@ -227,7 +239,17 @@
     });
   }
 
-  function populateMemberFilter(data) {
+  function populateFilters(data) {
+    const gwSel = $("#nbccGwFilter");
+    if (gwSel) {
+      const prevGw = gwSel.value || "all";
+      const gws = data.gw_history || [];
+      gwSel.innerHTML =
+        `<option value="all">📅 ทุก GW (${gws.length})</option>` +
+        gws.map((g) => `<option value="${g.gw}">GW${g.gw}</option>`).join("");
+      if ([...gwSel.options].some((o) => o.value === prevGw)) gwSel.value = prevGw;
+    }
+
     const sel = $("#nbccMemberFilter");
     if (!sel) return;
     const prev = sel.value || "all";
@@ -242,7 +264,7 @@
     wireControls();
     if (nbccCache && !force) {
       renderKpis(nbccCache);
-      populateMemberFilter(nbccCache);
+      populateFilters(nbccCache);
       renderLeaderboard();
       renderHistory();
       return;
@@ -252,7 +274,7 @@
       const data = await apiGet(`/api/league/${NBCC_LEAGUE_ID}/history`);
       nbccCache = data;
       renderKpis(data);
-      populateMemberFilter(data);
+      populateFilters(data);
       renderLeaderboard();
       renderHistory();
     } catch (err) {

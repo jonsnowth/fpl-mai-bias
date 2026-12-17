@@ -1145,6 +1145,9 @@
             <p class="muted">คลิกที่แถวของแต่ละ GW เพื่อกางดูคะแนนของทุกคนในสัปดาห์นั้น</p>
           </div>
           <div class="filter-row">
+            <select id="nbccGwFilter" aria-label="เลือกดูเฉพาะ GW">
+              <option value="all">📅 ทุก GW</option>
+            </select>
             <select id="nbccMemberFilter" aria-label="กรองตามผู้จัดการ">
               <option value="all">👥 ทุกคน</option>
             </select>
@@ -1432,7 +1435,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=30c3f0c6" defer></script>
+  <script src="/app.js?v=5f61815d" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.
