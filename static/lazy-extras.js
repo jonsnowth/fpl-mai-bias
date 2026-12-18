@@ -54,6 +54,18 @@
     return v == null ? `<span class="muted">–</span>` : fmt(v);
   }
 
+  function pct(v) {
+    const n = num(v);
+    return `${Math.round(n <= 1.0 ? n * 100 : n)}%`;
+  }
+
+  function fhActionBadge(action) {
+    if (!action) return "";
+    const a = String(action).toUpperCase();
+    const cls = a === "PLAY" ? "play" : a === "CONSIDER" ? "consider" : "hold";
+    return `<span class="cp-act cp-act-${cls}">${esc(a)}</span>`;
+  }
+
   function tileHtml(key, info, p, byGw, plan, lastGw) {
     const m = CHIP_META[key];
     if (info && info.available === false) {
@@ -65,19 +77,46 @@
     let body;
     if (p && p.gw != null) {
       const r = byGw.get(p.gw);
+      const cell = r?.[key] || {};
       let sub = "";
-      if (key === "3xc" && r?.["3xc"]?.player) {
-        const rg = r["3xc"].range;
-        sub = `กัปตัน ${esc(r["3xc"].player)}${rg ? ` • โอกาส 10+ แต้ม ${Math.round(rg.p_ge10)}% (×3 = 30+)` : ""}`;
-      }
-      if (key === "wildcard" && r?.wildcard?.window) {
+      let metrics = "";
+      let gainVal = p.value;
+      let gainTitle = "";
+      let actionHtml = "";
+
+      if (key === "3xc") {
+        if (cell.player) sub = `กัปตัน <strong>${esc(cell.player)}</strong>`;
+        const pills = [];
+        if (cell.tc_reliability != null) pills.push(`<span class="cp-pill" title="โอกาสลง 60+ นาที">60m+ ${pct(cell.tc_reliability)}</span>`);
+        if (cell.tc_rotation_guard === true) pills.push(`<span class="cp-pill cp-pill-warn" title="p_60 < 75%">⚠️ เสี่ยงโรเตชัน</span>`);
+        const p10 = cell.tc_p10plus != null ? pct(cell.tc_p10plus) : cell.range?.p_ge10 != null ? pct(cell.range.p_ge10) : null;
+        if (p10) pills.push(`<span class="cp-pill" title="โอกาสทำ 10+ แต้ม (×3 = 30+)">10+ ${p10}</span>`);
+        if (pills.length) metrics = `<div class="cp-metrics">${pills.join("")}</div>`;
+      } else if (key === "bboost") {
+        if (cell.bb_net_ev != null) gainVal = cell.bb_net_ev;
+        if (cell.bb_autosub_overlap != null && num(cell.bb_autosub_overlap) > 0) {
+          gainTitle = `Raw ${fmt(cell.bb_raw_ev ?? p.value)} - Auto-Sub Overlap ${fmt(cell.bb_autosub_overlap)}`;
+        }
+        const pills = [];
+        if (cell.bb_active_bench != null) pills.push(`<span class="cp-pill" title="จำนวนสำรองที่คาดว่าจะลงเล่น">พร้อมลง ${fmt(cell.bb_active_bench)}/4</span>`);
+        if (cell.bb_p_15plus != null) pills.push(`<span class="cp-pill" title="โอกาสสำรองรวม 15+ แต้ม">15+ ${pct(cell.bb_p_15plus)}</span>`);
+        if (pills.length) metrics = `<div class="cp-metrics">${pills.join("")}</div>`;
+      } else if (key === "freehit") {
+        if (cell.fh_ev_gain != null) gainVal = cell.fh_ev_gain;
+        actionHtml = fhActionBadge(cell.recommend_action);
+        const pills = [];
+        if (cell.fh_current_active != null) pills.push(`<span class="cp-pill" title="ตัวจริงทีมเดิมที่พร้อมลง">ทีมเดิม ${fmt(cell.fh_current_active)}/11</span>`);
+        if (cell.fh_saved_hits != null && num(cell.fh_saved_hits) > 0) pills.push(`<span class="cp-pill" title="ประหยัดแต้ม Hit">ประหยัด +${fmt(cell.fh_saved_hits)}</span>`);
+        if (pills.length) metrics = `<div class="cp-metrics">${pills.join("")}</div>`;
+      } else if (key === "wildcard" && r?.wildcard?.window) {
         sub = `ผลรวม 5 GW (GW${esc(r.wildcard.window[0])}–${esc(r.wildcard.window[1])})${r.wildcard.partial ? " • ข้อมูลไม่ครบ" : ""}`;
       }
       if (p.after_wildcard) sub = `${sub ? `${sub} • ` : ""}คิดจากทีมหลังใช้ Wildcard`;
       body = `
-        <div class="cp-rec-label">ใช้ใน</div>
-        <div class="cp-rec"><span class="cp-gw">GW${esc(p.gw)}</span><span class="cp-gain">+${fmt(p.value)}<small> xPts</small></span></div>
+        <div class="cp-rec-label">ใช้ใน ${actionHtml}</div>
+        <div class="cp-rec"><span class="cp-gw">GW${esc(p.gw)}</span><span class="cp-gain" title="${esc(gainTitle)}">+${fmt(gainVal)}<small> xPts</small></span></div>
         ${sub ? `<div class="cp-sub">${sub}</div>` : ""}
+        ${metrics}
         <div class="cp-conf">${confDots(r?.confidence)} ${esc(CONF_LABEL[r?.confidence] || "")}</div>`;
     } else if (plan.projected_to_half_end) {
       body = `<div class="cp-sub">ไม่มี GW ว่างพอ ชิปนี้จะหมดอายุ</div>`;
@@ -189,7 +228,26 @@
     const tiles = CHIP_ORDER.map((k) => tileHtml(k, chipInfo.get(k), planByChip.get(k), byGw, plan, lastGw)).join("");
     const tableRows = rows
       .map((r) => {
-        const td = (chip) => `<td class="${planByChip.get(chip)?.gw === r.gw ? "chip-pick" : ""}">${cellVal(r[chip]?.value)}</td>`;
+        const td = (chip) => {
+          const c = r[chip] || {};
+          const v =
+            chip === "bboost"
+              ? c.bb_net_ev ?? c.value
+              : chip === "freehit"
+                ? c.fh_ev_gain ?? c.value
+                : c.value;
+          const extra =
+            chip === "3xc" && c.tc_rotation_guard
+              ? ` <span title="เสี่ยงโรเตชัน (p_60 < 75%)">⚠️</span>`
+              : chip === "freehit" && c.recommend_action && c.recommend_action !== "HOLD"
+                ? ` ${fhActionBadge(c.recommend_action)}`
+                : "";
+          const tip =
+            chip === "bboost" && num(c.bb_autosub_overlap) > 0
+              ? ` title="Raw ${fmt(c.bb_raw_ev ?? c.value)} - Overlap ${fmt(c.bb_autosub_overlap)}"`
+              : "";
+          return `<td class="num ${planByChip.get(chip)?.gw === r.gw ? "chip-pick" : ""}"${tip}>${cellVal(v)}${extra}</td>`;
+        };
         return `<tr><td><strong>GW${esc(r.gw)}</strong> ${confDots(r.confidence)}</td>${td("3xc")}${td("bboost")}${td("freehit")}${td("wildcard")}</tr>`;
       })
       .join("");
