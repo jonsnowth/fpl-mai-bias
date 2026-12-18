@@ -13,6 +13,8 @@ from __future__ import annotations
 from itertools import product
 from typing import Any, Callable
 
+import numpy as np
+
 from .model import minutes_scenarios
 from .optimizer import optimize_lineup
 
@@ -46,6 +48,96 @@ def _player_min_probs(p: dict[str, Any], gw: int) -> tuple[float, float]:
     return p_60, p_none
 
 
+def combine_gw_pmf(pmfs: list[dict[int, float]]) -> dict[str, Any]:
+    """Convolve per-fixture discrete PMFs (Pure Python + NumPy) into a GW summary."""
+    valid = [pmf for pmf in (pmfs or []) if pmf]
+    if not valid:
+        return {
+            "pmf": {0: 1.0},
+            "mean": 0.0,
+            "gw_p10": 0.0,
+            "gw_p50": 0.0,
+            "gw_p90": 0.0,
+            "gw_p_10plus": 0.0,
+            "gw_p_15plus": 0.0,
+            "gw_p_blank": 1.0,
+        }
+
+    def _to_arr(pmf: dict[int, float]) -> tuple[int, np.ndarray]:
+        lo = min(int(k) for k in pmf)
+        hi = max(int(k) for k in pmf)
+        arr = np.zeros(hi - lo + 1, dtype=float)
+        for k, v in pmf.items():
+            arr[int(k) - lo] += float(v)
+        s = arr.sum()
+        if s > 0:
+            arr /= s
+        else:
+            arr[0 - lo] = 1.0
+        return lo, arr
+
+    lo_acc, acc = _to_arr(valid[0])
+    for nxt in valid[1:]:
+        lo_n, arr_n = _to_arr(nxt)
+        lo_acc += lo_n
+        acc = np.convolve(acc, arr_n)
+    s = acc.sum()
+    if s > 0:
+        acc /= s
+
+    pts = np.arange(lo_acc, lo_acc + len(acc), dtype=float)
+    cdf = np.cumsum(acc)
+
+    def _q(q: float) -> float:
+        idx = int(np.searchsorted(cdf, q, side="left"))
+        idx = min(max(idx, 0), len(pts) - 1)
+        return float(pts[idx])
+
+    pmf_out = {int(pts[i]): float(acc[i]) for i in range(len(acc)) if acc[i] > 1e-9}
+    return {
+        "pmf": pmf_out,
+        "mean": round(float(np.dot(pts, acc)), 3),
+        "gw_p10": _q(0.10),
+        "gw_p50": _q(0.50),
+        "gw_p90": _q(0.90),
+        "gw_p_10plus": round(float(acc[pts >= 10].sum()), 4),
+        "gw_p_15plus": round(float(acc[pts >= 15].sum()), 4),
+        "gw_p_blank": round(float(acc[pts <= 2].sum()), 4),
+    }
+
+
+def _player_gw_pmf(p: dict[str, Any], gw: int) -> dict[str, Any]:
+    """Return combine_gw_pmf output for player p at gw (uses gw_pmfs if present, else synthetic fallback)."""
+    raw_pmfs = (p.get("gw_pmfs") or {}).get(gw)
+    if raw_pmfs:
+        return combine_gw_pmf(raw_pmfs)
+    xpts = max(0.0, float((p.get("gw_xpts") or {}).get(gw, 0.0)))
+    p60, pnone = _player_min_probs(p, gw)
+    p_play = max(0.0, 1.0 - pnone)
+    if p_play <= 1e-6 or xpts <= 0.0:
+        return combine_gw_pmf([{0: 1.0}])
+    # Synthetic fallback PMF matching xpts & playing probability when per-fixture PMFs aren't attached
+    mean_if_play = xpts / p_play
+    lo_pt = max(1, int(np.floor(mean_if_play * 0.55)))
+    mid_pt = max(lo_pt + 1, int(round(mean_if_play)))
+    hi_pt = max(mid_pt + 2, int(np.ceil(mean_if_play * 1.85)))
+    pmf: dict[int, float] = {0: pnone}
+    w_lo = 0.35 * p_play * (1.0 - 0.3 * p60)
+    w_hi = 0.25 * p_play
+    w_mid = max(0.0, p_play - w_lo - w_hi)
+    pmf[lo_pt] = pmf.get(lo_pt, 0.0) + w_lo
+    pmf[mid_pt] = pmf.get(mid_pt, 0.0) + w_mid
+    pmf[hi_pt] = pmf.get(hi_pt, 0.0) + w_hi
+    out = combine_gw_pmf([pmf])
+    rng = p.get("next_gw_range")
+    if isinstance(rng, dict) and abs(float(p.get("next_gw_xpts", xpts)) - xpts) < 0.05:
+        if rng.get("p_ge10") is not None:
+            out["gw_p_10plus"] = round(float(rng["p_ge10"]) / 100.0 if float(rng["p_ge10"]) > 1.0 else float(rng["p_ge10"]), 4)
+        if rng.get("p90") is not None:
+            out["gw_p90"] = float(rng["p90"])
+    return out
+
+
 def solver_jobs(gws: list[int], half_end: int) -> list[tuple[list[int], str]]:
     """Exact (gws, mode) solver calls compute_chip_values makes, so they can be pre-computed."""
     jobs: list[tuple[list[int], str]] = []
@@ -75,11 +167,12 @@ def compute_chip_values(
         tc_val = float(captain["gw_xpts"].get(gw, 0.0)) if captain else 0.0
         cap_range = captain.get("next_gw_range") if captain and i == 0 else None
         cap_p60, cap_pnone = _player_min_probs(captain, gw) if captain else (0.0, 1.0)
-        if cap_range:
-            tc_upside = 0.05 * max(0.0, float(cap_range.get("p90", tc_val)) - tc_val) + 0.015 * float(cap_range.get("p_ge10", 0.0))
-            tc_score = round(max(0.0, tc_val + tc_upside - 1.5 * cap_pnone), 2)
-        else:
-            tc_score = round(max(0.0, tc_val - 1.5 * cap_pnone), 2)
+        cap_pmf = _player_gw_pmf(captain, gw) if captain else combine_gw_pmf([])
+        tc_rotation_guard = cap_p60 < 0.75
+        tc_guard_pen = 2.5 * max(0.0, 0.75 - cap_p60) if tc_rotation_guard else 0.0
+        tc_pnone_pen = 1.5 * cap_pnone if cap_pnone >= 0.25 else 0.0
+        tc_upside = 0.02 * max(0.0, cap_pmf["gw_p90"] - tc_val) + 0.15 * cap_pmf["gw_p_10plus"]
+        tc_score = round(max(0.0, tc_val + tc_upside - tc_guard_pen - tc_pnone_pen), 2)
 
         bench_players = lu.get("bench") or []
         bench_probs = [_player_min_probs(bp, gw) for bp in bench_players]
@@ -87,17 +180,57 @@ def compute_chip_values(
         bb_expected_playing = round(sum(1.0 - pn for _, pn in bench_probs), 2)
         bb_avg_p60 = round(sum(p6 for p6, _ in bench_probs) / max(1, len(bench_probs)), 3)
         bb_pnone_risk = round(sum(pn for _, pn in bench_probs), 3)
-        bb_score = round(max(0.0, bb_val - 0.5 * bb_pnone_risk), 2)
+
+        # Auto-sub overlap: only count starters with real absence risk (p_none >= 0.25)
+        starters = lu.get("starters") or []
+        gk_starter_pnone = sum(
+            pn for sp in starters if int(sp.get("pos", 0)) == 1 for _, pn in [_player_min_probs(sp, gw)] if pn >= 0.25
+        )
+        out_starter_pnone = sum(
+            pn for sp in starters if int(sp.get("pos", 0)) != 1 for _, pn in [_player_min_probs(sp, gw)] if pn >= 0.25
+        )
+        bench_gk_xpts = sum(float(bp["gw_xpts"].get(gw, 0.0)) for bp in bench_players if int(bp.get("pos", 0)) == 1)
+        bench_out = [bp for bp in bench_players if int(bp.get("pos", 0)) != 1]
+        autosub_overlap = min(1.0, gk_starter_pnone) * bench_gk_xpts
+        rem_out_miss = out_starter_pnone
+        for bp in bench_out:
+            if rem_out_miss <= 1e-6:
+                break
+            _, bp_pnone = _player_min_probs(bp, gw)
+            sub_prob = min(rem_out_miss, max(0.0, 1.0 - bp_pnone))
+            autosub_overlap += sub_prob * float(bp["gw_xpts"].get(gw, 0.0))
+            rem_out_miss = max(0.0, rem_out_miss - sub_prob)
+        bb_autosub_overlap = round(autosub_overlap, 2)
+        bb_net_ev = round(max(0.0, bb_val - bb_autosub_overlap), 2)
+        bb_active_bench = bb_expected_playing
+        bb_nailed_bench = round(sum(p6 for p6, _ in bench_probs), 2)
+        bb_pmf = combine_gw_pmf([_player_gw_pmf(bp, gw)["pmf"] for bp in bench_players])
+        bb_score = round(max(0.0, bb_net_ev - 0.15 * max(0.0, bb_pnone_risk - 1.0)), 2)
 
         fh_val: float | None = None
         fh_score: float | None = None
+        fh_current_active = round(sum(1.0 - _player_min_probs(p, gw)[1] for p in starters), 2)
+        fh_saved_hits = round(max(0.0, 11.0 - fh_current_active) * 2.0, 2)
+        fh_ev_gain: float | None = None
+        fh_upside_p10plus: float | None = None
+        fh_p60_guard_penalty = 0.0
+        fh_recommend_action = "HOLD"
         fh_ids = solver(gws[i:], "freehit")
         if fh_ids:
             # Floor at 0: the manager can always keep the current team for that GW.
             fh_val = max(0.0, _xi_with_cap(fh_ids, players_map, gw) - cur_xi_cap)
             fh_lu = optimize_lineup(fh_ids, players_map, gw)
-            cur_xi_pnone = sum(_player_min_probs(p, gw)[1] for p in lu["starters"])
-            fh_xi_pnone = sum(_player_min_probs(p, gw)[1] for p in fh_lu["starters"])
+            fh_ev_gain = round(fh_val + fh_saved_hits, 2)
+            fh_p60_guard_penalty = round(
+                sum(max(0.0, 0.75 - _player_min_probs(p, gw)[0]) * 1.5 for p in fh_lu["starters"]), 2
+            )
+            fh_upside_p10plus = round(
+                sum(
+                    _player_gw_pmf(p, gw)["gw_p_10plus"] * (2.0 if p["id"] == fh_lu["captain_id"] else 1.0)
+                    for p in fh_lu["starters"]
+                ),
+                4,
+            )
             fh_p90_gain = 0.0
             if i == 0:
                 def _xi_p90(lineup_d: dict[str, Any]) -> float:
@@ -109,7 +242,14 @@ def compute_chip_values(
                         tot += p90_v * (2.0 if sp["id"] == cap_id else 1.0)
                     return tot
                 fh_p90_gain = _xi_p90(fh_lu) - _xi_p90(lu)
-            fh_score = round(max(0.0, fh_val + 0.03 * max(0.0, fh_p90_gain) + 0.35 * max(0.0, cur_xi_pnone - fh_xi_pnone)), 2)
+            fh_score = round(
+                max(0.0, fh_ev_gain - fh_p60_guard_penalty + 0.03 * max(0.0, fh_p90_gain)),
+                2,
+            )
+            if fh_ev_gain >= 18.0 or fh_current_active <= 8.5:
+                fh_recommend_action = "PLAY"
+            elif fh_ev_gain >= 12.0 or fh_current_active <= 9.5:
+                fh_recommend_action = "CONSIDER"
 
         window = gws[i : i + WC_WINDOW]
         wc_val: float | None = None
@@ -140,6 +280,13 @@ def compute_chip_values(
                     "p_none": round(cap_pnone, 3),
                     # points spread of the captain (next GW only): P(10+) matters most for a TC
                     "range": cap_range,
+                    "tc_ev": round(tc_val, 2),
+                    "tc_reliability": round(cap_p60, 4),
+                    "tc_p10plus": cap_pmf["gw_p_10plus"],
+                    "tc_p15plus": cap_pmf["gw_p_15plus"],
+                    "tc_p90": cap_pmf["gw_p90"],
+                    "tc_blank_prob": cap_pmf["gw_p_blank"],
+                    "tc_rotation_guard": tc_rotation_guard,
                 },
                 "bboost": {
                     "value": round(bb_val, 2),
@@ -147,10 +294,25 @@ def compute_chip_values(
                     "expected_playing": bb_expected_playing,
                     "avg_p60": bb_avg_p60,
                     "p_none_risk": bb_pnone_risk,
+                    "bb_raw_ev": round(bb_val, 2),
+                    "bb_autosub_overlap": bb_autosub_overlap,
+                    "bb_net_ev": bb_net_ev,
+                    "bb_active_bench": bb_active_bench,
+                    "bb_nailed_bench": bb_nailed_bench,
+                    "bb_p10": bb_pmf["gw_p10"],
+                    "bb_p50": bb_pmf["gw_p50"],
+                    "bb_p90": bb_pmf["gw_p90"],
+                    "bb_p_15plus": bb_pmf["gw_p_15plus"],
                 },
                 "freehit": {
                     "value": None if fh_val is None else round(fh_val, 2),
                     "score": fh_score,
+                    "recommend_action": fh_recommend_action,
+                    "fh_current_active": fh_current_active,
+                    "fh_saved_hits": fh_saved_hits,
+                    "fh_ev_gain": fh_ev_gain,
+                    "fh_p60_guard_penalty": fh_p60_guard_penalty,
+                    "fh_upside_p10plus": fh_upside_p10plus,
                 },
                 "wildcard": {
                     "value": None if wc_val is None else round(wc_val, 2),

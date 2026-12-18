@@ -21,11 +21,13 @@ Usage: python scripts/backtest_players.py [--cache .bt_cache] [--from 6] [--grid
 from __future__ import annotations
 
 import argparse
+import gzip
 import itertools
 import json
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from pathlib import Path
 
 import requests
@@ -111,6 +113,118 @@ def snapshot(boot, fixtures, hist, g: int):
     return b, fx, summ
 
 
+OOS_SPLITS = (
+    ("early", "Early (GW6-10)", 6, 10),
+    ("mid", "Mid (GW11-14)", 11, 14),
+    ("festive_late", "Festive/Late (GW15+)", 15, 38),
+)
+
+
+def _parse_utc(iso_str: str) -> datetime | None:
+    s = str(iso_str or "").strip()
+    if not s:
+        return None
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    try:
+        dt = datetime.fromisoformat(s)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def check_snapshot_integrity(cache: Path, gws: list[int], strict_from_gw: int = 15) -> dict:
+    """Verify that every GW>=15 clean snapshot was captured strictly before deadline_time_utc."""
+    entries = []
+    leaked_gws = []
+    clean_gws = []
+    for g in gws:
+        snap_path = cache / "snapshots" / f"gw{g}_pre.json.gz"
+        if snap_path.exists():
+            try:
+                with gzip.open(snap_path, "rt", encoding="utf-8") as fh:
+                    meta = (json.load(fh) or {}).get("metadata", {})
+                cap_dt = _parse_utc(meta.get("captured_at_utc", ""))
+                dl_dt = _parse_utc(meta.get("deadline_time_utc", ""))
+                if cap_dt and dl_dt and cap_dt < dl_dt and meta.get("leakage_free") is True:
+                    mins = round((dl_dt - cap_dt).total_seconds() / 60.0)
+                    clean_gws.append(g)
+                    entries.append({"gw": g, "status": "clean", "minutes_before": mins, "summary": f"GW{g}: T-{mins}m OK"})
+                else:
+                    leaked_gws.append(g)
+                    entries.append({"gw": g, "status": "leaked", "summary": f"GW{g}: LEAKED (post-deadline, skipped)"})
+            except Exception:
+                leaked_gws.append(g)
+                entries.append({"gw": g, "status": "leaked", "summary": f"GW{g}: LEAKED (unreadable, skipped)"})
+        elif g < strict_from_gw:
+            entries.append({"gw": g, "status": "legacy", "summary": f"GW{g}: legacy"})
+        else:
+            entries.append({"gw": g, "status": "legacy_fallback", "summary": f"GW{g}: legacy (no clean snapshot)"})
+    return {"entries": entries, "leaked_gws": leaked_gws, "clean_gws": clean_gws}
+
+
+def format_integrity_report(report: dict) -> str:
+    parts = [e["summary"] for e in report.get("entries", []) if e["status"] != "legacy"]
+    if not parts:
+        legacy_gws = [e["gw"] for e in report.get("entries", []) if e["status"] == "legacy"]
+        if legacy_gws:
+            return f"Snapshot Integrity: GW{legacy_gws[0]}-{legacy_gws[-1]} legacy walk-forward (no GW15+ snapshots)"
+        return "Snapshot Integrity: OK"
+    head = "Snapshot Integrity: " + ", ".join(parts)
+    if report.get("leaked_gws"):
+        head += f"  [WARNING: leaked GWs skipped -> {report['leaked_gws']}]"
+    return head
+
+
+def load_clean_snapshot(cache: Path, g: int) -> dict | None:
+    """Load a leakage-free pre-deadline .json.gz snapshot for GW g if available."""
+    snap_path = cache / "snapshots" / f"gw{g}_pre.json.gz"
+    if not snap_path.exists():
+        return None
+    with gzip.open(snap_path, "rt", encoding="utf-8") as fh:
+        data = json.load(fh)
+    meta = data.get("metadata", {})
+    if meta.get("leakage_free") is not True:
+        return None
+    cap_dt = _parse_utc(meta.get("captured_at_utc", ""))
+    dl_dt = _parse_utc(meta.get("deadline_time_utc", ""))
+    if not (cap_dt and dl_dt and cap_dt < dl_dt):
+        return None
+    return data
+
+
+def load_actuals_snapshot(cache: Path, g: int) -> dict | None:
+    """Load a post-GW actuals .json.gz snapshot for GW g if available."""
+    snap_path = cache / "snapshots" / f"gw{g}_actuals.json.gz"
+    if not snap_path.exists():
+        return None
+    with gzip.open(snap_path, "rt", encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def snapshot_for_gw(boot, fixtures, hist, g: int, cache: Path | None = None):
+    """Use real pre-deadline .json.gz snapshot if present; otherwise fall back to legacy snapshot()."""
+    if cache is not None:
+        clean = load_clean_snapshot(cache, g)
+        if clean is not None:
+            b_clean = clean["bootstrap"]
+            fx_clean = []
+            for f in clean["fixtures"]:
+                f2 = dict(f)
+                if f2.get("event") is None or int(f2["event"]) >= g:
+                    f2["team_h_score"] = f2["team_a_score"] = None
+                    f2["finished"] = f2["finished_provisional"] = False
+                fx_clean.append(f2)
+            summ = {
+                eid: {"history": [r for r in d["history"] if int(r["round"]) < g], "history_past": d.get("history_past", [])}
+                for eid, d in hist.items()
+            }
+            return b_clean, fx_clean, summ
+    return snapshot(boot, fixtures, hist, g)
+
+
 def _baselines(h_before):
     """last4 / ppg on GWs the player appeared in (sum per round so DGWs count once)."""
     by_round: dict[int, int] = {}
@@ -185,16 +299,20 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cache", default=str(ROOT / ".bt_cache"))
     ap.add_argument("--from", dest="from_gw", type=int, default=6)
+    ap.add_argument("--to", dest="to_gw", type=int, default=None)
     ap.add_argument("--grid", action="store_true")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--dry-run", action="store_true", help="run without writing --out file")
     ap.add_argument("--out", help="also write the result JSON here (e.g. data/backtest/player_model.json)")
     ap.add_argument("--refresh", action="store_true", help="force re-fetch API data into cache")
     a = ap.parse_args()
 
-    boot, fixtures, hist = load_data(Path(a.cache), refresh=a.refresh)
+    cache_path = Path(a.cache)
+    boot, fixtures, hist = load_data(cache_path, refresh=a.refresh)
     done = sorted({int(f["event"]) for f in fixtures if f.get("finished") and f.get("event")})
-    gws = [g for g in done if g >= a.from_gw]
-    snaps = {g: snapshot(boot, fixtures, hist, g) for g in gws}
+    gws = [g for g in done if g >= a.from_gw and (a.to_gw is None or g <= a.to_gw)]
+    integrity = check_snapshot_integrity(cache_path, gws)
+    snaps = {g: snapshot_for_gw(boot, fixtures, hist, g, cache=cache_path) for g in gws}
     pens = load_pens_taken(boot)
 
     rows = run(snaps, hist, pens, a.from_gw)
@@ -231,13 +349,21 @@ def main():
         for pr in [[r for r in rows if r["pos"] == pos]]
         if pr
     ]
+    result["integrity"] = integrity
+    result["oos_splits"] = [
+        {"key": key, "label": label, "n": len(sr), "model": score(sr), "last4": score(sr, "last4")}
+        for key, label, lo, hi in OOS_SPLITS
+        for sr in [[r for r in rows if lo <= r["gw"] <= hi]]
+        if sr
+    ]
     result["generated_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    if a.out:
+    if a.out and not a.dry_run:
         Path(a.out).parent.mkdir(parents=True, exist_ok=True)
         Path(a.out).write_text(json.dumps(result, indent=2), encoding="utf-8")
     if a.json:
         print(json.dumps(result))
         return
+    print(format_integrity_report(integrity))
     print(f"Walk-forward GW{result['gws']}  ({result['n']} player-GWs, regulars only)")
     for name in ("model", "baseline_last4", "baseline_ppg"):
         r = result[name]
@@ -245,6 +371,11 @@ def main():
     cal = result["calibration"]
     if cal:
         print(f"  range: {cal['inside_p10_p90_%']}% inside P10-P90; P(10+) pred {cal['pred_p_ge10_%']}% vs actual {cal['actual_ge10_%']}%")
+    if result["oos_splits"]:
+        print("  OOS splits:")
+        for sp in result["oos_splits"]:
+            m = sp["model"]
+            print(f"    {sp['label']:22s} n={sp['n']:<4d} MAE {m['mae']:.3f}  RMSE {m['rmse']:.3f}  bias {m['bias']:+.3f}  top20 {m['top20_avg_pts']:.2f}")
     if a.grid:
         print("  best grid point by MAE:", result["grid_best_mae"])
 

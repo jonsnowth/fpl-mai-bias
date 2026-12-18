@@ -11,5 +11,6 @@ firebase-debug.*.log
 # local UI backups
 backups/
 
-.bt_cache/
+.bt_cache/*
+!.bt_cache/snapshots/
 cdn-out/

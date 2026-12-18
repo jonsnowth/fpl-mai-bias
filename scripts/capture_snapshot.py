@@ -1,0 +1,256 @@
+"""Automated leakage-free FPL snapshot capture (Pre-Deadline & Post-GW Actuals).
+
+Captures compressed .json.gz snapshots into .bt_cache/snapshots/ from GW15+ so
+walk-forward backtests can evaluate real pre-deadline injury/price/news state
+without lookahead leakage.
+
+Modes:
+  - Pre-Deadline: captures bootstrap-static + fixtures when 10..120 minutes
+    before the next GW's deadline_time (UTC). Updates allowed within that window,
+    strictly blocked once deadline_time has passed (leakage guard).
+  - Post-GW Actuals: captures event/{gw}/live + fixtures for any GW >= 15 where
+    finished == True and data_checked == True if not already saved.
+
+Usage:
+  python scripts/capture_snapshot.py [--dry-run] [--force-gw 16] [--out-dir .bt_cache/snapshots]
+"""
+
+from __future__ import annotations
+
+import argparse
+import gzip
+import json
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable
+
+import requests
+
+API = "https://fantasy.premierleague.com/api"
+DEFAULT_OUT_DIR = Path(".bt_cache/snapshots")
+MIN_GW = 15
+PRE_WINDOW_MIN = 10.0
+PRE_WINDOW_MAX = 120.0
+DEFAULT_RETRIES = 3
+DEFAULT_TIMEOUT = 20
+
+
+def parse_utc(iso_str: str) -> datetime:
+    """Parse an FPL ISO-8601 UTC timestamp into a timezone-aware UTC datetime."""
+    s = str(iso_str or "").strip()
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    dt = datetime.fromisoformat(s)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def fetch_json(
+    sess: requests.Session,
+    url: str,
+    retries: int = DEFAULT_RETRIES,
+    timeout: int = DEFAULT_TIMEOUT,
+) -> Any:
+    """GET JSON with retry and backoff (pure requests, no extra dependencies)."""
+    last_err: Exception | None = None
+    for attempt in range(retries):
+        try:
+            resp = sess.get(url, timeout=timeout)
+            resp.raise_for_status()
+            return resp.json()
+        except requests.RequestException as exc:
+            last_err = exc
+            if attempt + 1 < retries:
+                time.sleep(2 * (attempt + 1))
+    assert last_err is not None
+    raise last_err
+
+
+def save_gzip_json(path: Path, payload: dict[str, Any]) -> None:
+    """Atomically write a JSON object as compact UTF-8 gzip."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with gzip.open(tmp, "wt", encoding="utf-8", compresslevel=6) as fh:
+        json.dump(payload, fh, ensure_ascii=False, separators=(",", ":"))
+    tmp.replace(path)
+
+
+def load_gzip_json(path: Path) -> dict[str, Any]:
+    """Read a gzip-compressed JSON file."""
+    with gzip.open(path, "rt", encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def _find_event(boot: dict[str, Any], gw: int | None = None) -> dict[str, Any] | None:
+    events = boot.get("events", []) or []
+    if gw is not None:
+        return next((e for e in events if int(e.get("id", 0) or 0) == int(gw)), None)
+    return next((e for e in events if e.get("is_next")), None)
+
+
+def capture_pre_deadline(
+    boot: dict[str, Any],
+    out_dir: Path,
+    fetch_fn: Callable[[str], Any],
+    now_utc: datetime | None = None,
+    force_gw: int | None = None,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Capture pre-deadline snapshot if inside [10, 120] min before deadline.
+
+    Hard leakage guard: NEVER writes or overwrites if now_utc >= deadline_time.
+    """
+    now = (now_utc or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    ev = _find_event(boot, gw=force_gw)
+    if not ev:
+        return {"action": "no_next_gw", "gw": force_gw}
+
+    gw = int(ev["id"])
+    if force_gw is None and gw < MIN_GW:
+        return {"action": "below_min_gw", "gw": gw}
+
+    deadline_str = ev.get("deadline_time")
+    if not deadline_str:
+        return {"action": "no_deadline", "gw": gw}
+
+    deadline_dt = parse_utc(deadline_str)
+    mins_before = (deadline_dt - now).total_seconds() / 60.0
+
+    # Strict leakage guard: never write or overwrite once deadline has passed.
+    if mins_before <= 0:
+        return {
+            "action": "blocked_past_deadline",
+            "gw": gw,
+            "minutes_before_deadline": round(mins_before, 2),
+            "deadline_time_utc": deadline_dt.isoformat(),
+        }
+
+    if force_gw is None and not (PRE_WINDOW_MIN <= mins_before <= PRE_WINDOW_MAX):
+        return {
+            "action": "outside_window",
+            "gw": gw,
+            "minutes_before_deadline": round(mins_before, 2),
+            "deadline_time_utc": deadline_dt.isoformat(),
+        }
+
+    out_path = out_dir / f"gw{gw}_pre.json.gz"
+    existed = out_path.exists()
+    if dry_run:
+        return {
+            "action": "dry_run_pre",
+            "gw": gw,
+            "path": str(out_path),
+            "would_overwrite": existed,
+            "minutes_before_deadline": round(mins_before, 2),
+        }
+
+    fixtures = fetch_fn(f"{API}/fixtures/")
+    payload = {
+        "metadata": {
+            "schema_version": 1,
+            "type": "pre_deadline",
+            "gw": gw,
+            "captured_at_utc": now.isoformat(),
+            "deadline_time_utc": deadline_dt.isoformat(),
+            "minutes_before_deadline": round(mins_before, 2),
+            "leakage_free": True,
+        },
+        "bootstrap": boot,
+        "fixtures": fixtures,
+    }
+    save_gzip_json(out_path, payload)
+    return {
+        "action": "updated_pre" if existed else "captured_pre",
+        "gw": gw,
+        "path": str(out_path),
+        "minutes_before_deadline": round(mins_before, 2),
+    }
+
+
+def capture_post_gw_actuals(
+    boot: dict[str, Any],
+    out_dir: Path,
+    fetch_fn: Callable[[str], Any],
+    now_utc: datetime | None = None,
+    force_gw: int | None = None,
+    dry_run: bool = False,
+) -> list[dict[str, Any]]:
+    """Capture actuals (event/{gw}/live + fixtures) for finished & data_checked GWs >= 15."""
+    now = (now_utc or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    events = boot.get("events", []) or []
+    results: list[dict[str, Any]] = []
+
+    for ev in events:
+        gw = int(ev.get("id", 0) or 0)
+        if not gw:
+            continue
+        if force_gw is not None:
+            if gw != int(force_gw):
+                continue
+        elif gw < MIN_GW:
+            continue
+
+        if not (ev.get("finished") and ev.get("data_checked")):
+            continue
+
+        out_path = out_dir / f"gw{gw}_actuals.json.gz"
+        if out_path.exists() and force_gw is None:
+            continue
+
+        if dry_run:
+            results.append({"action": "dry_run_actuals", "gw": gw, "path": str(out_path)})
+            continue
+
+        live = fetch_fn(f"{API}/event/{gw}/live/")
+        fixtures = fetch_fn(f"{API}/fixtures/?event={gw}")
+        payload = {
+            "metadata": {
+                "schema_version": 1,
+                "type": "post_gw_actuals",
+                "gw": gw,
+                "captured_at_utc": now.isoformat(),
+                "finished": True,
+                "data_checked": True,
+            },
+            "live": live,
+            "fixtures": fixtures,
+        }
+        save_gzip_json(out_path, payload)
+        results.append({"action": "captured_actuals", "gw": gw, "path": str(out_path)})
+
+    return results
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Capture leakage-free FPL pre-deadline & post-GW snapshots.")
+    parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR, help="Output directory for .json.gz snapshots")
+    parser.add_argument("--dry-run", action="store_true", help="Evaluate conditions without writing files")
+    parser.add_argument("--force-gw", type=int, default=None, help="Force target GW (still respects past-deadline guard)")
+    parser.add_argument("--mode", choices=["auto", "pre", "actuals"], default="auto", help="Capture mode")
+    args = parser.parse_args(argv)
+
+    sess = requests.Session()
+    sess.headers["User-Agent"] = "Mozilla/5.0 (FPL-NBA-Snapshot/1.0)"
+    fetch_fn = lambda url: fetch_json(sess, url, retries=DEFAULT_RETRIES, timeout=DEFAULT_TIMEOUT)
+
+    boot = fetch_fn(f"{API}/bootstrap-static/")
+    now_utc = datetime.now(timezone.utc)
+
+    summary: dict[str, Any] = {"captured_at_utc": now_utc.isoformat()}
+    if args.mode in ("auto", "pre"):
+        summary["pre"] = capture_pre_deadline(
+            boot, args.out_dir, fetch_fn, now_utc=now_utc, force_gw=args.force_gw, dry_run=args.dry_run
+        )
+    if args.mode in ("auto", "actuals"):
+        summary["actuals"] = capture_post_gw_actuals(
+            boot, args.out_dir, fetch_fn, now_utc=now_utc, force_gw=args.force_gw, dry_run=args.dry_run
+        )
+
+    print(json.dumps(summary, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

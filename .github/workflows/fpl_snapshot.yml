@@ -1,0 +1,69 @@
+name: FPL Clean Snapshot Capture
+
+on:
+  schedule:
+    - cron: "17,47 * * * *"
+  workflow_dispatch:
+    inputs:
+      force_gw:
+        description: "Force target GW (optional; still respects past-deadline leakage guard)"
+        required: false
+        type: string
+        default: ""
+      dry_run:
+        description: "Run without writing snapshot files"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fpl-snapshot
+  cancel-in-progress: false
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install requests
+        run: pip install --no-cache-dir requests
+
+      - name: Run snapshot capture
+        env:
+          FORCE_GW: ${{ inputs.force_gw }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          ARGS=""
+          if [ -n "$FORCE_GW" ]; then
+            ARGS="$ARGS --force-gw $FORCE_GW"
+          fi
+          if [ "$DRY_RUN" = "true" ]; then
+            ARGS="$ARGS --dry-run"
+          fi
+          python scripts/capture_snapshot.py $ARGS
+
+      - name: Commit and push snapshots if changed
+        run: |
+          git add .bt_cache/snapshots
+          if git diff --cached --quiet; then
+            echo "No snapshot changes."
+            exit 0
+          fi
+          GWS=$(git diff --cached --name-only | sed -n 's|.*gw\([0-9]\+\)_.*|GW\1|p' | sort -u | tr '\n' ',' | sed 's/,$//')
+          [ -z "$GWS" ] && GWS="update"
+          git config user.name "fpl-snapshot-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "[skip ci] snapshot: ${GWS} clean capture"
+          git pull --rebase origin main
+          git push origin main

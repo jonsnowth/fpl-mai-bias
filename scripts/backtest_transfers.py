@@ -35,7 +35,17 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fpl_engine.model import build_player_projections  # noqa: E402
 from fpl_engine.optimizer import optimize_lineup, recommend_transfers  # noqa: E402
-from backtest_players import API, _get, load_data, snapshot  # noqa: E402
+from backtest_players import (  # noqa: E402
+    API,
+    OOS_SPLITS,
+    _get,
+    check_snapshot_integrity,
+    format_integrity_report,
+    load_clean_snapshot,
+    load_data,
+    snapshot,
+    snapshot_for_gw,
+)
 
 MAX_FT = 5
 
@@ -348,12 +358,15 @@ def simulate_squad(
     }
 
 
-def run_multi_team(boot, fixtures, hist, gws: list[int], horizon: int, n_teams: int, seed: int, out_path: str | None) -> dict:
+def run_multi_team(
+    boot, fixtures, hist, gws: list[int], horizon: int, n_teams: int, seed: int, out_path: str | None, cache: Path | None = None
+) -> dict:
     """Run multi-team walk-forward transfer backtest across n_teams legal synthetic squads."""
     proj_by_gw = {}
     for g in gws:
-        b_s, f_s, h_s = snapshot(boot, fixtures, hist, g)
-        set_gw_costs(b_s, hist, g)
+        b_s, f_s, h_s = snapshot_for_gw(boot, fixtures, hist, g, cache=cache)
+        if cache is None or load_clean_snapshot(cache, g) is None:
+            set_gw_costs(b_s, hist, g)
         proj_by_gw[g] = build_player_projections(b_s, f_s, h_s, g, horizon=horizon)
 
     teams = generate_multi_teams(proj_by_gw[gws[0]]["players"], n_teams=n_teams, seed=seed)
@@ -430,6 +443,7 @@ def main() -> None:
     ap.add_argument("--to", dest="to_gw", type=int, help="last GW to simulate (default: last finished GW)")
     ap.add_argument("--horizon", type=int, default=5, help="projection/transfer-planning horizon")
     ap.add_argument("--cache", default=str(ROOT / ".bt_cache"), help="cache directory")
+    ap.add_argument("--dry-run", action="store_true", help="run without writing --out file")
     ap.add_argument("--refresh", action="store_true", help="force re-fetch API data into cache")
     a = ap.parse_args()
 
@@ -456,8 +470,11 @@ def main() -> None:
     if not gws:
         sys.exit(f"No finished GWs between GW{a.from_gw} and GW{end_gw}.")
 
+    integrity = check_snapshot_integrity(cache, gws)
+    print(format_integrity_report(integrity))
+
     if a.multi_team > 0:
-        run_multi_team(boot, fixtures, hist, gws, a.horizon, a.multi_team, a.seed, a.out)
+        run_multi_team(boot, fixtures, hist, gws, a.horizon, a.multi_team, a.seed, None if a.dry_run else a.out, cache=cache)
         return
 
     entry_hist, picks = fetch_entry(sess, cache, a.team, a.from_gw, refresh=a.refresh)
@@ -482,14 +499,16 @@ def main() -> None:
     total_transfers = total_hit = hit_count = 0
     actual_total = hold_total = model_total = 0
     played_gws = 0
+    gw_rows = []
 
     for g in gws:
         if g not in actual_by_gw:
             print(f"{g:>3}  (no entry history row for this GW, skipped)")
             continue
 
-        b_s, f_s, h_s = snapshot(boot, fixtures, hist, g)
-        set_gw_costs(b_s, hist, g)
+        b_s, f_s, h_s = snapshot_for_gw(boot, fixtures, hist, g, cache=cache)
+        if load_clean_snapshot(cache, g) is None:
+            set_gw_costs(b_s, hist, g)
         proj = build_player_projections(b_s, f_s, h_s, g, horizon=a.horizon)
         players_map = proj["players"]
         missing = [eid for eid in dict.fromkeys(squad_ids + hold_ids) if eid not in players_map]
@@ -525,6 +544,7 @@ def main() -> None:
         total_hit += hit
         hit_count += 1 if hit else 0
         played_gws += 1
+        gw_rows.append({"gw": g, "actual": actual, "hold": hold_pts, "model": model_net})
 
         print(
             f"{g:>3} {actual:>6} {hold_pts:>5} {model_net:>5} {model_net - actual:>+6} "
@@ -544,6 +564,19 @@ def main() -> None:
         print(f"Total hits        {hit_count} (-{total_hit} pts)")
     else:
         print("Total hits        0")
+
+    oos_lines = []
+    for _key, label, lo, hi in OOS_SPLITS:
+        sub = [r for r in gw_rows if lo <= r["gw"] <= hi]
+        if sub:
+            sa = sum(r["actual"] for r in sub)
+            sh = sum(r["hold"] for r in sub)
+            sm = sum(r["model"] for r in sub)
+            oos_lines.append(f"  {label:22s} GWs={len(sub):<2d}  Actual {sa:>3d}  Hold {sh:>3d}  Model {sm:>3d}  ({sm - sa:+d} vs Act)")
+    if oos_lines:
+        print("\nOOS splits:")
+        for line in oos_lines:
+            print(line)
 
 
 if __name__ == "__main__":

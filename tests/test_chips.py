@@ -8,6 +8,7 @@ import unittest
 from fpl_engine.chips import (
     WC_WINDOW,
     assign_chips,
+    combine_gw_pmf,
     compute_chip_values,
     extend_players_long_range,
     fixture_counts,
@@ -316,6 +317,64 @@ class TestCalibratedChipScoring(unittest.TestCase):
         plan, total = assign_chips(tie_rows, ["3xc"], must_use_all=False)
         self.assertEqual(plan[0]["gw"], 16)
         self.assertAlmostEqual(total, 8.0)
+
+    def test_combine_gw_pmf_sgw_and_dgw(self) -> None:
+        sgw_pmf = {2: 0.5, 6: 0.3, 10: 0.2}
+        sgw = combine_gw_pmf([sgw_pmf])
+        self.assertAlmostEqual(sgw["mean"], 4.8, places=3)
+        self.assertEqual(sgw["gw_p_10plus"], 0.2)
+        self.assertEqual(sgw["gw_p_blank"], 0.5)
+
+        # DGW: convolve two identical SGW PMFs -> mean doubles (9.6), P(10+) & P(15+) jump
+        dgw = combine_gw_pmf([sgw_pmf, sgw_pmf])
+        self.assertAlmostEqual(dgw["mean"], 9.6, places=3)
+        self.assertGreater(dgw["gw_p_10plus"], sgw["gw_p_10plus"])
+        self.assertGreater(dgw["gw_p_15plus"], 0.0)
+        self.assertLessEqual(dgw["gw_p10"], dgw["gw_p50"])
+        self.assertLessEqual(dgw["gw_p50"], dgw["gw_p90"])
+
+    def test_bb_autosub_overlap_when_starter_injured(self) -> None:
+        pm = make_players(seed=7)
+        squad = cheapest_valid_squad(pm)
+        lu = optimize_lineup(squad, pm, GWS[0])
+        # Injure one outfield starter (xmins=0 -> high p_none)
+        out_starter = next(sp for sp in lu["starters"] if sp["pos"] != 1)
+        pm[out_starter["id"]]["gw_xmins"][GWS[0]] = 0.0
+        rows = compute_chip_values(squad, pm, GWS[:2], half_end=GWS[1], solver=lambda g, m: None)
+        bb = rows[0]["bboost"]
+        self.assertGreater(bb["bb_autosub_overlap"], 0.0)
+        self.assertLess(bb["bb_net_ev"], bb["bb_raw_ev"])
+        self.assertIn("bb_p10", bb)
+        self.assertIn("bb_p50", bb)
+        self.assertIn("bb_p90", bb)
+        self.assertIn("bb_p_15plus", bb)
+
+    def test_tc_soft_guard_and_fh_metrics(self) -> None:
+        pm = make_players(seed=9)
+        squad = cheapest_valid_squad(pm)
+        lu = optimize_lineup(squad, pm, GWS[0])
+        cap_id = lu["captain_id"]
+        # Force rotation risk on captain (p_60 < 0.75)
+        pm[cap_id]["gw_xmins"][GWS[0]] = 55.0
+
+        def fh_solver(gws: list[int], mode: str) -> list[int] | None:
+            if mode == "freehit":
+                res = optimize_squad_from_scratch(pm, gws, mode="freehit", budget=1000)
+                return res["squad_ids"] if res["valid"] else None
+            return None
+
+        rows = compute_chip_values(squad, pm, GWS[:2], half_end=GWS[1], solver=fh_solver)
+        tc = rows[0]["3xc"]
+        self.assertTrue(tc["tc_rotation_guard"])
+        self.assertLess(tc["tc_reliability"], 0.75)
+        self.assertIn("tc_p10plus", tc)
+        self.assertIn("tc_p15plus", tc)
+        self.assertIn("tc_blank_prob", tc)
+
+        fh = rows[0]["freehit"]
+        self.assertIsNotNone(fh["fh_ev_gain"])
+        self.assertGreater(fh["fh_current_active"], 0.0)
+        self.assertGreater(fh["fh_upside_p10plus"], 0.0)
 
 
 if __name__ == "__main__":
