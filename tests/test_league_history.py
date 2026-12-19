@@ -102,6 +102,49 @@ class TestLeaguePrizeHistory(unittest.TestCase):
         # Entry 4: 0 + 0 + 10 + 0 = 10
         self.assertEqual(by_entry[4]["total_prize"], 10)
 
+    def test_live_gw_scores_and_projected_prizes(self):
+        svc = self._make_service(
+            {1: [(1, 70, 0), (2, 68, 0), (3, 60, 0), (4, 50, 0)]},
+            unfinished_gw=2,
+        )
+        # Attach live data + picks + elements to fake client
+        svc.client._bootstrap_data["elements"] = [
+            {"id": 101, "web_name": "Haaland"},
+            {"id": 102, "web_name": "Salah"},
+        ]
+        svc.client.get_event_live = lambda gw: {
+            "elements": [
+                {"id": 101, "stats": {"total_points": 12, "minutes": 90}},
+                {"id": 102, "stats": {"total_points": 10, "minutes": 90}},
+            ]
+        }
+        picks_map = {
+            1: {"active_chip": "3xc", "picks": [{"element": 101, "multiplier": 3, "is_captain": True}]},
+            2: {"active_chip": None, "picks": [{"element": 102, "multiplier": 2, "is_captain": True}]},
+            3: {"active_chip": None, "picks": [{"element": 102, "multiplier": 2, "is_captain": True}]},
+            4: {"active_chip": None, "picks": [{"element": 101, "multiplier": 1, "is_captain": False}]},
+        }
+        svc.client.get_entry_picks = lambda eid, gw: picks_map[eid]
+
+        res = svc.get_league_prize_history(165167)
+        live = res["live_gw"]
+        self.assertIsNotNone(live)
+        self.assertEqual(live["gw"], 2)
+        rows = live["rows"]
+        # Entry 1: 36 (1st=60), Entry 2 & 3: 20 each (tied 2nd=(40+20)/2=30), Entry 4: 12 (4th=0)
+        self.assertEqual(
+            [(r["entry"], r["live_points"], r["place"], r["tied"], r["projected_prize"]) for r in rows],
+            [
+                (1, 36, 1, False, 60),
+                (2, 20, 2, True, 30),
+                (3, 20, 2, True, 30),
+                (4, 12, 4, False, 0),
+            ],
+        )
+        self.assertEqual(rows[0]["captain"], "Haaland")
+        self.assertEqual(rows[0]["chip"], "3xc")
+        self.assertEqual(rows[0]["played"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

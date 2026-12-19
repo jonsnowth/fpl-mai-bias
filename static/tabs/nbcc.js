@@ -260,10 +260,84 @@
     if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
   }
 
+  function renderLiveGw(data) {
+    const card = $("#nbccLiveCard");
+    if (!card) return;
+    const live = data?.live_gw;
+    const rows = Array.isArray(live?.rows) ? live.rows : [];
+    if (!live || !rows.length) {
+      card.classList.add("hidden");
+      card.innerHTML = "";
+      return;
+    }
+    card.classList.remove("hidden");
+    let timeTxt = "";
+    if (live.updated_at_utc) {
+      const dt = new Date(live.updated_at_utc);
+      if (!Number.isNaN(dt.getTime())) {
+        timeTxt = ` · อัปเดต ${dt.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", hour12: false })}`;
+      }
+    }
+    const chipLabel = { bboost: "BB", "3xc": "TC", freehit: "FH", wildcard: "WC" };
+    const bodyRows = rows
+      .map((r) => {
+        const isMine = Number(r.entry) === Number(state.teamId);
+        const chipTag = r.chip ? ` <span class="cp-pill">${esc(chipLabel[r.chip] || r.chip)}</span>` : "";
+        const prizeTxt = r.projected_prize > 0 ? `<strong class="nbcc-money">${fmtBaht(r.projected_prize)}</strong>${r.tied ? ' <span class="muted" style="font-size:11px;">(เสมอ)</span>' : ""}` : `<span class="muted">–</span>`;
+        const playedTxt = r.starters ? `${r.played}/${r.starters}` : "–";
+        return `
+          <tr${isMine ? ' class="league-my-row"' : ""}>
+            <td class="num"><strong>#${r.place}</strong>${isMine ? ' <span title="ทีมของคุณ">⭐</span>' : ""}</td>
+            <td>
+              <button type="button" class="nbcc-team-link" data-entry="${r.entry}" title="คลิกเพื่อส่องทีม">
+                <strong>${esc(r.entry_name)}</strong>
+              </button>
+              <span class="muted">(${esc(r.player_name)})</span>${chipTag}
+            </td>
+            <td>${r.captain ? esc(r.captain) : '<span class="muted">–</span>'}</td>
+            <td class="num muted">${playedTxt}</td>
+            <td class="num"><strong>${Number(r.live_points || 0).toLocaleString("th-TH")}</strong></td>
+            <td class="num">${prizeTxt}</td>
+          </tr>`;
+      })
+      .join("");
+    card.innerHTML = `
+      <div class="section-toolbar">
+        <div>
+          <h3 style="margin:0;">🔴 คะแนนสด GW${live.gw}</h3>
+          <p class="muted" style="font-size:12px;margin:2px 0 0;">คะแนนสดประจำวีค (ยังไม่จบวีค • ไม่หักแต้ม Hit)${timeTxt}</p>
+        </div>
+      </div>
+      <div class="table-wrap mt-8">
+        <table id="nbccLiveTable" class="data-table compact">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>ทีม</th>
+              <th>กัปตัน</th>
+              <th class="num">ลงแล้ว</th>
+              <th class="num">คะแนนสด</th>
+              <th class="num">รางวัลคาดการณ์</th>
+            </tr>
+          </thead>
+          <tbody>${bodyRows}</tbody>
+        </table>
+      </div>`;
+    $$("#nbccLiveTable .nbcc-team-link").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const eid = Number(btn.dataset.entry);
+        if (!eid) return;
+        switchToTab("creators", true);
+        loadCreatorTeam(eid);
+      });
+    });
+  }
+
   async function loadNbccLeague(force = false) {
     wireControls();
     if (nbccCache && !force) {
       renderKpis(nbccCache);
+      renderLiveGw(nbccCache);
       populateFilters(nbccCache);
       renderLeaderboard();
       renderHistory();
@@ -271,9 +345,11 @@
     }
     try {
       showLoading(`กำลังโหลดประวัติลีก #${NBCC_LEAGUE_ID}...`);
-      const data = await apiGet(`/api/league/${NBCC_LEAGUE_ID}/history`);
+      const qs = force ? "?force_refresh=1" : "";
+      const data = await apiGet(`/api/league/${NBCC_LEAGUE_ID}/history${qs}`);
       nbccCache = data;
       renderKpis(data);
+      renderLiveGw(data);
       populateFilters(data);
       renderLeaderboard();
       renderHistory();

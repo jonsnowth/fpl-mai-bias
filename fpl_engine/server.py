@@ -379,7 +379,18 @@ GET_ROUTES: list[tuple[re.Pattern[str], Any]] = [
             ),
         ),
         (r"/api/league/(\d+)/rivals", _rivals),
-        (r"/api/league/(\d+)/history", lambda h, m, q: SERVICE._cached(f"league_history:{int(m.group(1))}", 300, lambda: SERVICE.get_league_prize_history(int(m.group(1))))),
+        (
+            r"/api/league/(\d+)/history",
+            lambda h, m, q: (
+                SERVICE.get_league_prize_history(int(m.group(1)))
+                if q.force_refresh
+                else SERVICE._cached(
+                    f"league_history:{int(m.group(1))}",
+                    60,
+                    lambda: SERVICE.get_league_prize_history(int(m.group(1))),
+                )
+            ),
+        ),
         (r"/api/league/(\d+)", lambda h, m, q: SERVICE.get_league_standings(int(m.group(1)))),
         (r"/api/player-history/(\d+)", _player_history),
         (r"/api/gw-review/(\d+)", _gw_review),

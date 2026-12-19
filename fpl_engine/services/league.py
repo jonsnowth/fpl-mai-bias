@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from typing import Any
 
 from fpl_engine.client import FPLAPIError, get_gw_context
@@ -469,6 +470,100 @@ class LeagueMixin:
         top_earner = prize_leaderboard[0] if prize_leaderboard else None
         leader = standings[0] if standings else None
 
+        live_gw: dict[str, Any] | None = None
+        if in_progress_gw:
+            live_pts: dict[int, int] = {}
+            live_mins: dict[int, int] = {}
+            try:
+                ev_live = self.client.get_event_live(in_progress_gw) or {}
+                for el in ev_live.get("elements", []) or []:
+                    eid_el = int(el.get("id", 0) or 0)
+                    st = el.get("stats") or {}
+                    live_pts[eid_el] = int(st.get("total_points", 0) or 0)
+                    live_mins[eid_el] = int(st.get("minutes", 0) or 0)
+            except Exception:
+                pass
+
+            el_name = {int(el["id"]): str(el.get("web_name") or "") for el in (bootstrap.get("elements") or []) if el.get("id")}
+
+            def fetch_picks(entry_id: int) -> dict[str, Any]:
+                try:
+                    return self.client.get_entry_picks(entry_id, in_progress_gw) or {}
+                except Exception:
+                    return {}
+
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                picks_by_entry = dict(zip(entry_ids, pool.map(fetch_picks, entry_ids)))
+
+            live_rows: list[dict[str, Any]] = []
+            for eid in entry_ids:
+                m = member_meta[eid]
+                pdata = picks_by_entry.get(eid) or {}
+                picks = pdata.get("picks") or []
+                if picks and live_pts:
+                    pts_sum = 0
+                    played = 0
+                    starters = 0
+                    cap_name = ""
+                    for p in picks:
+                        pid = int(p.get("element", 0) or 0)
+                        mult = int(p.get("multiplier", 0) or 0)
+                        if mult > 0:
+                            starters += 1
+                            pts_sum += live_pts.get(pid, 0) * mult
+                            if live_mins.get(pid, 0) > 0:
+                                played += 1
+                        if p.get("is_captain"):
+                            cap_name = el_name.get(pid, "")
+                    live_rows.append({
+                        "entry": eid,
+                        "entry_name": m["entry_name"],
+                        "player_name": m["player_name"],
+                        "live_points": pts_sum,
+                        "played": played,
+                        "starters": starters,
+                        "captain": cap_name,
+                        "chip": pdata.get("active_chip"),
+                    })
+                else:
+                    live_rows.append({
+                        "entry": eid,
+                        "entry_name": m["entry_name"],
+                        "player_name": m["player_name"],
+                        "live_points": int(m.get("event_total") or 0),
+                        "played": 0,
+                        "starters": 11,
+                        "captain": "",
+                        "chip": None,
+                    })
+
+            live_rows.sort(key=lambda x: (-x["live_points"], x["entry_name"].lower()))
+            idx = 0
+            n_live = len(live_rows)
+            while idx < n_live:
+                val = live_rows[idx]["live_points"]
+                end = idx + 1
+                while end < n_live and live_rows[end]["live_points"] == val:
+                    end += 1
+                k = end - idx
+                pool_val = sum(prizes[p] for p in range(idx, min(idx + k, len(prizes))))
+                share: int | float = 0
+                if pool_val > 0:
+                    share = pool_val // k if pool_val % k == 0 else round(pool_val / k, 2)
+                place = idx + 1
+                tied = k > 1
+                for j in range(idx, end):
+                    live_rows[j]["place"] = place
+                    live_rows[j]["tied"] = tied
+                    live_rows[j]["projected_prize"] = share
+                idx = end
+
+            live_gw = {
+                "gw": in_progress_gw,
+                "updated_at_utc": datetime.now(timezone.utc).isoformat(),
+                "rows": live_rows,
+            }
+
         return {
             "league_id": league_id,
             "league_name": league.get("name", f"League #{league_id}"),
@@ -486,4 +581,5 @@ class LeagueMixin:
             "standings": standings,
             "prize_leaderboard": prize_leaderboard,
             "gw_history": gw_history,
+            "live_gw": live_gw,
         }
