@@ -308,17 +308,35 @@ class TeamMixin:
         return res
 
     def get_post_gw_review(self, team_id: int, gw: int | None = None) -> dict[str, Any]:
-        """Post-GW Review (Luck vs Skill Scorecard) backed by cached pre-deadline snapshots."""
-        available = list_available_gws()
+        """Post-GW Review (Luck vs Skill Scorecard) for all finished GWs from GW1 onward.
+
+        - GWs with a pre-deadline snapshot (e.g. GW16+) run in Full mode (Luck + Process).
+        - Earlier finished GWs (GW1–15) run in Audit Only mode using snapshot/legacy/FPL API live data.
+        """
+        bootstrap = self.client.get_bootstrap()
+        events = {int(e["id"]): e for e in (bootstrap.get("events") or [])}
+        finished_api_gws = sorted(
+            (g for g, e in events.items() if e.get("finished") or e.get("data_checked")),
+            reverse=True,
+        )
+
+        # Merge snapshot/legacy GWs with all finished GWs from FPL API (GW1..latest finished)
+        by_gw: dict[int, dict[str, Any]] = {int(r["gw"]): dict(r) for r in list_available_gws()}
+        for g in finished_api_gws:
+            if g not in by_gw:
+                by_gw[g] = {
+                    "gw": g,
+                    "has_pre_snapshot": False,
+                    "has_actuals": True,
+                    "source": "api",
+                }
+            elif not by_gw[g].get("has_actuals"):
+                by_gw[g]["has_actuals"] = True
+
+        available = [by_gw[g] for g in sorted(by_gw.keys(), reverse=True)]
         actual_gws = [row for row in available if row.get("has_actuals")]
         if gw is None:
-            if actual_gws:
-                gw = int(actual_gws[0]["gw"])
-            else:
-                bootstrap = self.client.get_bootstrap()
-                events = {int(e["id"]): e for e in bootstrap.get("events", [])}
-                finished = sorted(g for g, e in events.items() if e.get("finished") or e.get("data_checked"))
-                gw = finished[-1] if finished else 1
+            gw = int(actual_gws[0]["gw"]) if actual_gws else (finished_api_gws[0] if finished_api_gws else 1)
         gw = int(gw)
 
         is_finished_gw = any(int(r.get("gw", 0)) == gw and r.get("has_actuals") for r in available)
@@ -336,7 +354,9 @@ class TeamMixin:
             picks, transfers = f_picks.result(), f_tr.result()
 
         actuals_live = load_gw_actuals(gw)
-        fallback_elements: dict[int, dict[str, Any]] | None = None
+        fallback_elements: dict[int, dict[str, Any]] = {
+            int(e["id"]): e for e in (bootstrap.get("elements") or [])
+        }
         if actuals_live is None:
             live_raw = self.client.get_event_live(gw, finished=True)
             actuals_live = {
@@ -346,14 +366,8 @@ class TeamMixin:
                 }
                 for el in (live_raw.get("elements") or [])
             }
-            bootstrap = self.client.get_bootstrap()
-            fallback_elements = {int(e["id"]): e for e in bootstrap.get("elements", []) or []}
 
-        elements = load_gw_elements(gw, fallback_elements=fallback_elements)
-        if not elements:
-            bootstrap = self.client.get_bootstrap()
-            elements = {int(e["id"]): e for e in bootstrap.get("elements", []) or []}
-
+        elements = load_gw_elements(gw, fallback_elements=fallback_elements) or fallback_elements
         projections = get_cached_gw_projections(gw)
         result = build_post_gw_review(
             gw=gw,

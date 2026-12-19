@@ -379,6 +379,10 @@ class TestPostGwReview(unittest.TestCase):
 
         svc = TeamMixin()
         svc.client = MagicMock()
+        svc.client.get_bootstrap.return_value = {
+            "events": [{"id": g, "finished": True, "data_checked": True} for g in range(1, 16)],
+            "elements": list(elements.values()),
+        }
         svc.client.get_entry_picks.return_value = picks
         svc.client.get_entry_transfers.return_value = []
 
@@ -393,6 +397,45 @@ class TestPostGwReview(unittest.TestCase):
             self.assertIs(r1, r2)
             self.assertEqual(svc.client.get_entry_picks.call_count, 1)
             self.assertEqual(svc.client.get_entry_transfers.call_count, 1)
+
+    def test_available_gws_includes_gw1_to_latest_finished(self):
+        from unittest.mock import MagicMock
+        from fpl_engine.services.team import TeamMixin, clear_post_gw_review_cache
+
+        clear_post_gw_review_cache()
+        elements, picks = _make_squad()
+
+        svc = TeamMixin()
+        svc.client = MagicMock()
+        svc.client.get_bootstrap.return_value = {
+            "events": [{"id": g, "finished": True, "data_checked": True} for g in range(1, 17)],
+            "elements": list(elements.values()),
+        }
+        svc.client.get_entry_picks.return_value = picks
+        svc.client.get_entry_transfers.return_value = []
+        svc.client.get_event_live.return_value = {
+            "elements": [{"id": i, "stats": {"total_points": 4, "minutes": 90}} for i in range(1, 16)]
+        }
+
+        snap_avail = [
+            {"gw": 16, "has_pre_snapshot": True, "has_actuals": True, "source": "snapshot"},
+            {"gw": 15, "has_pre_snapshot": False, "has_actuals": True, "source": "snapshot"},
+        ]
+        with patch("fpl_engine.services.team.list_available_gws", return_value=snap_avail), \
+             patch("fpl_engine.services.team.load_gw_actuals", return_value=None), \
+             patch("fpl_engine.services.team.load_gw_elements", return_value=elements), \
+             patch("fpl_engine.services.team.get_cached_gw_projections", return_value=None):
+            res = svc.get_post_gw_review(199219, 1)
+            by_gw = {r["gw"]: r for r in res["available_gws"]}
+            self.assertEqual(len(by_gw), 16)
+            self.assertTrue(by_gw[16]["has_pre_snapshot"])
+            self.assertEqual(by_gw[16]["source"], "snapshot")
+            self.assertFalse(by_gw[1]["has_pre_snapshot"])
+            self.assertEqual(by_gw[1]["source"], "api")
+            self.assertEqual(res["gw"], 1)
+            self.assertEqual(res["mode"], "partial")
+            self.assertIsNone(res["luck"])
+            svc.client.get_event_live.assert_called_once_with(1, finished=True)
 
     def test_build_player_projections_omits_pmfs_by_default(self):
         from fpl_engine.model import build_player_projections
