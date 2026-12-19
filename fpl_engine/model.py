@@ -30,6 +30,203 @@ DC_TIME_DECAY_XI = 0.006
 # Pre-match goal sources (FPL, ClubElo, league prior) and shrink toward league average.
 # Tuned by scripts/backtest_goal_model.py (walk-forward, GW4-14 2026-27): ClubElo dropped (API unreliable).
 GOAL_SOURCE_WEIGHTS = (0.55, 0.0, 0.45)
+MARKET_ODDS_BLEND = 0.65  # Blend sharp market implied goals (65% Market + 35% FPL) when odds are available
+
+_CLUB_ALIAS_MAP: dict[str, str] = {
+    "arsenal": "arsenal",
+    "astonvilla": "astonvilla",
+    "afcbournemouth": "bournemouth",
+    "bournemouth": "bournemouth",
+    "brentford": "brentford",
+    "brighton": "brighton",
+    "brightonandhovealbion": "brighton",
+    "brightonhovealbion": "brighton",
+    "burnley": "burnley",
+    "chelsea": "chelsea",
+    "coventry": "coventry",
+    "coventrycity": "coventry",
+    "crystalpalace": "crystalpalace",
+    "everton": "everton",
+    "fulham": "fulham",
+    "hull": "hull",
+    "hullcity": "hull",
+    "ipswich": "ipswich",
+    "ipswichtown": "ipswich",
+    "leeds": "leeds",
+    "leedsunited": "leeds",
+    "leicester": "leicester",
+    "leicestercity": "leicester",
+    "liverpool": "liverpool",
+    "mancity": "mancity",
+    "manchestercity": "mancity",
+    "manutd": "manutd",
+    "manchesterunited": "manutd",
+    "newcastle": "newcastle",
+    "newcastleunited": "newcastle",
+    "nottmforest": "nottmforest",
+    "nottinghamforest": "nottmforest",
+    "southampton": "southampton",
+    "spurs": "spurs",
+    "tottenham": "spurs",
+    "tottenhamhotspur": "spurs",
+    "sunderland": "sunderland",
+    "westham": "westham",
+    "westhamunited": "westham",
+    "wolves": "wolves",
+    "wolverhampton": "wolves",
+    "wolverhamptonwanderers": "wolves",
+}
+
+_SHARP_BOOKMAKER_ORDER = ("pinnacle", "betfair_ex_eu", "marathonbet", "matchbook")
+
+
+def _norm_club_name(name: str) -> str:
+    key = "".join(ch for ch in str(name or "").lower() if ch.isalnum())
+    return _CLUB_ALIAS_MAP.get(key, key)
+
+
+def _poisson_over_prob(lam_tot: float, line: float) -> float:
+    """P(Poisson(lam_tot) > line)."""
+    if lam_tot <= 0:
+        return 0.0
+    k_max = int(math.floor(line))
+    cdf = 0.0
+    term = math.exp(-lam_tot)
+    for k in range(k_max + 1):
+        if k > 0:
+            term *= lam_tot / k
+        cdf += term
+    return max(0.0, min(1.0, 1.0 - cdf))
+
+
+def _invert_odds_to_goals(
+    p_h: float,
+    p_d: float,
+    p_a: float,
+    p_over: float | None = None,
+    line: float = 2.5,
+    rho: float = -0.06,
+    fallback_tot: float = 2.75,
+) -> tuple[float, float]:
+    """Invert devigged 1X2 (+ optional Totals) probabilities into implied (home_goals, away_goals)."""
+    if p_over is not None and 0.02 < p_over < 0.98:
+        lo_t, hi_t = 0.6, 6.5
+        for _ in range(28):
+            mid = 0.5 * (lo_t + hi_t)
+            if _poisson_over_prob(mid, line) < p_over:
+                lo_t = mid
+            else:
+                hi_t = mid
+        lam_tot = 0.5 * (lo_t + hi_t)
+    else:
+        lam_tot = fallback_tot
+
+    # 1D golden/grid refinement on home share s = gh / lam_tot
+    best_s = 0.5
+    best_err = float("inf")
+    for i in range(77):  # 0.12 .. 0.88 step 0.01
+        s = 0.12 + i * 0.01
+        dc = dixon_coles_summary(lam_tot * s, lam_tot * (1.0 - s), rho)
+        err = (dc["home_win"] - p_h) ** 2 + (dc["away_win"] - p_a) ** 2 + 0.5 * (dc["draw"] - p_d) ** 2
+        if err < best_err:
+            best_err = err
+            best_s = s
+    # Fine refinement around best_s
+    lo_s, hi_s = max(0.08, best_s - 0.015), min(0.92, best_s + 0.015)
+    for i in range(31):
+        s = lo_s + (hi_s - lo_s) * (i / 30.0)
+        dc = dixon_coles_summary(lam_tot * s, lam_tot * (1.0 - s), rho)
+        err = (dc["home_win"] - p_h) ** 2 + (dc["away_win"] - p_a) ** 2 + 0.5 * (dc["draw"] - p_d) ** 2
+        if err < best_err:
+            best_err = err
+            best_s = s
+
+    gh = _clamp(lam_tot * best_s, 0.35, 4.20)
+    ga = _clamp(lam_tot * (1.0 - best_s), 0.35, 4.20)
+    return round(gh, 3), round(ga, 3)
+
+
+def parse_market_odds_map(
+    market_odds: list[dict[str, Any]] | None, rho: float | None = None
+) -> dict[tuple[str, str], tuple[float, float]]:
+    """Parse The Odds API EPL response into {(norm_home, norm_away): (exp_gh, exp_ga)}."""
+    if not market_odds:
+        return {}
+    dc_rho = DC_RHO if rho is None else rho
+    out: dict[tuple[str, str], tuple[float, float]] = {}
+
+    for ev in market_odds:
+        if not isinstance(ev, dict):
+            continue
+        home_raw = ev.get("home_team")
+        away_raw = ev.get("away_team")
+        if not home_raw or not away_raw:
+            continue
+        bookmakers = ev.get("bookmakers") or []
+        if not bookmakers:
+            continue
+
+        # Prefer sharp bookmaker (Pinnacle -> Betfair Exchange -> Marathonbet -> Matchbook), else average
+        by_key = {str(b.get("key") or "").lower(): b for b in bookmakers if isinstance(b, dict)}
+        chosen_books = []
+        for sk in _SHARP_BOOKMAKER_ORDER:
+            if sk in by_key:
+                chosen_books = [by_key[sk]]
+                break
+        if not chosen_books:
+            chosen_books = [b for b in bookmakers if isinstance(b, dict)]
+
+        h2h_probs: list[tuple[float, float, float]] = []
+        over_probs: list[tuple[float, float]] = []
+
+        for bk in chosen_books:
+            mkts = {str(m.get("key") or "").lower(): m for m in (bk.get("markets") or []) if isinstance(m, dict)}
+            h2h = mkts.get("h2h")
+            if h2h:
+                oc = {str(o.get("name") or ""): float(o.get("price") or 0) for o in (h2h.get("outcomes") or []) if float(o.get("price") or 0) > 1.0}
+                oh = oc.get(str(home_raw))
+                oa = oc.get(str(away_raw))
+                od = oc.get("Draw")
+                if oh and oa and od:
+                    ih, idr, ia = 1.0 / oh, 1.0 / od, 1.0 / oa
+                    tot = ih + idr + ia
+                    if tot > 0:
+                        h2h_probs.append((ih / tot, idr / tot, ia / tot))
+
+            totals = mkts.get("totals")
+            if totals:
+                by_pt: dict[float, dict[str, float]] = {}
+                for o in totals.get("outcomes") or []:
+                    pt = o.get("point")
+                    price = float(o.get("price") or 0)
+                    nm = str(o.get("name") or "").lower()
+                    if pt is None or price <= 1.0 or nm not in ("over", "under"):
+                        continue
+                    by_pt.setdefault(float(pt), {})[nm] = price
+                if by_pt:
+                    best_pt = min(by_pt.keys(), key=lambda x: abs(x - 2.5))
+                    pair = by_pt[best_pt]
+                    if "over" in pair and "under" in pair:
+                        io, iu = 1.0 / pair["over"], 1.0 / pair["under"]
+                        if io + iu > 0:
+                            over_probs.append((best_pt, io / (io + iu)))
+
+        if not h2h_probs:
+            continue
+        p_h = sum(x[0] for x in h2h_probs) / len(h2h_probs)
+        p_d = sum(x[1] for x in h2h_probs) / len(h2h_probs)
+        p_a = sum(x[2] for x in h2h_probs) / len(h2h_probs)
+        if over_probs:
+            line = over_probs[0][0]
+            same_line = [x[1] for x in over_probs if abs(x[0] - line) < 1e-6]
+            p_over = sum(same_line) / len(same_line)
+        else:
+            line, p_over = 2.5, None
+
+        out[(_norm_club_name(home_raw), _norm_club_name(away_raw))] = _invert_odds_to_goals(
+            p_h, p_d, p_a, p_over=p_over, line=line, rho=dc_rho
+        )
+    return out
 # Opponent attack multiplier bounds (expected goals for / league average) and the share of
 # home/away-specific form blended into overall form. Tuned by scripts/backtest_players.py.
 ATK_MULT_MIN = 0.75
@@ -278,6 +475,7 @@ def index_fixtures_by_team_gw(
     w_fpl, w_elo, w_mkt = source_weights or GOAL_SOURCE_WEIGHTS
     shrink = GOAL_PRIOR_SHRINK if prior_shrink is None else prior_shrink
     dc_rho = DC_RHO if rho is None else rho
+    odds_map = parse_market_odds_map(market_odds, rho=dc_rho)
 
     def _match_elo(team_name: str, short_name: str) -> float | None:
         if not elo_data:
@@ -325,12 +523,19 @@ def index_fixtures_by_team_gw(
         else:
             elo_gh, elo_ga = fpl_gh, fpl_ga
 
-        # Source 3 (30%): Market Odds (if ODDS_API_KEY active) or League Poisson Prior
-        mkt_gh = 0.5 * fpl_gh + 0.5 * rh["league_h_avg"]
-        mkt_ga = 0.5 * fpl_ga + 0.5 * rh["league_a_avg"]
-
-        base_gh = w_fpl * fpl_gh + w_elo * elo_gh + w_mkt * mkt_gh
-        base_ga = w_fpl * fpl_ga + w_elo * elo_ga + w_mkt * mkt_ga
+        # Source 3: Market Odds (if ODDS_API_KEY active and fixture matched) or League Poisson Prior
+        mkt_pair = odds_map.get((_norm_club_name(rh["name"]), _norm_club_name(ra["name"])))
+        if mkt_pair is not None:
+            mkt_gh, mkt_ga = mkt_pair
+            base_gh = (1.0 - MARKET_ODDS_BLEND) * fpl_gh + MARKET_ODDS_BLEND * mkt_gh
+            base_ga = (1.0 - MARKET_ODDS_BLEND) * fpl_ga + MARKET_ODDS_BLEND * mkt_ga
+            odds_source = "market"
+        else:
+            mkt_gh = 0.5 * fpl_gh + 0.5 * rh["league_h_avg"]
+            mkt_ga = 0.5 * fpl_ga + 0.5 * rh["league_a_avg"]
+            base_gh = w_fpl * fpl_gh + w_elo * elo_gh + w_mkt * mkt_gh
+            base_ga = w_fpl * fpl_ga + w_elo * elo_ga + w_mkt * mkt_ga
+            odds_source = "fpl"
         base_gh = (1.0 - shrink) * base_gh + shrink * rh["league_h_avg"]
         base_ga = (1.0 - shrink) * base_ga + shrink * rh["league_a_avg"]
         exp_gh = _clamp(base_gh + float(bias_map.get(th, 0.0)), 0.20, 4.80)
@@ -367,6 +572,7 @@ def index_fixtures_by_team_gw(
                 "defensive_fdr": def_fdr_h,
                 "official_fdr": ovr_fdr_h,
                 "overall_fdr": round((atk_fdr_h + def_fdr_h) / 2, 2),
+                "odds_source": odds_source,
             }
         )
         by_team_gw[ta][gw].append(
@@ -388,6 +594,7 @@ def index_fixtures_by_team_gw(
                 "defensive_fdr": def_fdr_a,
                 "official_fdr": ovr_fdr_a,
                 "overall_fdr": round((atk_fdr_a + def_fdr_a) / 2, 2),
+                "odds_source": odds_source,
             }
         )
 
@@ -1641,4 +1848,10 @@ def build_player_projections(
         "team_form_map": team_form_map,
         "players": players,
         "summary_ids": sorted(int(k) for k in summaries.keys()),
+        "odds_active": any(
+            fx.get("odds_source") == "market"
+            for gm in by_team_gw.values()
+            for fxs in gm.values()
+            for fx in fxs
+        ),
     }

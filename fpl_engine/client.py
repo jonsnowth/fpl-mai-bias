@@ -64,6 +64,8 @@ class FPLClient:
         # Single-flight: concurrent misses on the same key wait for one upstream request.
         self._key_locks: dict[str, threading.Lock] = {}
         self._key_locks_guard = threading.Lock()
+        self._odds_cooldown_until: float = 0.0
+        self.odds_quota: dict[str, str | None] = {"remaining": None, "used": None}
 
     def _get_session(self) -> requests.Session:
         session = getattr(self._local, "session", None)
@@ -287,551 +289,81 @@ class FPLClient:
         return elo_map
 
     def get_market_odds_epl(self) -> list[dict[str, Any]]:
-        """Fetch live EPL match odds from The Odds API if ODDS_API_KEY env var is configured."""
+        """Fetch live EPL match odds from The Odds API if ODDS_API_KEY env var is configured.
+
+        Quota-safe 3-layer cache:
+          1. In-memory cache (default TTL 8h via ODDS_CACHE_TTL env var)
+          2. Persistent disk cache (.cache/the_odds_api_epl.json) surviving Render restarts
+          3. Error/429 cooldown (30m) + stale disk fallback (up to 48h)
+        """
         api_key = os.environ.get("ODDS_API_KEY", "").strip()
         if not api_key:
             return []
 
-    def get_ffs_team_news(self) -> dict[str, str]:
-        """Fetch latest club injury & team news summaries from Fantasy Football Scout (1h cache)."""
-        cache_key = "ffs_team_news"
-        ttl = 3600
-        now = time.time()
-        with self._lock:
-            if cache_key in self._mem_cache:
-                ts, payload = self._mem_cache[cache_key]
-                if now - ts < ttl:
-                    return payload
-        disk_path = self._cache_path(cache_key)
-        if disk_path.exists() and (now - disk_path.stat().st_mtime < ttl):
-            try:
-                payload = json.loads(disk_path.read_text(encoding="utf-8"))
-                with self._lock:
-                    self._mem_cache[cache_key] = (now, payload)
-                return payload
-            except (OSError, json.JSONDecodeError):
-                pass
-
-        news_by_club: dict[str, str] = {}
-        try:
-            from bs4 import BeautifulSoup
-            resp = self._get_session().get("https://www.fantasyfootballscout.co.uk/team-news", timeout=10)
-            if resp.status_code == 200 and resp.text:
-                soup = BeautifulSoup(resp.text, "html.parser")
-                box = soup.select_one(".ffs-team-news") or soup
-                for h2 in box.find_all("h2"):
-                    club = h2.get_text(" ", strip=True).lower()
-                    if not club:
-                        continue
-                    card = h2.parent.parent.parent if (h2.parent and h2.parent.parent and h2.parent.parent.parent) else h2.parent
-                    txt = card.get_text(" ", strip=True) if card else ""
-                    if txt.lower().startswith(club):
-                        txt = txt[len(club):].strip(" :-")
-                    if txt:
-                        news_by_club[club] = txt[:240]
-        except Exception:
-            pass
-
-        if news_by_club:
-            with self._lock:
-                self._mem_cache[cache_key] = (now, news_by_club)
-            try:
-                disk_path.write_text(json.dumps(news_by_club, ensure_ascii=False), encoding="utf-8")
-            except OSError:
-                pass
-        return news_by_club
-
-    def get_understat_epl_players(self) -> dict[str, dict[str, float]]:
-        """Fetch EPL player shots & minutes from Understat (6h cache)."""
-        cache_key = "understat_epl_players"
-        ttl = 21600
-        now = time.time()
-        with self._lock:
-            if cache_key in self._mem_cache:
-                ts, payload = self._mem_cache[cache_key]
-                if now - ts < ttl:
-                    return payload
-        disk_path = self._cache_path(cache_key)
-        if disk_path.exists() and (now - disk_path.stat().st_mtime < ttl):
-            try:
-                payload = json.loads(disk_path.read_text(encoding="utf-8"))
-                with self._lock:
-                    self._mem_cache[cache_key] = (now, payload)
-                return payload
-            except (OSError, json.JSONDecodeError):
-                pass
-
-        result: dict[str, dict[str, float]] = {}
-        try:
-            import re
-            resp = self._get_session().get("https://understat.com/league/EPL", timeout=10)
-            if resp.status_code == 200 and resp.text:
-                m = re.search(r"playersData\s*=\s*JSON\.parse\('([^']+)'\)", resp.text)
-                if m:
-                    raw_json = m.group(1).encode("utf-8").decode("unicode_escape")
-                    rows = json.loads(raw_json)
-                    for r in rows:
-                        name = str(r.get("player_name", "")).strip().lower()
-                        if not name:
-                            continue
-                        shots = float(r.get("shots", 0) or 0)
-                        games = max(1.0, float(r.get("games", 0) or 0))
-                        mins = float(r.get("time", 0) or 0)
-                        result[name] = {
-                            "shots": shots,
-                            "shots_pg": round(shots / games, 2),
-                            "shots_p90": round(shots / max(1.0, mins / 90.0), 2) if mins > 0 else 0.0,
-                        }
-        except Exception:
-            pass
-
-        if result:
-            with self._lock:
-                self._mem_cache[cache_key] = (now, result)
-            try:
-                disk_path.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
-            except OSError:
-                pass
-        return result
-
-    def get_bbc_injury_news(self) -> list[dict[str, Any]]:
-        """Fetch real-time Premier League & injury news from BBC Sport RSS (15m cache)."""
-        cache_key = "bbc_injury_news"
-        ttl = 900
-        now = time.time()
-        with self._lock:
-            if cache_key in self._mem_cache:
-                ts, payload = self._mem_cache[cache_key]
-                if now - ts < ttl:
-                    return payload
-
-        items: list[dict[str, Any]] = []
-        try:
-            import re
-            import xml.etree.ElementTree as ET
-            resp = self._get_session().get("https://feeds.bbci.co.uk/sport/football/premier-league/rss.xml", timeout=10)
-            if resp.status_code == 200 and resp.text:
-                root = ET.fromstring(resp.text)
-                inj_re = re.compile(r"injur|doubt|fit|ruled out|suspend|ban|return|hamstring|knee|ankle|knock|illness|surgery|team news", re.I)
-                for item in root.findall("./channel/item")[:25]:
-                    title = (item.findtext("title") or "").strip()
-                    desc = (item.findtext("description") or "").strip()
-                    link = (item.findtext("link") or "").strip()
-                    pub = (item.findtext("pubDate") or "").strip()
-                    if not title:
-                        continue
-                    is_inj = bool(inj_re.search(f"{title} {desc}"))
-                    items.append({
-                        "title": title,
-                        "summary": desc[:220],
-                        "link": link,
-                        "pub_date": pub,
-                        "is_injury": is_inj,
-                    })
-                items.sort(key=lambda x: (0 if x["is_injury"] else 1))
-                items = items[:12]
-        except Exception:
-            pass
-
-        if items:
-            with self._lock:
-                self._mem_cache[cache_key] = (now, items)
-        return items
         cache_key = "the_odds_api_epl"
-        ttl = 21600
+        ttl = int(os.environ.get("ODDS_CACHE_TTL", "28800"))  # 8 hours
+        stale_max_age = 48 * 3600
+        cooldown_sec = 1800  # 30 minutes after 401/429/network error
         now = time.time()
+
+        # Layer 1: memory cache
         with self._lock:
             if cache_key in self._mem_cache:
                 ts, payload = self._mem_cache[cache_key]
                 if now - ts < ttl:
                     return payload
+
+        # Layer 2: disk cache
+        disk_path = self._cache_path(cache_key)
+        stale_payload: list[dict[str, Any]] | None = None
+        if disk_path.exists():
+            age = now - disk_path.stat().st_mtime
+            try:
+                loaded = json.loads(disk_path.read_text(encoding="utf-8"))
+                if isinstance(loaded, list):
+                    if age < ttl:
+                        with self._lock:
+                            self._mem_cache[cache_key] = (now, loaded)
+                        return loaded
+                    if age < stale_max_age:
+                        stale_payload = loaded
+            except (OSError, json.JSONDecodeError):
+                pass
+
+        # Layer 3: error/rate-limit cooldown
+        with self._lock:
+            if now < self._odds_cooldown_until:
+                return stale_payload or []
+
         try:
             url = (
                 "https://api.the-odds-api.com/v4/sports/soccer_epl/odds/"
-                f"?apiKey={api_key}&regions=uk&markets=h2h,totals&oddsFormat=decimal"
+                f"?apiKey={api_key}&regions=eu&markets=h2h,totals&oddsFormat=decimal"
             )
             resp = self._get_session().get(url, timeout=10)
+            self.odds_quota = {
+                "remaining": resp.headers.get("x-requests-remaining"),
+                "used": resp.headers.get("x-requests-used"),
+            }
             if resp.status_code == 200:
                 data = resp.json()
+                if isinstance(data, list):
+                    with self._lock:
+                        self._mem_cache[cache_key] = (now, data)
+                        self._odds_cooldown_until = 0.0
+                    try:
+                        disk_path.write_text(json.dumps(data), encoding="utf-8")
+                    except OSError:
+                        pass
+                    return data
+            if resp.status_code in (401, 403, 429) or resp.status_code >= 500:
                 with self._lock:
-                    self._mem_cache[cache_key] = (now, data)
-                return data
+                    self._odds_cooldown_until = now + cooldown_sec
         except Exception:
-            pass
-        return []
-
-    def get_ffs_team_news(self) -> dict[str, str]:
-        """Fetch latest club injury & team news summaries from Fantasy Football Scout (1h cache)."""
-        cache_key = "ffs_team_news"
-        ttl = 3600
-        now = time.time()
-        with self._lock:
-            if cache_key in self._mem_cache:
-                ts, payload = self._mem_cache[cache_key]
-                if now - ts < ttl:
-                    return payload
-        disk_path = self._cache_path(cache_key)
-        if disk_path.exists() and (now - disk_path.stat().st_mtime < ttl):
-            try:
-                payload = json.loads(disk_path.read_text(encoding="utf-8"))
-                with self._lock:
-                    self._mem_cache[cache_key] = (now, payload)
-                return payload
-            except (OSError, json.JSONDecodeError):
-                pass
-
-        news_by_club: dict[str, str] = {}
-        try:
-            from bs4 import BeautifulSoup
-            resp = self._get_session().get("https://www.fantasyfootballscout.co.uk/team-news", timeout=10)
-            if resp.status_code == 200 and resp.text:
-                soup = BeautifulSoup(resp.text, "html.parser")
-                box = soup.select_one(".ffs-team-news") or soup
-                for h2 in box.find_all("h2"):
-                    club = h2.get_text(" ", strip=True).lower()
-                    if not club:
-                        continue
-                    card = h2.parent.parent.parent if (h2.parent and h2.parent.parent and h2.parent.parent.parent) else h2.parent
-                    txt = card.get_text(" ", strip=True) if card else ""
-                    if txt.lower().startswith(club):
-                        txt = txt[len(club):].strip(" :-")
-                    if txt:
-                        news_by_club[club] = txt[:240]
-        except Exception:
-            pass
-
-        if news_by_club:
             with self._lock:
-                self._mem_cache[cache_key] = (now, news_by_club)
-            try:
-                disk_path.write_text(json.dumps(news_by_club, ensure_ascii=False), encoding="utf-8")
-            except OSError:
-                pass
-        return news_by_club
+                self._odds_cooldown_until = now + cooldown_sec
 
-    def get_understat_epl_players(self) -> dict[str, dict[str, float]]:
-        """Fetch EPL player shots & minutes from Understat (6h cache)."""
-        cache_key = "understat_epl_players"
-        ttl = 21600
-        now = time.time()
-        with self._lock:
-            if cache_key in self._mem_cache:
-                ts, payload = self._mem_cache[cache_key]
-                if now - ts < ttl:
-                    return payload
-        disk_path = self._cache_path(cache_key)
-        if disk_path.exists() and (now - disk_path.stat().st_mtime < ttl):
-            try:
-                payload = json.loads(disk_path.read_text(encoding="utf-8"))
-                with self._lock:
-                    self._mem_cache[cache_key] = (now, payload)
-                return payload
-            except (OSError, json.JSONDecodeError):
-                pass
-
-        result: dict[str, dict[str, float]] = {}
-        try:
-            import re
-            resp = self._get_session().get("https://understat.com/league/EPL", timeout=10)
-            if resp.status_code == 200 and resp.text:
-                m = re.search(r"playersData\s*=\s*JSON\.parse\('([^']+)'\)", resp.text)
-                if m:
-                    raw_json = m.group(1).encode("utf-8").decode("unicode_escape")
-                    rows = json.loads(raw_json)
-                    for r in rows:
-                        name = str(r.get("player_name", "")).strip().lower()
-                        if not name:
-                            continue
-                        shots = float(r.get("shots", 0) or 0)
-                        games = max(1.0, float(r.get("games", 0) or 0))
-                        mins = float(r.get("time", 0) or 0)
-                        result[name] = {
-                            "shots": shots,
-                            "shots_pg": round(shots / games, 2),
-                            "shots_p90": round(shots / max(1.0, mins / 90.0), 2) if mins > 0 else 0.0,
-                        }
-        except Exception:
-            pass
-
-        if result:
-            with self._lock:
-                self._mem_cache[cache_key] = (now, result)
-            try:
-                disk_path.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
-            except OSError:
-                pass
-        return result
-
-    def get_bbc_injury_news(self) -> list[dict[str, Any]]:
-        """Fetch real-time Premier League & injury news from BBC Sport RSS (15m cache)."""
-        cache_key = "bbc_injury_news"
-        ttl = 900
-        now = time.time()
-        with self._lock:
-            if cache_key in self._mem_cache:
-                ts, payload = self._mem_cache[cache_key]
-                if now - ts < ttl:
-                    return payload
-
-        items: list[dict[str, Any]] = []
-        try:
-            import re
-            import xml.etree.ElementTree as ET
-            resp = self._get_session().get("https://feeds.bbci.co.uk/sport/football/premier-league/rss.xml", timeout=10)
-            if resp.status_code == 200 and resp.text:
-                root = ET.fromstring(resp.text)
-                inj_re = re.compile(r"injur|doubt|fit|ruled out|suspend|ban|return|hamstring|knee|ankle|knock|illness|surgery|team news", re.I)
-                for item in root.findall("./channel/item")[:25]:
-                    title = (item.findtext("title") or "").strip()
-                    desc = (item.findtext("description") or "").strip()
-                    link = (item.findtext("link") or "").strip()
-                    pub = (item.findtext("pubDate") or "").strip()
-                    if not title:
-                        continue
-                    is_inj = bool(inj_re.search(f"{title} {desc}"))
-                    items.append({
-                        "title": title,
-                        "summary": desc[:220],
-                        "link": link,
-                        "pub_date": pub,
-                        "is_injury": is_inj,
-                    })
-                items.sort(key=lambda x: (0 if x["is_injury"] else 1))
-                items = items[:12]
-        except Exception:
-            pass
-
-        if items:
-            with self._lock:
-                self._mem_cache[cache_key] = (now, items)
-        return items
-
-        with ThreadPoolExecutor(max_workers=max_workers) as pool:
-            future_map = {pool.submit(self.get_element_summary, eid): eid for eid in unique_ids}
-            for fut in as_completed(future_map):
-                eid = future_map[fut]
-                try:
-                    results[eid] = fut.result()
-                except FPLAPIError:
-                    results[eid] = {"history": [], "fixtures": []}
-        return results
-
-    def get_clubelo_ratings(self) -> dict[str, float]:
-        """Fetch today's English Premier League Elo ratings from ClubElo (free, no key)."""
-        today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-        cache_key = f"clubelo_{today_str}"
-        ttl = 21600  # 6 hours
-        now = time.time()
-        with self._lock:
-            if cache_key in self._mem_cache:
-                ts, payload = self._mem_cache[cache_key]
-                if now - ts < ttl:
-                    return payload
-        disk_path = self._cache_path(cache_key)
-        if disk_path.exists() and (now - disk_path.stat().st_mtime < ttl):
-            try:
-                payload = json.loads(disk_path.read_text(encoding="utf-8"))
-                with self._lock:
-                    self._mem_cache[cache_key] = (now, payload)
-                return payload
-            except (OSError, json.JSONDecodeError):
-                pass
-
-        elo_map: dict[str, float] = {}
-        try:
-            resp = self._get_session().get(f"http://api.clubelo.com/{today_str}", timeout=4)
-            if resp.status_code == 200 and resp.text:
-                reader = csv.DictReader(io.StringIO(resp.text))
-                for row in reader:
-                    if row.get("Country") == "ENG" and str(row.get("Level")) == "1":
-                        club = str(row.get("Club", "")).strip().lower()
-                        if club and row.get("Elo"):
-                            elo_map[club] = float(row["Elo"])
-        except Exception:
-            pass
-
-        if elo_map:
-            with self._lock:
-                self._mem_cache[cache_key] = (now, elo_map)
-            try:
-                disk_path.write_text(json.dumps(elo_map), encoding="utf-8")
-            except OSError:
-                pass
-        return elo_map
-
-    def get_market_odds_epl(self) -> list[dict[str, Any]]:
-        """Fetch live EPL match odds from The Odds API if ODDS_API_KEY env var is configured."""
-        api_key = os.environ.get("ODDS_API_KEY", "").strip()
-        if not api_key:
-            return []
-
-    def get_ffs_team_news(self) -> dict[str, str]:
-        """Fetch latest club injury & team news summaries from Fantasy Football Scout (1h cache)."""
-        cache_key = "ffs_team_news"
-        ttl = 3600
-        now = time.time()
-        with self._lock:
-            if cache_key in self._mem_cache:
-                ts, payload = self._mem_cache[cache_key]
-                if now - ts < ttl:
-                    return payload
-        disk_path = self._cache_path(cache_key)
-        if disk_path.exists() and (now - disk_path.stat().st_mtime < ttl):
-            try:
-                payload = json.loads(disk_path.read_text(encoding="utf-8"))
-                with self._lock:
-                    self._mem_cache[cache_key] = (now, payload)
-                return payload
-            except (OSError, json.JSONDecodeError):
-                pass
-
-        news_by_club: dict[str, str] = {}
-        try:
-            from bs4 import BeautifulSoup
-            resp = self._get_session().get("https://www.fantasyfootballscout.co.uk/team-news", timeout=10)
-            if resp.status_code == 200 and resp.text:
-                soup = BeautifulSoup(resp.text, "html.parser")
-                box = soup.select_one(".ffs-team-news") or soup
-                for h2 in box.find_all("h2"):
-                    club = h2.get_text(" ", strip=True).lower()
-                    if not club:
-                        continue
-                    card = h2.parent.parent.parent if (h2.parent and h2.parent.parent and h2.parent.parent.parent) else h2.parent
-                    txt = card.get_text(" ", strip=True) if card else ""
-                    if txt.lower().startswith(club):
-                        txt = txt[len(club):].strip(" :-")
-                    if txt:
-                        news_by_club[club] = txt[:240]
-        except Exception:
-            pass
-
-        if news_by_club:
-            with self._lock:
-                self._mem_cache[cache_key] = (now, news_by_club)
-            try:
-                disk_path.write_text(json.dumps(news_by_club, ensure_ascii=False), encoding="utf-8")
-            except OSError:
-                pass
-        return news_by_club
-
-    def get_understat_epl_players(self) -> dict[str, dict[str, float]]:
-        """Fetch EPL player shots & minutes from Understat (6h cache)."""
-        cache_key = "understat_epl_players"
-        ttl = 21600
-        now = time.time()
-        with self._lock:
-            if cache_key in self._mem_cache:
-                ts, payload = self._mem_cache[cache_key]
-                if now - ts < ttl:
-                    return payload
-        disk_path = self._cache_path(cache_key)
-        if disk_path.exists() and (now - disk_path.stat().st_mtime < ttl):
-            try:
-                payload = json.loads(disk_path.read_text(encoding="utf-8"))
-                with self._lock:
-                    self._mem_cache[cache_key] = (now, payload)
-                return payload
-            except (OSError, json.JSONDecodeError):
-                pass
-
-        result: dict[str, dict[str, float]] = {}
-        try:
-            import re
-            resp = self._get_session().get("https://understat.com/league/EPL", timeout=10)
-            if resp.status_code == 200 and resp.text:
-                m = re.search(r"playersData\s*=\s*JSON\.parse\('([^']+)'\)", resp.text)
-                if m:
-                    raw_json = m.group(1).encode("utf-8").decode("unicode_escape")
-                    rows = json.loads(raw_json)
-                    for r in rows:
-                        name = str(r.get("player_name", "")).strip().lower()
-                        if not name:
-                            continue
-                        shots = float(r.get("shots", 0) or 0)
-                        games = max(1.0, float(r.get("games", 0) or 0))
-                        mins = float(r.get("time", 0) or 0)
-                        result[name] = {
-                            "shots": shots,
-                            "shots_pg": round(shots / games, 2),
-                            "shots_p90": round(shots / max(1.0, mins / 90.0), 2) if mins > 0 else 0.0,
-                        }
-        except Exception:
-            pass
-
-        if result:
-            with self._lock:
-                self._mem_cache[cache_key] = (now, result)
-            try:
-                disk_path.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
-            except OSError:
-                pass
-        return result
-
-    def get_bbc_injury_news(self) -> list[dict[str, Any]]:
-        """Fetch real-time Premier League & injury news from BBC Sport RSS (15m cache)."""
-        cache_key = "bbc_injury_news"
-        ttl = 900
-        now = time.time()
-        with self._lock:
-            if cache_key in self._mem_cache:
-                ts, payload = self._mem_cache[cache_key]
-                if now - ts < ttl:
-                    return payload
-
-        items: list[dict[str, Any]] = []
-        try:
-            import re
-            import xml.etree.ElementTree as ET
-            resp = self._get_session().get("https://feeds.bbci.co.uk/sport/football/premier-league/rss.xml", timeout=10)
-            if resp.status_code == 200 and resp.text:
-                root = ET.fromstring(resp.text)
-                inj_re = re.compile(r"injur|doubt|fit|ruled out|suspend|ban|return|hamstring|knee|ankle|knock|illness|surgery|team news", re.I)
-                for item in root.findall("./channel/item")[:25]:
-                    title = (item.findtext("title") or "").strip()
-                    desc = (item.findtext("description") or "").strip()
-                    link = (item.findtext("link") or "").strip()
-                    pub = (item.findtext("pubDate") or "").strip()
-                    if not title:
-                        continue
-                    is_inj = bool(inj_re.search(f"{title} {desc}"))
-                    items.append({
-                        "title": title,
-                        "summary": desc[:220],
-                        "link": link,
-                        "pub_date": pub,
-                        "is_injury": is_inj,
-                    })
-                items.sort(key=lambda x: (0 if x["is_injury"] else 1))
-                items = items[:12]
-        except Exception:
-            pass
-
-        if items:
-            with self._lock:
-                self._mem_cache[cache_key] = (now, items)
-        return items
-        cache_key = "the_odds_api_epl"
-        ttl = 21600
-        now = time.time()
-        with self._lock:
-            if cache_key in self._mem_cache:
-                ts, payload = self._mem_cache[cache_key]
-                if now - ts < ttl:
-                    return payload
-        try:
-            url = (
-                "https://api.the-odds-api.com/v4/sports/soccer_epl/odds/"
-                f"?apiKey={api_key}&regions=uk&markets=h2h,totals&oddsFormat=decimal"
-            )
-            resp = self._get_session().get(url, timeout=10)
-            if resp.status_code == 200:
-                data = resp.json()
-                with self._lock:
-                    self._mem_cache[cache_key] = (now, data)
-                return data
-        except Exception:
-            pass
-        return []
+        return stale_payload or []
 
     def get_ffs_team_news(self) -> dict[str, str]:
         """Fetch latest club injury & team news summaries from Fantasy Football Scout (1h cache)."""
