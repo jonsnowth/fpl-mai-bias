@@ -22,11 +22,26 @@ class LeagueMixin:
         matrix["gw_ctx"] = gw_ctx
         return matrix
 
-    def get_standings_data(self) -> dict[str, Any]:
+    def get_standings_data(
+        self,
+        from_gw: int | None = None,
+        to_gw: int | None = None,
+    ) -> dict[str, Any]:
         bootstrap = self.client.get_bootstrap()
         fixtures = self.client.get_fixtures()
         gw_ctx = get_gw_context(bootstrap)
         teams_by_id = {int(t["id"]): t for t in bootstrap.get("teams", [])}
+
+        finished_gws = [int(fx.get("event") or 0) for fx in fixtures if fx.get("finished") and fx.get("event")]
+        max_gw = max(finished_gws) if finished_gws else max(1, int(gw_ctx.get("current_gw") or 1))
+        is_filtered = from_gw is not None or to_gw is not None
+        if is_filtered:
+            g_from = max(1, min(38, int(from_gw if from_gw is not None else 1)))
+            g_to = max(1, min(38, int(to_gw if to_gw is not None else max_gw)))
+            if g_from > g_to:
+                g_from, g_to = g_to, g_from
+        else:
+            g_from, g_to = 1, max_gw
 
         # Aggregate team xG and xGA from bootstrap elements
         team_xg: dict[int, float] = {tid: 0.0 for tid in teams_by_id}
@@ -54,6 +69,10 @@ class LeagueMixin:
             for fx in sorted(fixtures, key=lambda x: (int(x.get("event") or 0), str(x.get("kickoff_time") or ""))):
                 if not fx.get("finished"):
                     continue
+                if is_filtered:
+                    ev = int(fx.get("event") or 0)
+                    if not (g_from <= ev <= g_to):
+                        continue
                 th, ta = int(fx["team_h"]), int(fx["team_a"])
                 sh, sa = fx.get("team_h_score"), fx.get("team_a_score")
                 if sh is None or sa is None:
@@ -84,7 +103,7 @@ class LeagueMixin:
             for tid, s in stats.items():
                 s["gd"] = s["gf"] - s["ga"]
                 all_p = max(1, total_p_all.get(tid, s["p"] or 1))
-                ratio = (s["p"] / all_p) if mode != "all" else 1.0
+                ratio = (s["p"] / all_p) if (mode != "all" or is_filtered) else 1.0
                 xg_val = round(team_xg.get(tid, 0.0) * ratio, 2)
                 xga_list = team_xga_samples.get(tid, [])
                 xga_base = max(xga_list) if xga_list else 0.0
@@ -102,6 +121,10 @@ class LeagueMixin:
 
         return {
             "gw_ctx": gw_ctx,
+            "max_gw": max_gw,
+            "from_gw": g_from,
+            "to_gw": g_to,
+            "is_filtered": is_filtered,
             "all": build_table("all"),
             "home": build_table("home"),
             "away": build_table("away"),

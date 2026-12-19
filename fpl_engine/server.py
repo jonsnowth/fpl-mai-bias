@@ -349,7 +349,17 @@ GET_ROUTES: list[tuple[re.Pattern[str], Any]] = [
         (r"/api/chip-plan/(\d+)", _chip_plan),
         (r"/api/creator/(\d+)", _creator),
         (r"/api/fixtures", _fixtures),
-        (r"/api/standings", lambda h, m, q: SERVICE._cached("standings", 300, SERVICE.get_standings_data)),
+        (
+            r"/api/standings",
+            lambda h, m, q: SERVICE._cached(
+                f"standings:{q.get_int('from_gw') or 0}:{q.get_int('to_gw') or 0}",
+                300,
+                lambda: SERVICE.get_standings_data(
+                    from_gw=q.get_int("from_gw"),
+                    to_gw=q.get_int("to_gw"),
+                ),
+            ),
+        ),
         (r"/api/league/(\d+)/rivals", _rivals),
         (r"/api/league/(\d+)/history", lambda h, m, q: SERVICE._cached(f"league_history:{int(m.group(1))}", 300, lambda: SERVICE.get_league_prize_history(int(m.group(1))))),
         (r"/api/league/(\d+)", lambda h, m, q: SERVICE.get_league_standings(int(m.group(1)))),

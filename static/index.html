@@ -960,6 +960,16 @@
               <div id="stdColsPanel" class="std-cols-panel hidden" role="dialog" aria-label="จัดลำดับคอลัมน์"></div></span>
           </div>
         </div>
+        <div class="filter-row mt-8" style="align-items:center;flex-wrap:wrap;gap:6px;">
+          <span class="muted" style="font-size:12px;">ช่วงนัด:</span>
+          <select id="standingsFromGw" aria-label="เริ่มจาก GW" style="width:auto;min-width:86px;"></select>
+          <span class="muted">–</span>
+          <select id="standingsToGw" aria-label="ถึง GW" style="width:auto;min-width:86px;"></select>
+          <button class="btn btn-primary btn-sm standings-gw-preset" data-gw-preset="all" type="button">ทั้งฤดูกาล</button>
+          <button class="btn btn-secondary btn-sm standings-gw-preset" data-gw-preset="last5" type="button">5 นัดล่าสุด</button>
+          <button class="btn btn-secondary btn-sm standings-gw-preset" data-gw-preset="last10" type="button">10 นัดล่าสุด</button>
+          <span id="standingsRangeBadge" class="muted" style="font-size:12px;"></span>
+        </div>
         <div class="table-wrap mt-12 std-wrap">
           <table class="data-table compact" id="standingsTable">
             <thead></thead>
@@ -1447,7 +1457,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=bb646eb6" defer></script>
+  <script src="/app.js?v=533ec44c" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.

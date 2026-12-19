@@ -75,6 +75,104 @@ function renderStandingsHead(order) {
   </tr>`;
 }
 
+let standingsViewData = null;
+let standingsMaxGw = 0;
+let standingsGwWired = false;
+let standingsFromGwVal = 1;
+let standingsToGwVal = 1;
+
+function updateStandingsPresetButtons(fromGw, toGw) {
+  const activeKey =
+    standingsMaxGw > 0 && fromGw === 1 && toGw === standingsMaxGw
+      ? "all"
+      : standingsMaxGw > 0 && toGw === standingsMaxGw && fromGw === Math.max(1, standingsMaxGw - 4)
+      ? "last5"
+      : standingsMaxGw > 0 && toGw === standingsMaxGw && fromGw === Math.max(1, standingsMaxGw - 9)
+      ? "last10"
+      : "";
+  $$(".standings-gw-preset").forEach((btn) => {
+    const on = btn.dataset.gwPreset === activeKey;
+    btn.classList.toggle("btn-primary", on);
+    btn.classList.toggle("btn-secondary", !on);
+  });
+  const badge = $("#standingsRangeBadge");
+  if (badge) {
+    badge.textContent =
+      standingsMaxGw > 0 && (fromGw !== 1 || toGw !== standingsMaxGw)
+        ? `แสดงช่วง GW ${fromGw}–${toGw}`
+        : "";
+  }
+}
+
+async function applyStandingsGwRange(rawFrom, rawTo) {
+  const maxGw = Math.max(1, standingsMaxGw || 1);
+  let fromGw = Math.max(1, Math.min(maxGw, Number(rawFrom) || 1));
+  let toGw = Math.max(1, Math.min(maxGw, Number(rawTo) || maxGw));
+  if (fromGw > toGw) toGw = fromGw;
+  standingsFromGwVal = fromGw;
+  standingsToGwVal = toGw;
+  const fromEl = $("#standingsFromGw");
+  const toEl = $("#standingsToGw");
+  if (fromEl) fromEl.value = String(fromGw);
+  if (toEl) toEl.value = String(toGw);
+  updateStandingsPresetButtons(fromGw, toGw);
+
+  if (fromGw === 1 && toGw === maxGw && standingsData) {
+    standingsViewData = standingsData;
+    renderStandingsTable(standingsMode);
+    return;
+  }
+  const badge = $("#standingsRangeBadge");
+  if (badge) badge.textContent = `กำลังโหลด GW ${fromGw}–${toGw}...`;
+  try {
+    standingsViewData = await apiGet(`/api/standings?from_gw=${fromGw}&to_gw=${toGw}`);
+    updateStandingsPresetButtons(fromGw, toGw);
+    renderStandingsTable(standingsMode);
+  } catch (err) {
+    if (badge) badge.textContent = "";
+    showError(err.message);
+  }
+}
+
+function initStandingsGwControls(maxGw) {
+  const resolvedMax = Math.max(1, Number(maxGw) || 1);
+  standingsMaxGw = resolvedMax;
+  const fromEl = $("#standingsFromGw");
+  const toEl = $("#standingsToGw");
+  if (fromEl && toEl) {
+    const opts = Array.from({ length: resolvedMax }, (_, i) => {
+      const gw = i + 1;
+      return `<option value="${gw}">GW ${gw}</option>`;
+    }).join("");
+    fromEl.innerHTML = opts;
+    toEl.innerHTML = opts;
+    standingsFromGwVal = Math.max(1, Math.min(resolvedMax, standingsFromGwVal || 1));
+    standingsToGwVal = resolvedMax;
+    fromEl.value = String(standingsFromGwVal);
+    toEl.value = String(standingsToGwVal);
+  }
+  updateStandingsPresetButtons(standingsFromGwVal, standingsToGwVal);
+  if (standingsGwWired) return;
+  standingsGwWired = true;
+  fromEl?.addEventListener("change", () => {
+    applyStandingsGwRange(Number(fromEl.value), Number(toEl?.value || standingsMaxGw));
+  });
+  toEl?.addEventListener("change", () => {
+    let f = Number(fromEl?.value || 1);
+    const t = Number(toEl.value);
+    if (t < f) f = t;
+    applyStandingsGwRange(f, t);
+  });
+  $$(".standings-gw-preset").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const preset = btn.dataset.gwPreset;
+      if (preset === "all") applyStandingsGwRange(1, standingsMaxGw);
+      else if (preset === "last5") applyStandingsGwRange(Math.max(1, standingsMaxGw - 4), standingsMaxGw);
+      else if (preset === "last10") applyStandingsGwRange(Math.max(1, standingsMaxGw - 9), standingsMaxGw);
+    });
+  });
+}
+
 function renderStandingsTable(mode = standingsMode) {
   standingsMode = mode;
   $$(".standings-mode-btn").forEach((b) => {
@@ -86,12 +184,13 @@ function renderStandingsTable(mode = standingsMode) {
   const order = stdOrder();
   renderStandingsHead(order);
   const tbody = $("#standingsTable tbody");
-  if (!tbody || !standingsData) return;
+  const activeData = standingsViewData || standingsData;
+  if (!tbody || !activeData) return;
   // Item 23: home / away xG & xGA split, joined by team_id from the home and away tables.
   // NOTE: the backend derives these as season xG x (home or away games / total games), so they are estimates.
-  const homeById = new Map((standingsData.home || []).map((r) => [r.team_id, r]));
-  const awayById = new Map((standingsData.away || []).map((r) => [r.team_id, r]));
-  const rows = [...(standingsData[mode] || [])]
+  const homeById = new Map((activeData.home || []).map((r) => [r.team_id, r]));
+  const awayById = new Map((activeData.away || []).map((r) => [r.team_id, r]));
+  const rows = [...(activeData[mode] || [])]
     .map((r) => ({
       ...r,
       xgH: Number(homeById.get(r.team_id)?.xg ?? 0),
@@ -269,6 +368,9 @@ async function loadStandings() {
   standingsLoadedOnce = true;
   try {
     standingsData = await apiGet("/api/standings");
+    standingsViewData = standingsData;
+    const maxGw = Number(standingsData?.max_gw || standingsData?.gw_ctx?.current_gw || 1);
+    initStandingsGwControls(maxGw);
     renderStandingsTable(standingsMode);
   } catch (err) {
     standingsLoadedOnce = false;

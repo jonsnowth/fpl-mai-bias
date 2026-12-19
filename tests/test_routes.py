@@ -109,6 +109,53 @@ class TestRouteTable(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("resp_cache", data)
 
+    def test_standings_gw_range_filter(self) -> None:
+        from unittest.mock import MagicMock
+        from fpl_engine.services.league import LeagueMixin
+
+        class _DummyLeague(LeagueMixin):
+            def __init__(self) -> None:
+                self.client = MagicMock()
+
+        svc = _DummyLeague()
+        svc.client.get_bootstrap.return_value = {
+            "events": [{"id": 1, "is_current": False}, {"id": 6, "is_current": True}],
+            "teams": [
+                {"id": 1, "short_name": "ARS", "name": "Arsenal"},
+                {"id": 2, "short_name": "LIV", "name": "Liverpool"},
+            ],
+            "elements": [
+                {"team": 1, "minutes": 540, "expected_goals": 10.0, "expected_goals_conceded": 4.0},
+                {"team": 2, "minutes": 540, "expected_goals": 8.0, "expected_goals_conceded": 6.0},
+            ],
+        }
+        svc.client.get_fixtures.return_value = [
+            {"event": 1, "finished": True, "team_h": 1, "team_a": 2, "team_h_score": 2, "team_a_score": 0, "kickoff_time": "2026-08-15T14:00:00Z"},
+            {"event": 5, "finished": True, "team_h": 2, "team_a": 1, "team_h_score": 3, "team_a_score": 1, "kickoff_time": "2026-09-15T14:00:00Z"},
+            {"event": 6, "finished": True, "team_h": 2, "team_a": 1, "team_h_score": 1, "team_a_score": 0, "kickoff_time": "2026-09-22T14:00:00Z"},
+        ]
+
+        full = svc.get_standings_data()
+        self.assertEqual(full["max_gw"], 6)
+        self.assertFalse(full["is_filtered"])
+        self.assertEqual(full["all"][0]["team_short"], "LIV")
+        self.assertEqual(full["all"][0]["pts"], 6)
+
+        rng = svc.get_standings_data(from_gw=5, to_gw=6)
+        self.assertTrue(rng["is_filtered"])
+        self.assertEqual(rng["from_gw"], 5)
+        self.assertEqual(rng["to_gw"], 6)
+        self.assertEqual(rng["all"][0]["team_short"], "LIV")
+        self.assertEqual(rng["all"][0]["p"], 2)
+        self.assertEqual(rng["all"][0]["pts"], 6)
+        self.assertEqual(rng["all"][1]["pts"], 0)
+
+        # Reversed bounds swap cleanly (5..1 -> 1..1 or 5..1 -> 1..5)
+        rev = svc.get_standings_data(from_gw=5, to_gw=1)
+        self.assertEqual((rev["from_gw"], rev["to_gw"]), (1, 5))
+        self.assertEqual(rev["all"][0]["p"], 2)
+        self.assertEqual(rev["all"][0]["pts"], 3)
+
 
 class TestQuery(unittest.TestCase):
     def test_bias_is_clamped(self) -> None:
