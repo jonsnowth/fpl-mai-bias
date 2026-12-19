@@ -3197,7 +3197,9 @@ function renderCaptainCompareStrip(lu) {
     return;
   }
   const firstXpts = Number(top3[0].xpts || 0);
-  const eligibleExplosive = top3.filter((p) => firstXpts - Number(p.xpts || 0) <= 0.8 && p.range?.p_ge10 != null);
+  const eligibleExplosive = top3.filter(
+    (p) => firstXpts - Number(p.xpts || 0) <= 0.8 && p.range?.p_ge10 != null && Number(p.range.p_ge10) >= 15
+  );
   const maxP10 = eligibleExplosive.length ? Math.max(...eligibleExplosive.map((p) => Number(p.range.p_ge10))) : -1;
 
   const rowsHtml = top3
@@ -3213,7 +3215,7 @@ function renderCaptainCompareStrip(lu) {
         badges.push(`<span class="cp-act cp-act-play">Safe Captain</span>`);
       }
       if (maxP10 >= 0 && firstXpts - xp <= 0.8 && p10 === maxP10) {
-        badges.push(`<span class="cp-pill">Explosive</span>`);
+        badges.push(`<span class="cp-pill" title="ตัวเลือกลุ้นแต้มระเบิด 10+ สำหรับโหมดไล่แซง (xPts gap ≤ 0.8, P(10+) ≥ 15% — ค่าเฉลี่ยยังต่ำกว่า Safe Captain)">Explosive</span>`);
       }
       if (firstXpts - xp <= 1.0 && eo < 15 && p10 != null && p10 >= 15) {
         badges.push(`<span class="cp-pill" title="TSB% (สัดส่วนถือครองรวม) ${eo.toFixed(1)}% (&lt; 15%) • โอกาส 10+ ≥ 15%">Differential</span>`);
