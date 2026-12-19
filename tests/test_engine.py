@@ -5,6 +5,7 @@ from __future__ import annotations
 import unittest
 
 from app import FPLService
+from fpl_engine.client import FPLAPIError
 from fpl_engine.optimizer import optimize_squad_from_scratch, validate_squad
 from fpl_engine.valuation import (
     calculate_selling_price,
@@ -70,14 +71,24 @@ class TestLiveIntegration(unittest.TestCase):
         cls.service = FPLService()
 
     def test_team_100_analysis_and_transfers(self) -> None:
-        team_data = self.service.get_team_analysis(100, horizon=5)
+        try:
+            team_data = self.service.get_team_analysis(100, horizon=5)
+        except FPLAPIError as exc:
+            if exc.status_code in (429, 500, 502, 503, 504):
+                self.skipTest(f"Live FPL API temporarily unavailable ({exc.status_code})")
+            raise
         lu = team_data["lineup"]
         self.assertEqual(len(lu["starters"]), 11)
         self.assertEqual(len(lu["bench"]), 4)
         all_ids = [p["id"] for p in lu["starters"] + lu["bench"]]
         self.assertEqual(len(set(all_ids)), 15)
 
-        tr = self.service.get_transfer_recommendations(100, horizon=5)
+        try:
+            tr = self.service.get_transfer_recommendations(100, horizon=5)
+        except FPLAPIError as exc:
+            if exc.status_code in (429, 500, 502, 503, 504):
+                self.skipTest(f"Live FPL API temporarily unavailable ({exc.status_code})")
+            raise
         self.assertIsNotNone(tr["best_free_plan"])
         self.assertGreater(len(tr["top_alternatives"]), 0)
 
@@ -89,7 +100,12 @@ class TestLiveIntegration(unittest.TestCase):
             self.assertTrue(ok, f"Invalid transfer squad: {errs}")
 
     def test_wildcard_and_freehit_optimizers(self) -> None:
-        _, _, _, proj = self.service._load_projections(horizon=6)
+        try:
+            _, _, _, proj = self.service._load_projections(horizon=6)
+        except FPLAPIError as exc:
+            if exc.status_code in (429, 500, 502, 503, 504):
+                self.skipTest(f"Live FPL API temporarily unavailable ({exc.status_code})")
+            raise
         wc = optimize_squad_from_scratch(
             proj["players"], proj["gws"], mode="wildcard", budget=1000
         )
