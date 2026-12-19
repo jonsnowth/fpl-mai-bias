@@ -4,8 +4,95 @@
  */
 (function () {
   "use strict";
+const _escHtml = (s) =>
+  String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+const _LIVE_NEWS_SOURCE_LABEL = {
+  bbc_sport: "BBC Sport",
+  ffs: "FFS",
+  reddit: "r/FantasyPL",
+  premier_injuries: "Premier Injuries",
+  guardian: "The Guardian",
+  sky_sports: "Sky Sports",
+};
+
+const _LIVE_NEWS_SIGNAL_STYLE = {
+  RULED_OUT: { label: "🚫 หมดสิทธิ์ลง", cls: "cp-pill cp-pill-warn" },
+  MAJOR_DOUBT: { label: "🟠 เสี่ยงสูง", cls: "cp-pill cp-pill-warn" },
+  LATE_FITNESS_TEST: { label: "🟡 เช็กฟิต", cls: "cp-pill" },
+  INDIVIDUAL_TRAINING: { label: "🔵 ซ้อมแยก", cls: "cp-pill" },
+  FULL_TRAINING: { label: "🟢 ซ้อมเต็ม", cls: "cp-pill" },
+  CONFIRMED_FIT: { label: "✅ ฟิตพร้อมลง", cls: "cp-pill" },
+  INFO: { label: "📰 อัปเดต", cls: "cp-pill" },
+};
+
+async function loadLiveInjuryNews() {
+  const list = $("#liveInjuryNewsList");
+  const meta = $("#liveInjuryNewsMeta");
+  if (!list) return;
+  try {
+    const res = await apiGet("/api/live-injury-news");
+    const items = Array.isArray(res?.items) ? res.items : [];
+    const s = res?.summary || {};
+    if (meta) {
+      let timeTxt = "";
+      if (res?.generated_at_utc) {
+        const dt = new Date(res.generated_at_utc);
+        if (!Number.isNaN(dt.getTime())) {
+          timeTxt = `• อัปเดต ${dt.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", hour12: false })}`;
+        }
+      }
+      const conflictTxt = s.conflicts_count ? ` • ⚠️ ขัดกับธง FPL ${s.conflicts_count}` : "";
+      meta.textContent = items.length ? `(${items.length} ข่าว${conflictTxt} ${timeTxt})` : "";
+    }
+    if (!items.length) {
+      list.innerHTML = `<div class="muted" style="font-size:12.5px;">ยังไม่มีข่าวสดในช่วง 72 ชม. ล่าสุด</div>`;
+      return;
+    }
+    const top = items.slice(0, 12);
+    list.innerHTML = top
+      .map((item) => {
+        const sig = _LIVE_NEWS_SIGNAL_STYLE[item.signal] || _LIVE_NEWS_SIGNAL_STYLE.INFO;
+        const srcLabel = _LIVE_NEWS_SOURCE_LABEL[item.source] || item.source || "News";
+        const tierLabel = item.tier ? `Tier ${item.tier}` : "";
+        const conflictBadge = item.conflict_with_fpl_api
+          ? `<span class="cp-pill cp-pill-warn">⚠️ ขัดกับธง FPL</span>`
+          : "";
+        const who = item.web_name
+          ? `<strong>${_escHtml(item.web_name)}</strong>${item.team_short ? ` <span class="muted">(${_escHtml(item.team_short)})</span>` : ""}`
+          : `<span class="muted">${_escHtml(srcLabel)}</span>`;
+        const detail = item.further_detail || item.reason || "";
+        const safeUrl = /^https?:\/\//i.test(String(item.url || "")) ? item.url : "";
+        const titleHtml = safeUrl
+          ? `<a href="${_escHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" style="font-weight:600;color:var(--text);text-decoration:none;font-size:12.5px;line-height:1.4;display:block;margin-top:4px;">${_escHtml(item.title || "")} ↗</a>`
+          : `<div style="font-weight:600;font-size:12.5px;line-height:1.4;margin-top:4px;">${_escHtml(item.title || "")}</div>`;
+        return `
+        <article class="card" style="padding:10px 12px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+            <span style="font-size:12.5px;">${who}</span>
+            <span style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+              <span class="${sig.cls}">${sig.label}</span>
+              ${conflictBadge}
+            </span>
+          </div>
+          ${titleHtml}
+          ${detail ? `<div class="muted" style="font-size:11.5px;line-height:1.4;margin-top:3px;">${_escHtml(detail)}</div>` : ""}
+          <div class="muted" style="font-size:11px;margin-top:5px;">${_escHtml(srcLabel)}${tierLabel ? ` • ${tierLabel}` : ""}</div>
+        </article>`;
+      })
+      .join("");
+  } catch {
+    if (list) list.innerHTML = `<div class="muted" style="font-size:12.5px;">โหลดข่าวสดไม่สำเร็จ</div>`;
+  }
+}
+
 async function loadInjuriesReport() {
   injuriesLoadedOnce = true;
+  loadLiveInjuryNews();
   try {
     const minEo = $("#injMinEoSelect")?.value ?? "5";
     const status = $("#injStatusSelect")?.value ?? "all";

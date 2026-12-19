@@ -109,6 +109,12 @@ class TestRouteTable(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("resp_cache", data)
 
+    def test_live_injury_news_route(self) -> None:
+        status, data = self._req("/api/live-injury-news")
+        self.assertEqual(status, 200)
+        self.assertIn("items", data)
+        self.assertIn("summary", data)
+
     def test_standings_gw_range_filter(self) -> None:
         from unittest.mock import MagicMock
         from fpl_engine.services.league import LeagueMixin

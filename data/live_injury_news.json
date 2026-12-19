@@ -1,0 +1,153 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-12-19T13:57:40.319491+00:00",
+  "content_hash": "3f9e2f43e50e2fbc3d1bceb904f777711ca63507bb12df9da8a5e37cfe8e0d39",
+  "summary": {
+    "total_items": 5,
+    "conflicts_count": 0,
+    "tier1_count": 3,
+    "tier2_count": 2
+  },
+  "adapters": {
+    "fpl_api": {
+      "ok": true,
+      "players": 683
+    },
+    "reddit": {
+      "ok": false,
+      "mode": "rss_fallback_failed",
+      "json_status": 403,
+      "status": 404,
+      "error": "HTTP 404"
+    },
+    "premier_injuries": {
+      "ok": false,
+      "status": 403,
+      "error": "HTTP 403"
+    },
+    "rss": {
+      "ok": true,
+      "count": 19,
+      "feeds": {
+        "bbc_sport": {
+          "ok": true,
+          "count": 5
+        },
+        "guardian": {
+          "ok": false,
+          "status": 403
+        },
+        "sky_sports": {
+          "ok": true,
+          "count": 2
+        },
+        "ffs": {
+          "ok": true,
+          "count": 12
+        }
+      }
+    }
+  },
+  "items": [
+    {
+      "source": "bbc_sport",
+      "tier": 1,
+      "signal": "INFO",
+      "element_id": 352,
+      "web_name": "Woodman",
+      "team_short": "LIV",
+      "fpl_status": "a",
+      "fpl_chance": null,
+      "fpl_news": "",
+      "conflict_with_fpl_api": false,
+      "title": "Swindon leave 'mediocre' training ground",
+      "reason": "",
+      "further_detail": "",
+      "condition": "",
+      "potential_return": "",
+      "url": "https://www.bbc.co.uk/sport/football/articles/cr15eek80gy0o?at_medium=RSS&at_campaign=rss",
+      "published_at_utc": "2026-12-18T12:21:48+00:00",
+      "score": null
+    },
+    {
+      "source": "bbc_sport",
+      "tier": 1,
+      "signal": "INFO",
+      "element_id": 469,
+      "web_name": "N.Williams",
+      "team_short": "NFO",
+      "fpl_status": "a",
+      "fpl_chance": 100,
+      "fpl_news": "",
+      "conflict_with_fpl_api": false,
+      "title": "The Spurs player who returned four months after brain surgery",
+      "reason": "",
+      "further_detail": "",
+      "condition": "",
+      "potential_return": "",
+      "url": "https://www.bbc.co.uk/sport/football/articles/cqrmgy3yn7ymo?at_medium=RSS&at_campaign=rss",
+      "published_at_utc": "2026-12-17T07:59:07+00:00",
+      "score": null
+    },
+    {
+      "source": "bbc_sport",
+      "tier": 1,
+      "signal": "INFO",
+      "element_id": 469,
+      "web_name": "N.Williams",
+      "team_short": "NFO",
+      "fpl_status": "a",
+      "fpl_chance": 100,
+      "fpl_news": "",
+      "conflict_with_fpl_api": false,
+      "title": "The Spurs player who returned four months after brain surgery",
+      "reason": "",
+      "further_detail": "",
+      "condition": "",
+      "potential_return": "",
+      "url": "https://www.bbc.co.uk/sport/football/articles/cqrmgy3yn7ymo?at_medium=RSS&at_campaign=rss",
+      "published_at_utc": "2026-12-17T07:59:07+00:00",
+      "score": null
+    },
+    {
+      "source": "ffs",
+      "tier": 2,
+      "signal": "INFO",
+      "element_id": 87,
+      "web_name": "Ajer",
+      "team_short": "BRE",
+      "fpl_status": "a",
+      "fpl_chance": 100,
+      "fpl_news": "",
+      "conflict_with_fpl_api": false,
+      "title": "Brentford v Newcastle team news: Ajer starts",
+      "reason": "",
+      "further_detail": "",
+      "condition": "",
+      "potential_return": "",
+      "url": "https://www.fantasyfootballscout.co.uk/2026/12/19/brentford-v-newcastle-team-news-ajer-starts",
+      "published_at_utc": "2026-12-19T12:15:00+00:00",
+      "score": null
+    },
+    {
+      "source": "sky_sports",
+      "tier": 2,
+      "signal": "INFO",
+      "element_id": 399,
+      "web_name": "Cherki",
+      "team_short": "MCI",
+      "fpl_status": "a",
+      "fpl_chance": null,
+      "fpl_news": "",
+      "conflict_with_fpl_api": false,
+      "title": "Man City vs Hull City team news as Cherki starts LIVE!",
+      "reason": "",
+      "further_detail": "",
+      "condition": "",
+      "potential_return": "",
+      "url": "https://www.skysports.com/football/manchester-city-vs-hull-city/live/559601",
+      "published_at_utc": "2026-12-19T13:00:00+00:00",
+      "score": null
+    }
+  ]
+}

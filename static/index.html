@@ -1067,6 +1067,13 @@
           <div id="injSourcesBar" class="inj-sources-inline"></div>
         </div>
 
+        <section class="mt-12" id="liveInjuryNewsSection">
+          <div class="row-between" style="gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+            <h3 style="margin:0;font-size:15px;">⚡ ข่าวเจ็บ &amp; แถลงข่าวสด (Live News) <span class="muted" id="liveInjuryNewsMeta" style="font-size:12px;font-weight:500;"></span></h3>
+          </div>
+          <div id="liveInjuryNewsList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;"></div>
+        </section>
+
         <section class="mt-12" id="injuriesSection">
           <h3 style="margin:0 0 8px;font-size:15px;">🏥 นักเตะบาดเจ็บ (Injuries) <span class="muted" id="injInjuriesCount" style="font-size:12px;font-weight:600;"></span></h3>
           <div class="table-wrap">
@@ -1457,7 +1464,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=533ec44c" defer></script>
+  <script src="/app.js?v=e2b74b06" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.

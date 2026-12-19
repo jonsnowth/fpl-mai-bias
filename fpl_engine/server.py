@@ -104,6 +104,23 @@ def _client_errors(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     return CLIENT_ERRORS.summary()
 
 
+def _live_injury_news(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
+    path = Path(__file__).resolve().parent.parent / "data" / "live_injury_news.json"
+    if path.exists():
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and isinstance(data.get("items"), list):
+                return data
+        except (OSError, json.JSONDecodeError):
+            pass
+    return {
+        "schema_version": 1,
+        "generated_at_utc": None,
+        "summary": {"total_items": 0, "conflicts_count": 0, "tier1_count": 0, "tier2_count": 0},
+        "items": [],
+    }
+
+
 def _cache_stats(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     rss_mb = None
     try:
@@ -343,6 +360,7 @@ GET_ROUTES: list[tuple[re.Pattern[str], Any]] = [
         (r"/api/health", _health),
         (r"/api/client-errors", _client_errors),
         (r"/api/cache-stats", _cache_stats),
+        (r"/api/live-injury-news", _live_injury_news),
         (r"/api/overview", lambda h, m, q: SERVICE._cached(f"overview:{_mw_key(q.mw())}", 300, lambda: SERVICE.get_overview(model_weights=q.mw()))),
         (r"/api/team/(\d+)", _team),
         (r"/api/transfers/(\d+)", _transfers),
