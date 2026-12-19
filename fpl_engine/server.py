@@ -114,6 +114,7 @@ def _cache_stats(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     rc, mc = SERVICE._resp_cache, SERVICE.client._mem_cache
     return {
         "rss_mb": rss_mb,
+        "odds_status": SERVICE.client.odds_quota,
         "resp_cache": {"entries": len(rc), "max": rc.max_entries, "evictions": rc.evictions},
         "client_cache": {"entries": len(mc), "max": mc.max_entries, "evictions": mc.evictions},
     }
@@ -189,6 +190,14 @@ def _player_history(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
 def _gw_review(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     team_id, gw = int(m.group(1)), q.get_int("gw")
     return SERVICE._cached(f"gw_review:{team_id}:{gw}", 300, lambda: SERVICE.get_gw_review(team_id, gw))
+
+
+def _post_gw_review(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
+    team_id = q.get_int("team_id")
+    if not team_id or team_id <= 0:
+        raise HTTPError("กรุณาระบุ team_id ที่ถูกต้อง", 400)
+    gw = q.get_int("gw")
+    return SERVICE._cached(f"post_gw_review:{team_id}:{gw}", 300, lambda: SERVICE.get_post_gw_review(team_id, gw))
 
 
 def _live(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
@@ -338,6 +347,7 @@ GET_ROUTES: list[tuple[re.Pattern[str], Any]] = [
         (r"/api/league/(\d+)", lambda h, m, q: SERVICE.get_league_standings(int(m.group(1)))),
         (r"/api/player-history/(\d+)", _player_history),
         (r"/api/gw-review/(\d+)", _gw_review),
+        (r"/api/post-gw-review", _post_gw_review),
         (r"/api/live/(\d+)", _live),
         (r"/api/players", _players),
         (r"/api/compare", _compare),

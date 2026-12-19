@@ -65,7 +65,14 @@ class FPLClient:
         self._key_locks: dict[str, threading.Lock] = {}
         self._key_locks_guard = threading.Lock()
         self._odds_cooldown_until: float = 0.0
-        self.odds_quota: dict[str, str | None] = {"remaining": None, "used": None}
+        self.odds_quota: dict[str, Any] = {
+            "key_set": False,
+            "last_status": None,
+            "events_count": 0,
+            "remaining": None,
+            "used": None,
+            "error": None,
+        }
 
     def _get_session(self) -> requests.Session:
         session = getattr(self._local, "session", None)
@@ -298,7 +305,9 @@ class FPLClient:
         """
         api_key = os.environ.get("ODDS_API_KEY", "").strip()
         if not api_key:
+            self.odds_quota["key_set"] = False
             return []
+        self.odds_quota["key_set"] = True
 
         cache_key = "the_odds_api_epl"
         ttl = int(os.environ.get("ODDS_CACHE_TTL", "28800"))  # 8 hours
@@ -342,12 +351,17 @@ class FPLClient:
             )
             resp = self._get_session().get(url, timeout=10)
             self.odds_quota = {
+                "key_set": True,
+                "last_status": resp.status_code,
+                "events_count": 0,
                 "remaining": resp.headers.get("x-requests-remaining"),
                 "used": resp.headers.get("x-requests-used"),
+                "error": None,
             }
             if resp.status_code == 200:
                 data = resp.json()
                 if isinstance(data, list):
+                    self.odds_quota["events_count"] = len(data)
                     with self._lock:
                         self._mem_cache[cache_key] = (now, data)
                         self._odds_cooldown_until = 0.0
@@ -356,10 +370,13 @@ class FPLClient:
                     except OSError:
                         pass
                     return data
+            else:
+                self.odds_quota["error"] = f"HTTP {resp.status_code}"
             if resp.status_code in (401, 403, 429) or resp.status_code >= 500:
                 with self._lock:
                     self._odds_cooldown_until = now + cooldown_sec
-        except Exception:
+        except Exception as exc:
+            self.odds_quota["error"] = type(exc).__name__
             with self._lock:
                 self._odds_cooldown_until = now + cooldown_sec
 
