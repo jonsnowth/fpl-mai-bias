@@ -309,6 +309,69 @@ class TestCaptureSnapshot(unittest.TestCase):
             self.assertEqual(len(odds_calls), 2)
             self.assertFalse(r3["market_odds_reused"])
 
+    def test_evaluate_gw_snapshot_compares_models_and_players(self):
+        from fpl_engine.backtest import evaluate_gw_snapshot, format_gw_evaluation_report
+        from fpl_engine.review import clear_projection_cache
+
+        clear_projection_cache()
+        with tempfile.TemporaryDirectory() as tmp:
+            sdir = Path(tmp)
+            boot = {
+                "events": [{"id": 16, "is_next": True, "finished": False}],
+                "teams": [
+                    {"id": 1, "name": "Arsenal", "short_name": "ARS", "strength_overall_home": 1300, "strength_overall_away": 1300,
+                     "strength_attack_home": 1300, "strength_attack_away": 1300, "strength_defence_home": 1300, "strength_defence_away": 1300},
+                    {"id": 2, "name": "Man Utd", "short_name": "MUN", "strength_overall_home": 1100, "strength_overall_away": 1100,
+                     "strength_attack_home": 1100, "strength_attack_away": 1100, "strength_defence_home": 1100, "strength_defence_away": 1100},
+                ],
+                "elements": [
+                    {"id": 10, "web_name": "Saka", "team": 1, "element_type": 3, "now_cost": 100, "status": "a", "minutes": 900, "total_points": 80},
+                    {"id": 20, "web_name": "Bruno", "team": 2, "element_type": 3, "now_cost": 85, "status": "a", "minutes": 900, "total_points": 60},
+                ],
+            }
+            pre_fxs = [{"id": 100, "event": 16, "team_h": 1, "team_a": 2, "finished": False, "team_h_score": None, "team_a_score": None}]
+            mkt_odds = [
+                {
+                    "home_team": "Arsenal",
+                    "away_team": "Manchester United",
+                    "bookmakers": [
+                        {
+                            "key": "pinnacle",
+                            "markets": [
+                                {"key": "h2h", "outcomes": [{"name": "Arsenal", "price": 1.50}, {"name": "Draw", "price": 4.20}, {"name": "Manchester United", "price": 6.50}]},
+                                {"key": "totals", "outcomes": [{"name": "Over", "point": 2.5, "price": 1.75}, {"name": "Under", "point": 2.5, "price": 2.15}]},
+                            ],
+                        }
+                    ],
+                }
+            ]
+            act_fxs = [{"id": 100, "event": 16, "team_h": 1, "team_a": 2, "finished": True, "team_h_score": 2, "team_a_score": 0}]
+            live = {
+                "elements": [
+                    {"id": 10, "stats": {"minutes": 90, "total_points": 11}},
+                    {"id": 20, "stats": {"minutes": 90, "total_points": 2}},
+                ]
+            }
+            capture_snapshot.save_gzip_json(
+                sdir / "gw16_pre.json.gz",
+                {"metadata": {"gw": 16, "leakage_free": True}, "bootstrap": boot, "fixtures": pre_fxs, "market_odds": mkt_odds},
+            )
+            capture_snapshot.save_gzip_json(
+                sdir / "gw16_actuals.json.gz",
+                {"metadata": {"gw": 16, "finished": True}, "live": live, "fixtures": act_fxs},
+            )
+
+            res = evaluate_gw_snapshot(16, snapshots_dir=sdir)
+            self.assertEqual(res["gw"], 16)
+            self.assertEqual(res["variants"]["new_model"]["matches"], 1)
+            self.assertEqual(res["variants"]["fpl_only"]["matches"], 1)
+            self.assertEqual(res["variants"]["market_only"]["matches"], 1)
+            self.assertEqual(res["players"]["player_count"], 2)
+            self.assertEqual(res["matches"][0]["odds_source"], "market")
+            report = format_gw_evaluation_report(res)
+            self.assertIn("GW16 Post-GW Evaluation", report)
+            self.assertIn("ARS vs MUN", report)
+
 
 if __name__ == "__main__":
     unittest.main()

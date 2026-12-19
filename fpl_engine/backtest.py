@@ -143,3 +143,288 @@ def evaluate(
             {"pos": POS[p], "model": _stats(pos_model[p]), "fpl": _stats(pos_fpl[p])} for p in POS
         ],
     }
+
+
+def _binary_brier(probs: list[float], actuals: list[int]) -> float | None:
+    if not probs:
+        return None
+    return round(sum((p - a) ** 2 for p, a in zip(probs, actuals)) / len(probs), 4)
+
+
+def _binary_logloss(probs: list[float], actuals: list[int]) -> float | None:
+    import math
+
+    if not probs:
+        return None
+    eps = 1e-6
+    total = 0.0
+    for p, a in zip(probs, actuals):
+        pc = min(max(p, eps), 1.0 - eps)
+        total += -(a * math.log(pc) + (1 - a) * math.log(1.0 - pc))
+    return round(total / len(probs), 4)
+
+
+def evaluate_gw_snapshot(
+    gw: int,
+    snapshots_dir: Path | str = ".bt_cache/snapshots",
+) -> dict[str, Any]:
+    """Compare a frozen pre-deadline snapshot (gw{N}_pre.json.gz) against post-GW actuals
+    (gw{N}_actuals.json.gz) for both match-level goals/CS and player-level xPts.
+
+    Evaluates 3 variants:
+      - new_model:   blended 65% Sharp Market Odds + 35% FPL with CS_PROB_SCALE_MARKET (0.958)
+      - fpl_only:    FPL-only baseline with CS_PROB_SCALE (0.88)
+      - market_only: raw implied goals from parse_market_odds_map with CS_PROB_SCALE = 1.0
+    """
+    import gzip
+    import json
+    import math
+    from pathlib import Path
+
+    from .model import (
+        CS_PROB_SCALE,
+        DC_RHO,
+        _cs_prob_scale,
+        _norm_club_name,
+        compute_team_ratings,
+        dc_conceded_pmf,
+        index_fixtures_by_team_gw,
+        parse_market_odds_map,
+    )
+    from .review import get_cached_gw_projections
+
+    gw_i = int(gw)
+    sdir = Path(snapshots_dir)
+    pre_path = sdir / f"gw{gw_i}_pre.json.gz"
+    act_path = sdir / f"gw{gw_i}_actuals.json.gz"
+
+    if not pre_path.exists():
+        raise FileNotFoundError(f"ไม่พบไฟล์ {pre_path} (ต้องมี pre-deadline snapshot ก่อน)")
+    if not act_path.exists():
+        raise FileNotFoundError(f"ไม่พบไฟล์ {act_path} (รอเก็บ actuals หลังจบ GW{gw_i})")
+
+    with gzip.open(pre_path, "rt", encoding="utf-8") as fh:
+        pre = json.load(fh)
+    with gzip.open(act_path, "rt", encoding="utf-8") as fh:
+        act = json.load(fh)
+
+    boot = pre.get("bootstrap") or {}
+    pre_fxs = pre.get("fixtures") or []
+    mkt_odds = pre.get("market_odds") or []
+    act_fxs = act.get("fixtures") or []
+    live_els = (act.get("live") or {}).get("elements") or []
+
+    teams = {int(t["id"]): t for t in (boot.get("teams") or [])}
+    elements = {int(e["id"]): e for e in (boot.get("elements") or [])}
+
+    ratings = compute_team_ratings(boot, pre_fxs)
+    by_new = index_fixtures_by_team_gw(pre_fxs, ratings, market_odds=mkt_odds if mkt_odds else None)
+    by_fpl = index_fixtures_by_team_gw(pre_fxs, ratings, market_odds=None)
+    mkt_map = parse_market_odds_map(mkt_odds, rho=DC_RHO) if mkt_odds else {}
+
+    # Index actual finished fixtures in this GW
+    act_by_pair: dict[tuple[int, int], dict[str, Any]] = {}
+    for fx in act_fxs:
+        if fx.get("team_h_score") is None or fx.get("team_a_score") is None:
+            continue
+        act_by_pair[(int(fx["team_h"]), int(fx["team_a"]))] = fx
+
+    def _new_acc() -> dict[str, Any]:
+        return {
+            "matches": 0,
+            "g_abs": [],
+            "g_sq": [],
+            "cs_p": [],
+            "cs_a": [],
+            "pred_g_sum": 0.0,
+            "actual_g_sum": 0,
+            "pred_cs_sum": 0.0,
+            "actual_cs_sum": 0,
+        }
+
+    accs = {k: _new_acc() for k in ("new_model", "fpl_only", "market_only")}
+    match_rows: list[dict[str, Any]] = []
+
+    def _record(name: str, ph: float, pa: float, csh: float, csa: float, ah: int, aa: int) -> None:
+        a = accs[name]
+        a["matches"] += 1
+        a["g_abs"].extend([abs(ph - ah), abs(pa - aa)])
+        a["g_sq"].extend([(ph - ah) ** 2, (pa - aa) ** 2])
+        a["cs_p"].extend([csh, csa])
+        a["cs_a"].extend([1 if aa == 0 else 0, 1 if ah == 0 else 0])
+        a["pred_g_sum"] += ph + pa
+        a["actual_g_sum"] += ah + aa
+        a["pred_cs_sum"] += csh + csa
+        a["actual_cs_sum"] += (1 if aa == 0 else 0) + (1 if ah == 0 else 0)
+
+    for (th, ta), afx in sorted(act_by_pair.items()):
+        ah = int(afx["team_h_score"])
+        aa = int(afx["team_a_score"])
+        t_h = teams.get(th) or {}
+        t_a = teams.get(ta) or {}
+        hs = str(t_h.get("short_name", th))
+        as_ = str(t_a.get("short_name", ta))
+
+        new_list = (by_new.get(th) or {}).get(gw_i) or []
+        fpl_list = (by_fpl.get(th) or {}).get(gw_i) or []
+        if not new_list or not fpl_list:
+            continue
+        hf_new = new_list[0]
+        hf_fpl = fpl_list[0]
+
+        ng_h, ng_a = float(hf_new["exp_goals_for"]), float(hf_new["exp_goals_against"])
+        scale_new = _cs_prob_scale(hf_new)
+        ncs_h = dc_conceded_pmf(ng_h, ng_a, DC_RHO)[0] * scale_new
+        ncs_a = dc_conceded_pmf(ng_a, ng_h, DC_RHO)[0] * scale_new
+        _record("new_model", ng_h, ng_a, ncs_h, ncs_a, ah, aa)
+
+        fg_h, fg_a = float(hf_fpl["exp_goals_for"]), float(hf_fpl["exp_goals_against"])
+        fcs_h = dc_conceded_pmf(fg_h, fg_a, DC_RHO)[0] * CS_PROB_SCALE
+        fcs_a = dc_conceded_pmf(fg_a, fg_h, DC_RHO)[0] * CS_PROB_SCALE
+        _record("fpl_only", fg_h, fg_a, fcs_h, fcs_a, ah, aa)
+
+        mkt_pair = mkt_map.get((_norm_club_name(t_h.get("name", "")), _norm_club_name(t_a.get("name", ""))))
+        mg_h = mg_a = mcs_h = mcs_a = None
+        if mkt_pair is not None:
+            mg_h, mg_a = float(mkt_pair[0]), float(mkt_pair[1])
+            mcs_h = dc_conceded_pmf(mg_h, mg_a, DC_RHO)[0]
+            mcs_a = dc_conceded_pmf(mg_a, mg_h, DC_RHO)[0]
+            _record("market_only", mg_h, mg_a, mcs_h, mcs_a, ah, aa)
+
+        match_rows.append(
+            {
+                "match": f"{hs} vs {as_}",
+                "odds_source": hf_new.get("odds_source", "fpl"),
+                "actual_h": ah,
+                "actual_a": aa,
+                "pred_h": round(ng_h, 2),
+                "pred_a": round(ng_a, 2),
+                "pred_cs_h": round(ncs_h * 100.0, 1),
+                "pred_cs_a": round(ncs_a * 100.0, 1),
+                "fpl_h": round(fg_h, 2),
+                "fpl_a": round(fg_a, 2),
+                "mkt_h": round(mg_h, 2) if mg_h is not None else None,
+                "mkt_a": round(mg_a, 2) if mg_a is not None else None,
+            }
+        )
+
+    def _summarize(a: dict[str, Any]) -> dict[str, Any]:
+        n = len(a["g_abs"])
+        return {
+            "matches": a["matches"],
+            "goals_mae": round(sum(a["g_abs"]) / n, 3) if n else None,
+            "goals_rmse": round(math.sqrt(sum(a["g_sq"]) / n), 3) if n else None,
+            "cs_brier": _binary_brier(a["cs_p"], a["cs_a"]),
+            "cs_logloss": _binary_logloss(a["cs_p"], a["cs_a"]),
+            "pred_goals_sum": round(a["pred_g_sum"], 2),
+            "actual_goals_sum": a["actual_g_sum"],
+            "pred_cs_sum": round(a["pred_cs_sum"], 2),
+            "actual_cs_sum": a["actual_cs_sum"],
+        }
+
+    variants = {k: _summarize(v) for k, v in accs.items()}
+
+    # Player-level xPts evaluation (players who played > 0 minutes)
+    proj = get_cached_gw_projections(gw_i, snapshots_dir=sdir) or {}
+    p_rows: list[dict[str, Any]] = []
+    for el in live_els:
+        eid = int(el.get("id", 0) or 0)
+        stats = el.get("stats") or {}
+        mins = int(stats.get("minutes", 0) or 0)
+        if not eid or mins <= 0 or eid not in proj:
+            continue
+        actual_pts = int(stats.get("total_points", 0) or 0)
+        xpts = float(proj[eid].get("xpts", 0.0) or 0.0)
+        diff = actual_pts - xpts
+        p_rows.append(
+            {
+                "id": eid,
+                "name": str((elements.get(eid) or {}).get("web_name", proj[eid].get("web_name", eid))),
+                "minutes": mins,
+                "xpts": round(xpts, 2),
+                "actual": actual_pts,
+                "diff": round(diff, 2),
+            }
+        )
+
+    if p_rows:
+        p_abs = [abs(r["xpts"] - r["actual"]) for r in p_rows]
+        p_sq = [(r["xpts"] - r["actual"]) ** 2 for r in p_rows]
+        p_err = [r["xpts"] - r["actual"] for r in p_rows]
+        player_summary: dict[str, Any] = {
+            "player_count": len(p_rows),
+            "xpts_mae": round(sum(p_abs) / len(p_rows), 3),
+            "xpts_rmse": round(math.sqrt(sum(p_sq) / len(p_rows)), 3),
+            "xpts_bias": round(sum(p_err) / len(p_rows), 3),
+            "top_over": sorted(p_rows, key=lambda r: r["diff"], reverse=True)[:5],
+            "top_under": sorted(p_rows, key=lambda r: r["diff"])[:5],
+        }
+    else:
+        player_summary = {
+            "player_count": 0,
+            "xpts_mae": None,
+            "xpts_rmse": None,
+            "xpts_bias": None,
+            "top_over": [],
+            "top_under": [],
+        }
+
+    return {
+        "gw": gw_i,
+        "pre_metadata": pre.get("metadata") or {},
+        "actuals_metadata": act.get("metadata") or {},
+        "variants": variants,
+        "matches": match_rows,
+        "players": player_summary,
+    }
+
+
+def format_gw_evaluation_report(res: dict[str, Any]) -> str:
+    """Format evaluate_gw_snapshot() output as a concise readable report."""
+    gw = res.get("gw")
+    lines = [f"=== GW{gw} Post-GW Evaluation (Pre-Deadline vs Actuals) ===", ""]
+    lines.append("Model Comparison (Goals & Clean Sheets):")
+    lines.append(f"{'Variant':12s} | {'N':>2s} | {'G MAE':>6s} | {'G RMSE':>6s} | {'CS Brier':>8s} | {'CS LogL':>7s} | {'Pred/Act G':>11s} | {'Pred/Act CS':>11s}")
+    lines.append("-" * 86)
+    for name in ("new_model", "fpl_only", "market_only"):
+        v = (res.get("variants") or {}).get(name) or {}
+        if not v.get("matches"):
+            lines.append(f"{name:12s} |  0 |      - |      - |        - |       - |           - |           -")
+            continue
+        lines.append(
+            f"{name:12s} | {v['matches']:2d} | {v['goals_mae']:6.3f} | {v['goals_rmse']:6.3f} | "
+            f"{v['cs_brier']:8.4f} | {v['cs_logloss']:7.4f} | "
+            f"{v['pred_goals_sum']:5.2f}/{v['actual_goals_sum']:<5d} | "
+            f"{v['pred_cs_sum']:5.2f}/{v['actual_cs_sum']:<5d}"
+        )
+
+    matches = res.get("matches") or []
+    if matches:
+        lines.append("")
+        lines.append("Match-by-Match (new_model):")
+        lines.append(f"{'Match':12s} | {'Actual':>6s} | {'New xG':>11s} | {'CS% (H/A)':>11s} | {'Src':6s}")
+        lines.append("-" * 58)
+        for m in matches:
+            lines.append(
+                f"{m['match']:12s} | {m['actual_h']:2d}-{m['actual_a']:<3d} | "
+                f"{m['pred_h']:4.2f}-{m['pred_a']:<5.2f} | "
+                f"{m['pred_cs_h']:4.1f}/{m['pred_cs_a']:<4.1f}% | {m['odds_source']:6s}"
+            )
+
+    pl = res.get("players") or {}
+    lines.append("")
+    if pl.get("player_count"):
+        lines.append(
+            f"Player xPts (n={pl['player_count']}, mins>0): "
+            f"MAE={pl['xpts_mae']:.3f} | RMSE={pl['xpts_rmse']:.3f} | Bias(pred-act)={pl['xpts_bias']:+.3f}"
+        )
+        over = ", ".join(f"{r['name']}({r['actual']} vs {r['xpts']:.1f})" for r in pl.get("top_over", [])[:3])
+        under = ", ".join(f"{r['name']}({r['actual']} vs {r['xpts']:.1f})" for r in pl.get("top_under", [])[:3])
+        if over:
+            lines.append(f"  Top Over : {over}")
+        if under:
+            lines.append(f"  Top Under: {under}")
+    else:
+        lines.append("Player xPts: ไม่มีข้อมูลผู้เล่นที่ลงสนาม")
+
+    return "\n".join(lines)
