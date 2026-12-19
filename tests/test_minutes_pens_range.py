@@ -116,5 +116,37 @@ class BacktestHelpersTest(unittest.TestCase):
         self.assertEqual(s["bias"], 1.0)
 
 
+class LiveGwHistoryFilterTest(unittest.TestCase):
+    def test_unplayed_live_gw_row_excluded_from_rolling_minutes_and_p60(self):
+        from fpl_engine.model import compute_rolling_stats, minutes_profile, minutes_scenarios, summary_for_current_team
+
+        el = {"id": 1, "minutes": 450, "starts": 5, "status": "a"}
+        history = [
+            {"fixture": i, "kickoff_time": f"2026-11-{10+i}T15:00:00Z", "minutes": 90, "starts": 1,
+             "team_h_score": 2, "team_a_score": 1, "was_home": True}
+            for i in range(1, 6)
+        ]
+        # Unplayed GW16 row pre-populated by FPL API during live GW
+        history.append({
+            "fixture": 160, "kickoff_time": "2026-12-20T16:30:00Z", "minutes": 0, "starts": 0,
+            "team_h_score": None, "team_a_score": None, "was_home": True,
+        })
+        summary = {"history": history, "history_past": []}
+        fixtures_by_id = {
+            **{i: {"id": i, "team_h": 1, "team_a": 2, "finished": True, "finished_provisional": True} for i in range(1, 6)},
+            160: {"id": 160, "team_h": 1, "team_a": 2, "finished": False, "finished_provisional": False},
+        }
+        cleaned, dropped = summary_for_current_team(summary, 1, fixtures_by_id)
+        self.assertEqual(dropped, 0)
+        self.assertEqual(len(cleaned["history"]), 5)
+
+        rolling = compute_rolling_stats(el, summary)
+        self.assertAlmostEqual(rolling["rolling_mins_avg"], 90.0, places=2)
+        prof = minutes_profile(el, summary)
+        scen = minutes_scenarios(rolling["rolling_mins_avg"], prof)
+        p60 = sum(pr for pr, _, app in scen if app == 2)
+        self.assertGreaterEqual(p60, 0.90)
+
+
 if __name__ == "__main__":
     unittest.main()

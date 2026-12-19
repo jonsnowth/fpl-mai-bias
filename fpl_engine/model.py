@@ -799,6 +799,21 @@ def _form_window_index(
     return out
 
 
+def _is_completed_history_row(
+    h: dict[str, Any], fixtures_by_id: dict[int, dict[str, Any]] | None = None
+) -> bool:
+    """Return False for unplayed/in-progress fixture rows that FPL API pre-populates during a live GW."""
+    if not h.get("kickoff_time"):
+        return False
+    if "team_h_score" in h and (h.get("team_h_score") is None or h.get("team_a_score") is None):
+        return False
+    if fixtures_by_id:
+        fx = fixtures_by_id.get(int(h.get("fixture", 0) or 0))
+        if fx is not None and not (fx.get("finished") or fx.get("finished_provisional")):
+            return False
+    return True
+
+
 def compute_rolling_stats(
     el: dict[str, Any], summary: dict[str, Any] | None = None
 ) -> dict[str, Any]:
@@ -816,7 +831,7 @@ def compute_rolling_stats(
     history = (summary or {}).get("history", [])
     history_past = (summary or {}).get("history_past", [])
     prev_mins = float(history_past[-1].get("minutes", 0) or 0) if history_past else 0.0
-    completed_hist = [h for h in history if h.get("kickoff_time")]
+    completed_hist = [h for h in history if _is_completed_history_row(h)]
     hist_yc = sum(float(h.get("yellow_cards", 0) or 0) for h in completed_hist)
     hist_mins_yc = sum(float(h.get("minutes", 0) or 0) for h in completed_hist)
     prev_yc = float(history_past[-1].get("yellow_cards", 0) or 0) if history_past else 0.0
@@ -1098,7 +1113,7 @@ def minutes_profile(el: dict[str, Any], summary: dict[str, Any] | None) -> dict[
     start_mins: average minutes when starting. q60: share of starts reaching 60'.
     sub_freq: share of matches as a sub. Shrunk toward league-typical values on small samples.
     """
-    hist = [h for h in (summary or {}).get("history", []) if h.get("kickoff_time")][-10:]
+    hist = [h for h in (summary or {}).get("history", []) if _is_completed_history_row(h)][-10:]
     starts = [h for h in hist if int(h.get("starts", 0) or 0) == 1]
     subs = [h for h in hist if int(h.get("starts", 0) or 0) == 0 and float(h.get("minutes", 0) or 0) > 0]
     if starts:
@@ -1659,6 +1674,8 @@ def summary_for_current_team(
     dropped = 0
     for h in history:
         fx = fixtures_by_id.get(int(h.get("fixture", 0) or 0))
+        if fx is not None and not (fx.get("finished") or fx.get("finished_provisional")):
+            continue
         if fx is None:
             kept.append(h)
             continue
@@ -1667,8 +1684,10 @@ def summary_for_current_team(
             kept.append(h)
         else:
             dropped += 1
-    if not dropped:
+    if not dropped and len(kept) == len(history):
         return summary, 0
+    if not dropped:
+        return {**summary, "history": kept}, 0
     played_new = sum(1 for h in kept if float(h.get("minutes", 0) or 0) > 0)
     if played_new < 3:
         return summary, 0
