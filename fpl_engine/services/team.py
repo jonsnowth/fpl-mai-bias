@@ -7,7 +7,14 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from fpl_engine.client import get_gw_context
-from fpl_engine.review import review_gameweek
+from fpl_engine.review import (
+    build_post_gw_review,
+    get_cached_gw_projections,
+    list_available_gws,
+    load_gw_actuals,
+    load_gw_elements,
+    review_gameweek,
+)
 from fpl_engine.model import build_player_projections, minutes_scenarios
 from fpl_engine.optimizer import optimize_lineup
 
@@ -288,6 +295,56 @@ class TeamMixin:
         res["is_final"] = is_final
         res["available_gws"] = finished + ([current] if current and current not in finished else [])
         return res
+
+    def get_post_gw_review(self, team_id: int, gw: int | None = None) -> dict[str, Any]:
+        """Post-GW Review (Luck vs Skill Scorecard) backed by cached pre-deadline snapshots."""
+        available = list_available_gws()
+        actual_gws = [row for row in available if row.get("has_actuals")]
+        if gw is None:
+            if actual_gws:
+                gw = int(actual_gws[0]["gw"])
+            else:
+                bootstrap = self.client.get_bootstrap()
+                events = {int(e["id"]): e for e in bootstrap.get("events", [])}
+                finished = sorted(g for g, e in events.items() if e.get("finished") or e.get("data_checked"))
+                gw = finished[-1] if finished else 1
+        gw = int(gw)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            f_picks = pool.submit(self.client.get_entry_picks, team_id, gw)
+            f_tr = pool.submit(self.client.get_entry_transfers, team_id)
+            picks, transfers = f_picks.result(), f_tr.result()
+
+        actuals_live = load_gw_actuals(gw)
+        fallback_elements: dict[int, dict[str, Any]] | None = None
+        if actuals_live is None:
+            live_raw = self.client.get_event_live(gw, finished=True)
+            actuals_live = {
+                int(el["id"]): {
+                    "points": int((el.get("stats") or {}).get("total_points", 0) or 0),
+                    "minutes": int((el.get("stats") or {}).get("minutes", 0) or 0),
+                }
+                for el in (live_raw.get("elements") or [])
+            }
+            bootstrap = self.client.get_bootstrap()
+            fallback_elements = {int(e["id"]): e for e in bootstrap.get("elements", []) or []}
+
+        elements = load_gw_elements(gw, fallback_elements=fallback_elements)
+        if not elements:
+            bootstrap = self.client.get_bootstrap()
+            elements = {int(e["id"]): e for e in bootstrap.get("elements", []) or []}
+
+        projections = get_cached_gw_projections(gw)
+        return build_post_gw_review(
+            gw=gw,
+            picks=picks,
+            transfers=transfers,
+            actuals_live=actuals_live,
+            elements=elements,
+            projections=projections,
+            available_gws=available,
+            team_id=team_id,
+        )
 
     def get_live_team_points(self, team_id: int) -> dict[str, Any]:
         bootstrap = self.client.get_bootstrap()

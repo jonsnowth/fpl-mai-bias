@@ -1195,6 +1195,9 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
       loadLivePoints(teamId);
       loadGwReview(teamId);
     }
+    if ($("#tab-postreview")?.classList.contains("active")) {
+      loadPostGwReview(teamId);
+    }
     setTimeout(() => {
       if (state.teamId === teamId && !state.transferData && seq === teamLoadSeq) {
         fetchTransfers(teamId, { forceRefresh }).catch(() => {}); // the button still works if this fails
@@ -1530,6 +1533,34 @@ function loadGwReview(tid, gw) {
   return loadTabModule("review")
     .then((m) => m.load(tid, gw))
     .catch((err) => console.error("GW review:", err));
+}
+
+function loadPostGwReview(tid, gw) {
+  const host = document.getElementById("postGwReviewRoot");
+  if (!host) return Promise.resolve();
+  if (!tid) {
+    host.innerHTML = `<div class="card"><div class="muted">🎯 Post-GW Review (Luck vs Skill Scorecard) — โหลดทีมก่อนเพื่อดูการประเมิน</div></div>`;
+    return Promise.resolve();
+  }
+  host.innerHTML = `<div class="card"><div class="muted">⏳ กำลังวิเคราะห์ Luck vs Skill Scorecard...</div></div>`;
+  const qs = `team_id=${encodeURIComponent(tid)}${gw ? `&gw=${encodeURIComponent(gw)}` : ""}`;
+  return Promise.all([loadLazyExtras(), apiGet(`/api/post-gw-review?${qs}`)])
+    .then(([, data]) => {
+      if (window.FPLLazyExtras && typeof window.FPLLazyExtras.renderPostGwReview === "function") {
+        window.FPLLazyExtras.renderPostGwReview(host, data, (nextGw) => loadPostGwReview(tid, nextGw));
+      }
+    })
+    .catch((err) => {
+      console.error("Post-GW review:", err);
+      const card = document.createElement("div");
+      card.className = "card";
+      const msg = document.createElement("div");
+      msg.className = "pgr-error";
+      msg.textContent = `⚠️ โหลด Post-GW Review ไม่สำเร็จ: ${err.message || String(err)}`;
+      card.appendChild(msg);
+      host.innerHTML = "";
+      host.appendChild(card);
+    });
 }
 
 // Live points refresh by themselves only while it matters: every 60 s while a GW match is being
@@ -5604,7 +5635,7 @@ function renderBiasGrid() {
   });
 }
 
-const VALID_TABS = new Set(["pitch", "live", "transfers", "scout", "price", "form", "fixtures", "standings", "setpieces", "league", "nbcc", "injuries", "creators", "model"]);
+const VALID_TABS = new Set(["pitch", "live", "transfers", "postreview", "scout", "price", "form", "fixtures", "standings", "setpieces", "league", "nbcc", "injuries", "creators", "model"]);
 
 let standingsData = null;
 let standingsLoadedOnce = false;
@@ -6119,7 +6150,7 @@ const NAV_GROUPS = [
   { key: "league", icon: "🏅", label: "ลีก", tabs: ["league", "nbcc", "creators"] },
 ];
 // The desktop top nav keeps "my team" as one dropdown, so its chip row lists live/pitch/transfers together
-const CHIP_GROUPS = [["live", "pitch", "transfers"], NAV_GROUPS[3].tabs, NAV_GROUPS[4].tabs];
+const CHIP_GROUPS = [["live", "pitch", "transfers", "postreview"], NAV_GROUPS[3].tabs, NAV_GROUPS[4].tabs];
 function navGroupOf(tab) {
   return NAV_GROUPS.find((g) => g.tabs.includes(tab)) || NAV_GROUPS[0];
 }
@@ -6387,7 +6418,7 @@ function loadLazyExtras() {
   if (!lazyExtrasPromise) {
     lazyExtrasPromise = new Promise((resolve, reject) => {
       const s = document.createElement("script");
-      s.src = "/lazy-extras.js?v=2e0125f8";
+      s.src = "/lazy-extras.js?v=eb8244d7";
       s.async = true;
       s.onload = () => {
         if (window.FPLLazyExtras) resolve(window.FPLLazyExtras);
@@ -6644,6 +6675,10 @@ function switchToTab(tabName, updateUrl = true) {
       loadLivePoints(tid);
       loadGwReview(tid);
     }
+  }
+  if (target === "postreview") {
+    const tid = state.teamId || Number($("#teamIdInput")?.value);
+    loadPostGwReview(tid);
   }
   if (target === "scout") {
     renderBest11FormCard();

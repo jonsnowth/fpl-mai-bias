@@ -373,5 +373,257 @@
     host.appendChild(wrap);
   }
 
-  window.FPLLazyExtras = { renderChipPlanner, renderBacktestChart };
+  function renderPostGwReview(host, data, onSelectGw) {
+    if (!host) return;
+    host.innerHTML = "";
+    if (!data || !data.gw) {
+      host.innerHTML = `<div class="card"><div class="muted">ไม่มีข้อมูล Post-GW Review</div></div>`;
+      return;
+    }
+
+    const isFull = data.mode === "full" && data.luck != null;
+    const summary = data.summary || {};
+    const luck = data.luck || null;
+    const bench = data.bench_regret || {};
+    const cap = data.captaincy || {};
+    const tr = data.transfers || {};
+    const verdict = data.verdict || {};
+    const avail = Array.isArray(data.available_gws) ? data.available_gws : [];
+
+    const signFmt = (v, digits = 1) => {
+      const n = num(v);
+      const s = n.toFixed(digits).replace(/\.0$/, "");
+      return n > 0 ? `+${s}` : s;
+    };
+
+    const verdictCls = (() => {
+      switch (verdict.code) {
+        case "SKILL_AND_LUCK": return "cp-act-play";
+        case "GOOD_PROCESS_UNLUCKY": return "pgr-verdict-blue";
+        case "LUCKY_SAVE": return "cp-act-consider";
+        default: return "pgr-verdict-red";
+      }
+    })();
+
+    const chipLabels = { bboost: "Bench Boost", "3xc": "Triple Captain", freehit: "Free Hit", wildcard: "Wildcard" };
+    const chipBadge = data.active_chip
+      ? `<span class="cp-pill cp-pill-warn">${esc(chipLabels[data.active_chip] || data.active_chip)}</span>`
+      : "";
+
+    // Header & GW Selector
+    const gwOpts = avail.map((row) => {
+      const g = row.gw;
+      const sel = Number(g) === Number(data.gw) ? "selected" : "";
+      const tag = row.has_pre_snapshot ? "Full" : "Audit Only";
+      return `<option value="${esc(g)}" ${sel}>GW${esc(g)} · ${tag}</option>`;
+    }).join("");
+
+    const modePill = isFull
+      ? `<span class="cp-act cp-act-play">Full</span>`
+      : `<span class="cp-pill cp-pill-warn">Audit Only</span>`;
+
+    const headerHtml = `
+      <div class="card pgr-header">
+        <div class="pgr-header-left">
+          <h2 class="pgr-title">🎯 Post-GW Review <span class="pgr-sub">Luck vs Skill</span></h2>
+          <div class="pgr-badges">${modePill}${chipBadge}</div>
+        </div>
+        <div class="pgr-gw-ctrl">
+          <label for="pgrGwSelect" class="muted" style="font-size:12px;">สัปดาห์:</label>
+          <select id="pgrGwSelect" class="pgr-select">
+            ${gwOpts || `<option value="${esc(data.gw)}" selected>GW${esc(data.gw)} · ${isFull ? "Full" : "Audit Only"}</option>`}
+          </select>
+        </div>
+      </div>`;
+
+    // Hero Luck vs Skill Card (P10-P50-P90 range bar + actual pin)
+    let rangeBarHtml = "";
+    if (isFull) {
+      const p10 = num(luck.team_p10);
+      const p50 = num(luck.team_p50);
+      const p90 = num(luck.team_p90);
+      const actual = num(summary.actual_gross_pts);
+      const lo = Math.min(p10, actual) - 4;
+      const hi = Math.max(p90, actual) + 4;
+      const span = Math.max(1, hi - lo);
+      const pos = (v) => Math.max(0, Math.min(100, ((v - lo) / span) * 100));
+      const p10Pct = pos(p10);
+      const p50Pct = pos(p50);
+      const p90Pct = pos(p90);
+      const actPct = pos(actual);
+      const deltaPos = num(luck.luck_delta) >= 0;
+
+      rangeBarHtml = `
+        <div class="pgr-range-wrap">
+          <div class="pgr-range-labels">
+            <span>P10 <b>${p10.toFixed(0)}</b></span>
+            <span>P50 <b>${p50.toFixed(0)}</b></span>
+            <span>P90 <b>${p90.toFixed(0)}</b></span>
+          </div>
+          <div class="pgr-range-track" aria-label="P10-P50-P90 Range Bar">
+            <div class="pgr-range-band" style="left:${p10Pct.toFixed(1)}%;width:${Math.max(2, p90Pct - p10Pct).toFixed(1)}%;"></div>
+            <div class="pgr-range-p50" style="left:${p50Pct.toFixed(1)}%;" title="P50: ${p50.toFixed(0)}"></div>
+            <div class="pgr-range-pin ${deltaPos ? "is-pos" : "is-neg"}" style="left:${actPct.toFixed(1)}%;" title="จริง: ${actual.toFixed(0)}">
+              <span class="pgr-pin-label">${actual.toFixed(0)}</span>
+            </div>
+          </div>
+        </div>`;
+    } else {
+      rangeBarHtml = `
+        <div class="pgr-partial-banner">
+          <span class="cp-pill cp-pill-warn">Audit Only</span>
+          <span>GW${esc(data.gw)} ยังไม่มี Pre-Deadline Snapshot จึงแสดงเฉพาะการตรวจการตัดสินใจ (Bench Regret / Captaincy / Transfers)</span>
+        </div>`;
+    }
+
+    const luckPillHtml = isFull
+      ? `<span class="cp-pill ${num(luck.luck_delta) >= 0 ? "pgr-pill-pos" : "pgr-pill-neg"}">P${esc(Math.round(num(luck.luck_percentile)))} • ${esc(luck.luck_label || "")}</span>`
+      : `<span class="cp-pill">Luck: N/A</span>`;
+
+    const heroHtml = `
+      <div class="card pgr-hero">
+        <div class="pgr-hero-kpis">
+          <div class="pgr-kpi">
+            <div class="pgr-kpi-label">Actual Gross / Net</div>
+            <div class="pgr-kpi-val">${esc(summary.actual_gross_pts ?? "-")} <span class="pgr-kpi-sep">/</span> <span class="pgr-kpi-net">${esc(summary.actual_net_pts ?? "-")}</span></div>
+            ${num(summary.hit_cost) > 0 ? `<div class="pgr-kpi-sub">หัก Hit -${esc(summary.hit_cost)}</div>` : `<div class="pgr-kpi-sub">ไม่มี Hit</div>`}
+          </div>
+          <div class="pgr-kpi">
+            <div class="pgr-kpi-label">Expected (xPts)</div>
+            <div class="pgr-kpi-val">${isFull ? num(luck.team_xpts).toFixed(1) : "—"}</div>
+            <div class="pgr-kpi-sub">${isFull ? `ส่วนต่าง ${signFmt(luck.luck_delta, 1)} แต้ม` : "รอ Snapshot ก่อนแข่ง"}</div>
+          </div>
+        </div>
+        ${rangeBarHtml}
+        <div class="pgr-hero-verdict">
+          ${luckPillHtml}
+          <span class="cp-act ${verdictCls}">${esc(verdict.label || "")}</span>
+          <span class="pgr-verdict-text">${esc(verdict.summary || "")}</span>
+        </div>
+      </div>`;
+
+    // Panel 1: Luck Breakdown
+    let luckPanelBody = "";
+    if (isFull) {
+      const d = num(luck.luck_delta);
+      const renderPlayerRows = (rows, cls) => (rows || []).map((p) => `
+        <div class="pgr-player-row">
+          <span class="pgr-player-name">${esc(p.name)}${p.is_captain ? ` <b class="pgr-cap-tag">C×${esc(p.multiplier || 2)}</b>` : ""}</span>
+          <span class="pgr-player-stat">
+            <span class="muted">${esc(p.actual)} vs ${num(p.xpts).toFixed(1)}</span>
+            <b class="${cls}">${signFmt(p.delta, 1)}</b>
+          </span>
+        </div>`).join("");
+
+      luckPanelBody = `
+        <div class="pgr-panel-big ${d >= 0 ? "pgr-pos" : "pgr-neg"}">${signFmt(d, 1)} <span class="pgr-unit">แต้ม</span></div>
+        <div class="pgr-list-title">▲ Over-perform (เหนือคาด)</div>
+        ${renderPlayerRows(luck.top_over_performers, "pgr-pos")}
+        <div class="pgr-list-title" style="margin-top:8px;">▼ Under-perform (หลุดเป้า)</div>
+        ${renderPlayerRows(luck.top_under_performers, "pgr-neg")}`;
+    } else {
+      luckPanelBody = `
+        <div class="pgr-panel-big muted">—</div>
+        <div class="muted" style="font-size:12px;line-height:1.45;">ไม่มีข้อมูล Pre-Deadline Snapshot สำหรับ GW นี้ ระบบจึงไม่คำนวณ Luck Percentile เพื่อให้ผลแม่นยำไม่เกิด lookahead bias</div>`;
+    }
+
+    // Panel 2: Bench Regret
+    const br = num(bench.bench_regret);
+    const swapRows = (bench.recommended_swaps || []).map((s) => `
+      <div class="pgr-swap-row">
+        <span class="pgr-pos">${esc(s.in_name)} (${esc(s.in_pts)})</span>
+        <span class="muted">→ แทน</span>
+        <span>${esc(s.out_name)} (${esc(s.out_pts)})</span>
+        <span class="cp-pill pgr-pill-pos">+${esc(s.gain)}</span>
+      </div>`).join("");
+
+    const benchPanelBody = `
+      <div class="pgr-panel-big ${br === 0 ? "pgr-pos" : "pgr-neg"}">${br === 0 ? "0" : `-${esc(br)}`} <span class="pgr-unit">แต้ม</span></div>
+      <div class="pgr-proc-line">
+        <span class="cp-pill">${bench.process_lineup_regret != null ? `Process: -${num(bench.process_lineup_regret).toFixed(1)} xPts` : "Process: N/A"}</span>
+      </div>
+      <div class="pgr-panel-note">${esc(bench.process_status || "")}</div>
+      ${swapRows ? `<div class="pgr-swap-list">${swapRows}</div>` : `<div class="muted" style="font-size:12px;margin-top:6px;">${data.active_chip === "bboost" ? "ใช้ Bench Boost — นับคะแนนครบ 15 คน" : "ไม่มีตัวสำรองที่ควรสลับลง"}</div>`}`;
+
+    // Panel 3: Captaincy Efficiency
+    const eff = num(cap.cap_efficiency_pct);
+    const capLost = num(cap.cap_pts_lost);
+    const effCls = eff >= 80 ? "pgr-pos" : (eff >= 50 ? "pgr-warn" : "pgr-neg");
+    const capPanelBody = `
+      <div class="pgr-panel-big ${effCls}">${eff.toFixed(0)}% <span class="pgr-unit">Efficiency</span></div>
+      <div class="cp-metrics">
+        <span class="cp-pill ${capLost > 0 ? "pgr-pill-neg" : "pgr-pill-pos"}">${capLost > 0 ? `พลาด -${esc(capLost)} แต้ม` : "เลือกตรงตัวท็อป"}</span>
+        ${cap.chosen_cap_xpts_rank != null ? `<span class="cp-pill">#${esc(cap.chosen_cap_xpts_rank)} xPts ในทีม</span>` : `<span class="cp-pill">xPts Rank: N/A</span>`}
+      </div>
+      <div class="pgr-cap-compare">
+        <div class="pgr-player-row">
+          <span class="muted">ที่เลือก${cap.switched_to_vice ? " (VC แทน C)" : ""}</span>
+          <span><b>${esc(cap.cap_name || "-")}</b> (${esc(cap.cap_actual_pts ?? 0)}×${esc(cap.cap_multiplier || 2)})</span>
+        </div>
+        <div class="pgr-player-row">
+          <span class="muted">ดีสุดใน XI</span>
+          <span><b>${esc(cap.best_xi_cap_name || "-")}</b> (${esc(cap.best_xi_cap_pts ?? 0)})</span>
+        </div>
+      </div>`;
+
+    const gridHtml = `
+      <div class="pgr-grid">
+        <div class="card pgr-panel">
+          <h3 class="pgr-panel-title">🎲 Luck Breakdown</h3>
+          ${luckPanelBody}
+        </div>
+        <div class="card pgr-panel">
+          <h3 class="pgr-panel-title">🪑 Bench Regret</h3>
+          ${benchPanelBody}
+        </div>
+        <div class="card pgr-panel">
+          <h3 class="pgr-panel-title">👑 Captaincy Efficiency</h3>
+          ${capPanelBody}
+        </div>
+      </div>`;
+
+    // Transfer 1-GW Audit Strip (only shown when transfers happened)
+    let trHtml = "";
+    if (num(tr.count) > 0) {
+      const trRows = (tr.rows || []).map((r) => {
+        const diff = num(r.diff);
+        return `
+          <div class="pgr-tr-row">
+            <span class="pgr-pos">+ ${esc(r.in_name)} (${esc(r.in_pts)})</span>
+            <span class="muted">⇄</span>
+            <span class="pgr-neg">- ${esc(r.out_name)} (${esc(r.out_pts)})</span>
+            <span class="cp-pill ${diff >= 0 ? "pgr-pill-pos" : "pgr-pill-neg"}">${signFmt(diff, 0)}</span>
+          </div>`;
+      }).join("");
+
+      const netLabel = tr.chip_ignored
+        ? `<span class="cp-pill">ไม่คิดผลต่าง (ใช้ชิป WC/FH)</span>`
+        : `<span class="cp-pill ${num(tr.net_pts) >= 0 ? "pgr-pill-pos" : "pgr-pill-neg"}">สุทธิหลังหัก Hit: ${signFmt(tr.net_pts, 0)} แต้ม</span>`;
+
+      trHtml = `
+        <div class="card pgr-tr-strip">
+          <div class="pgr-tr-head">
+            <h3 class="pgr-panel-title" style="margin:0;">🔄 1-GW Transfer Audit</h3>
+            <div class="cp-metrics" style="margin-top:0;">
+              ${num(tr.hit_cost) > 0 ? `<span class="cp-pill cp-pill-warn">Hit -${esc(tr.hit_cost)}</span>` : ""}
+              ${netLabel}
+              <span class="cp-pill" title="การย้ายตัวควรมองผลระยะ 3–5 GW">⏱️ ประเมินระยะสั้น 1 นัด</span>
+            </div>
+          </div>
+          <div class="pgr-tr-list">${trRows}</div>
+        </div>`;
+    }
+
+    host.innerHTML = headerHtml + heroHtml + gridHtml + trHtml;
+
+    const sel = host.querySelector("#pgrGwSelect");
+    if (sel && typeof onSelectGw === "function") {
+      sel.addEventListener("change", () => {
+        const nextGw = Number(sel.value);
+        if (nextGw > 0) onSelectGw(nextGw);
+      });
+    }
+  }
+
+  window.FPLLazyExtras = { renderChipPlanner, renderBacktestChart, renderPostGwReview };
 })();
