@@ -1,0 +1,55 @@
+name: Unit Tests Guard
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  unittest:
+    runs-on: ubuntu-latest
+    env:
+      MIN_TESTS: "138"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+
+      - name: Run unittest suite and enforce minimum test count
+        run: |
+          python - <<'PY'
+          import os, re, subprocess, sys
+
+          min_tests = int(os.environ.get("MIN_TESTS", "138"))
+          proc = subprocess.run(
+              [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-q"],
+              capture_output=True,
+              text=True,
+          )
+          output = (proc.stdout or "") + "\n" + (proc.stderr or "")
+          print(output)
+
+          if proc.returncode != 0:
+              print(f"FAIL: unittest exited with code {proc.returncode}")
+              sys.exit(proc.returncode)
+
+          m = re.search(r"Ran\s+(\d+)\s+tests?", output)
+          if not m:
+              print("FAIL: Could not parse test count from unittest output")
+              sys.exit(1)
+
+          count = int(m.group(1))
+          if count < min_tests:
+              print(f"FAIL: Expected >= {min_tests} tests, got {count}")
+              sys.exit(1)
+
+          print(f"OK: {count} tests passed (>= {min_tests})")
+          PY
