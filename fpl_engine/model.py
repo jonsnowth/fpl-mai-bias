@@ -146,8 +146,42 @@ def _invert_odds_to_goals(
     return round(gh, 3), round(ga, 3)
 
 
+def _devig_power(prices: list[float]) -> list[float]:
+    """Remove bookmaker overround using the Power method: solve sum((1/O_i)^k) = 1.
+
+    Reduces favourite-longshot bias compared to proportional normalization.
+    Falls back to proportional normalization if the book has no overround (sum <= 1).
+    """
+    raw = [1.0 / float(p) for p in prices if float(p) > 1.0]
+    if not raw:
+        return []
+    tot = sum(raw)
+    if tot <= 1.0 + 1e-9:
+        return [r / tot for r in raw] if tot > 0 else []
+    lo, hi = 1.0, 5.0
+    for _ in range(32):
+        mid = 0.5 * (lo + hi)
+        if sum(r ** mid for r in raw) > 1.0:
+            lo = mid
+        else:
+            hi = mid
+    k = 0.5 * (lo + hi)
+    adj = [r ** k for r in raw]
+    s = sum(adj)
+    return [a / s for a in adj] if s > 0 else [r / tot for r in raw]
+
+
+def _cs_prob_scale(fx: dict[str, Any] | None) -> float:
+    """Apply less CS discounting when sharp market odds are blended into goal expectations."""
+    if fx and fx.get("odds_source") == "market":
+        return CS_PROB_SCALE_MARKET
+    return CS_PROB_SCALE
+
+
 def parse_market_odds_map(
-    market_odds: list[dict[str, Any]] | None, rho: float | None = None
+    market_odds: list[dict[str, Any]] | None,
+    rho: float | None = None,
+    fallback_totals: dict[tuple[str, str], float] | None = None,
 ) -> dict[tuple[str, str], tuple[float, float]]:
     """Parse The Odds API EPL response into {(norm_home, norm_away): (exp_gh, exp_ga)}."""
     if not market_odds:
@@ -188,10 +222,9 @@ def parse_market_odds_map(
                 oa = oc.get(str(away_raw))
                 od = oc.get("Draw")
                 if oh and oa and od:
-                    ih, idr, ia = 1.0 / oh, 1.0 / od, 1.0 / oa
-                    tot = ih + idr + ia
-                    if tot > 0:
-                        h2h_probs.append((ih / tot, idr / tot, ia / tot))
+                    probs = _devig_power([oh, od, oa])
+                    if len(probs) == 3:
+                        h2h_probs.append((probs[0], probs[1], probs[2]))
 
             totals = mkts.get("totals")
             if totals:
@@ -207,9 +240,9 @@ def parse_market_odds_map(
                     best_pt = min(by_pt.keys(), key=lambda x: abs(x - 2.5))
                     pair = by_pt[best_pt]
                     if "over" in pair and "under" in pair:
-                        io, iu = 1.0 / pair["over"], 1.0 / pair["under"]
-                        if io + iu > 0:
-                            over_probs.append((best_pt, io / (io + iu)))
+                        probs_ou = _devig_power([pair["over"], pair["under"]])
+                        if len(probs_ou) == 2:
+                            over_probs.append((best_pt, probs_ou[0]))
 
         if not h2h_probs:
             continue
@@ -223,8 +256,10 @@ def parse_market_odds_map(
         else:
             line, p_over = 2.5, None
 
-        out[(_norm_club_name(home_raw), _norm_club_name(away_raw))] = _invert_odds_to_goals(
-            p_h, p_d, p_a, p_over=p_over, line=line, rho=dc_rho
+        pair_key = (_norm_club_name(home_raw), _norm_club_name(away_raw))
+        fb_tot = float((fallback_totals or {}).get(pair_key, 2.75))
+        out[pair_key] = _invert_odds_to_goals(
+            p_h, p_d, p_a, p_over=p_over, line=line, rho=dc_rho, fallback_tot=fb_tot
         )
     return out
 # Opponent attack multiplier bounds (expected goals for / league average) and the share of
@@ -475,7 +510,19 @@ def index_fixtures_by_team_gw(
     w_fpl, w_elo, w_mkt = source_weights or GOAL_SOURCE_WEIGHTS
     shrink = GOAL_PRIOR_SHRINK if prior_shrink is None else prior_shrink
     dc_rho = DC_RHO if rho is None else rho
-    odds_map = parse_market_odds_map(market_odds, rho=dc_rho)
+    fallback_totals: dict[tuple[str, str], float] = {}
+    if market_odds:
+        for _fx in fixtures:
+            if _fx.get("event") is None:
+                continue
+            _rh = ratings.get(int(_fx["team_h"]))
+            _ra = ratings.get(int(_fx["team_a"]))
+            if not _rh or not _ra:
+                continue
+            _fpl_gh = _clamp((_rh["atk_home"] * _ra["def_away"]) / max(0.8, _rh["league_h_avg"]), 0.40, 3.20)
+            _fpl_ga = _clamp((_ra["atk_away"] * _rh["def_home"]) / max(0.8, _rh["league_a_avg"]), 0.35, 2.90)
+            fallback_totals[(_norm_club_name(_rh["name"]), _norm_club_name(_ra["name"]))] = _fpl_gh + _fpl_ga
+    odds_map = parse_market_odds_map(market_odds, rho=dc_rho, fallback_totals=fallback_totals)
 
     def _match_elo(team_name: str, short_name: str) -> float | None:
         if not elo_data:
@@ -1258,7 +1305,7 @@ def _fixture_parts(
 
     # Clean Sheet & Goals Conceded
     conceded = dc_conceded_pmf(exp_gf, exp_ga)
-    cs_prob = conceded[0] * CS_PROB_SCALE
+    cs_prob = conceded[0] * _cs_prob_scale(fx)
     cs_pts = cs_prob * p_60 * CS_PTS[pos]
 
     gc_pen = 0.0
@@ -1485,6 +1532,7 @@ MW_MULT_MAX = 1.25
 DEFCON_XPTS_SCALE = 0.60
 # Scale applied to the Dixon-Coles clean-sheet probability
 CS_PROB_SCALE = 0.88
+CS_PROB_SCALE_MARKET = round(1.0 - (1.0 - CS_PROB_SCALE) * (1.0 - MARKET_ODDS_BLEND), 4)
 
 
 def _resolve_model_weights(raw: dict[str, Any]) -> dict[str, float]:
@@ -1791,7 +1839,7 @@ def build_player_projections(
         next_xpts = gw_xpts[gw_list[0]] if gw_list else 0.0
 
         next_fxs = by_team_gw[tid].get(gw_list[0], []) if gw_list else []
-        probs = [dc_conceded_pmf(float(f["exp_goals_for"]), float(f["exp_goals_against"]))[0] * CS_PROB_SCALE for f in next_fxs]
+        probs = [dc_conceded_pmf(float(f["exp_goals_for"]), float(f["exp_goals_against"]))[0] * _cs_prob_scale(f) for f in next_fxs]
         cs_prob = round((1.0 - math.prod(1.0 - p for p in probs)) * 100.0, 1) if probs else 0.0
 
         players[eid] = {
