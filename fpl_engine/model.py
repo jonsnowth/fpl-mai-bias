@@ -734,9 +734,47 @@ def get_fixture_matrix(
         )
 
     rows.sort(key=lambda r: r["avg_overall_fdr"])
+
+    # Solio-style next-GW Market Odds & CS% Board (zero extra computation)
+    teams_by_id = {int(t["id"]): t for t in bootstrap.get("teams", [])}
+    seen_board: set[int] = set()
+    next_gw_board: list[dict[str, Any]] = []
+    for tid in sorted(by_team_gw.keys()):
+        for f in by_team_gw[tid].get(next_gw, []):
+            fid = int(f.get("fixture_id", 0) or 0)
+            if not f.get("is_home") or (fid and fid in seen_board):
+                continue
+            if fid:
+                seen_board.add(fid)
+            opp_id = int(f.get("opponent_id", 0) or 0)
+            th_info = teams_by_id.get(tid, {})
+            ta_info = teams_by_id.get(opp_id, {})
+            gf = float(f.get("exp_goals_for", 0.0) or 0.0)
+            ga = float(f.get("exp_goals_against", 0.0) or 0.0)
+            scale = _cs_prob_scale(f)
+            cs_h = dc_conceded_pmf(gf, ga, DC_RHO)[0] * scale * 100.0
+            cs_a = dc_conceded_pmf(ga, gf, DC_RHO)[0] * scale * 100.0
+            next_gw_board.append(
+                {
+                    "gw": next_gw,
+                    "fixture_id": fid,
+                    "home_short": th_info.get("short_name", str(tid)),
+                    "home_name": th_info.get("name", ""),
+                    "away_short": ta_info.get("short_name", f.get("opponent_short", str(opp_id))),
+                    "away_name": ta_info.get("name", f.get("opponent_name", "")),
+                    "home_goals": round(gf, 2),
+                    "away_goals": round(ga, 2),
+                    "home_cs_pct": round(cs_h, 0),
+                    "away_cs_pct": round(cs_a, 0),
+                    "odds_source": f.get("odds_source", "fpl"),
+                }
+            )
+    next_gw_board.sort(key=lambda r: (r["odds_source"] != "market", -(r["home_goals"] - r["away_goals"])))
+
     return {
         "gws": gw_list,
         "teams": rows,
+        "next_gw_board": next_gw_board,
     }
 
 

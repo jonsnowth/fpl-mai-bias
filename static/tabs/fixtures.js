@@ -35,9 +35,51 @@ function syncFdrRangeSlider(lo, hi, first, last) {
   void first;
 }
 
+function renderMarketOddsBoard(data) {
+  const card = $("#marketOddsBoardCard");
+  if (!card) return;
+  const board = Array.isArray(data?.next_gw_board) ? data.next_gw_board : [];
+  if (!board.length) {
+    card.classList.add("hidden");
+    return;
+  }
+  const gw = board[0].gw;
+  const mktCount = board.filter((m) => m.odds_source === "market").length;
+  const srcPill = mktCount > 0
+    ? `<span class="cp-act cp-act-play">Sharp Odds ${mktCount}/${board.length} นัด</span>`
+    : `<span class="cp-pill">FPL Model Only</span>`;
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const glsCls = (g) => (g >= 2.2 ? "mob-hi" : g >= 1.6 ? "mob-mid" : "");
+  const csCls = (c) => (c >= 35 ? "mob-cs-hi" : c >= 25 ? "mob-cs-mid" : "");
+  const rows = board.map((m) => `
+    <div class="mob-match">
+      <div class="mob-side">
+        <strong>${esc(m.home_short)}</strong>
+        <span class="mob-val ${glsCls(m.home_goals)}">${Number(m.home_goals).toFixed(2)}</span>
+        <span class="mob-cs ${csCls(m.home_cs_pct)}">${Math.round(Number(m.home_cs_pct))}% CS</span>
+      </div>
+      <div class="mob-side">
+        <strong>${esc(m.away_short)}</strong>
+        <span class="mob-val ${glsCls(m.away_goals)}">${Number(m.away_goals).toFixed(2)}</span>
+        <span class="mob-cs ${csCls(m.away_cs_pct)}">${Math.round(Number(m.away_cs_pct))}% CS</span>
+      </div>
+    </div>`).join("");
+  card.innerHTML = `
+    <div class="section-toolbar" style="flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+      <div>
+        <h2 style="margin:0;font-size:16px;">🎯 Projected Goals &amp; CS% · GW${esc(gw)}</h2>
+        <span class="muted" style="font-size:11.5px;">เทียบประตูคาดหวัง &amp; โอกาสคลีนชีตจาก Dixon-Coles (${mktCount > 0 ? "65% Sharp Market + 35% FPL, CS×0.958" : "FPL-only, CS×0.88"})</span>
+      </div>
+      ${srcPill}
+    </div>
+    <div class="mob-grid">${rows}</div>`;
+  card.classList.remove("hidden");
+}
+
 function renderFdrTable() {
   const data = state.fixturesData;
   if (!data) return;
+  renderMarketOddsBoard(data);
 
   const mode = state.fdrMode;
   const startVal = Number($("#fdrStartGwSelect")?.value || data.gws[0]);
@@ -195,6 +237,8 @@ async function runCompare() {
         ["xPts นัดถัดไป", p1.next_gw_xpts, p2.next_gw_xpts, 2],
         ["xPts รวม 6 นัด", p1.horizon_xpts, p2.horizon_xpts, 2],
         ["ความคุ้มค่า (xPts / £1m)", ppm(p1), ppm(p2), 2],
+        ["ลุ้น 10+ แต้ม P(10+)", p1.next_gw_range?.p_ge10, p2.next_gw_range?.p_ge10, 1, "%"],
+        ["เสี่ยงบอด ≤2 แต้ม P(blank)", p1.next_gw_range?.p_blank, p2.next_gw_range?.p_blank, 1, "%"],
       ]],
       ["สถิติเกมรุก (ต่อ 90 นาที)", [
         ["xGI / 90", p1.rolling?.rolling_xgi90, p2.rolling?.rolling_xgi90, 2],
@@ -206,6 +250,8 @@ async function runCompare() {
       ]],
       ["เกมรับ & โอกาสลงสนาม", [
         ["ช่วยเกมรับ (DefCon/90)", p1.rolling?.rolling_defcon90, p2.rolling?.rolling_defcon90, 1],
+        ["ลุ้นแต้ม DC นัดหน้า", p1.dc_prob != null ? p1.dc_prob * 100 : null, p2.dc_prob != null ? p2.dc_prob * 100 : null, 0, "%"],
+        ["โอกาสลง 60+ นาที (p_60)", p1.p_60 != null ? p1.p_60 * 100 : null, p2.p_60 != null ? p2.p_60 * 100 : null, 0, "%"],
         ["เวลาลงเล่นคาดหวัง", p1.next_gw_xmins, p2.next_gw_xmins, 0, " นาที"],
         ["ยอดถือครอง (%)", p1.selected_by_percent, p2.selected_by_percent, 1, "%"],
       ]],

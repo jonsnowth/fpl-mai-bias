@@ -503,6 +503,35 @@ def _pmf_stats_and_midp(lo_acc: int, acc: np.ndarray, actual_pts: int) -> dict[s
     }
 
 
+def compute_team_score_forecast(
+    starters_pmfs: list[tuple[int, dict[int, float]]],
+    captain_id: int | None,
+    cap_mult: int = 2,
+) -> dict[str, float]:
+    """Exact Pre-GW team score distribution using np.convolve (zero raw PMF output)."""
+    scaled = [
+        _scale_pmf(pmf, cap_mult if (captain_id is not None and eid == captain_id) else 1)
+        for eid, pmf in starters_pmfs
+    ]
+    lo_acc, acc = _convolve_team_pmfs(scaled)
+    pts = np.arange(lo_acc, lo_acc + len(acc), dtype=float)
+    cdf = np.cumsum(acc)
+
+    def _q(q: float) -> float:
+        idx = int(np.searchsorted(cdf, q, side="left"))
+        idx = min(max(idx, 0), len(pts) - 1)
+        return float(pts[idx])
+
+    return {
+        "mean": round(float(np.dot(pts, acc)), 1),
+        "p10": _q(0.10),
+        "p50": _q(0.50),
+        "p90": _q(0.90),
+        "p_60plus": round(float(acc[pts >= 60].sum()) * 100.0, 1),
+        "p_80plus": round(float(acc[pts >= 80].sum()) * 100.0, 1),
+    }
+
+
 def _best_valid_xi(
     squad: list[int],
     scores: dict[int, float],

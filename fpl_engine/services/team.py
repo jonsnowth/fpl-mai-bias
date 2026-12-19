@@ -7,10 +7,12 @@ from datetime import datetime, timedelta, timezone
 import time
 from typing import Any
 
+from fpl_engine.chips import _player_gw_pmf
 from fpl_engine.client import get_gw_context
 from fpl_engine.lru import LRUDict
 from fpl_engine.review import (
     build_post_gw_review,
+    compute_team_score_forecast,
     get_cached_gw_projections,
     list_available_gws,
     load_gw_actuals,
@@ -109,6 +111,13 @@ class TeamMixin:
 
         starters_enriched = [enrich_card(p) for p in lineup["starters"]]
         bench_enriched = [enrich_card(p) for p in lineup["bench"]]
+
+        # Pre-GW exact team score forecast (P10-P50-P90, P(60+), P(80+)) via np.convolve
+        starter_pmfs = [
+            (int(p["id"]), _player_gw_pmf(p, next_gw)["pmf"])
+            for p in lineup["starters"]
+        ]
+        score_forecast = compute_team_score_forecast(starter_pmfs, lineup["captain_id"], cap_mult=2)
 
         # Compute readiness score (/10) and actionable Thai alerts
         alerts: list[dict[str, str]] = []
@@ -243,6 +252,7 @@ class TeamMixin:
                 "vice_captain_id": lineup["vice_captain_id"],
                 "captain_picks": lineup["captain_picks"],
                 "captain_outsiders": self._captain_outsiders(players_map, ctx["squad_ids"], next_gw),
+                "score_forecast": score_forecast,
                 "starters": starters_enriched,
                 "bench": bench_enriched,
             },

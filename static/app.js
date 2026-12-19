@@ -1189,6 +1189,7 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
     renderHeaderContext(teamData.gw_ctx);
     renderManagerMeta(teamData.manager);
     renderPitchTab(teamData);
+    loadSquadInjuryNewsBanner(teamData);
     renderChipPlannerLazy();
     try { window.FPLTabs?.transfers?.renderSandbox(); } catch {}
     if ($("#tab-live")?.classList.contains("active")) {
@@ -3213,8 +3214,83 @@ function renderXiReadinessBar(lu) {
     pills.push(`<span class="cp-pill cp-pill-warn" title="โอกาสลง 60+ นาที ต่ำกว่า 75%">⚠️ เสี่ยงโรเตชัน ${rotCount} คน</span>`);
   }
   pills.push(`<span class="cp-pill" title="ตัวจริงที่มีโอกาสทำ 10+ แต้ม ≥ 15%">🚀 ลุ้น 10+ แต้ม ${haulCount} คน</span>`);
+  const sf = lu?.score_forecast;
+  if (sf && sf.p10 != null && sf.p90 != null) {
+    pills.push(
+      `<span class="cp-pill" title="จำลอง Exact PMF Convolution ของ 11 ตัวจริง + กัปตัน • ค่ากลาง P50 = ${Math.round(Number(sf.p50 || sf.mean))} แต้ม">📊 ช่วงแต้ม <strong>${Math.round(Number(sf.p10))}–${Math.round(Number(sf.p90))}</strong></span>`
+    );
+    pills.push(
+      `<span class="cp-pill" title="โอกาสทำ 80+ แต้ม: ${Number(sf.p_80plus || 0).toFixed(1)}%">🎯 60+ <strong>${Math.round(Number(sf.p_60plus || 0))}%</strong></span>`
+    );
+  }
   bar.innerHTML = pills.join("");
   bar.classList.remove("hidden");
+}
+
+// Feature #2: My Squad Injury News Banner on pitch & transfers tabs
+let _squadNewsCache = null;
+async function loadSquadInjuryNewsBanner(teamData) {
+  const hosts = [$("#pitchSquadNewsBanner"), $("#trSquadNewsBanner")].filter(Boolean);
+  if (!hosts.length) return;
+  const squad = [...(teamData?.lineup?.starters || []), ...(teamData?.lineup?.bench || [])];
+  if (!squad.length) {
+    hosts.forEach((h) => h.classList.add("hidden"));
+    return;
+  }
+  try {
+    const res = await (typeof cachedApiGet === "function" ? cachedApiGet("/api/live-injury-news", 5 * 60 * 1000) : apiGet("/api/live-injury-news"));
+    _squadNewsCache = res;
+    const items = Array.isArray(res?.items) ? res.items : [];
+    const squadIds = new Set(squad.map((p) => Number(p.id)));
+    const squadNames = new Set(squad.map((p) => `${String(p.web_name || "").toLowerCase()}|${String(p.team_short || "").toUpperCase()}`));
+    const hits = items.filter((it) => {
+      if (it.player_id != null && squadIds.has(Number(it.player_id))) return true;
+      const key = `${String(it.web_name || "").toLowerCase()}|${String(it.team_short || "").toUpperCase()}`;
+      return squadNames.has(key);
+    }).slice(0, 4);
+
+    if (!hits.length) {
+      hosts.forEach((h) => h.classList.add("hidden"));
+      return;
+    }
+    const sigLabels = {
+      RULED_OUT: { label: "🚫 หมดสิทธิ์ลง", warn: true },
+      MAJOR_DOUBT: { label: "🟠 เสี่ยงสูง", warn: true },
+      LATE_FITNESS_TEST: { label: "🟡 เช็กฟิต", warn: false },
+      INDIVIDUAL_TRAINING: { label: "🔵 ซ้อมแยก", warn: false },
+      FULL_TRAINING: { label: "🟢 ซ้อมเต็ม", warn: false },
+      CONFIRMED_FIT: { label: "✅ ฟิตพร้อมลง", warn: false },
+    };
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const html = `
+      <div class="snb-head">
+        <strong>🚨 ข่าวความพร้อมนักเตะในทีมคุณ (${hits.length})</strong>
+        <button type="button" class="snb-link" onclick="switchToTab('injuries')">ดูข่าวทั้งหมด ›</button>
+      </div>
+      <div class="snb-list">
+        ${hits.map((it) => {
+          const sig = sigLabels[it.signal] || { label: "📰 อัปเดต", warn: false };
+          const conflict = it.conflict_with_fpl_api ? ` <span class="cp-pill cp-pill-warn">⚠️ ขัดธง FPL</span>` : "";
+          const safeUrl = /^https?:\/\//i.test(String(it.url || "")) ? it.url : "";
+          const title = safeUrl
+            ? `<a href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer" class="snb-title">${esc(it.title || "")} ↗</a>`
+            : `<span class="snb-title">${esc(it.title || "")}</span>`;
+          return `<div class="snb-item">
+            <div class="snb-meta">
+              <strong>${esc(it.web_name || "")}</strong> <span class="muted">(${esc(it.team_short || "")})</span>
+              <span class="cp-pill${sig.warn ? " cp-pill-warn" : ""}">${sig.label}</span>${conflict}
+            </div>
+            ${title}
+          </div>`;
+        }).join("")}
+      </div>`;
+    hosts.forEach((h) => {
+      h.innerHTML = html;
+      h.classList.remove("hidden");
+    });
+  } catch {
+    hosts.forEach((h) => h.classList.add("hidden"));
+  }
 }
 
 function renderCaptainCompareStrip(lu) {
@@ -4630,9 +4706,14 @@ function renderScoutRows() {
       const priceIcon = net >= 20000 ? ' <span title="ย้ายเข้าเยอะ ใกล้ขึ้นราคา">📈</span>' : net <= -20000 ? ' <span title="ย้ายออกเยอะ ใกล้ลงราคา">📉</span>' : "";
       const gxg = Number(p.goals_minus_xg ?? 0);
       const gxgTag = Math.abs(gxg) >= 0.5 ? ` <span class="muted" style="font-size:10px;color:${gxg < 0 ? "#059669" : "#d97706"};" title="Goals - xG">${gxg >= 0 ? `+${gxg}` : gxg} G-xG</span>` : "";
+      const calPills = [];
+      if (p.p_60 != null && Number(p.p_60) < 0.75) calPills.push(`<span class="cp-pill cp-pill-warn" title="โอกาสลง 60+ นาที">${Math.round(Number(p.p_60) * 100)}% 60m</span>`);
+      if (p.range?.p_ge10 != null && Number(p.range.p_ge10) >= 15) calPills.push(`<span class="cp-pill" title="โอกาสทำ 10+ แต้มนัดหน้า">🚀${Math.round(Number(p.range.p_ge10))}%</span>`);
+      if (p.dc_prob != null && Number(p.dc_prob) >= 0.30) calPills.push(`<span class="cp-pill" title="โอกาสได้แต้ม DefCon นัดหน้า">🛡️${Math.round(Number(p.dc_prob) * 100)}%</span>`);
+      const calTag = calPills.length ? ` ${calPills.join(" ")}` : "";
       return `
       <tr>
-        <td><button class="btn-ghost watch-star-btn" data-id="${p.id}" type="button" style="border:none;background:none;cursor:pointer;padding:0 4px 0 0;font-size:14px;" title="เก็บเข้า Watchlist">${starred ? "⭐" : "☆"}</button><span class="pos-pill pos-${p.pos}">${p.pos_name}</span> <strong class="scout-player-name" data-pid="${p.id}" style="cursor:pointer;" title="ดูรายละเอียดนักเตะ">${p.web_name}</strong> <span class="muted">${p.team_short}</span>${availabilityBadgeHtml(availabilityIndex?.get(Number(p.id)))}${priceIcon}${gxgTag} <button class="btn-ghost quick-cmp-btn" data-id="${p.id}" type="button" title="เทียบ 1v1" style="border:1px solid var(--border);background:none;cursor:pointer;padding:0 6px;font-size:11px;border-radius:6px;">⚔️ 1v1</button> <button class="btn-ghost shortlist-add-btn" data-id="${p.id}" data-on="${shortlistHas(p.id) ? 1 : 0}" type="button" title="เพิ่มเข้า Shortlist (สูงสุด 3 คน)" style="border:1px solid var(--border);background:none;cursor:pointer;padding:0 6px;font-size:11px;border-radius:6px;">${shortlistHas(p.id) ? "✅ Shortlist" : "➕ Shortlist"}</button></td>
+        <td><button class="btn-ghost watch-star-btn" data-id="${p.id}" type="button" style="border:none;background:none;cursor:pointer;padding:0 4px 0 0;font-size:14px;" title="เก็บเข้า Watchlist">${starred ? "⭐" : "☆"}</button><span class="pos-pill pos-${p.pos}">${p.pos_name}</span> <strong class="scout-player-name" data-pid="${p.id}" style="cursor:pointer;" title="ดูรายละเอียดนักเตะ">${p.web_name}</strong> <span class="muted">${p.team_short}</span>${availabilityBadgeHtml(availabilityIndex?.get(Number(p.id)))}${priceIcon}${gxgTag}${calTag} <button class="btn-ghost quick-cmp-btn" data-id="${p.id}" type="button" title="เทียบ 1v1" style="border:1px solid var(--border);background:none;cursor:pointer;padding:0 6px;font-size:11px;border-radius:6px;">⚔️ 1v1</button> <button class="btn-ghost shortlist-add-btn" data-id="${p.id}" data-on="${shortlistHas(p.id) ? 1 : 0}" type="button" title="เพิ่มเข้า Shortlist (สูงสุด 3 คน)" style="border:1px solid var(--border);background:none;cursor:pointer;padding:0 6px;font-size:11px;border-radius:6px;">${shortlistHas(p.id) ? "✅ Shortlist" : "➕ Shortlist"}</button></td>
         <td>${fmtCost(p.now_cost)}</td>
         <td>${Math.round(Number(p.xmins ?? 0))}'</td>
         <td><strong>${p.next_gw_xpts.toFixed(1)}</strong></td>

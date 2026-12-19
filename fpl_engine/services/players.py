@@ -10,6 +10,7 @@ from typing import Any
 
 from fpl_engine.client import FPLAPIError, get_gw_context
 from fpl_engine.backtest import evaluate as evaluate_backtest, merged_snapshots
+from fpl_engine.model import minutes_scenarios
 from fpl_engine.services.core import THAI_NAME_ALIASES
 
 
@@ -298,52 +299,61 @@ class PlayersMixin:
         sort_fn = key_map.get(sort_by, key_map["horizon"])
         filtered.sort(key=sort_fn, reverse=True)
 
-        items = [
-            {
-                "id": p["id"],
-                "web_name": p["web_name"],
-                "full_name": p["full_name"],
-                "team_id": p["team_id"],
-                "team_short": p["team_short"],
-                "team_form_tier": p.get("team_form_tier", "mid"),
-                "team_form_wdl": p.get("team_form_wdl", ""),
-                "selected_by_percent": p.get("selected_by_percent", 0.0),
-                "penalties_order": p.get("penalties_order"),
-                "direct_freekicks_order": p.get("direct_freekicks_order"),
-                "cs_prob": p.get("cs_prob", 0.0),
-                "pos": p["pos"],
-                "pos_name": p["pos_name"],
-                "now_cost": p["now_cost"],
-                "cost_change_start": p.get("cost_change_start", 0),
-                "cost_change_event": p.get("cost_change_event", 0),
-                "status": p["status"],
-                "news": p["news"],
-                "selected_by_percent": p["selected_by_percent"],
-                "form": p["form"],
-                "total_points": p["total_points"],
-                "next_gw_xpts": p["next_gw_xpts"],
-                "horizon_xpts": p["horizon_xpts"],
-                "xmins": p["next_gw_xmins"],
-                "rolling": p["rolling"],
-                "net_transfers": p.get("transfers_in_event", 0) - p.get("transfers_out_event", 0),
-                "goals_minus_xg": round(float(p.get("goals_scored", 0)) - float(p.get("expected_goals", 0)), 2),
-                "shots_pg": (understat.get(p["full_name"].lower()) or understat.get(p["web_name"].lower()) or {}).get("shots_pg", round(float(p.get("threat", 0) or 0) / 18.0 / max(1, int(p.get("starts", 0) or 1)), 2)),
-                "shots_p90": (understat.get(p["full_name"].lower()) or understat.get(p["web_name"].lower()) or {}).get("shots_p90", round((float(p.get("threat", 0) or 0) / 18.0) / max(1.0, float(p.get("minutes", 0) or 0) / 90.0), 2) if int(p.get("minutes", 0) or 0) > 0 else 0.0),
-                "xg90": round(float(p["rolling"].get("eff_xg90", 0) or 0), 2),
-                "xpts_3gw": round(sum(v for _gw, v in sorted((p.get("gw_xpts") or {}).items())[:3]), 2),
-                "xg90_home": round(float(p["rolling"]["home_rates"][0]), 2) if p["rolling"].get("has_home_rates") else None,
-                "xg90_away": round(float(p["rolling"]["away_rates"][0]), 2) if p["rolling"].get("has_away_rates") else None,
-                "xa90": round(float(p["rolling"].get("eff_xa90", 0) or 0), 2),
-                "bps90": round(float(p.get("bps", 0)) / max(1.0, float(p.get("minutes", 0)) / 90.0), 1) if int(p.get("minutes", 0) or 0) > 0 else 0.0,
-                "pts_per_m": round(float(p["horizon_xpts"]) / max(3.5, float(p["now_cost"]) / 10.0), 2),
-                "goals": int(p.get("goals_scored", 0) or 0),
-                "assists": int(p.get("assists", 0) or 0),
-                "sot_p90": (understat.get(p["full_name"].lower()) or understat.get(p["web_name"].lower()) or {}).get("shots_p90", round((float(p.get("expected_goals", 0) or 0) * 3.1) / max(1.0, float(p.get("minutes", 0) or 0) / 90.0), 2) if int(p.get("minutes", 0) or 0) > 0 else 0.0),
-                "upcoming_fixtures": p["upcoming_fixtures"][:5],
-                "explain": self._explain_player(p),
-            }
-            for p in filtered[:limit]
-        ]
+        items = []
+        for p in filtered[:limit]:
+            scen = minutes_scenarios(float(p.get("next_gw_xmins", 0.0) or 0.0), (p.get("rolling") or {}).get("min_profile"))
+            p_60 = round(sum(prob for prob, _, app in scen if app == 2), 4)
+            p_none = round(sum(prob for prob, mins, _ in scen if mins <= 0.0), 4)
+            first_fx = (p.get("upcoming_fixtures") or [{}])[0] or {}
+            items.append(
+                {
+                    "id": p["id"],
+                    "web_name": p["web_name"],
+                    "full_name": p["full_name"],
+                    "team_id": p["team_id"],
+                    "team_short": p["team_short"],
+                    "team_form_tier": p.get("team_form_tier", "mid"),
+                    "team_form_wdl": p.get("team_form_wdl", ""),
+                    "selected_by_percent": p.get("selected_by_percent", 0.0),
+                    "penalties_order": p.get("penalties_order"),
+                    "direct_freekicks_order": p.get("direct_freekicks_order"),
+                    "cs_prob": p.get("cs_prob", 0.0),
+                    "pos": p["pos"],
+                    "pos_name": p["pos_name"],
+                    "now_cost": p["now_cost"],
+                    "cost_change_start": p.get("cost_change_start", 0),
+                    "cost_change_event": p.get("cost_change_event", 0),
+                    "status": p["status"],
+                    "news": p["news"],
+                    "selected_by_percent": p["selected_by_percent"],
+                    "form": p["form"],
+                    "total_points": p["total_points"],
+                    "next_gw_xpts": p["next_gw_xpts"],
+                    "horizon_xpts": p["horizon_xpts"],
+                    "xmins": p["next_gw_xmins"],
+                    "p_60": p_60,
+                    "p_none": p_none,
+                    "range": p.get("next_gw_range"),
+                    "dc_prob": first_fx.get("dc_prob"),
+                    "rolling": p["rolling"],
+                    "net_transfers": p.get("transfers_in_event", 0) - p.get("transfers_out_event", 0),
+                    "goals_minus_xg": round(float(p.get("goals_scored", 0)) - float(p.get("expected_goals", 0)), 2),
+                    "shots_pg": (understat.get(p["full_name"].lower()) or understat.get(p["web_name"].lower()) or {}).get("shots_pg", round(float(p.get("threat", 0) or 0) / 18.0 / max(1, int(p.get("starts", 0) or 1)), 2)),
+                    "shots_p90": (understat.get(p["full_name"].lower()) or understat.get(p["web_name"].lower()) or {}).get("shots_p90", round((float(p.get("threat", 0) or 0) / 18.0) / max(1.0, float(p.get("minutes", 0) or 0) / 90.0), 2) if int(p.get("minutes", 0) or 0) > 0 else 0.0),
+                    "xg90": round(float(p["rolling"].get("eff_xg90", 0) or 0), 2),
+                    "xpts_3gw": round(sum(v for _gw, v in sorted((p.get("gw_xpts") or {}).items())[:3]), 2),
+                    "xg90_home": round(float(p["rolling"]["home_rates"][0]), 2) if p["rolling"].get("has_home_rates") else None,
+                    "xg90_away": round(float(p["rolling"]["away_rates"][0]), 2) if p["rolling"].get("has_away_rates") else None,
+                    "xa90": round(float(p["rolling"].get("eff_xa90", 0) or 0), 2),
+                    "bps90": round(float(p.get("bps", 0)) / max(1.0, float(p.get("minutes", 0)) / 90.0), 1) if int(p.get("minutes", 0) or 0) > 0 else 0.0,
+                    "pts_per_m": round(float(p["horizon_xpts"]) / max(3.5, float(p["now_cost"]) / 10.0), 2),
+                    "goals": int(p.get("goals_scored", 0) or 0),
+                    "assists": int(p.get("assists", 0) or 0),
+                    "sot_p90": (understat.get(p["full_name"].lower()) or understat.get(p["web_name"].lower()) or {}).get("shots_p90", round((float(p.get("expected_goals", 0) or 0) * 3.1) / max(1.0, float(p.get("minutes", 0) or 0) / 90.0), 2) if int(p.get("minutes", 0) or 0) > 0 else 0.0),
+                    "upcoming_fixtures": p["upcoming_fixtures"][:5],
+                    "explain": self._explain_player(p),
+                }
+            )
         return {"gw_ctx": gw_ctx, "total_matched": len(filtered), "players": items}
 
     def compare_players(self, id1: int, id2: int, model_weights: dict[str, float] | None = None) -> dict[str, Any]:
@@ -370,12 +380,19 @@ class PlayersMixin:
             u = understat.get(str(p.get("full_name", "")).lower()) or understat.get(str(p.get("web_name", "")).lower()) or {}
             return {"shots_p90": u.get("shots_p90"), "sot_p90": u.get("sot_p90")}
 
+        def enrich_cmp(p: dict[str, Any]) -> dict[str, Any]:
+            scen = minutes_scenarios(float(p.get("next_gw_xmins", 0.0) or 0.0), (p.get("rolling") or {}).get("min_profile"))
+            p_60 = round(sum(prob for prob, _, app in scen if app == 2), 4)
+            p_none = round(sum(prob for prob, mins, _ in scen if mins <= 0.0), 4)
+            first_fx = (p.get("upcoming_fixtures") or [{}])[0] or {}
+            return {**p, "p_60": p_60, "p_none": p_none, "dc_prob": first_fx.get("dc_prob")}
+
         return {
             "gw_ctx": gw_ctx,
             "gws": proj["gws"],
             "shooting": {str(id1): shooting(p1), str(id2): shooting(p2)},
-            "player1": p1,
-            "player2": p2,
+            "player1": enrich_cmp(p1),
+            "player2": enrich_cmp(p2),
             "verdict": verdict,
             "winner_id": winner["id"],
         }
