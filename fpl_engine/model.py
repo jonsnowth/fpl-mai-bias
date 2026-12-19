@@ -606,10 +606,11 @@ def get_fixture_matrix(
     fixtures: list[dict[str, Any]],
     next_gw: int,
     horizon: int = 6,
+    market_odds: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Build 20-team fixture matrix across [next_gw .. next_gw + horizon - 1]."""
     ratings = compute_team_ratings(bootstrap, fixtures)
-    by_team_gw = index_fixtures_by_team_gw(fixtures, ratings)
+    by_team_gw = index_fixtures_by_team_gw(fixtures, ratings, market_odds=market_odds)
     gw_list = [gw for gw in range(next_gw, min(39, next_gw + horizon))]
 
     rows = []
@@ -1832,6 +1833,7 @@ def build_player_projections(
             "next_gw_xmins": gw_xmins.get(gw_list[0], 0.0) if gw_list else 0.0,
             # Points spread for next GW (P10/P50/P90, chance of 10+ / of <=2 pts), M8
             "next_gw_range": points_range(next_pmfs, next_xpts) if next_pmfs else None,
+            "next_gw_pmfs": next_pmfs,
             "horizon_xpts": round(raw_horizon, 2),
             "weighted_horizon_xpts": round(weighted_horizon, 2),
             "upcoming_fixtures": upcoming_fixtures,

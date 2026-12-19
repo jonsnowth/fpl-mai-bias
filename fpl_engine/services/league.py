@@ -17,7 +17,8 @@ class LeagueMixin:
         fixtures = self.client.get_fixtures()
         ffs_news = self.client.get_ffs_team_news()
         gw_ctx = get_gw_context(bootstrap)
-        matrix = get_fixture_matrix(bootstrap, fixtures, gw_ctx["next_gw"], horizon=horizon)
+        market_odds = self.client.get_market_odds_epl()
+        matrix = get_fixture_matrix(bootstrap, fixtures, gw_ctx["next_gw"], horizon=horizon, market_odds=market_odds)
         matrix["gw_ctx"] = gw_ctx
         return matrix
 
