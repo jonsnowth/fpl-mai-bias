@@ -5980,7 +5980,35 @@ function walkforwardHtml(wf, goal) {
     ${goalLine}`;
 }
 
+async function loadGoalSourceStatus() {
+  const badge = $("#goalSourceStatusBadge");
+  if (!badge) return;
+  try {
+    const res = await apiGet("/api/cache-stats");
+    if (res?.goal_source_active === "sharp_odds") {
+      let timeTxt = "";
+      if (res.odds_updated_at) {
+        const dt = new Date(res.odds_updated_at);
+        if (!Number.isNaN(dt.getTime())) {
+          timeTxt = dt.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", hour12: false });
+        }
+      }
+      badge.textContent = timeTxt ? `🟢 Sharp Odds • ${timeTxt}` : "🟢 Sharp Odds 65/35";
+      const evCount = res?.odds_status?.events_count;
+      badge.title = evCount
+        ? `ใช้ราคาตลาด Pinnacle/EU Sharp (${evCount} คู่) ผสม FPL 35% / Market 65%`
+        : "ใช้ราคาตลาด Pinnacle/EU Sharp ผสม FPL 35% / Market 65%";
+    } else {
+      badge.textContent = "🟡 Fallback 55/45";
+      badge.title = "ยังไม่มีราคาตลาดสด ระบบใช้โหมด FPL 55% + League Prior 45% อัตโนมัติ";
+    }
+  } catch {
+    badge.textContent = "🔒 สัดส่วนคงที่";
+  }
+}
+
 async function loadModelBacktest() {
+  loadGoalSourceStatus();
   const box = $("#backtestBody");
   if (!box) return;
   try {

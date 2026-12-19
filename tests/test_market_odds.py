@@ -145,6 +145,36 @@ class TestMarketOdds(unittest.TestCase):
                 # Second call skipped HTTP because of 30m cooldown
                 self.assertEqual(err_session.get.call_count, 1)
 
+    def test_cache_stats_reports_goal_source_active(self):
+        from fpl_engine import server
+
+        fake_client = MagicMock()
+        fake_client._mem_cache = MagicMock(max_entries=100, evictions=0)
+        fake_client._mem_cache.__len__.return_value = 0
+        fake_service = MagicMock()
+        fake_service.client = fake_client
+        fake_service._resp_cache = MagicMock(max_entries=100, evictions=0)
+        fake_service._resp_cache.__len__.return_value = 0
+
+        with patch.object(server, "SERVICE", fake_service):
+            fake_client.odds_quota = {
+                "key_set": True,
+                "events_count": 20,
+                "updated_at": "2026-12-19T07:00:00+00:00",
+            }
+            res_sharp = server._cache_stats(None, None, None)
+            self.assertEqual(res_sharp["goal_source_active"], "sharp_odds")
+            self.assertEqual(res_sharp["odds_updated_at"], "2026-12-19T07:00:00+00:00")
+
+            fake_client.odds_quota = {
+                "key_set": False,
+                "events_count": 0,
+                "updated_at": None,
+            }
+            res_fb = server._cache_stats(None, None, None)
+            self.assertEqual(res_fb["goal_source_active"], "fallback")
+            self.assertIsNone(res_fb["odds_updated_at"])
+
 
 if __name__ == "__main__":
     unittest.main()

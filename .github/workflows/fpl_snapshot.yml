@@ -43,6 +43,7 @@ jobs:
         env:
           FORCE_GW: ${{ inputs.force_gw }}
           DRY_RUN: ${{ inputs.dry_run }}
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
         run: |
           ARGS=""
           if [ -n "$FORCE_GW" ]; then

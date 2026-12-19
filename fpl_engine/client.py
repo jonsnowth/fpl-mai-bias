@@ -72,6 +72,7 @@ class FPLClient:
             "remaining": None,
             "used": None,
             "error": None,
+            "updated_at": None,
         }
 
     def _get_session(self) -> requests.Session:
@@ -326,16 +327,24 @@ class FPLClient:
         disk_path = self._cache_path(cache_key)
         stale_payload: list[dict[str, Any]] | None = None
         if disk_path.exists():
-            age = now - disk_path.stat().st_mtime
+            mtime = disk_path.stat().st_mtime
+            age = now - mtime
             try:
                 loaded = json.loads(disk_path.read_text(encoding="utf-8"))
                 if isinstance(loaded, list):
+                    disk_updated_at = datetime.fromtimestamp(mtime, tz=timezone.utc).isoformat()
                     if age < ttl:
+                        if not self.odds_quota.get("updated_at") or int(self.odds_quota.get("events_count") or 0) == 0:
+                            self.odds_quota["events_count"] = len(loaded)
+                            self.odds_quota["updated_at"] = disk_updated_at
                         with self._lock:
                             self._mem_cache[cache_key] = (now, loaded)
                         return loaded
                     if age < stale_max_age:
                         stale_payload = loaded
+                        if not self.odds_quota.get("updated_at") or int(self.odds_quota.get("events_count") or 0) == 0:
+                            self.odds_quota["events_count"] = len(loaded)
+                            self.odds_quota["updated_at"] = disk_updated_at
             except (OSError, json.JSONDecodeError):
                 pass
 
@@ -357,11 +366,13 @@ class FPLClient:
                 "remaining": resp.headers.get("x-requests-remaining"),
                 "used": resp.headers.get("x-requests-used"),
                 "error": None,
+                "updated_at": None,
             }
             if resp.status_code == 200:
                 data = resp.json()
                 if isinstance(data, list):
                     self.odds_quota["events_count"] = len(data)
+                    self.odds_quota["updated_at"] = datetime.fromtimestamp(now, tz=timezone.utc).isoformat()
                     with self._lock:
                         self._mem_cache[cache_key] = (now, data)
                         self._odds_cooldown_until = 0.0

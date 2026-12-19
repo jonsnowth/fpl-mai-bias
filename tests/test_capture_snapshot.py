@@ -178,6 +178,64 @@ class TestCaptureSnapshot(unittest.TestCase):
             self.assertIn("GW15: T-28m OK", text)
             self.assertIn("GW16: LEAKED", text)
 
+    def test_pre_deadline_freezes_market_odds_with_fallback_and_preserve(self):
+        deadline = datetime(2026, 12, 19, 11, 0, tzinfo=timezone.utc)
+        boot = _make_boot(gw_next=16, deadline_dt=deadline)
+        sample_odds = [{"home_team": "Arsenal", "away_team": "Liverpool", "bookmakers": []}]
+
+        def fake_fetch(url: str):
+            return [{"id": 100, "event": 16, "finished": False}]
+
+        def failing_odds():
+            raise RuntimeError("API down")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp) / "snapshots"
+
+            # 1) First run with failing odds_fn -> falls back cleanly, saves empty list
+            r0 = capture_snapshot.capture_pre_deadline(
+                boot,
+                out_dir,
+                fake_fetch,
+                now_utc=deadline - timedelta(minutes=90),
+                odds_fn=failing_odds,
+            )
+            self.assertEqual(r0["action"], "captured_pre")
+            self.assertEqual(r0["market_odds_events"], 0)
+            s0 = capture_snapshot.load_gzip_json(out_dir / "gw16_pre.json.gz")
+            self.assertFalse(s0["metadata"]["has_market_odds"])
+            self.assertEqual(s0["metadata"]["market_odds_meta"]["source"], "fallback")
+            self.assertEqual(s0["market_odds"], [])
+
+            # 2) Second run with valid odds_fn -> freezes odds
+            r1 = capture_snapshot.capture_pre_deadline(
+                boot,
+                out_dir,
+                fake_fetch,
+                now_utc=deadline - timedelta(minutes=60),
+                odds_fn=lambda: (sample_odds, {"source": "the_odds_api", "status": 200, "events_count": 1}),
+            )
+            self.assertEqual(r1["action"], "updated_pre")
+            self.assertEqual(r1["market_odds_events"], 1)
+            s1 = capture_snapshot.load_gzip_json(out_dir / "gw16_pre.json.gz")
+            self.assertTrue(s1["metadata"]["has_market_odds"])
+            self.assertEqual(s1["market_odds"], sample_odds)
+
+            # 3) Third run with failing odds_fn -> preserves previously frozen odds
+            r2 = capture_snapshot.capture_pre_deadline(
+                boot,
+                out_dir,
+                fake_fetch,
+                now_utc=deadline - timedelta(minutes=30),
+                odds_fn=failing_odds,
+            )
+            self.assertEqual(r2["action"], "updated_pre")
+            self.assertEqual(r2["market_odds_events"], 1)
+            s2 = capture_snapshot.load_gzip_json(out_dir / "gw16_pre.json.gz")
+            self.assertTrue(s2["metadata"]["has_market_odds"])
+            self.assertTrue(s2["metadata"]["market_odds_meta"].get("preserved_from_previous"))
+            self.assertEqual(s2["market_odds"], sample_odds)
+
 
 if __name__ == "__main__":
     unittest.main()

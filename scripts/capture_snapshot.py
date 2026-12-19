@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import os
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -90,6 +91,51 @@ def _find_event(boot: dict[str, Any], gw: int | None = None) -> dict[str, Any] |
     return next((e for e in events if e.get("is_next")), None)
 
 
+def fetch_market_odds(
+    sess: requests.Session,
+    api_key: str | None = None,
+    timeout: int = 12,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Fetch live EPL sharp market odds from The Odds API without exposing api_key."""
+    key = (api_key if api_key is not None else os.environ.get("ODDS_API_KEY", "")).strip()
+    if not key:
+        return [], {"source": "none", "reason": "no_api_key", "events_count": 0}
+    url = (
+        "https://api.the-odds-api.com/v4/sports/soccer_epl/odds/"
+        f"?apiKey={key}&regions=eu&markets=h2h,totals&oddsFormat=decimal"
+    )
+    try:
+        resp = sess.get(url, timeout=timeout)
+        if resp.status_code == 200:
+            data = resp.json()
+            if isinstance(data, list):
+                return data, {
+                    "source": "the_odds_api",
+                    "status": 200,
+                    "events_count": len(data),
+                    "captured_at_utc": datetime.now(timezone.utc).isoformat(),
+                }
+            return [], {
+                "source": "fallback",
+                "status": 200,
+                "events_count": 0,
+                "error": "InvalidPayload",
+            }
+        return [], {
+            "source": "fallback",
+            "status": resp.status_code,
+            "events_count": 0,
+            "error": f"HTTP {resp.status_code}",
+        }
+    except (requests.RequestException, ValueError) as exc:
+        return [], {
+            "source": "fallback",
+            "status": None,
+            "events_count": 0,
+            "error": type(exc).__name__,
+        }
+
+
 def capture_pre_deadline(
     boot: dict[str, Any],
     out_dir: Path,
@@ -97,6 +143,7 @@ def capture_pre_deadline(
     now_utc: datetime | None = None,
     force_gw: int | None = None,
     dry_run: bool = False,
+    odds_fn: Callable[[], tuple[list[dict[str, Any]], dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
     """Capture pre-deadline snapshot if inside [10, 120] min before deadline.
 
@@ -147,6 +194,32 @@ def capture_pre_deadline(
         }
 
     fixtures = fetch_fn(f"{API}/fixtures/")
+    if odds_fn is not None:
+        try:
+            market_odds, odds_meta = odds_fn()
+            if not isinstance(market_odds, list):
+                market_odds = []
+                odds_meta = {"source": "fallback", "events_count": 0, "error": "InvalidPayload"}
+            if not isinstance(odds_meta, dict):
+                odds_meta = {"source": "the_odds_api" if market_odds else "fallback", "events_count": len(market_odds)}
+        except Exception as exc:
+            market_odds = []
+            odds_meta = {"source": "fallback", "events_count": 0, "error": type(exc).__name__}
+    else:
+        market_odds = []
+        odds_meta = {"source": "none", "events_count": 0}
+
+    if not market_odds and existed:
+        try:
+            prev = load_gzip_json(out_path)
+            prev_odds = prev.get("market_odds")
+            if isinstance(prev_odds, list) and prev_odds:
+                market_odds = prev_odds
+                odds_meta["preserved_from_previous"] = True
+                odds_meta["events_count"] = len(market_odds)
+        except Exception:
+            pass
+
     payload = {
         "metadata": {
             "schema_version": 1,
@@ -156,9 +229,12 @@ def capture_pre_deadline(
             "deadline_time_utc": deadline_dt.isoformat(),
             "minutes_before_deadline": round(mins_before, 2),
             "leakage_free": True,
+            "has_market_odds": bool(market_odds),
+            "market_odds_meta": odds_meta,
         },
         "bootstrap": boot,
         "fixtures": fixtures,
+        "market_odds": market_odds,
     }
     save_gzip_json(out_path, payload)
     return {
@@ -166,6 +242,7 @@ def capture_pre_deadline(
         "gw": gw,
         "path": str(out_path),
         "minutes_before_deadline": round(mins_before, 2),
+        "market_odds_events": len(market_odds),
     }
 
 
@@ -285,7 +362,13 @@ def main(argv: list[str] | None = None) -> int:
     summary: dict[str, Any] = {"captured_at_utc": now_utc.isoformat()}
     if args.mode in ("auto", "pre"):
         summary["pre"] = capture_pre_deadline(
-            boot, args.out_dir, fetch_fn, now_utc=now_utc, force_gw=args.force_gw, dry_run=args.dry_run
+            boot,
+            args.out_dir,
+            fetch_fn,
+            now_utc=now_utc,
+            force_gw=args.force_gw,
+            dry_run=args.dry_run,
+            odds_fn=lambda: fetch_market_odds(sess),
         )
     if args.mode in ("auto", "actuals"):
         summary["actuals"] = capture_post_gw_actuals(

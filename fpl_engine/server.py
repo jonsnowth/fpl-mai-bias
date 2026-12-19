@@ -113,8 +113,15 @@ def _cache_stats(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
         pass
     rc, mc = SERVICE._resp_cache, SERVICE.client._mem_cache
     odds_q = getattr(SERVICE.client, "odds_quota", None)
+    has_live_odds = (
+        isinstance(odds_q, dict)
+        and bool(odds_q.get("key_set"))
+        and int(odds_q.get("events_count") or 0) > 0
+    )
     return {
         "rss_mb": rss_mb,
+        "goal_source_active": "sharp_odds" if has_live_odds else "fallback",
+        "odds_updated_at": odds_q.get("updated_at") if isinstance(odds_q, dict) else None,
         "odds_status": odds_q if isinstance(odds_q, dict) else None,
         "resp_cache": {"entries": len(rc), "max": rc.max_entries, "evictions": rc.evictions},
         "client_cache": {"entries": len(mc), "max": mc.max_entries, "evictions": mc.evictions},
