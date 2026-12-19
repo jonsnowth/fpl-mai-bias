@@ -315,6 +315,24 @@ function trMatchupHtml(plan) {
     .join("");
 }
 
+function trInCalPills(inP) {
+  if (!inP) return "";
+  const pills = [];
+  if (inP.p_60 != null && !Number.isNaN(Number(inP.p_60))) {
+    const pct = Math.round(Number(inP.p_60) <= 1 ? Number(inP.p_60) * 100 : Number(inP.p_60));
+    if (Number(inP.p_60) < 0.75) {
+      pills.push(`<span class="cp-pill cp-pill-warn" title="เสี่ยงโรเตชัน (โอกาสลง 60+ นาที ${pct}%)">⚠️ 60m+ ${pct}%</span>`);
+    } else {
+      pills.push(`<span class="cp-pill" title="โอกาสลง 60+ นาที">60m+ ${pct}%</span>`);
+    }
+  }
+  const p10 = inP.p_ge10 ?? inP.range?.p_ge10;
+  if (p10 != null && Number(p10) >= 15) {
+    pills.push(`<span class="cp-pill" title="โอกาสทำ 10+ แต้มใน GW ถัดไป">10+ ${Math.round(Number(p10))}%</span>`);
+  }
+  return pills.join(" ");
+}
+
 function trSwapLinesHtml(plan) {
   return plan.swaps
     .map(
@@ -322,7 +340,7 @@ function trSwapLinesHtml(plan) {
       <div class="tr-swap">
         <span class="tr-swap-out"><span class="pos-pill pos-${s.out.pos}">${s.out.pos_name || ""}</span> <strong>${s.out.web_name}</strong> <span class="muted">${fmtCost(s.out.selling_cost)}</span> ${priceRiskBadge(s.out.id, "out")} ${lockBanBtn(s.out.id, "out")}</span>
         <span class="tr-swap-arrow" aria-hidden="true">➔</span>
-        <span class="tr-swap-in"><span class="pos-pill pos-${s.in.pos}">${s.in.pos_name || ""}</span> <strong>${s.in.web_name}</strong> <span class="muted">${fmtCost(s.in.now_cost)}</span> ${priceRiskBadge(s.in.id, "in")} ${lockBanBtn(s.in.id, "in")}</span>
+        <span class="tr-swap-in"><span class="pos-pill pos-${s.in.pos}">${s.in.pos_name || ""}</span> <strong>${s.in.web_name}</strong> <span class="muted">${fmtCost(s.in.now_cost)}</span> ${priceRiskBadge(s.in.id, "in")} ${trInCalPills(s.in)} ${lockBanBtn(s.in.id, "in")}</span>
       </div>`
     )
     .join("");

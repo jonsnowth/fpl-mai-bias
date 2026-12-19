@@ -379,6 +379,19 @@ def _build_plan_record(
                     "horizon_xpts": round(sum(in_p["gw_xpts"].get(gw, 0.0) for gw in gws), 2),
                     "next_gw_xpts": in_p["next_gw_xpts"],
                     "upcoming_fixtures": in_p["upcoming_fixtures"][:3],
+                    "p_60": round(
+                        sum(
+                            prob
+                            for prob, _, app in __import__("fpl_engine.model", fromlist=["minutes_scenarios"]).minutes_scenarios(
+                                float((in_p.get("gw_xmins") or {}).get(gws[0], 0.0)) if gws else 0.0,
+                                (in_p.get("rolling") or {}).get("min_profile"),
+                            )
+                            if app == 2
+                        ),
+                        4,
+                    ),
+                    "p_ge10": (in_p.get("next_gw_range") or {}).get("p_ge10"),
+                    "range": in_p.get("next_gw_range"),
                 },
             }
         )
