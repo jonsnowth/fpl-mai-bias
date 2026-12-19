@@ -33,8 +33,63 @@ DEFAULT_OUT_DIR = Path(".bt_cache/snapshots")
 MIN_GW = 15
 PRE_WINDOW_MIN = 10.0
 PRE_WINDOW_MAX = 120.0
+ODDS_REUSE_TTL_MIN = 60.0
 DEFAULT_RETRIES = 3
 DEFAULT_TIMEOUT = 20
+
+_SHARP_BOOKMAKER_PREF = (
+    "pinnacle",
+    "betfair_ex_eu",
+    "matchbook",
+    "betfair",
+    "marathonbet",
+    "1xbet",
+)
+
+
+def _summarize_implied_odds(raw_odds: list[dict[str, Any]], captured_at_utc: str) -> list[dict[str, Any]]:
+    """Derive compact per-match implied goals & bookmaker metadata from raw Sharp Odds."""
+    if not raw_odds:
+        return []
+    try:
+        import sys
+        repo_root = str(Path(__file__).resolve().parent.parent)
+        if repo_root not in sys.path:
+            sys.path.insert(0, repo_root)
+        from fpl_engine.model import _norm_club_name, parse_market_odds_map
+
+        parsed = parse_market_odds_map(raw_odds)
+        summary: list[dict[str, Any]] = []
+        for ev in raw_odds:
+            if not isinstance(ev, dict):
+                continue
+            home = str(ev.get("home_team") or "").strip()
+            away = str(ev.get("away_team") or "").strip()
+            if not home or not away:
+                continue
+            pair = parsed.get((_norm_club_name(home), _norm_club_name(away)))
+            if not pair:
+                continue
+            gh, ga = pair
+            books = [
+                str(b.get("key") or "").strip()
+                for b in (ev.get("bookmakers") or [])
+                if isinstance(b, dict) and b.get("key")
+            ]
+            chosen_book = next((k for k in _SHARP_BOOKMAKER_PREF if k in books), books[0] if books else None)
+            summary.append(
+                {
+                    "home_team": home,
+                    "away_team": away,
+                    "bookmaker": chosen_book,
+                    "exp_goals_home": round(float(gh), 4),
+                    "exp_goals_away": round(float(ga), 4),
+                    "captured_at_utc": captured_at_utc,
+                }
+            )
+        return summary
+    except Exception:
+        return []
 
 
 def parse_utc(iso_str: str) -> datetime:
@@ -194,31 +249,80 @@ def capture_pre_deadline(
         }
 
     fixtures = fetch_fn(f"{API}/fixtures/")
-    if odds_fn is not None:
+    market_odds: list[dict[str, Any]] = []
+    market_odds_implied: list[dict[str, Any]] = []
+    odds_meta: dict[str, Any] = {"source": "none", "events_count": 0}
+    reused_within_ttl = False
+    prev_snapshot: dict[str, Any] | None = None
+
+    if existed:
         try:
-            market_odds, odds_meta = odds_fn()
-            if not isinstance(market_odds, list):
-                market_odds = []
-                odds_meta = {"source": "fallback", "events_count": 0, "error": "InvalidPayload"}
-            if not isinstance(odds_meta, dict):
-                odds_meta = {"source": "the_odds_api" if market_odds else "fallback", "events_count": len(market_odds)}
+            loaded_prev = load_gzip_json(out_path)
+            if isinstance(loaded_prev, dict):
+                prev_snapshot = loaded_prev
+        except Exception:
+            prev_snapshot = None
+
+    # Quota guard: reuse frozen market_odds if younger than ODDS_REUSE_TTL_MIN (60 min)
+    if prev_snapshot is not None:
+        prev_odds = prev_snapshot.get("market_odds")
+        if isinstance(prev_odds, list) and prev_odds:
+            prev_meta = prev_snapshot.get("metadata") if isinstance(prev_snapshot.get("metadata"), dict) else {}
+            prev_odds_meta = prev_meta.get("market_odds_meta") if isinstance(prev_meta.get("market_odds_meta"), dict) else {}
+            prev_ts_str = prev_odds_meta.get("captured_at_utc") or prev_meta.get("captured_at_utc")
+            if prev_ts_str:
+                try:
+                    prev_ts = parse_utc(prev_ts_str)
+                    age_min = (now - prev_ts).total_seconds() / 60.0
+                    if 0.0 <= age_min < ODDS_REUSE_TTL_MIN:
+                        market_odds = prev_odds
+                        prev_implied = prev_snapshot.get("market_odds_implied")
+                        market_odds_implied = (
+                            prev_implied
+                            if isinstance(prev_implied, list) and prev_implied
+                            else _summarize_implied_odds(market_odds, prev_ts.isoformat())
+                        )
+                        odds_meta = {
+                            **prev_odds_meta,
+                            "reused_within_ttl": True,
+                            "age_minutes": round(age_min, 2),
+                            "captured_at_utc": prev_ts.isoformat(),
+                            "events_count": len(market_odds),
+                        }
+                        reused_within_ttl = True
+                except ValueError:
+                    pass
+
+    if not reused_within_ttl and odds_fn is not None:
+        try:
+            fetched_odds, fetched_meta = odds_fn()
+            if not isinstance(fetched_odds, list):
+                fetched_odds = []
+                fetched_meta = {"source": "fallback", "events_count": 0, "error": "InvalidPayload"}
+            if not isinstance(fetched_meta, dict):
+                fetched_meta = {
+                    "source": "the_odds_api" if fetched_odds else "fallback",
+                    "events_count": len(fetched_odds),
+                }
+            market_odds = fetched_odds
+            odds_meta = fetched_meta
+            if market_odds:
+                odds_ts = str(odds_meta.get("captured_at_utc") or now.isoformat())
+                odds_meta.setdefault("captured_at_utc", odds_ts)
+                market_odds_implied = _summarize_implied_odds(market_odds, odds_ts)
         except Exception as exc:
             market_odds = []
             odds_meta = {"source": "fallback", "events_count": 0, "error": type(exc).__name__}
-    else:
-        market_odds = []
-        odds_meta = {"source": "none", "events_count": 0}
 
-    if not market_odds and existed:
-        try:
-            prev = load_gzip_json(out_path)
-            prev_odds = prev.get("market_odds")
-            if isinstance(prev_odds, list) and prev_odds:
-                market_odds = prev_odds
-                odds_meta["preserved_from_previous"] = True
-                odds_meta["events_count"] = len(market_odds)
-        except Exception:
-            pass
+    if not market_odds and prev_snapshot is not None:
+        prev_odds = prev_snapshot.get("market_odds")
+        if isinstance(prev_odds, list) and prev_odds:
+            market_odds = prev_odds
+            prev_implied = prev_snapshot.get("market_odds_implied")
+            if isinstance(prev_implied, list) and prev_implied:
+                market_odds_implied = prev_implied
+            odds_meta["preserved_from_previous"] = True
+            odds_meta["events_count"] = len(market_odds)
 
     payload = {
         "metadata": {
@@ -235,6 +339,7 @@ def capture_pre_deadline(
         "bootstrap": boot,
         "fixtures": fixtures,
         "market_odds": market_odds,
+        "market_odds_implied": market_odds_implied,
     }
     save_gzip_json(out_path, payload)
     return {
@@ -243,6 +348,7 @@ def capture_pre_deadline(
         "path": str(out_path),
         "minutes_before_deadline": round(mins_before, 2),
         "market_odds_events": len(market_odds),
+        "market_odds_reused": bool(odds_meta.get("reused_within_ttl")),
     }
 
 

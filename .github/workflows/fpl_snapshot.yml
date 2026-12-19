@@ -36,8 +36,8 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install requests
-        run: pip install --no-cache-dir requests
+      - name: Install dependencies
+        run: pip install --no-cache-dir requests numpy
 
       - name: Run snapshot capture
         env:

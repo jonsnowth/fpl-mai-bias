@@ -207,12 +207,12 @@ class TestCaptureSnapshot(unittest.TestCase):
             self.assertEqual(s0["metadata"]["market_odds_meta"]["source"], "fallback")
             self.assertEqual(s0["market_odds"], [])
 
-            # 2) Second run with valid odds_fn -> freezes odds
+            # 2) Second run with valid odds_fn (at T-100m, or 70m before run 3) -> freezes odds
             r1 = capture_snapshot.capture_pre_deadline(
                 boot,
                 out_dir,
                 fake_fetch,
-                now_utc=deadline - timedelta(minutes=60),
+                now_utc=deadline - timedelta(minutes=100),
                 odds_fn=lambda: (sample_odds, {"source": "the_odds_api", "status": 200, "events_count": 1}),
             )
             self.assertEqual(r1["action"], "updated_pre")
@@ -221,7 +221,7 @@ class TestCaptureSnapshot(unittest.TestCase):
             self.assertTrue(s1["metadata"]["has_market_odds"])
             self.assertEqual(s1["market_odds"], sample_odds)
 
-            # 3) Third run with failing odds_fn -> preserves previously frozen odds
+            # 3) Third run 70m later (beyond 60m reuse TTL) with failing odds_fn -> preserves previously frozen odds
             r2 = capture_snapshot.capture_pre_deadline(
                 boot,
                 out_dir,
@@ -235,6 +235,79 @@ class TestCaptureSnapshot(unittest.TestCase):
             self.assertTrue(s2["metadata"]["has_market_odds"])
             self.assertTrue(s2["metadata"]["market_odds_meta"].get("preserved_from_previous"))
             self.assertEqual(s2["market_odds"], sample_odds)
+
+    def test_pre_deadline_reuses_market_odds_within_60m_and_refreshes_after(self):
+        deadline = datetime(2026, 12, 19, 11, 0, tzinfo=timezone.utc)
+        boot = _make_boot(gw_next=16, deadline_dt=deadline)
+        sample_odds = [
+            {
+                "home_team": "Arsenal",
+                "away_team": "Liverpool",
+                "bookmakers": [
+                    {
+                        "key": "pinnacle",
+                        "markets": [
+                            {
+                                "key": "h2h",
+                                "outcomes": [
+                                    {"name": "Arsenal", "price": 2.10},
+                                    {"name": "Draw", "price": 3.50},
+                                    {"name": "Liverpool", "price": 3.40},
+                                ],
+                            },
+                            {
+                                "key": "totals",
+                                "outcomes": [
+                                    {"name": "Over", "point": 2.5, "price": 1.80},
+                                    {"name": "Under", "point": 2.5, "price": 2.05},
+                                ],
+                            },
+                        ],
+                    }
+                ],
+            }
+        ]
+        odds_calls = []
+
+        def fake_fetch(url: str):
+            return [{"id": 100, "event": 16, "finished": False}]
+
+        def fake_odds():
+            ts = (deadline - timedelta(minutes=110 - 70 * len(odds_calls))).isoformat()
+            odds_calls.append(ts)
+            return sample_odds, {"source": "the_odds_api", "status": 200, "events_count": 1, "captured_at_utc": ts}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp) / "snapshots"
+
+            # 1) T-110m -> fetches odds once and freezes raw + implied goals
+            r1 = capture_snapshot.capture_pre_deadline(
+                boot, out_dir, fake_fetch, now_utc=deadline - timedelta(minutes=110), odds_fn=fake_odds
+            )
+            self.assertEqual(len(odds_calls), 1)
+            self.assertFalse(r1["market_odds_reused"])
+            s1 = capture_snapshot.load_gzip_json(out_dir / "gw16_pre.json.gz")
+            implied = s1.get("market_odds_implied") or []
+            self.assertEqual(len(implied), 1)
+            self.assertEqual(implied[0]["bookmaker"], "pinnacle")
+            self.assertGreater(implied[0]["exp_goals_home"], 0)
+            self.assertGreater(implied[0]["exp_goals_away"], 0)
+            self.assertTrue(implied[0]["captured_at_utc"])
+
+            # 2) T-80m (30m later, < 60m) -> reuses frozen odds without calling odds_fn
+            r2 = capture_snapshot.capture_pre_deadline(
+                boot, out_dir, fake_fetch, now_utc=deadline - timedelta(minutes=80), odds_fn=fake_odds
+            )
+            self.assertEqual(len(odds_calls), 1)
+            self.assertTrue(r2["market_odds_reused"])
+            self.assertEqual(r2["market_odds_events"], 1)
+
+            # 3) T-40m (70m after original capture, >= 60m) -> refreshes odds
+            r3 = capture_snapshot.capture_pre_deadline(
+                boot, out_dir, fake_fetch, now_utc=deadline - timedelta(minutes=40), odds_fn=fake_odds
+            )
+            self.assertEqual(len(odds_calls), 2)
+            self.assertFalse(r3["market_odds_reused"])
 
 
 if __name__ == "__main__":
