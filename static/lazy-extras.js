@@ -100,6 +100,9 @@
         const pills = [];
         if (cell.bb_active_bench != null) pills.push(`<span class="cp-pill" title="จำนวนสำรองที่คาดว่าจะลงเล่น">พร้อมลง ${fmt(cell.bb_active_bench)}/4</span>`);
         if (cell.bb_p_15plus != null) pills.push(`<span class="cp-pill" title="โอกาสสำรองรวม 15+ แต้ม">15+ ${pct(cell.bb_p_15plus)}</span>`);
+        if (cell.bb_autosub_overlap != null && num(cell.bb_autosub_overlap) > 0) {
+          pills.push(`<span class="cp-pill cp-pill-warn" title="${esc(gainTitle)}">หัก auto-sub -${fmt(cell.bb_autosub_overlap)}</span>`);
+        }
         if (pills.length) metrics = `<div class="cp-metrics">${pills.join("")}</div>`;
       } else if (key === "freehit") {
         if (cell.fh_ev_gain != null) gainVal = cell.fh_ev_gain;

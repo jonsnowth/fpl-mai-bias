@@ -5364,3 +5364,12 @@ table,.stat-val,.node-xpts,.kpi-val,.lc-row,.pts,.crc-stats{font-variant-numeric
   color: var(--text-muted);
   border: 1px solid var(--border);
 }
+@media (max-width: 480px) {
+  .cp-metrics {
+    gap: 4px;
+  }
+  .cp-pill {
+    font-size: 10.5px;
+    padding: 1.5px 6px;
+  }
+}
