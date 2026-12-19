@@ -1,4 +1,4 @@
-const CACHE_NAME = "fpl-pro-shell-8da67d3b";
+const CACHE_NAME = "fpl-pro-shell-53f142a7";
 const SHELL_ASSETS = ["/", "/styles.css", "/app.js", "/lazy-extras.js", "/manifest.json", "/icon.svg"];
 
 // Do not skipWaiting on install: a new worker should wait until the user accepts
