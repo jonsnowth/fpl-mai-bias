@@ -8,7 +8,7 @@ from typing import Any
 
 from fpl_engine.client import get_gw_context
 from fpl_engine.review import review_gameweek
-from fpl_engine.model import build_player_projections
+from fpl_engine.model import build_player_projections, minutes_scenarios
 from fpl_engine.optimizer import optimize_lineup
 
 
@@ -42,6 +42,10 @@ class TeamMixin:
         def enrich_card(p: dict[str, Any]) -> dict[str, Any]:
             val = valuations_by_id.get(p["id"], {})
             fx = next((f for f in p["upcoming_fixtures"] if f["gw"] == next_gw), None)
+            xmins_next = float(p["gw_xmins"].get(next_gw, 0.0))
+            scen = minutes_scenarios(xmins_next, (p.get("rolling") or {}).get("min_profile"))
+            p_60 = sum(prob for prob, _, app in scen if app == 2)
+            p_none = sum(prob for prob, mins, _ in scen if mins <= 0.0)
             return {
                 "id": p["id"],
                 "web_name": p["web_name"],
@@ -81,6 +85,8 @@ class TeamMixin:
                 "is_vice_captain": p["id"] == lineup["vice_captain_id"],
                 # Next-GW points spread (P10/P50/P90, P(10+), P(<=2))
                 "range": p.get("next_gw_range") if next_gw == min(p["gw_xpts"] or [next_gw]) else None,
+                "p_60": round(p_60, 4),
+                "p_none": round(p_none, 4),
             }
 
         starters_enriched = [enrich_card(p) for p in lineup["starters"]]

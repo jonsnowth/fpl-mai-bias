@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=59daa61e" />
+  <link rel="stylesheet" href="/styles.css?v=d241e24d" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -294,6 +294,7 @@
             </div>
           </div>
 
+          <div id="xiReadinessBar" class="xi-readiness-bar hidden"></div>
           <div class="football-pitch" id="pitchGraphic">
             <!-- Legend + playable / bench summary strip at the top of the pitch -->
             <div class="pitch-legend-bar">
@@ -354,6 +355,7 @@
           <!-- 2. Captain Picks -->
           <div class="card">
             <h3>©️ กัปตันแนะนำ 3 สไตล์</h3>
+            <div id="captainCompareStrip" class="cap-compare-strip hidden"></div>
             <div id="captainCards" class="captain-list"></div>
             <div id="captainMatrixBox" class="mt-12" style="overflow-x:auto;"></div>
             <div id="captaincyPollBox" class="cap-poll mt-12 hidden"></div>
@@ -1435,7 +1437,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=834fa584" defer></script>
+  <script src="/app.js?v=c12418b1" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.

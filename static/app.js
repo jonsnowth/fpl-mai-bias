@@ -3154,6 +3154,96 @@ function renderFormFixtureMatrix() {
 
 let captainMatrixFixturesRequested = false;
 
+function _pctOf(v) {
+  if (v == null || Number.isNaN(Number(v))) return "–";
+  const n = Number(v);
+  return `${Math.round(n <= 1 ? n * 100 : n)}%`;
+}
+
+function renderXiReadinessBar(lu) {
+  const bar = $("#xiReadinessBar");
+  if (!bar) return;
+  const starters = lu?.starters || [];
+  if (!starters.length) {
+    bar.classList.add("hidden");
+    return;
+  }
+  const activeCount = starters.reduce((sum, p) => {
+    if (p.p_none != null) return sum + Math.max(0, 1 - Number(p.p_none));
+    return sum + (Number(p.xmins || 0) >= 45 ? 1 : 0);
+  }, 0);
+  const rotCount = starters.filter((p) => p.p_60 != null && Number(p.p_60) < 0.75).length;
+  const haulCount = starters.filter((p) => Number(p.range?.p_ge10 || 0) >= 15).length;
+
+  const pills = [
+    `<span class="cp-pill" title="จำนวน 11 ตัวจริงที่คาดว่าจะลงเล่น">พร้อมลง <strong>${activeCount.toFixed(1)}/11</strong></span>`,
+  ];
+  if (rotCount > 0) {
+    pills.push(`<span class="cp-pill cp-pill-warn" title="โอกาสลง 60+ นาที ต่ำกว่า 75%">⚠️ เสี่ยงโรเตชัน ${rotCount} คน</span>`);
+  }
+  pills.push(`<span class="cp-pill" title="ตัวจริงที่มีโอกาสทำ 10+ แต้ม ≥ 15%">🚀 ลุ้น 10+ แต้ม ${haulCount} คน</span>`);
+  bar.innerHTML = pills.join("");
+  bar.classList.remove("hidden");
+}
+
+function renderCaptainCompareStrip(lu) {
+  const box = $("#captainCompareStrip");
+  if (!box) return;
+  const top3 = [...(lu?.starters || [])]
+    .sort((a, b) => Number(b.xpts || 0) - Number(a.xpts || 0))
+    .slice(0, 3);
+  if (top3.length < 2) {
+    box.classList.add("hidden");
+    return;
+  }
+  const firstXpts = Number(top3[0].xpts || 0);
+  const eligibleExplosive = top3.filter((p) => firstXpts - Number(p.xpts || 0) <= 0.8 && p.range?.p_ge10 != null);
+  const maxP10 = eligibleExplosive.length ? Math.max(...eligibleExplosive.map((p) => Number(p.range.p_ge10))) : -1;
+
+  const rowsHtml = top3
+    .map((p, idx) => {
+      const xp = Number(p.xpts || 0);
+      const rg = p.range;
+      const p60 = p.p_60 != null ? Number(p.p_60) : null;
+      const p10 = rg?.p_ge10 != null ? Number(rg.p_ge10) : null;
+      const pBlank = rg?.p_blank != null ? Number(rg.p_blank) : null;
+      const eo = Number(p.selected_by_percent || 0);
+      const badges = [];
+      if (idx === 0 && (p60 == null || p60 >= 0.8) && (pBlank == null || pBlank <= 35)) {
+        badges.push(`<span class="cp-act cp-act-play">Safe Captain</span>`);
+      }
+      if (maxP10 >= 0 && firstXpts - xp <= 0.8 && p10 === maxP10) {
+        badges.push(`<span class="cp-pill">Explosive</span>`);
+      }
+      if (firstXpts - xp <= 1.0 && eo < 15 && p10 != null && p10 >= 15) {
+        badges.push(`<span class="cp-pill">Differential</span>`);
+      }
+      if (p60 != null && p60 < 0.75) {
+        badges.push(`<span class="cp-pill cp-pill-warn">⚠️ เสี่ยงโรเตชัน</span>`);
+      }
+      const rangeStr = rg ? `${Number(rg.p10).toFixed(1)}–${Number(rg.p90).toFixed(1)}` : "–";
+      return `<tr>
+        <td><strong>${p.web_name}</strong>${badges.length ? `<div class="cap-cmp-badges">${badges.join("")}</div>` : ""}</td>
+        <td class="num"><strong>${xp.toFixed(1)}</strong></td>
+        <td class="num">${rangeStr}</td>
+        <td class="num">${p10 != null ? _pctOf(p10) : "–"}</td>
+        <td class="num">${p60 != null ? _pctOf(p60) : "–"}</td>
+      </tr>`;
+    })
+    .join("");
+
+  const gap = (firstXpts - Number(top3[1].xpts || 0)).toFixed(2);
+  box.innerHTML = `
+    <div style="overflow-x:auto;">
+      <table class="cap-cmp-table">
+        <thead><tr><th>ผู้ท้าชิง Top 3</th><th class="num">xPts</th><th class="num">P10–P90</th><th class="num">P(10+)</th><th class="num">60m+</th></tr></thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </div>
+    <div class="cap-cmp-summary">ช่องว่างอันดับ 1 กับ 2: <strong>+${gap} xPts</strong> (${top3[0].web_name} นำ ${top3[1].web_name})</div>`;
+  box.classList.remove("hidden");
+}
+
 function renderPitchTab(data) {
   syncOverviewWeights();
   $("#pitchEmptyState").classList.add("hidden");
@@ -3191,6 +3281,8 @@ function renderPitchTab(data) {
   renderSuspensionStrip(data);
 
   // Bench Boost badge + value is rendered inside renderPitchNodes (follows the GW selector)
+  renderXiReadinessBar(lu);
+  renderCaptainCompareStrip(lu);
   renderPitchNodes(lu, "pitch");
   renderBiasGrid();
   renderPriceWatch();
@@ -3379,8 +3471,9 @@ function renderPitchNodes(lu, prefix) {
         : "xmin-low";
     const statusSuffix = p.status && p.status !== "a" ? (xm === 0 ? " • เจ็บ/แบน" : " • เช็กฟิต") : "";
     const rot = rotationRiskOf(p);
-    const rotBadge = rot.risky
-      ? `<span class="rot-badge" title="xMin ${rot.xm}' • โอกาสลงเล่น ${rot.chance}%">⚠️ โรเตชั่น</span>`
+    const lowP60 = p.p_60 != null && Number(p.p_60) < 0.75;
+    const rotBadge = rot.risky || lowP60
+      ? `<span class="rot-badge" title="${lowP60 ? `เสี่ยงโรเตชัน (โอกาสลง 60+ นาที ${Math.round(Number(p.p_60) * 100)}%)` : `xMin ${rot.xm}' • โอกาสลงเล่น ${rot.chance}%`}">⚠️ โรเตชั่น</span>`
       : "";
     const last3Xg = Number(p.last3_xg ?? p.rolling?.last3_xg ?? 0).toFixed(2);
     const last3Xgi = Number(p.last3_xgi ?? p.rolling?.last3_xgi ?? 0).toFixed(2);
@@ -6292,7 +6385,7 @@ function loadLazyExtras() {
   if (!lazyExtrasPromise) {
     lazyExtrasPromise = new Promise((resolve, reject) => {
       const s = document.createElement("script");
-      s.src = "/lazy-extras.js?v=f088fb8f";
+      s.src = "/lazy-extras.js?v=2e0125f8";
       s.async = true;
       s.onload = () => {
         if (window.FPLLazyExtras) resolve(window.FPLLazyExtras);
@@ -7105,6 +7198,16 @@ function bindEvents() {
         <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('playerDetailModal').classList.add('hidden')">✕ ปิด</button>
       </div>
       <div id="pdExplain" style="margin:10px 0;"></div>
+      ${
+        p.range || p.p_60 != null
+          ? `<div class="pd-cal-grid">
+              <div class="pd-cal-item"><span>P10–P90</span><strong>${p.range ? `${Number(p.range.p10).toFixed(1)}–${Number(p.range.p90).toFixed(1)}` : "–"}</strong></div>
+              <div class="pd-cal-item"><span>P(10+)</span><strong>${p.range?.p_ge10 != null ? _pctOf(p.range.p_ge10) : "–"}</strong></div>
+              <div class="pd-cal-item"><span>P(blank)</span><strong>${p.range?.p_blank != null ? _pctOf(p.range.p_blank) : "–"}</strong></div>
+              <div class="pd-cal-item"><span>60m+</span><strong>${p.p_60 != null ? _pctOf(p.p_60) : "–"}</strong></div>
+            </div>`
+          : ""
+      }
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;">
         <div>ราคา: <strong>${fmtCost(p.now_cost)}</strong></div>
         <div>ถือครอง (Overall / ~Top10k): <strong>${p.selected_by_percent ?? 0}% / ${Math.min(99, Math.round(Number(p.selected_by_percent ?? 0) * 1.45))}%</strong></div>

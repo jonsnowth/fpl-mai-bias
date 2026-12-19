@@ -5373,3 +5373,103 @@ table,.stat-val,.node-xpts,.kpi-val,.lc-row,.pts,.crc-stats{font-variant-numeric
     padding: 1.5px 6px;
   }
 }
+
+
+/* ==================== LINEUP READINESS BAR & CAPTAINCY COMPARE STRIP ==================== */
+.xi-readiness-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.cap-compare-strip {
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+}
+.cap-cmp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.cap-cmp-table th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 3px 4px 5px;
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.cap-cmp-table td {
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.cap-cmp-table tr:last-child td {
+  border-bottom: none;
+}
+.cap-cmp-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.cap-cmp-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 3px;
+}
+.cap-cmp-summary {
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.pd-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 0;
+  font-variant-numeric: tabular-nums;
+}
+.pd-cal-item {
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 4px;
+  text-align: center;
+}
+.pd-cal-item span {
+  display: block;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+.pd-cal-item strong {
+  font-size: 12.5px;
+}
+@media (max-width: 480px) {
+  .xi-readiness-bar {
+    gap: 4px;
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+  .cap-cmp-table {
+    font-size: 11px;
+  }
+  .cap-cmp-table th,
+  .cap-cmp-table td {
+    padding: 4px 3px;
+  }
+  .pd-cal-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
