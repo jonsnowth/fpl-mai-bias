@@ -1640,6 +1640,7 @@ def build_player_projections(
     only_ids: set[int] | None = None,
     precomputed: dict[str, Any] | None = None,
     pens_taken: dict[int, dict[str, float]] | None = None,
+    include_pmfs: bool = False,
 ) -> dict[str, Any]:
     """Compute rolling stats, expected minutes, and GW-by-GW xPts for all players.
 
@@ -1833,7 +1834,6 @@ def build_player_projections(
             "next_gw_xmins": gw_xmins.get(gw_list[0], 0.0) if gw_list else 0.0,
             # Points spread for next GW (P10/P50/P90, chance of 10+ / of <=2 pts), M8
             "next_gw_range": points_range(next_pmfs, next_xpts) if next_pmfs else None,
-            "next_gw_pmfs": next_pmfs,
             "horizon_xpts": round(raw_horizon, 2),
             "weighted_horizon_xpts": round(weighted_horizon, 2),
             "upcoming_fixtures": upcoming_fixtures,
@@ -1842,6 +1842,8 @@ def build_player_projections(
             "net_transfers_event": int(el.get("transfers_in_event", 0) or 0)
             - int(el.get("transfers_out_event", 0) or 0),
         }
+        if include_pmfs:
+            players[eid]["next_gw_pmfs"] = next_pmfs
 
     return {
         "gws": gw_list,

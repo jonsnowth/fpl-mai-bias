@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+import time
 from typing import Any
 
 from fpl_engine.client import get_gw_context
+from fpl_engine.lru import LRUDict
 from fpl_engine.review import (
     build_post_gw_review,
     get_cached_gw_projections,
@@ -17,6 +19,15 @@ from fpl_engine.review import (
 )
 from fpl_engine.model import build_player_projections, minutes_scenarios
 from fpl_engine.optimizer import optimize_lineup
+
+_POST_GW_REVIEW_CACHE = LRUDict(max_entries=256)
+_POST_GW_REVIEW_TTL_SECONDS = 3600
+
+
+def clear_post_gw_review_cache() -> None:
+    """Clear the in-memory (team_id, gw) LRU/TTL cache for finished GW reviews."""
+    for k in _POST_GW_REVIEW_CACHE.keys():
+        _POST_GW_REVIEW_CACHE.pop(k, None)
 
 
 class TeamMixin:
@@ -310,6 +321,15 @@ class TeamMixin:
                 gw = finished[-1] if finished else 1
         gw = int(gw)
 
+        is_finished_gw = any(int(r.get("gw", 0)) == gw and r.get("has_actuals") for r in available)
+        cache_key = (int(team_id), gw)
+        if is_finished_gw:
+            hit = _POST_GW_REVIEW_CACHE.get(cache_key)
+            if hit is not None:
+                cached_at, cached_payload = hit
+                if (time.monotonic() - cached_at) < _POST_GW_REVIEW_TTL_SECONDS:
+                    return cached_payload
+
         with ThreadPoolExecutor(max_workers=2) as pool:
             f_picks = pool.submit(self.client.get_entry_picks, team_id, gw)
             f_tr = pool.submit(self.client.get_entry_transfers, team_id)
@@ -335,7 +355,7 @@ class TeamMixin:
             elements = {int(e["id"]): e for e in bootstrap.get("elements", []) or []}
 
         projections = get_cached_gw_projections(gw)
-        return build_post_gw_review(
+        result = build_post_gw_review(
             gw=gw,
             picks=picks,
             transfers=transfers,
@@ -345,6 +365,9 @@ class TeamMixin:
             available_gws=available,
             team_id=team_id,
         )
+        if is_finished_gw:
+            _POST_GW_REVIEW_CACHE[cache_key] = (time.monotonic(), result)
+        return result
 
     def get_live_team_points(self, team_id: int) -> dict[str, Any]:
         bootstrap = self.client.get_bootstrap()

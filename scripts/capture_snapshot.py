@@ -223,6 +223,50 @@ def capture_post_gw_actuals(
     return results
 
 
+def prebuild_projection_caches(
+    out_dir: Path,
+    dry_run: bool = False,
+) -> list[dict[str, Any]]:
+    """Pre-build gw{N}_proj_cache.json.gz for any GW with gw{N}_pre.json.gz so Render never recomputes."""
+    results: list[dict[str, Any]] = []
+    if not out_dir.exists():
+        return results
+
+    import re
+    import sys
+    repo_root = str(Path(__file__).resolve().parent.parent)
+    if repo_root not in sys.path:
+        sys.path.insert(0, repo_root)
+
+    from fpl_engine.review import get_cached_gw_projections
+
+    pre_re = re.compile(r"^gw(\d+)_pre\.json\.gz$")
+    for fp in sorted(out_dir.iterdir()):
+        m = pre_re.match(fp.name)
+        if not m:
+            continue
+        gw = int(m.group(1))
+        cache_path = out_dir / f"gw{gw}_proj_cache.json.gz"
+        if cache_path.exists():
+            continue
+        if dry_run:
+            results.append({"action": "dry_run_proj_cache", "gw": gw, "path": str(cache_path)})
+            continue
+        try:
+            proj = get_cached_gw_projections(gw, snapshots_dir=out_dir)
+            results.append(
+                {
+                    "action": "built_proj_cache" if proj is not None else "skipped_no_pre",
+                    "gw": gw,
+                    "path": str(cache_path),
+                    "players": len(proj) if proj else 0,
+                }
+            )
+        except Exception as exc:
+            results.append({"action": "error_proj_cache", "gw": gw, "error": str(exc)})
+    return results
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Capture leakage-free FPL pre-deadline & post-GW snapshots.")
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR, help="Output directory for .json.gz snapshots")
@@ -247,6 +291,7 @@ def main(argv: list[str] | None = None) -> int:
         summary["actuals"] = capture_post_gw_actuals(
             boot, args.out_dir, fetch_fn, now_utc=now_utc, force_gw=args.force_gw, dry_run=args.dry_run
         )
+        summary["proj_caches"] = prebuild_projection_caches(args.out_dir, dry_run=args.dry_run)
 
     print(json.dumps(summary, ensure_ascii=False))
     return 0

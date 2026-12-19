@@ -342,6 +342,7 @@ def _build_compact_projections(pre_payload: dict[str, Any], gw: int) -> dict[int
         summaries={},
         next_gw=int(gw),
         horizon=1,
+        include_pmfs=True,
     )
     players = proj_raw.get("players") or {}
     compact: dict[int, dict[str, Any]] = {}
@@ -690,11 +691,22 @@ def build_post_gw_review(
         orig_cap_id not in playing_squad
         or (mins_map is not None and mins_map.get(orig_cap_id, 0) == 0)
     )
+    vc_absent = vice_id is None or (
+        vice_id not in playing_squad
+        or (mins_map is not None and mins_map.get(vice_id, 0) == 0)
+    )
     switched_to_vice = False
+    both_cap_and_vc_absent = False
     eff_cap_id = orig_cap_id
-    if cap_absent and vice_id is not None and vice_id in playing_squad:
-        eff_cap_id = vice_id
-        switched_to_vice = True
+    if cap_absent:
+        if not vc_absent:
+            eff_cap_id = vice_id
+            switched_to_vice = True
+        else:
+            # Both C and VC played 0 mins (or absent): nobody gets multiplied
+            eff_cap_id = None
+            both_cap_and_vc_absent = True
+            cap_mult = 1
 
     cap_actual_pts = int(pts_map.get(eff_cap_id, 0)) if eff_cap_id is not None else 0
     computed_gross = sum(int(pts_map.get(e, 0)) for e in playing_squad) + (cap_mult - 1) * cap_actual_pts
@@ -840,6 +852,7 @@ def build_post_gw_review(
         "original_cap_id": orig_cap_id,
         "original_cap_name": _name(elements, orig_cap_id) if orig_cap_id is not None else None,
         "switched_to_vice": switched_to_vice,
+        "both_cap_and_vc_absent": both_cap_and_vc_absent,
         "best_xi_cap_id": best_cap_id,
         "best_xi_cap_name": _name(elements, best_cap_id) if best_cap_id is not None else None,
         "best_xi_cap_pts": best_xi_cap_pts,
@@ -883,19 +896,35 @@ def build_post_gw_review(
         )
 
     chip_ignored = chip in ("freehit", "wildcard")
-    transfers_net = None if chip_ignored else (sum(r["diff"] for r in tr_rows) - hit)
-    transfers_xpts_net: float | None = None
-    if has_proj and not chip_ignored:
-        transfers_xpts_net = round(sum(float(r["xpts_diff"] or 0.0) for r in tr_rows) - hit, 2)
-
-    transfers_block = {
-        "rows": tr_rows,
-        "count": len(tr_rows),
-        "hit_cost": hit,
-        "chip_ignored": chip_ignored,
-        "net_pts": transfers_net,
-        "net_xpts": transfers_xpts_net,
-    }
+    if chip_ignored:
+        skip_reason = (
+            "ใช้ Wildcard — เปลี่ยนทั้งทีม จึงไม่คำนวณผลต่าง 1-GW Transfer Audit"
+            if chip == "wildcard"
+            else "ใช้ Free Hit — จัดทีมชั่วคราว 1 สัปดาห์ จึงไม่คำนวณผลต่าง 1-GW Transfer Audit"
+        )
+        transfers_block = {
+            "rows": [],
+            "count": 0,
+            "hit_cost": hit,
+            "chip_ignored": True,
+            "transfer_audit_skipped_reason": skip_reason,
+            "net_pts": None,
+            "net_xpts": None,
+        }
+    else:
+        transfers_net = sum(r["diff"] for r in tr_rows) - hit
+        transfers_xpts_net: float | None = None
+        if has_proj:
+            transfers_xpts_net = round(sum(float(r["xpts_diff"] or 0.0) for r in tr_rows) - hit, 2)
+        transfers_block = {
+            "rows": tr_rows,
+            "count": len(tr_rows),
+            "hit_cost": hit,
+            "chip_ignored": False,
+            "transfer_audit_skipped_reason": None,
+            "net_pts": transfers_net,
+            "net_xpts": transfers_xpts_net,
+        }
 
     verdict = _compute_verdict(
         mode=mode,

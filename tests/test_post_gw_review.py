@@ -321,6 +321,100 @@ class TestPostGwReview(unittest.TestCase):
         stats2 = _pmf_stats_and_midp(lo, arr, 6)
         self.assertTrue(np.isclose(stats2["luck_percentile"], 70.0))
 
+    def test_wildcard_and_freehit_transfer_audit_skipped(self):
+        elements, picks = _make_squad()
+        actuals = {i: {"points": 4, "minutes": 90} for i in range(1, 16)}
+        transfers = [{"event": 16, "element_in": 8, "element_out": 99}]
+        for chip in ("wildcard", "freehit"):
+            picks["active_chip"] = chip
+            res = build_post_gw_review(
+                gw=16,
+                picks=picks,
+                transfers=transfers,
+                actuals_live={**actuals, 99: {"points": 2, "minutes": 90}},
+                elements={**elements, 99: {"id": 99, "web_name": "SOLD", "element_type": 3, "team": 9}},
+                projections=None,
+            )
+            self.assertTrue(res["transfers"]["chip_ignored"])
+            self.assertIsNotNone(res["transfers"]["transfer_audit_skipped_reason"])
+            self.assertEqual(res["transfers"]["rows"], [])
+            self.assertEqual(res["transfers"]["count"], 0)
+            self.assertIsNone(res["transfers"]["net_pts"])
+            self.assertIsNone(res["transfers"]["net_xpts"])
+
+    def test_both_captain_and_vice_0_mins_no_multiplier(self):
+        elements, picks = _make_squad()
+        pmf_ov = {i: {3: 1.0} for i in range(1, 16)}
+        pmf_ov[9] = {10: 1.0}  # C plays 0 min
+        pmf_ov[5] = {8: 1.0}   # VC plays 0 min
+        projs = _uniform_projs(elements, pmf_ov)
+        actuals = {i: {"points": 3, "minutes": 90} for i in range(1, 16)}
+        actuals[9] = {"points": 0, "minutes": 0}
+        actuals[5] = {"points": 0, "minutes": 0}
+
+        res = build_post_gw_review(
+            gw=16,
+            picks=picks,
+            transfers=[],
+            actuals_live=actuals,
+            elements=elements,
+            projections=projs,
+        )
+        self.assertTrue(res["captaincy"]["both_cap_and_vc_absent"])
+        self.assertFalse(res["captaincy"]["switched_to_vice"])
+        self.assertIsNone(res["captaincy"]["cap_id"])
+        self.assertEqual(res["captaincy"]["cap_multiplier"], 1)
+        # 9 playing starters * 3 = 27 (no 2x multiplier applied to anyone)
+        self.assertEqual(res["summary"]["actual_gross_pts"], 27)
+        # Team xPts: 9*3 + 10 (C) + 8 (VC) = 45 (unmultiplied)
+        self.assertEqual(res["luck"]["team_xpts"], 45.0)
+
+    def test_post_gw_review_service_lru_cache_hits(self):
+        from unittest.mock import MagicMock
+        from fpl_engine.services.team import TeamMixin, clear_post_gw_review_cache
+
+        clear_post_gw_review_cache()
+        elements, picks = _make_squad()
+        actuals = {i: {"points": 4, "minutes": 90} for i in range(1, 16)}
+
+        svc = TeamMixin()
+        svc.client = MagicMock()
+        svc.client.get_entry_picks.return_value = picks
+        svc.client.get_entry_transfers.return_value = []
+
+        avail = [{"gw": 15, "has_pre_snapshot": False, "has_actuals": True, "source": "snapshot"}]
+        with patch("fpl_engine.services.team.list_available_gws", return_value=avail), \
+             patch("fpl_engine.services.team.load_gw_actuals", return_value=actuals), \
+             patch("fpl_engine.services.team.load_gw_elements", return_value=elements), \
+             patch("fpl_engine.services.team.get_cached_gw_projections", return_value=None):
+            r1 = svc.get_post_gw_review(199219, 15)
+            r2 = svc.get_post_gw_review(199219, 15)
+            self.assertEqual(r1["gw"], 15)
+            self.assertIs(r1, r2)
+            self.assertEqual(svc.client.get_entry_picks.call_count, 1)
+            self.assertEqual(svc.client.get_entry_transfers.call_count, 1)
+
+    def test_build_player_projections_omits_pmfs_by_default(self):
+        from fpl_engine.model import build_player_projections
+
+        boot = {
+            "events": [{"id": 1, "is_next": True, "finished": False}],
+            "teams": [
+                {"id": 1, "name": "A", "short_name": "AAA", "strength_overall_home": 1100, "strength_overall_away": 1100,
+                 "strength_attack_home": 1100, "strength_attack_away": 1100, "strength_defence_home": 1100, "strength_defence_away": 1100},
+                {"id": 2, "name": "B", "short_name": "BBB", "strength_overall_home": 1100, "strength_overall_away": 1100,
+                 "strength_attack_home": 1100, "strength_attack_away": 1100, "strength_defence_home": 1100, "strength_defence_away": 1100},
+            ],
+            "elements": [
+                {"id": 1, "web_name": "P1", "team": 1, "element_type": 3, "now_cost": 80, "status": "a", "minutes": 900, "total_points": 50},
+            ],
+        }
+        fixtures = [{"id": 1, "event": 1, "team_h": 1, "team_a": 2, "finished": False}]
+        res_default = build_player_projections(boot, fixtures, {}, next_gw=1, horizon=1)
+        self.assertNotIn("next_gw_pmfs", res_default["players"][1])
+        res_with_pmf = build_player_projections(boot, fixtures, {}, next_gw=1, horizon=1, include_pmfs=True)
+        self.assertIn("next_gw_pmfs", res_with_pmf["players"][1])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -450,7 +450,7 @@
       const p10Pct = pos(p10);
       const p50Pct = pos(p50);
       const p90Pct = pos(p90);
-      const actPct = pos(actual);
+      const actPct = Math.max(2, Math.min(98, ((actual - lo) / span) * 100));
       const deltaPos = num(luck.luck_delta) >= 0;
 
       rangeBarHtml = `
@@ -582,9 +582,17 @@
         </div>
       </div>`;
 
-    // Transfer 1-GW Audit Strip (only shown when transfers happened)
+    // Transfer 1-GW Audit Strip (shown when transfers happened or skipped due to WC/FH)
     let trHtml = "";
-    if (num(tr.count) > 0) {
+    if (tr.transfer_audit_skipped_reason) {
+      trHtml = `
+        <div class="card pgr-tr-strip">
+          <div class="pgr-tr-head">
+            <h3 class="pgr-panel-title" style="margin:0;">🔄 1-GW Transfer Audit</h3>
+            <span class="cp-pill">${esc(tr.transfer_audit_skipped_reason)}</span>
+          </div>
+        </div>`;
+    } else if (num(tr.count) > 0) {
       const trRows = (tr.rows || []).map((r) => {
         const diff = num(r.diff);
         return `

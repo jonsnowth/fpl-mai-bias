@@ -112,9 +112,10 @@ def _cache_stats(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     except (OSError, StopIteration, ValueError):
         pass
     rc, mc = SERVICE._resp_cache, SERVICE.client._mem_cache
+    odds_q = getattr(SERVICE.client, "odds_quota", None)
     return {
         "rss_mb": rss_mb,
-        "odds_status": SERVICE.client.odds_quota,
+        "odds_status": odds_q if isinstance(odds_q, dict) else None,
         "resp_cache": {"entries": len(rc), "max": rc.max_entries, "evictions": rc.evictions},
         "client_cache": {"entries": len(mc), "max": mc.max_entries, "evictions": mc.evictions},
     }
