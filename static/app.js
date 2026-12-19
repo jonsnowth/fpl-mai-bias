@@ -3216,7 +3216,7 @@ function renderCaptainCompareStrip(lu) {
         badges.push(`<span class="cp-pill">Explosive</span>`);
       }
       if (firstXpts - xp <= 1.0 && eo < 15 && p10 != null && p10 >= 15) {
-        badges.push(`<span class="cp-pill">Differential</span>`);
+        badges.push(`<span class="cp-pill" title="TSB% (สัดส่วนถือครองรวม) ${eo.toFixed(1)}% (&lt; 15%) • โอกาส 10+ ≥ 15%">Differential</span>`);
       }
       if (p60 != null && p60 < 0.75) {
         badges.push(`<span class="cp-pill cp-pill-warn">⚠️ เสี่ยงโรเตชัน</span>`);
