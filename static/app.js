@@ -1547,8 +1547,8 @@ function loadPostGwReview(tid, gw) {
   const qs = `team_id=${encodeURIComponent(tid)}${gw ? `&gw=${encodeURIComponent(gw)}` : ""}`;
   return Promise.all([
     loadLazyExtras(),
-    apiGet(`/api/post-gw-review?${qs}`),
-    apiGet(`/api/post-gw-trend?team_id=${encodeURIComponent(tid)}`).catch(() => null),
+    cachedApiGet(`/api/post-gw-review?${qs}`, 5 * 60 * 1000),
+    cachedApiGet(`/api/post-gw-trend?team_id=${encodeURIComponent(tid)}`, 5 * 60 * 1000).catch(() => null),
   ])
     .then(([, data, trend]) => {
       if (window.FPLLazyExtras && typeof window.FPLLazyExtras.renderPostGwReview === "function") {
@@ -6098,7 +6098,7 @@ async function loadGoalSourceStatus() {
   const badge = $("#goalSourceStatusBadge");
   if (!badge) return;
   try {
-    const res = await apiGet("/api/cache-stats");
+    const res = await cachedApiGet("/api/cache-stats", 5 * 60 * 1000);
     if (res?.goal_source_active === "sharp_odds") {
       let timeTxt = "";
       if (res.odds_updated_at) {
@@ -6126,7 +6126,7 @@ async function loadModelBacktest() {
   const box = $("#backtestBody");
   if (!box) return;
   try {
-    const res = await apiGet("/api/backtest");
+    const res = await cachedApiGet("/api/backtest", 15 * 60 * 1000);
     const bt = res.model_backtest;
     const fmt = (v, suf = "") => (v == null ? "–" : `${v}${suf}`);
     const winner = (m, f) => (m == null || f == null ? "" : m < f ? "🏆 โมเดลเรา" : m > f ? "FPL" : "เท่ากัน");
@@ -6198,7 +6198,7 @@ async function loadModelGwEval(gw) {
   if (!body) return;
   try {
     const url = gw ? `/api/model-eval?gw=${encodeURIComponent(gw)}` : "/api/model-eval";
-    const res = await apiGet(url);
+    const res = await cachedApiGet(url, 15 * 60 * 1000);
     const ev = res?.evaluation;
     const avail = Array.isArray(res?.available_gws) ? res.available_gws : [];
     if (!ev) {
@@ -6338,7 +6338,7 @@ const NAV_GROUPS = [
   { key: "live", icon: "🔴", label: "สด", tabs: ["live"] },
   { key: "team", icon: "⚽", label: "ทีม", tabs: ["pitch"] },
   { key: "transfers", icon: "🔄", label: "ย้ายตัว", tabs: ["transfers"] },
-  { key: "explore", icon: "🔍", label: "สำรวจ", tabs: ["scout", "fixtures", "price", "form", "injuries", "setpieces", "standings", "model"] },
+  { key: "explore", icon: "🔍", label: "สำรวจ", tabs: ["scout", "fixtures", "price", "form", "injuries", "setpieces", "standings", "model", "postreview"] },
   { key: "league", icon: "🏅", label: "ลีก", tabs: ["league", "nbcc", "creators"] },
 ];
 // The desktop top nav keeps "my team" as one dropdown, so its chip row lists live/pitch/transfers together
@@ -6650,7 +6650,7 @@ function renderChipPlannerLazy() {
       host.insertAdjacentHTML("beforeend", `<div class="muted" style="font-size:11.5px;margin-top:4px;">ครั้งแรกหลังระบบอัปเดตอาจใช้เวลาถึง 1 นาที ครั้งต่อไปจะเร็วขึ้นมาก</div>`);
     }
   }, 8000);
-  Promise.all([loadLazyExtras(), apiGet(`/api/chip-plan/${teamId}?mw=${encodeURIComponent(getModelWeightsParam())}`)])
+  Promise.all([loadLazyExtras(), cachedApiGet(`/api/chip-plan/${teamId}?mw=${encodeURIComponent(getModelWeightsParam())}`, 10 * 60 * 1000)])
     .then(([x, plan]) => {
       if (seq !== chipPlanSeq || state.teamId !== teamId) return; // a newer team load took over
       x.renderChipPlanner(host, plan);
@@ -6853,10 +6853,6 @@ function switchToTab(tabName, updateUrl = true) {
   if (target === "fixtures") {
     ensureFixturesLoaded();
     renderClubXgCard();
-    if (!scoutLoadedOnce) {
-      scoutLoadedOnce = true;
-      loadScoutTable();
-    }
   }
   if (target === "transfers") {
     loadTabModule("transfers").catch((err) => showError(err.message));
@@ -6897,9 +6893,6 @@ function switchToTab(tabName, updateUrl = true) {
   }
   if (target === "model") {
     loadModelBacktest();
-  }
-  if (target === "zonal") {
-    renderZonalTable();
   }
   if (target === "nbcc" && !nbccLoadedOnce) {
     loadNbccLeague();
@@ -7673,7 +7666,7 @@ function bindEvents() {
     const tid = state.teamId || Number($("#teamIdInput")?.value);
     if (!tid) return showError("กรุณากรอกเลข FPL Team ID และโหลดทีมก่อนครับ");
     loadLivePoints(tid, { force: true });
-    clearApiCache(`/api/gw-review/${tid}`);
+    clearApiCache(`/api/post-gw-review?team_id=${tid}`);
     loadGwReview(tid);
   });
 

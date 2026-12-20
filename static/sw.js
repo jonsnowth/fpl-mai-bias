@@ -1,5 +1,5 @@
-const CACHE_NAME = "fpl-pro-shell-3ce0d081";
-const SHELL_ASSETS = ["/", "/styles.css", "/app.js", "/lazy-extras.js", "/manifest.json", "/icon.svg"];
+const CACHE_NAME = "fpl-pro-shell-3ce0d082";
+const SHELL_ASSETS = ["/", "/manifest.json", "/icon.svg"];
 
 // Do not skipWaiting on install: a new worker should wait until the user accepts
 // the in-page "New version available" banner, which posts SKIP_WAITING.
@@ -27,6 +27,23 @@ self.addEventListener("fetch", (event) => {
   // the Render API, the CDN data) goes straight to the network: proxying Firestore's long-lived
   // channel through the worker (and trying to cache it) stalled writes such as saving model weights.
   if (event.request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) {
+    return;
+  }
+  // Versioned static assets (?v=...) are immutable per deploy: serve Cache-First for instant loads.
+  if (url.searchParams.has("v")) {
+    event.respondWith(
+      caches.match(event.request).then(
+        (cached) =>
+          cached ||
+          fetch(event.request).then((resp) => {
+            if (resp.ok) {
+              const clone = resp.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+            }
+            return resp;
+          })
+      )
+    );
     return;
   }
   event.respondWith(
