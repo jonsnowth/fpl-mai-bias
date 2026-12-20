@@ -336,12 +336,14 @@ def _normalize_pmf(raw_pmf: dict[Any, Any] | None) -> dict[int, float]:
 def _build_compact_projections(pre_payload: dict[str, Any], gw: int) -> dict[int, dict[str, Any]]:
     bootstrap = pre_payload.get("bootstrap") or {}
     fixtures = pre_payload.get("fixtures") or []
+    market_odds = pre_payload.get("market_odds") or None
     proj_raw = build_player_projections(
         bootstrap=bootstrap,
         fixtures=fixtures,
         summaries={},
         next_gw=int(gw),
         horizon=1,
+        market_odds=market_odds,
         include_pmfs=True,
     )
     players = proj_raw.get("players") or {}
