@@ -757,7 +757,7 @@ async function initApp() {
     // Firebase loads lazily after first render; run the cloud-backed inits once it is ready.
     whenCloudReady().then(() => {
       syncSharedCreatorsFromCloud();
-      initDevTextOverrides();
+      initDevMode();
       initModelWeights();
     });
     const urlTeam = urlTeamId();
