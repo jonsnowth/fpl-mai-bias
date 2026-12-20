@@ -5922,3 +5922,65 @@ table,.stat-val,.node-xpts,.kpi-val,.lc-row,.pts,.crc-stats{font-variant-numeric
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ==================== BATCH 2: TREND SVG, RIVAL LIVE THREATS, READINESS SCORE ==================== */
+.pgr-trend-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pgr-trend-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.live-tracker-strip {
+  margin-top: 8px;
+}
+.rv-live-box {
+  margin: 10px 0 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+}
+.rv-live-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+.rv-live-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rv-live-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+.wk-score-card {
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  margin: 8px 0;
+}
+.wk-score-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}

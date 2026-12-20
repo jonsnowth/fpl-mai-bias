@@ -35,6 +35,7 @@ def analyze_rivals(
     xpts: dict[int, float],
     meta: dict[int, dict[str, Any]],
     top: int = 8,
+    live_points: dict[int, int] | None = None,
 ) -> dict[str, Any]:
     """
     my_picks: FPL picks for my team.
@@ -70,6 +71,8 @@ def analyze_rivals(
         eo = (sum(m.get(eid, 0) for m in rival_mults) / n) if n else 0.0
         my_mult = mine.get(eid, 0)
         x = float(xpts.get(eid, 0.0))
+        live_p = int(live_points.get(eid, 0)) if live_points is not None else None
+        live_swing = round((my_mult - eo) * live_p, 2) if live_p is not None else None
         players[eid] = {
             **card(eid),
             "owned_pct": round(100 * owners / n, 1) if n else 0.0,
@@ -79,6 +82,8 @@ def analyze_rivals(
             "my_multiplier": my_mult,
             "in_my_team": eid in mine,
             "swing": round((my_mult - eo) * x, 2),
+            "live_pts": live_p,
+            "live_swing": live_swing,
         }
 
     # Players rivals rely on that I don't start: their points push me down.
@@ -162,12 +167,20 @@ def analyze_rivals(
         )
 
     expected_vs_avg = sum(p["swing"] for p in players.values())
+    live_threats: list[dict[str, Any]] = []
+    if live_points is not None:
+        live_threats = sorted(
+            (p for p in players.values() if p.get("live_swing") is not None and abs(float(p["live_swing"])) >= 0.5),
+            key=lambda p: abs(float(p["live_swing"])),
+            reverse=True,
+        )[:6]
     return {
         "rival_count": n,
         "expected_vs_average": round(expected_vs_avg, 1),
         "threats": threats,
         "differentials": differentials,
         "shields": shields,
+        "live_threats": live_threats,
         "rival_captains": rival_captains[:6],
         "my_captain": card(my_cap) if my_cap else None,
         "captain_options": cap_options,

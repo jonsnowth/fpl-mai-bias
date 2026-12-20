@@ -225,6 +225,18 @@ def _post_gw_review(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     return SERVICE._cached(f"post_gw_review:{team_id}:{gw}", 300, lambda: SERVICE.get_post_gw_review(team_id, gw))
 
 
+def _post_gw_trend(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
+    team_id = q.get_int("team_id")
+    if not team_id or team_id <= 0:
+        raise HTTPError("กรุณาระบุ team_id ที่ถูกต้อง", 400)
+    return SERVICE._cached(f"post_gw_trend:{team_id}", 600, lambda: SERVICE.get_post_gw_trend(team_id))
+
+
+def _model_eval(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
+    gw = q.get_int("gw")
+    return SERVICE._cached(f"model_eval:{gw}", 1800, lambda: SERVICE.get_model_gw_eval(gw))
+
+
 def _live(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     lid = int(m.group(1))
     return SERVICE._cached(f"live:{lid}", 30, lambda: SERVICE.get_live_team_points(lid))
@@ -395,6 +407,8 @@ GET_ROUTES: list[tuple[re.Pattern[str], Any]] = [
         (r"/api/player-history/(\d+)", _player_history),
         (r"/api/gw-review/(\d+)", _gw_review),
         (r"/api/post-gw-review", _post_gw_review),
+        (r"/api/post-gw-trend", _post_gw_trend),
+        (r"/api/model-eval", _model_eval),
         (r"/api/live/(\d+)", _live),
         (r"/api/players", _players),
         (r"/api/compare", _compare),

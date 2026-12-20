@@ -1545,10 +1545,14 @@ function loadPostGwReview(tid, gw) {
   }
   host.innerHTML = `<div class="card"><div class="muted">⏳ กำลังวิเคราะห์ Luck vs Skill Scorecard...</div></div>`;
   const qs = `team_id=${encodeURIComponent(tid)}${gw ? `&gw=${encodeURIComponent(gw)}` : ""}`;
-  return Promise.all([loadLazyExtras(), apiGet(`/api/post-gw-review?${qs}`)])
-    .then(([, data]) => {
+  return Promise.all([
+    loadLazyExtras(),
+    apiGet(`/api/post-gw-review?${qs}`),
+    apiGet(`/api/post-gw-trend?team_id=${encodeURIComponent(tid)}`).catch(() => null),
+  ])
+    .then(([, data, trend]) => {
       if (window.FPLLazyExtras && typeof window.FPLLazyExtras.renderPostGwReview === "function") {
-        window.FPLLazyExtras.renderPostGwReview(host, data, (nextGw) => loadPostGwReview(tid, nextGw));
+        window.FPLLazyExtras.renderPostGwReview(host, data, (nextGw) => loadPostGwReview(tid, nextGw), trend);
       }
     })
     .catch((err) => {
@@ -1728,7 +1732,30 @@ async function loadLivePoints(tid, { force = false, preset = null } = {}) {
         ${kpi("ลงสนามแล้ว", `${played}/${starters.length || 11}`, toPlay ? `รออีก ${toPlay} คน` : "ครบแล้ว")}
         ${kpi("ตัวสำรอง", benchPts, (res.auto_subs || []).length ? `Auto-Sub ${res.auto_subs.length}` : "ไม่ได้นับ")}
       </div>
-      ${(res.auto_subs || []).length ? `<div class="live-autosub muted">🔄 Auto-Sub: ${res.auto_subs.join(" • ")}</div>` : ""}`;
+      ${(() => {
+        const arm = res.armband_status;
+        const subs = res.auto_sub_details || [];
+        const pills = [];
+        if (arm && arm.captain_name) {
+          if (arm.switched_to_vice && arm.vice_name) {
+            pills.push(`<span class="cp-pill cp-pill-warn">©️ ${arm.captain_name} (0') ➔ VC <strong>${arm.vice_name}</strong> ได้ ×${arm.multiplier} แทน</span>`);
+          } else if (arm.captain_finished && !arm.captain_played) {
+            pills.push(`<span class="cp-pill cp-pill-warn">©️ ${arm.captain_name} ไม่ได้ลง (0')</span>`);
+          } else if (!arm.captain_played) {
+            pills.push(`<span class="cp-pill">©️ ${arm.captain_name} รอลงเตะ</span>`);
+          } else {
+            pills.push(`<span class="cp-pill">©️ ${arm.captain_name} ลง ${arm.captain_minutes}'</span>`);
+          }
+        }
+        if (subs.length) {
+          subs.forEach((s) => {
+            pills.push(`<span class="cp-pill cp-pill-warn">🔄 ${s.out_name} ➔ <strong>${s.in_name}</strong> (+${s.pts})</span>`);
+          });
+        } else if ((res.auto_subs || []).length) {
+          pills.push(`<span class="cp-pill cp-pill-warn">🔄 Auto-Sub: ${res.auto_subs.join(" • ")}</span>`);
+        }
+        return pills.length ? `<div class="live-tracker-strip cp-metrics">${pills.join("")}</div>` : "";
+      })()}`;
     const sum1 = [
       `${liveNum} แต้ม`,
       diffVs !== null ? (diffVs >= 0 ? `ดีกว่าที่คาด +${diffVs.toFixed(1)}` : `ต่ำกว่าที่คาด ${diffVs.toFixed(1)}`) : "",
@@ -6154,8 +6181,58 @@ async function loadModelBacktest() {
     // The old bar chart plotted FPL's ep_next as if it were our model, so it is no longer drawn.
     const host = $("#backtestChartHost");
     if (host) host.innerHTML = "";
+    loadModelGwEval();
   } catch (err) {
     box.innerHTML = `<span class="muted">โหลดผล Backtest ไม่สำเร็จ: ${err.message}</span>`;
+  }
+}
+
+async function loadModelGwEval(gw) {
+  const body = $("#modelGwEvalBody");
+  if (!body) return;
+  try {
+    const url = gw ? `/api/model-eval?gw=${encodeURIComponent(gw)}` : "/api/model-eval";
+    const res = await apiGet(url);
+    const ev = res?.evaluation;
+    const avail = Array.isArray(res?.available_gws) ? res.available_gws : [];
+    if (!ev) {
+      body.innerHTML = `<div class="bt-pending">⏳ ${res?.message || "รอเก็บคู่ไฟล์ pre + actuals (เริ่ม GW16)"}</div>`;
+      return;
+    }
+    const opts = avail.map((g) => `<option value="${g}" ${Number(g) === Number(res.gw) ? "selected" : ""}>GW${g}</option>`).join("");
+    const labels = { new_model: "🏆 New (65% Mkt + 35% FPL)", fpl_only: "FPL-only (เดิม)", market_only: "Market-only (100%)" };
+    const rows = ["new_model", "fpl_only", "market_only"].map((k) => {
+      const v = ev.variants?.[k] || {};
+      if (!v.matches) return `<tr><td>${labels[k]}</td><td colspan="5" class="muted">ไม่มีข้อมูล</td></tr>`;
+      return `<tr>
+        <td><strong>${labels[k]}</strong></td>
+        <td class="num">${v.goals_mae.toFixed(3)}</td>
+        <td class="num">${v.goals_rmse.toFixed(3)}</td>
+        <td class="num">${v.cs_brier.toFixed(4)}</td>
+        <td class="num">${v.pred_goals_sum.toFixed(1)}/${v.actual_goals_sum}</td>
+        <td class="num">${v.pred_cs_sum.toFixed(1)}/${v.actual_cs_sum}</td>
+      </tr>`;
+    }).join("");
+    const pl = ev.players || {};
+    body.innerHTML = `
+      <div class="row-between" style="gap:8px;margin-bottom:8px;">
+        <span class="muted" style="font-size:12px;">เทียบคำทำนายก่อนเดดไลน์กับสกอร์จริง (${ev.matches?.length || 0} นัด)</span>
+        ${opts ? `<select id="modelEvalGwSel" style="max-width:96px;">${opts}</select>` : ""}
+      </div>
+      <div class="table-wrap">
+        <table class="data-table compact">
+          <thead><tr><th>โมเดล</th><th class="num">G MAE</th><th class="num">G RMSE</th><th class="num">CS Brier</th><th class="num">ประตู (ทาย/จริง)</th><th class="num">CS (ทาย/จริง)</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+      ${pl.player_count ? `<div class="cp-metrics" style="margin-top:8px;">
+        <span class="cp-pill">ผู้เล่นที่ลง ${pl.player_count} คน</span>
+        <span class="cp-pill">xPts MAE <strong>±${pl.xpts_mae.toFixed(2)}</strong></span>
+        <span class="cp-pill">Bias <strong>${pl.xpts_bias >= 0 ? "+" : ""}${pl.xpts_bias.toFixed(2)}</strong></span>
+      </div>` : ""}`;
+    body.querySelector("#modelEvalGwSel")?.addEventListener("change", (e) => loadModelGwEval(Number(e.target.value)));
+  } catch (err) {
+    body.innerHTML = `<span class="muted">โหลด Model Scorecard ไม่สำเร็จ: ${err.message}</span>`;
   }
 }
 
@@ -6495,7 +6572,7 @@ function qrDataUrl(text, cellSize = 6) {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = "4030f53c";
+  const TAB_MODULE_V = "b75b0c45";
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);
@@ -6527,7 +6604,7 @@ function loadLazyExtras() {
   if (!lazyExtrasPromise) {
     lazyExtrasPromise = new Promise((resolve, reject) => {
       const s = document.createElement("script");
-      s.src = "/lazy-extras.js?v=2c9e342e";
+      s.src = "/lazy-extras.js?v=7bcd1662";
       s.async = true;
       s.onload = () => {
         if (window.FPLLazyExtras) resolve(window.FPLLazyExtras);
@@ -8084,8 +8161,36 @@ document.addEventListener("keydown", (e) => {
     const dl = Number.isFinite(hrs) && hrs > 0 ? ` • ⏰ เหลือ ${hrs >= 48 ? `${Math.floor(hrs / 24)} วัน` : `${hrs.toFixed(1)} ชม.`} (${esc((gctx.deadline_thai || "").replace(" (เวลาไทย)", ""))})` : "";
     const bench = (lu.bench || []).map((p, i) => `${i === 0 ? "🧤" : i}. ${esc(p.web_name)} <span class="muted">${Number(p.xpts || 0).toFixed(1)}</span>`).join(" &nbsp; ");
     const sim = (state.appliedSim || []).length;
+    // Feature #10: 10-Point Deadline Readiness Score (client-side, zero extra backend load)
+    const ftVal = Number($("#ftOverrideInput")?.value ?? td.manager?.available_ft ?? 1);
+    const xiInjured = lu.starters.filter((p) => p.status && p.status !== "a").length;
+    const capP60 = cap?.p_60 != null ? Number(cap.p_60) : 1;
+    const playableBench = (lu.bench || []).filter((p) => Number(p.xmins || 0) >= 45).length;
+    const xiIds = new Set(lu.starters.map((p) => Number(p.id)));
+    const tier1BadNews = (_squadNewsCache?.items || []).filter(
+      (it) => xiIds.has(Number(it.player_id)) && (it.signal === "RULED_OUT" || it.signal === "MAJOR_DOUBT")
+    ).length;
+    const rChecks = [
+      { label: "FT ไม่ล้น", pts: ftVal < 5 ? 2 : 0, ok: ftVal < 5, note: `เหลือ ${ftVal} FT` },
+      { label: "XI ไร้ตัวเจ็บ", pts: xiInjured === 0 ? 2 : (xiInjured === 1 ? 1 : 0), ok: xiInjured === 0, note: xiInjured ? `มี ${xiInjured} ตัว` : "ครบ 11" },
+      { label: "กัปตันปลอดภัย", pts: capP60 >= 0.75 && capGap < 0.8 ? 2 : (capP60 >= 0.75 ? 1 : 0), ok: capP60 >= 0.75 && capGap < 0.8, note: `p60 ${Math.round(capP60 * 100)}%` },
+      { label: "สำรองพร้อมลง", pts: playableBench >= 2 ? 2 : (playableBench === 1 ? 1 : 0), ok: playableBench >= 2, note: `${playableBench}/4 คน` },
+      { label: "ข่าวด่วน XI", pts: tier1BadNews === 0 ? 2 : 0, ok: tier1BadNews === 0, note: tier1BadNews ? `⚠️ ${tier1BadNews} ข่าวเสี่ยง` : "ปกติ" },
+    ];
+    const rTotal = rChecks.reduce((s, c) => s + c.pts, 0);
+    const readinessBox = `
+      <div class="wk-score-card">
+        <div class="wk-score-head">
+          <strong>🛡️ คะแนนความพร้อมก่อนเดดไลน์</strong>
+          <span class="cp-act ${rTotal >= 8 ? "cp-act-play" : rTotal >= 6 ? "cp-act-consider" : "pgr-verdict-red"}">${rTotal}/10</span>
+        </div>
+        <div class="cp-metrics">
+          ${rChecks.map((c) => `<span class="cp-pill${c.ok ? " pgr-pill-pos" : " cp-pill-warn"}">${c.ok ? "✅" : "⚠️"} ${c.label} (${c.note})</span>`).join("")}
+        </div>
+      </div>`;
     body.innerHTML = `
       <div class="wk-sub">GW${lu.gw}${dl} • ${esc(td.manager?.team_name || "")} • FT ${esc($("#ftOverrideInput")?.value || td.manager?.available_ft)} • เงิน £${esc($("#bankOverrideInput")?.value || "")}m${sim ? ` • <span class="wk-hit">ทีมจำลอง ${sim} ดีล</span>` : ""}</div>
+      ${readinessBox}
       <div id="wkProgress" class="wk-progress"></div>
       ${row(
         flagged.length ? "⚠️" : "✅",

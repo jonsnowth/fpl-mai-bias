@@ -393,6 +393,43 @@ class TeamMixin:
             _POST_GW_REVIEW_CACHE[cache_key] = (time.monotonic(), result)
         return result
 
+    def get_post_gw_trend(self, team_id: int) -> dict[str, Any]:
+        """Feature #6: Season cumulative Luck vs Skill trend across all Full GWs (pre + actuals)."""
+        available = list_available_gws()
+        full_gws = sorted(
+            int(r["gw"]) for r in available if r.get("has_pre_snapshot") and r.get("has_actuals")
+        )
+        points: list[dict[str, Any]] = []
+        cum_luck = 0.0
+        for g in full_gws:
+            try:
+                rev = self.get_post_gw_review(team_id, gw=g)
+            except Exception:
+                continue
+            if rev.get("mode") != "full" or not rev.get("luck"):
+                continue
+            lk = rev["luck"]
+            ld = float(lk.get("luck_delta", 0.0) or 0.0)
+            cum_luck = round(cum_luck + ld, 2)
+            points.append(
+                {
+                    "gw": g,
+                    "actual_gross": int((rev.get("summary") or {}).get("actual_gross_pts", 0) or 0),
+                    "team_xpts": float(lk.get("team_xpts", 0.0) or 0.0),
+                    "luck_delta": round(ld, 2),
+                    "cum_luck_delta": cum_luck,
+                    "bench_regret": int((rev.get("bench_regret") or {}).get("bench_regret", 0) or 0),
+                    "cap_pts_lost": int((rev.get("captaincy") or {}).get("cap_pts_lost", 0) or 0),
+                    "verdict_code": (rev.get("verdict") or {}).get("code"),
+                }
+            )
+        return {
+            "team_id": int(team_id),
+            "gws": [p["gw"] for p in points],
+            "points": points,
+            "total_luck_delta": round(cum_luck, 2),
+        }
+
     def get_live_team_points(self, team_id: int) -> dict[str, Any]:
         bootstrap = self.client.get_bootstrap()
         fixtures = self.client.get_fixtures()
@@ -478,8 +515,9 @@ class TeamMixin:
                 "mult": mult,
                 "is_vice": bool(p.get("is_vice_captain")),
             })
-        # Live Auto-Sub (#1): sub in bench players for 0-min starters (respecting FPL formation minimums)
+        # Live Auto-Sub (#1) + Feature #8 Structured Auto-Sub & Armband Tracker
         auto_subs = []
+        auto_sub_details = []
         starters_lv = [p for p in players if p["mult"] > 0]
         bench_lv = [p for p in players if p["mult"] == 0]
         pos_counts = {1: 0, 2: 0, 3: 0, 4: 0}
@@ -497,7 +535,35 @@ class TeamMixin:
                             b_p["_subbed"] = True
                             total_live += b_p["pts"]
                             auto_subs.append(f"{st_p['web_name']} ➔ {b_p['web_name']} (+{b_p['pts']})")
+                            auto_sub_details.append({
+                                "out_id": st_p["id"],
+                                "out_name": st_p["web_name"],
+                                "in_id": b_p["id"],
+                                "in_name": b_p["web_name"],
+                                "pts": b_p["pts"],
+                            })
                             break
+
+        cap_player = next((p for p in players if p["mult"] >= 2), None)
+        vc_player = next((p for p in players if p.get("is_vice")), None)
+        cap_finished = bool(cap_player and cap_player["team_id"] not in unfinished_teams)
+        cap_played = bool(cap_player and cap_player["minutes"] > 0)
+        switched_to_vc = False
+        if cap_player and cap_finished and not cap_played and vc_player and vc_player["minutes"] > 0:
+            switched_to_vc = True
+            total_live += vc_player["pts"] * (cap_player["mult"] - 1)
+        armband_status = {
+            "captain_id": cap_player["id"] if cap_player else None,
+            "captain_name": cap_player["web_name"] if cap_player else None,
+            "captain_minutes": cap_player["minutes"] if cap_player else 0,
+            "captain_played": cap_played,
+            "captain_finished": cap_finished,
+            "vice_id": vc_player["id"] if vc_player else None,
+            "vice_name": vc_player["web_name"] if vc_player else None,
+            "vice_minutes": vc_player["minutes"] if vc_player else 0,
+            "switched_to_vice": switched_to_vc,
+            "multiplier": cap_player["mult"] if cap_player else 2,
+        }
         # How many GW matches are being played now, and the next kickoff: the page polls only while it matters
         gw_fx = [fx for fx in fixtures if fx.get("event") == current_gw]
 
@@ -568,6 +634,8 @@ class TeamMixin:
             "gw": current_gw,
             "total_live_pts": total_live,
             "auto_subs": auto_subs,
+            "auto_sub_details": auto_sub_details,
+            "armband_status": armband_status,
             "players": players,
             "matches_live": matches_live,
             "next_kickoff": upcoming[0] if upcoming else None,

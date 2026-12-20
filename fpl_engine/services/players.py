@@ -114,6 +114,37 @@ class PlayersMixin:
             })
         return {"teams": rows}
 
+    def get_model_gw_eval(self, gw: int | None = None) -> dict[str, Any]:
+        """Feature #7: Expose evaluate_gw_snapshot() for paired pre+actuals GW snapshots."""
+        import re
+        from fpl_engine.backtest import evaluate_gw_snapshot
+
+        sdir = Path(".bt_cache/snapshots")
+        paired: list[int] = []
+        if sdir.exists():
+            pre_re = re.compile(r"^gw(\d+)_pre\.json\.gz$")
+            act_re = re.compile(r"^gw(\d+)_actuals\.json\.gz$")
+            pre_gws = {int(m.group(1)) for fp in sdir.iterdir() if (m := pre_re.match(fp.name))}
+            act_gws = {int(m.group(1)) for fp in sdir.iterdir() if (m := act_re.match(fp.name))}
+            paired = sorted(pre_gws & act_gws, reverse=True)
+
+        if not paired:
+            return {
+                "available_gws": [],
+                "gw": None,
+                "evaluation": None,
+                "message": "ยังไม่มีคู่ไฟล์ pre + actuals (รอเก็บ gw16_actuals.json.gz หลังจบ GW16)",
+            }
+
+        target_gw = int(gw) if (gw is not None and int(gw) in paired) else paired[0]
+        evaluation = evaluate_gw_snapshot(target_gw, snapshots_dir=sdir)
+        return {
+            "available_gws": paired,
+            "gw": target_gw,
+            "evaluation": evaluation,
+            "message": None,
+        }
+
     def get_model_backtest(self) -> dict[str, Any]:
         bootstrap = self.client.get_bootstrap()
         pos_names = {1: "GKP", 2: "DEF", 3: "MID", 4: "FWD"}

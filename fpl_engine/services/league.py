@@ -272,7 +272,17 @@ class LeagueMixin:
             for eid, p in players.items()
         }
         my_row = rows[my_idx] if my_idx is not None else None
-        analysis = analyze_rivals(my_data.get("picks", []), rivals, xpts, meta)
+        live_points_map: dict[int, int] | None = None
+        try:
+            live_raw = self.client.get_event_live(current_gw, finished=False)
+            if isinstance(live_raw, dict) and live_raw.get("elements"):
+                live_points_map = {
+                    int(el["id"]): int((el.get("stats") or {}).get("total_points", 0) or 0)
+                    for el in live_raw["elements"]
+                }
+        except Exception:
+            live_points_map = None
+        analysis = analyze_rivals(my_data.get("picks", []), rivals, xpts, meta, live_points=live_points_map)
         chips_by_entry = {int(r["entry"]): c for r, c in zip(chosen, rival_chips)}
         my_total = int(my_row.get("total") or 0) if my_row else None
         gws_left = max(0, 38 - current_gw)

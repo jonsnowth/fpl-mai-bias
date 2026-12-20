@@ -87,6 +87,19 @@ function render(box, r) {
       </div>
     </div>
     ${chipNote}
+    ${(r.live_threats || []).length ? `
+      <div class="rv-live-box">
+        <div class="rv-live-head"><strong>🔥 Rival Threat Alert (ผลกระทบคะแนนสด GW${esc(r.picks_gw)})</strong><span class="muted rv-sub">ตัวคูณเรา − EO คู่แข่ง × แต้มสด</span></div>
+        <div class="rv-live-list">
+          ${(r.live_threats || []).slice(0, 4).map((t) => {
+            const sw = Number(t.live_swing || 0);
+            return `<div class="rv-live-item">
+              <span>${nameOf(t)} <span class="muted">EO ${Number(t.eo_pct || 0).toFixed(0)}% • ${esc(t.live_pts)} แต้ม</span></span>
+              <strong class="num ${cls(sw)}">${signed(sw)}</strong>
+            </div>`;
+          }).join("")}
+        </div>
+      </div>` : ""}
 
     <h4 class="rv-h">🎖️ กัปตัน: คู่แข่งเลือกใคร</h4>
     <div class="rv-caps">${rivalCaps}</div>

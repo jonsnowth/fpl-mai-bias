@@ -43,5 +43,67 @@ class TestBatch1Features(unittest.TestCase):
         self.assertIn("odds_source", row)
 
 
+class TestBatch2Features(unittest.TestCase):
+    def test_post_gw_trend_cumulative_luck(self):
+        from unittest.mock import patch
+        from fpl_engine.services.team import TeamMixin
+
+        svc = TeamMixin()
+        avail = [
+            {"gw": 16, "has_pre_snapshot": True, "has_actuals": True},
+            {"gw": 17, "has_pre_snapshot": True, "has_actuals": True},
+            {"gw": 15, "has_pre_snapshot": False, "has_actuals": True},
+        ]
+        revs = {
+            16: {"mode": "full", "summary": {"actual_gross_pts": 60}, "luck": {"team_xpts": 55.0, "luck_delta": 5.0},
+                 "bench_regret": {"bench_regret": 2}, "captaincy": {"cap_pts_lost": 0}, "verdict": {"code": "SKILL_AND_LUCK"}},
+            17: {"mode": "full", "summary": {"actual_gross_pts": 48}, "luck": {"team_xpts": 56.0, "luck_delta": -8.0},
+                 "bench_regret": {"bench_regret": 4}, "captaincy": {"cap_pts_lost": 6}, "verdict": {"code": "GOOD_PROCESS_UNLUCKY"}},
+        }
+        with patch("fpl_engine.services.team.list_available_gws", return_value=avail), \
+             patch.object(svc, "get_post_gw_review", side_effect=lambda tid, gw: revs[gw]):
+            tr = svc.get_post_gw_trend(199219)
+        self.assertEqual(tr["gws"], [16, 17])
+        self.assertEqual(tr["points"][0]["cum_luck_delta"], 5.0)
+        self.assertEqual(tr["points"][1]["cum_luck_delta"], -3.0)
+        self.assertEqual(tr["total_luck_delta"], -3.0)
+
+    def test_analyze_rivals_live_points_and_threats(self):
+        from fpl_engine.rivals import analyze_rivals
+
+        my_picks = [{"element": 1, "position": 1, "multiplier": 1, "is_captain": False}]
+        rivals = [
+            {"entry": 10, "entry_name": "R1", "player_name": "P1", "rank": 1, "total": 500,
+             "picks": [{"element": 1, "position": 1, "multiplier": 1}, {"element": 2, "position": 2, "multiplier": 2, "is_captain": True}]}
+        ]
+        xpts = {1: 5.0, 2: 7.0}
+        meta = {
+            1: {"web_name": "Own", "team_short": "AAA", "pos": 3, "pos_name": "MID"},
+            2: {"web_name": "Haaland", "team_short": "MCI", "pos": 4, "pos_name": "FWD"},
+        }
+        live = {1: 2, 2: 12}
+        res = analyze_rivals(my_picks, rivals, xpts, meta, live_points=live)
+        self.assertTrue(len(res["live_threats"]) >= 1)
+        top = res["live_threats"][0]
+        self.assertEqual(top["id"], 2)
+        self.assertEqual(top["live_pts"], 12)
+        # (my_mult=0 - eo=2.0) * 12 = -24.0
+        self.assertEqual(top["live_swing"], -24.0)
+
+    def test_batch2_routes_match_and_model_eval_returns_gracefully(self):
+        from unittest.mock import patch
+        from fpl_engine.server import match_get_route
+        from fpl_engine.services.players import PlayersMixin
+
+        self.assertIsNotNone(match_get_route("/api/post-gw-trend"))
+        self.assertIsNotNone(match_get_route("/api/model-eval"))
+
+        svc = PlayersMixin()
+        with patch("fpl_engine.services.players.Path.exists", return_value=False):
+            out = svc.get_model_gw_eval()
+        self.assertEqual(out["available_gws"], [])
+        self.assertIsNone(out["evaluation"])
+
+
 if __name__ == "__main__":
     unittest.main()

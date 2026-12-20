@@ -373,7 +373,7 @@
     host.appendChild(wrap);
   }
 
-  function renderPostGwReview(host, data, onSelectGw) {
+  function renderPostGwReview(host, data, onSelectGw, trend) {
     if (!host) return;
     host.innerHTML = "";
     if (!data || !data.gw) {
@@ -622,7 +622,54 @@
         </div>`;
     }
 
-    host.innerHTML = headerHtml + heroHtml + gridHtml + trHtml;
+    // Feature #6: Season Luck vs Skill Trend (SVG)
+    let trendHtml = "";
+    const tpts = Array.isArray(trend?.points) ? trend.points : [];
+    if (tpts.length > 0) {
+      const W = 560, H = 148, padL = 38, padR = 14, padT = 18, padB = 26;
+      const innerW = W - padL - padR;
+      const innerH = H - padT - padB;
+      const vals = tpts.map((p) => num(p.cum_luck_delta));
+      const maxAbs = Math.max(5, ...vals.map((v) => Math.abs(v)));
+      const yPos = (v) => padT + innerH * (0.5 - (v / (2 * maxAbs)) * 0.85);
+      const xPos = (i) => (tpts.length === 1 ? padL + innerW / 2 : padL + (innerW * i) / (tpts.length - 1));
+      const zeroY = yPos(0);
+      const ptsStr = tpts.map((p, i) => `${xPos(i).toFixed(1)},${yPos(num(p.cum_luck_delta)).toFixed(1)}`).join(" ");
+      const dots = tpts.map((p, i) => {
+        const cx = xPos(i).toFixed(1);
+        const cy = yPos(num(p.cum_luck_delta)).toFixed(1);
+        const col = num(p.luck_delta) >= 0 ? "#10b981" : "#ef4444";
+        return `<circle cx="${cx}" cy="${cy}" r="4.5" fill="${col}" stroke="var(--bg-card)" stroke-width="1.5"><title>GW${esc(p.gw)}: จริง ${esc(p.actual_gross)} vs xPts ${num(p.team_xpts).toFixed(1)} (Luck ${signFmt(p.luck_delta, 1)}, สะสม ${signFmt(p.cum_luck_delta, 1)})</title></circle>
+          <text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="10" fill="var(--text-muted)">GW${esc(p.gw)}</text>`;
+      }).join("");
+      const totLuck = num(trend.total_luck_delta);
+      trendHtml = `
+        <div class="card pgr-trend-card">
+          <div class="pgr-tr-head">
+            <h3 class="pgr-panel-title" style="margin:0;">📈 Season Luck vs Skill Trend (สะสม)</h3>
+            <span class="cp-pill ${totLuck >= 0 ? "pgr-pill-pos" : "pgr-pill-neg"}">Luck สะสม: ${signFmt(totLuck, 1)} แต้ม (${tpts.length} GW)</span>
+          </div>
+          <svg viewBox="0 0 ${W} ${H}" class="pgr-trend-svg" role="img" aria-label="กราฟสะสม Luck Delta ราย GW">
+            <line x1="${padL}" y1="${zeroY.toFixed(1)}" x2="${W - padR}" y2="${zeroY.toFixed(1)}" stroke="var(--border)" stroke-dasharray="4 3" />
+            <text x="${padL - 5}" y="${(zeroY + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--text-muted)">0</text>
+            <text x="${padL - 5}" y="${(padT + 8).toFixed(1)}" text-anchor="end" font-size="10" fill="#10b981">+${maxAbs.toFixed(0)}</text>
+            <text x="${padL - 5}" y="${(padT + innerH).toFixed(1)}" text-anchor="end" font-size="10" fill="#ef4444">-${maxAbs.toFixed(0)}</text>
+            ${tpts.length > 1 ? `<polyline fill="none" stroke="var(--brand)" stroke-width="2.2" points="${ptsStr}" />` : ""}
+            ${dots}
+          </svg>
+        </div>`;
+    } else {
+      trendHtml = `
+        <div class="card pgr-trend-card">
+          <div class="pgr-tr-head">
+            <h3 class="pgr-panel-title" style="margin:0;">📈 Season Luck vs Skill Trend (สะสม)</h3>
+            <span class="cp-pill">รอจบ GW16</span>
+          </div>
+          <div class="muted" style="font-size:12px;">กราฟสะสมจะแสดงอัตโนมัติทันทีที่มี GW ที่จบแล้วพร้อม Pre-Deadline Snapshot (เริ่มตั้งแต่ GW16 เป็นต้นไป)</div>
+        </div>`;
+    }
+
+    host.innerHTML = headerHtml + heroHtml + gridHtml + trHtml + trendHtml;
 
     const sel = host.querySelector("#pgrGwSelect");
     if (sel && typeof onSelectGw === "function") {
