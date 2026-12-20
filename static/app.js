@@ -5852,10 +5852,10 @@ function flashPlayers(ids) {
 // Menu groups by weekly job. The bottom bar shows one button per group; the top nav and the chip row
 // below it use the same groups. Order inside a group = order of its chips.
 const NAV_GROUPS = [
-  { key: "live", icon: "🔴", label: "สด", tabs: ["live"] },
+  { key: "live", icon: "🔴", label: "สด", tabs: ["live", "postreview"] },
   { key: "team", icon: "⚽", label: "ทีม", tabs: ["pitch"] },
   { key: "transfers", icon: "🔄", label: "ย้ายตัว", tabs: ["transfers"] },
-  { key: "explore", icon: "🔍", label: "สำรวจ", tabs: ["scout", "fixtures", "injuries", "standings", "model", "postreview"] },
+  { key: "explore", icon: "🔍", label: "สำรวจ", tabs: ["scout", "fixtures", "injuries", "standings", "model"] },
   { key: "league", icon: "🏅", label: "ลีก", tabs: ["league", "nbcc", "creators"] },
 ];
 // The desktop top nav keeps "my team" as one dropdown, so its chip row lists live/pitch/transfers together
