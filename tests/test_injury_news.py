@@ -192,6 +192,47 @@ class TestInjuryNewsPipeline(unittest.TestCase):
         # Far from deadline at 6h boundary (12:11) -> True
         self.assertTrue(fin.should_run_smart_poll(ev_far, t1)[0])
 
+    def test_single_word_club_mismatch_rejected(self):
+        teams = _sample_teams() + [
+            {"id": 4, "name": "Nott'm Forest", "short_name": "NFO"},
+            {"id": 5, "name": "Spurs", "short_name": "TOT"},
+        ]
+        elements = _sample_elements() + [
+            {
+                "id": 99,
+                "web_name": "N.Williams",
+                "first_name": "Neco",
+                "second_name": "Williams",
+                "team": 4,
+                "status": "a",
+                "chance_of_playing_next_round": 100,
+                "news": "",
+                "news_added": None,
+            }
+        ]
+        resolver = fin.PlayerResolver(elements, teams)
+        # Spurs headline mentioning "Williams" must NOT match N.Williams (NFO)
+        self.assertEqual(
+            resolver.find_mentions("Spurs boss discusses Williams surgery", strict_club_match=True),
+            [],
+        )
+        # Headline with no club context and strict_club_match=True must NOT match single-word surname
+        self.assertEqual(
+            resolver.find_mentions("Williams ruled out for three weeks", strict_club_match=True),
+            [],
+        )
+        # Headline mentioning Forest DOES match N.Williams
+        matched = resolver.find_mentions("Nottingham Forest confirm Williams knock", strict_club_match=True)
+        self.assertEqual([p["id"] for p in matched], [99])
+
+    def test_sources_status_populated_in_payload(self):
+        t1 = datetime(2026, 12, 19, 12, 11, tzinfo=timezone.utc)
+        baseline = {"elements": _sample_elements(), "teams": _sample_teams()}
+        adapter_status = {"fpl_api": {"ok": True}, "bbc_sport": {"ok": True, "count": 0}}
+        payload = fin.build_news_payload(baseline, [], adapter_status, t1)
+        self.assertEqual(payload["sources_status"], adapter_status)
+        self.assertEqual(payload["adapters"], adapter_status)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -152,7 +152,7 @@ CLUB_CONTEXT_HINTS: dict[str, list[str]] = {
     "man city": ["man city", "manchester city", "city", "guardiola", "pep", "mci"],
     "man utd": ["man utd", "manchester united", "man united", "united", "amorim", "mun"],
     "newcastle": ["newcastle", "magpies", "eddie howe", "howe", "new"],
-    "nott'm forest": ["nottingham forest", "nott'm forest", "forest", "nuno", "nfo"],
+    "nott m forest": ["nottingham forest", "nott m forest", "forest", "nuno", "nfo"],
     "southampton": ["southampton", "saints", "sou"],
     "spurs": ["tottenham", "spurs", "postecoglou", "ange", "tot"],
     "sunderland": ["sunderland", "sun"],
@@ -414,7 +414,12 @@ class PlayerResolver:
             return self.players_by_id[filtered[0]]
         return None
 
-    def find_mentions(self, text: str, club_hint: str = "") -> list[dict[str, Any]]:
+    def find_mentions(
+        self,
+        text: str,
+        club_hint: str = "",
+        strict_club_match: bool = False,
+    ) -> list[dict[str, Any]]:
         """Find unambiguous FPL player mentions inside free-form news/headline text."""
         norm_text = _normalize(text)
         if not norm_text:
@@ -423,12 +428,20 @@ class PlayerResolver:
         found_ids: list[int] = []
         seen: set[int] = set()
 
-        def _try_add(candidate_ids: list[int], token: str) -> None:
+        def _try_add(candidate_ids: list[int], token: str, single_word: bool = False) -> None:
             unique = list(dict.fromkeys(candidate_ids))
             if not unique:
                 return
             ambig = len(unique) > 1 or token in AMBIGUOUS_TOKENS
             if ambig:
+                if not matched_tids:
+                    return
+                unique = [pid for pid in unique if int(self.players_by_id[pid].get("team", 0)) in matched_tids]
+                if len(unique) != 1:
+                    return
+            elif single_word and (matched_tids or strict_club_match):
+                # Guard against single-word false positives when the article mentions a different club
+                # (e.g. N.Williams [NFO] matched to a Spurs-only headline).
                 if not matched_tids:
                     return
                 unique = [pid for pid in unique if int(self.players_by_id[pid].get("team", 0)) in matched_tids]
@@ -442,12 +455,12 @@ class PlayerResolver:
         # 1. Nicknames / aliases
         for alias, target in PLAYER_ALIASES.items():
             if re.search(rf"\b{re.escape(alias)}\b", norm_text):
-                _try_add(self._exact_index.get(_normalize(target), []), alias)
+                _try_add(self._exact_index.get(_normalize(target), []), alias, single_word=(" " not in alias))
 
         # 2. Multi-word exact names
         for key in self._multi_word_keys:
             if re.search(rf"\b{re.escape(key)}\b", norm_text):
-                _try_add(self._exact_index[key], key)
+                _try_add(self._exact_index[key], key, single_word=False)
 
         # 3. Single-word web_name / last name tokens (min length 4)
         tokens = set(norm_text.split())
@@ -455,9 +468,9 @@ class PlayerResolver:
             if len(tok) < 4:
                 continue
             if tok in self._exact_index:
-                _try_add(self._exact_index[tok], tok)
+                _try_add(self._exact_index[tok], tok, single_word=True)
             elif tok in self._last_name_index:
-                _try_add(self._last_name_index[tok], tok)
+                _try_add(self._last_name_index[tok], tok, single_word=True)
 
         return [self.players_by_id[pid] for pid in found_ids]
 
@@ -680,7 +693,7 @@ def fetch_premier_injuries(
             # Club header row
             if "heading" in classes or (row.find("th") and len(row.find_all("td")) == 0):
                 hdr = row.get_text(" ", strip=True)
-                hdr = re.sub(r"\(\s*\d+\s*\)$", "", hdr).strip()
+                hdr = re.sub(r"\s*(?:\(\s*\d+\s*\)|\d+)\s*$", "", hdr).strip()
                 if hdr and "player" not in hdr.lower():
                     current_club = hdr
                 continue
@@ -693,10 +706,9 @@ def fetch_premier_injuries(
                 if idx >= len(cells):
                     return ""
                 txt = cells[idx].get_text(" ", strip=True)
-                # Strip duplicated mobile label prefixes if present (e.g. "Player ")
                 return re.sub(r"\s+", " ", txt).strip()
 
-            player_name = _cell_text(0)
+            player_name = re.sub(r"^Player\s+", "", _cell_text(0), flags=re.IGNORECASE).strip()
             reason = _cell_text(1)
             further_detail = _cell_text(2)
             potential_return = _cell_text(3)
@@ -820,7 +832,11 @@ def build_news_payload(
             p = resolver.resolve_name(raw.get("player_name", ""), context_text=text, club_hint=club_hint)
             matched_players = [p] if p else []
         else:
-            matched_players = resolver.find_mentions(text, club_hint=club_hint)
+            matched_players = resolver.find_mentions(
+                text,
+                club_hint=club_hint,
+                strict_club_match=(source == "bbc_sport"),
+            )
 
         if matched_players:
             for p in matched_players:
@@ -911,6 +927,7 @@ def build_news_payload(
             "tier2_count": sum(1 for x in resolved_items if x.get("tier") == 2),
         },
         "adapters": adapter_status,
+        "sources_status": adapter_status,
         "items": resolved_items,
     }
 
