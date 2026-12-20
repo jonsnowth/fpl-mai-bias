@@ -193,10 +193,7 @@
         <div class="tab-dropdown hidden">
           <button class="tab-btn" data-tab="scout">🔍 ค้นหานักเตะ</button>
           <button class="tab-btn" data-tab="fixtures">📅 ตารางแข่ง &amp; FDR</button>
-          <button class="tab-btn" data-tab="price">📈 ราคาขึ้น/ลง</button>
-          <button class="tab-btn" data-tab="form">🎯 Form vs Fixture</button>
           <button class="tab-btn" data-tab="injuries">🏥 ตัวเจ็บ</button>
-          <button class="tab-btn" data-tab="setpieces">🎯 จุดโทษ/ฟรีคิก</button>
           <button class="tab-btn" data-tab="standings">🏆 ตารางคะแนน PL</button>
           <button class="tab-btn" data-tab="model">🧮 โมเดล xPts</button>
         </div>
@@ -738,38 +735,15 @@
       </div>
     </main>
 
-    <main id="tab-price" class="tab-panel">
-      <!-- 3. Price Change Predictor -->
-      <div id="priceWatchCard" class="card pw-card" style="margin-bottom:14px;">
-        <div class="pw-header">
-          <h2 class="pw-title">📈 ราคาใกล้ขึ้น / ใกล้ลง
-            <span class="pw-info" tabindex="0" role="note" aria-label="ที่มาของข้อมูล" data-tip="คำนวณจากยอดย้ายเข้า − ย้ายออกในรอบนี้ (transfers_in_event − transfers_out_event) • เป็นการประมาณการเท่านั้น • ดูโอกาสขึ้น/ลงที่แม่นที่สุดได้จากหน้า Price Changes ของ FPL">ⓘ</span>
-          </h2>
-          <div class="pw-actions">
-            <button id="priceSquadOnlyBtn" class="pw-toggle" type="button" aria-pressed="false" title="แสดงเฉพาะนักเตะในทีมของคุณ">👥 เฉพาะทีมฉัน <span id="priceSquadCount"></span></button>
-            <button id="priceWatchRefreshBtn" class="pw-icon-btn" type="button" title="รีเฟรช" aria-label="รีเฟรช">🔄</button>
-            <a class="pw-ghost-btn" href="https://www.livefpl.net/prices" target="_blank" rel="noopener" title="LiveFPL – ตัวคาดการณ์ราคาขึ้น/ลง (แม่นยำ)">LiveFPL ↗</a>
-            <a class="pw-ghost-btn" href="https://fantasy.premierleague.com/en/price-changes" target="_blank" rel="noopener" title="หน้า Price Changes ของ FPL (ต้องล็อกอิน FPL)">Official ↗</a>
-          </div>
-        </div>
-        <div class="pw-strip">
-          <button id="priceTeamAlert" class="pw-alert" type="button" title="กดเพื่อดูเฉพาะนักเตะในทีมคุณ"></button>
-          <div id="priceSeasonSummary" class="pw-season"></div>
-        </div>
-        <div class="pw-tabs" role="tablist">
-          <button type="button" class="pw-tab up is-on" data-pw-side="up" role="tab">📈 ใกล้ขึ้น <span data-pw-n="up"></span></button>
-          <button type="button" class="pw-tab down" data-pw-side="down" role="tab">📉 ใกล้ลง <span data-pw-n="down"></span></button>
-        </div>
-        <div id="priceWatchBody" class="pw-grid pw-show-up"><span class="muted">กำลังโหลด...</span></div>
-      </div>
-    </main>
 
-    <main id="tab-form" class="tab-panel">
-      <!-- Form vs Fixture 4-quadrant matrix -->
-      <div id="formFixtureCard" class="card" style="margin-bottom:14px;"></div>
-    </main>
 
     <main id="tab-scout" class="tab-panel">
+      <div class="sub-tabs-bar sc-subtabs">
+        <button class="sub-tab-btn active" data-sc-sub="scout" type="button">🔍 ค้นหานักเตะ</button>
+        <button class="sub-tab-btn" data-sc-sub="price" type="button">📈 ราคาขึ้น/ลง</button>
+        <button class="sub-tab-btn" data-sc-sub="form" type="button">🎯 Form vs Fixture</button>
+      </div>
+      <div id="sc-sub-scout" class="sub-panel active">
       <!-- ⭐ Best 11 for this GW (max next-GW xPts under FPL formation rules) -->
       <div id="best11FormCard" class="card" style="margin-bottom:14px;"></div>
 
@@ -877,6 +851,36 @@
         </div>
         <div id="compareResult" class="compare-result hidden"></div>
       </div>
+      </div>
+      <div id="sc-sub-price" class="sub-panel">
+      <!-- 3. Price Change Predictor -->
+      <div id="priceWatchCard" class="card pw-card" style="margin-bottom:14px;">
+        <div class="pw-header">
+          <h2 class="pw-title">📈 ราคาใกล้ขึ้น / ใกล้ลง
+            <span class="pw-info" tabindex="0" role="note" aria-label="ที่มาของข้อมูล" data-tip="คำนวณจากยอดย้ายเข้า − ย้ายออกในรอบนี้ (transfers_in_event − transfers_out_event) • เป็นการประมาณการเท่านั้น • ดูโอกาสขึ้น/ลงที่แม่นที่สุดได้จากหน้า Price Changes ของ FPL">ⓘ</span>
+          </h2>
+          <div class="pw-actions">
+            <button id="priceSquadOnlyBtn" class="pw-toggle" type="button" aria-pressed="false" title="แสดงเฉพาะนักเตะในทีมของคุณ">👥 เฉพาะทีมฉัน <span id="priceSquadCount"></span></button>
+            <button id="priceWatchRefreshBtn" class="pw-icon-btn" type="button" title="รีเฟรช" aria-label="รีเฟรช">🔄</button>
+            <a class="pw-ghost-btn" href="https://www.livefpl.net/prices" target="_blank" rel="noopener" title="LiveFPL – ตัวคาดการณ์ราคาขึ้น/ลง (แม่นยำ)">LiveFPL ↗</a>
+            <a class="pw-ghost-btn" href="https://fantasy.premierleague.com/en/price-changes" target="_blank" rel="noopener" title="หน้า Price Changes ของ FPL (ต้องล็อกอิน FPL)">Official ↗</a>
+          </div>
+        </div>
+        <div class="pw-strip">
+          <button id="priceTeamAlert" class="pw-alert" type="button" title="กดเพื่อดูเฉพาะนักเตะในทีมคุณ"></button>
+          <div id="priceSeasonSummary" class="pw-season"></div>
+        </div>
+        <div class="pw-tabs" role="tablist">
+          <button type="button" class="pw-tab up is-on" data-pw-side="up" role="tab">📈 ใกล้ขึ้น <span data-pw-n="up"></span></button>
+          <button type="button" class="pw-tab down" data-pw-side="down" role="tab">📉 ใกล้ลง <span data-pw-n="down"></span></button>
+        </div>
+        <div id="priceWatchBody" class="pw-grid pw-show-up"><span class="muted">กำลังโหลด...</span></div>
+      </div>
+      </div>
+      <div id="sc-sub-form" class="sub-panel">
+      <!-- Form vs Fixture 4-quadrant matrix -->
+      <div id="formFixtureCard" class="card" style="margin-bottom:14px;"></div>
+      </div>
     </main>
 
     <!-- ==================== TAB 4: FIXTURES & STATS ==================== -->
@@ -939,27 +943,6 @@
 </main>
 
     <!-- ==================== TAB: SET PIECES ==================== -->
-    <main id="tab-setpieces" class="tab-panel">
-      <div class="card">
-        <div class="section-toolbar">
-          <h2>🎯 ตารางคนยิงจุดโทษ / ฟรีคิก / เตะมุม (Set-Piece Matrix)</h2>
-        </div>
-        <p class="muted" style="font-size:11.5px;">ลำดับจาก FPL: <span class="sp-pri sp-pri-1">1st ตัวหลัก</span> = ตัวเตะหลัก • <span class="sp-pri sp-pri-2">2nd สำรอง</span> / <span class="sp-pri sp-pri-3">3rd</span> = ตัวสำรองตามลำดับ • 🟨 / 🔴 / 🟡 = สถานะวินัย/ความฟิต</p>
-        <div class="table-wrap mt-12">
-          <table class="data-table compact" id="setPieceTable">
-            <thead>
-              <tr>
-                <th>ทีม</th>
-                <th>⚽ จุดโทษ (Penalties)</th>
-                <th>🎯 ฟรีคิก (Free Kicks)</th>
-                <th>🚩 เตะมุม (Corners)</th>
-              </tr>
-            </thead>
-            <tbody><tr><td colspan="4" class="muted">กำลังโหลดข้อมูล...</td></tr></tbody>
-          </table>
-        </div>
-      </div>
-    </main>
 
     <!-- ==================== TAB: STANDINGS ==================== -->
     <main id="tab-standings" class="tab-panel">
@@ -1052,6 +1035,11 @@
 
     <!-- ==================== TAB 5: INJURIES ==================== -->
     <main id="tab-injuries" class="tab-panel">
+      <div class="sub-tabs-bar inj-subtabs">
+        <button class="sub-tab-btn active" data-inj-sub="injuries" type="button">🏥 ตัวเจ็บ / แบน</button>
+        <button class="sub-tab-btn" data-inj-sub="setpieces" type="button">🎯 จุดโทษ/ฟรีคิก</button>
+      </div>
+      <div id="inj-sub-injuries" class="sub-panel active">
       <div class="card">
         <div class="section-toolbar">
           <h2>🏥 อัปเดตอาการบาดเจ็บ &amp; โทษแบน</h2>
@@ -1132,6 +1120,28 @@
           <summary>📰 ข่าวตัวเจ็บ &amp; อัปเดตพรีเมียร์ลีกเรียลไทม์ (BBC Sport RSS)</summary>
           <div id="ffsTeamNewsGrid" class="grid-2 mt-8"></div>
         </details>
+      </div>
+      </div>
+      <div id="inj-sub-setpieces" class="sub-panel">
+      <div class="card">
+        <div class="section-toolbar">
+          <h2>🎯 ตารางคนยิงจุดโทษ / ฟรีคิก / เตะมุม (Set-Piece Matrix)</h2>
+        </div>
+        <p class="muted" style="font-size:11.5px;">ลำดับจาก FPL: <span class="sp-pri sp-pri-1">1st ตัวหลัก</span> = ตัวเตะหลัก • <span class="sp-pri sp-pri-2">2nd สำรอง</span> / <span class="sp-pri sp-pri-3">3rd</span> = ตัวสำรองตามลำดับ • 🟨 / 🔴 / 🟡 = สถานะวินัย/ความฟิต</p>
+        <div class="table-wrap mt-12">
+          <table class="data-table compact" id="setPieceTable">
+            <thead>
+              <tr>
+                <th>ทีม</th>
+                <th>⚽ จุดโทษ (Penalties)</th>
+                <th>🎯 ฟรีคิก (Free Kicks)</th>
+                <th>🚩 เตะมุม (Corners)</th>
+              </tr>
+            </thead>
+            <tbody><tr><td colspan="4" class="muted">กำลังโหลดข้อมูล...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
       </div>
     </main>
 
@@ -1501,7 +1511,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=7b16edea" defer></script>
+  <script src="/app.js?v=09115faa" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.

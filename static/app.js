@@ -2515,7 +2515,7 @@ function availabilityBadgeHtml(p) {
 function refreshAvailabilityViews() {
   if (setPieceCache) renderSetPieceMatrix();
   if (scoutPlayersCache.length) renderScoutRows();
-  if (priceWatchCache.length) renderPriceWatch();
+  if (window.FPLTabs?.price?.hasCache?.()) renderPriceWatch();
   if (injuriesCache.length) renderInjuriesRows();
   if (state.teamData) renderSuspensionStrip(state.teamData);
 }
@@ -3717,201 +3717,12 @@ document.addEventListener("click", (e) => {
 });
 if (localStorage.getItem("fpl_tr_adv") === "1") setTimeout(() => setTrAdvOpen(true), 0);
 
-/* ==================== PRICE CHANGE PREDICTOR (Scout tab) ==================== */
-
-let priceWatchCache = [];
-let priceWatchLoadedAt = 0;
-let priceWatchInFlight = false;
-const PRICE_WATCH_TTL_MS = 10 * 60 * 1000;
-
-// Same heuristic as the backend price alert: |net| vs ownership (EO% × 100k managers)
-function priceRiskLevel(net, eoPct) {
-  const abs = Math.abs(net);
-  const ratio = Number(eoPct) > 0 ? abs / (Number(eoPct) * 100000) : 0;
-  if (abs >= 120000 || (abs >= 50000 && ratio >= 0.08)) return "สูง";
-  if (abs >= 50000) return "กลาง";
-  return "ต่ำ";
+/* ==================== PRICE CHANGE PREDICTOR (code in /tabs/price.js) ==================== */
+function loadPriceWatch(force = false) {
+  return loadTabModule("price").then((m) => m.load(force)).catch((err) => showError(err.message));
 }
-
-async function loadPriceWatch(force = false) {
-  const body = $("#priceWatchBody");
-  if (!body || priceWatchInFlight) return;
-  if (!force && priceWatchCache.length && Date.now() - priceWatchLoadedAt < PRICE_WATCH_TTL_MS) {
-    renderPriceWatch();
-    return;
-  }
-  priceWatchInFlight = true;
-  body.innerHTML = `<span class="muted">⏳ กำลังดึงยอดย้ายเข้า-ออกของนักเตะทั้งหมด...</span>`;
-  try {
-    const map = await ensurePlayerListCache(force);
-    priceWatchCache = Array.from(map.values());
-    priceWatchLoadedAt = Date.now();
-    renderPriceWatch();
-  } catch (err) {
-    body.innerHTML = `<span class="muted">❌ โหลดไม่สำเร็จ: ${err.message}</span>`;
-  } finally {
-    priceWatchInFlight = false;
-  }
-}
-
-// Phase 3 item 18: "My Squad Only" toggle for the price watch card
-let priceSquadOnly = false;
-let priceWatchActionsBound = false;
-
-function mySquadIdSet() {
-  const lu = state.teamData?.lineup;
-  const ids = [...(lu?.starters || []), ...(lu?.bench || [])].map((p) => Number(p.id));
-  (state.transferData?.squad_table || []).forEach((p) => ids.push(Number(p.id)));
-  return new Set(ids);
-}
-
-function syncPriceSquadBtn(hasSquad, count) {
-  const btn = $("#priceSquadOnlyBtn");
-  if (!btn) return;
-  btn.classList.toggle("is-on", priceSquadOnly);
-  btn.setAttribute("aria-pressed", String(priceSquadOnly));
-  const n = $("#priceSquadCount");
-  if (n) n.textContent = hasSquad && count != null ? `(${count})` : "";
-  btn.title = hasSquad
-    ? "แสดงเฉพาะนักเตะในทีมของคุณ"
-    : "ยังไม่ได้โหลดทีม — กรอก Team ID แล้วโหลดทีมก่อนใช้ตัวกรองนี้";
-}
-
-let priceMobileSide = "up";
-
-// Phase 3 item 17: season price-change summary (uses cost_change_start, in tenths of £m)
-function renderPriceSeasonSummary(list) {
-  const el = $("#priceSeasonSummary");
-  if (!el) return;
-  const withData = list.filter((p) => p.cost_change_start != null && Number.isFinite(Number(p.cost_change_start)));
-  if (!withData.length) {
-    el.innerHTML = `<span class="muted">📅 ราคาสะสมตั้งแต่ต้นฤดูกาล: ยังไม่มีข้อมูล cost_change_start จาก /api/players</span>`;
-    return;
-  }
-  const changed = withData.filter((p) => Number(p.cost_change_start) !== 0);
-  const up = changed.filter((p) => Number(p.cost_change_start) > 0).length;
-  const down = changed.length - up;
-  const netTenths = changed.reduce((s, p) => s + Number(p.cost_change_start), 0);
-  el.innerHTML = `<span>เปลี่ยนราคาแล้ว <strong>${changed.length}</strong> คน • <span class="pw-up-txt">↑${up}</span> / <span class="pw-down-txt">↓${down}</span> • สุทธิ <strong class="${netTenths >= 0 ? "pw-up-txt" : "pw-down-txt"}">${netTenths > 0 ? "+" : ""}${(netTenths / 10).toFixed(1)}m</strong></span>`;
-}
-
-function bindPriceWatchActions() {
-  if (priceWatchActionsBound) return;
-  const body = $("#priceWatchBody");
-  if (!body) return;
-  priceWatchActionsBound = true;
-  body.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-act]");
-    if (!btn || !body.contains(btn)) return;
-    const id = Number(btn.dataset.id);
-    if (btn.dataset.act === "watch") toggleWatchlist(id);
-    else if (btn.dataset.act === "cmp") quickComparePick(id);
-  });
-  $("#priceTeamAlert")?.addEventListener("click", () => {
-    if (!mySquadIdSet().size) return;
-    priceSquadOnly = !priceSquadOnly;
-    renderPriceWatch();
-  });
-  document.querySelectorAll("[data-pw-side]").forEach((t) =>
-    t.addEventListener("click", () => {
-      priceMobileSide = t.dataset.pwSide;
-      renderPriceWatch();
-    })
-  );
-}
-
-function priceRowsFrom(list) {
-  return list
-    .map((p) => {
-      const net = Number(p.net_transfers ?? 0);
-      const eo = Number(p.selected_by_percent || 0);
-      return {
-        id: Number(p.id),
-        web_name: p.web_name,
-        team_short: p.team_short,
-        pos: Number(p.pos),
-        pos_name: p.pos_name,
-        now_cost: Number(p.now_cost || 0),
-        eo,
-        net,
-        level: priceRiskLevel(net, eo),
-      };
-    })
-    .filter((r) => Math.abs(r.net) >= 10000);
-}
-
 function renderPriceWatch() {
-  const body = $("#priceWatchBody");
-  if (!body) return;
-  const squadIds = mySquadIdSet();
-  const hasSquad = squadIds.size > 0;
-  const allRows = priceWatchCache.length ? priceRowsFrom(priceWatchCache) : [];
-  const mine = allRows.filter((r) => squadIds.has(r.id));
-  const mineUp = mine.filter((r) => r.net > 0).length;
-  const mineDown = mine.filter((r) => r.net < 0).length;
-  syncPriceSquadBtn(hasSquad, mine.length);
-  const alertEl = $("#priceTeamAlert");
-  if (alertEl) {
-    alertEl.classList.toggle("is-on", priceSquadOnly);
-    alertEl.disabled = !hasSquad;
-    alertEl.innerHTML = hasSquad
-      ? `🔔 ทีมคุณ: <span class="pw-up-txt">🟢 จ่อขึ้น ${mineUp} คน</span> • <span class="pw-down-txt">🔴 จ่อลง ${mineDown} คน</span>`
-      : `<span class="muted">🔔 โหลดทีมเพื่อดูผลกระทบต่อทีมคุณ</span>`;
-  }
-  body.classList.toggle("pw-show-up", priceMobileSide === "up");
-  body.classList.toggle("pw-show-down", priceMobileSide === "down");
-  document.querySelectorAll("[data-pw-side]").forEach((t) => t.classList.toggle("is-on", t.dataset.pwSide === priceMobileSide));
-  if (!priceWatchCache.length) return;
-  bindPriceWatchActions();
-  if (priceSquadOnly && !hasSquad) {
-    const sumEl = $("#priceSeasonSummary");
-    if (sumEl) sumEl.innerHTML = "";
-    body.innerHTML = `<span class="muted">โหลดทีมของคุณก่อน (กรอก Team ID ในแท็บทีมของฉัน) เพื่อใช้ตัวกรอง "เฉพาะทีมของฉัน"</span>
-    <div class="mt-sm"><button class="btn btn-secondary btn-sm" type="button" data-reset-filters="price">🔄 ล้างตัวกรอง</button></div>`;
-    return;
-  }
-  const scoped = priceWatchCache.filter((p) => !priceSquadOnly || squadIds.has(Number(p.id)));
-  renderPriceSeasonSummary(scoped);
-  const watchSet = getWatchlistSet();
-  const rows = priceSquadOnly ? mine : allRows;
-  const rising = rows.filter((r) => r.net > 0).sort((a, b) => b.net - a.net).slice(0, 8);
-  const falling = rows.filter((r) => r.net < 0).sort((a, b) => a.net - b.net).slice(0, 8);
-  const meterPct = (net) => Math.min(100, Math.round((Math.abs(net) / 120000) * 100));
-  const levelLabel = (r, dir) =>
-    dir === "up" ? (r.level === "สูง" ? "จ่อขึ้น" : r.level === "กลาง" ? "ลุ้นขึ้น" : "เฝ้าดู") : `เสี่ยง${r.level}`;
-
-  const itemHtml = (r, dir) => {
-    const starred = watchSet.has(r.id);
-    const own = squadIds.has(r.id);
-    return `
-    <li class="pw-row ${own ? "is-mine" : ""}">
-      <div class="pw-main">
-        <div class="pw-name"><button class="pw-star" data-act="watch" data-id="${r.id}" type="button" title="เก็บเข้า Watchlist">${starred ? "⭐" : "☆"}</button><span class="pos-pill pos-${r.pos}">${r.pos_name}</span> <strong>${r.web_name}</strong>${own ? ` <span class="pw-mine-pill">ในทีม</span>` : ""}${availabilityBadgeHtml(availabilityIndex?.get(r.id))}</div>
-        <div class="pw-meta muted">${r.team_short} • ${fmtCost(r.now_cost)} • EO ${r.eo.toFixed(1)}% • ${levelLabel(r, dir)}</div>
-        <div class="pw-bar ${dir}"><span style="width:${meterPct(r.net)}%"></span></div>
-      </div>
-      <div class="pw-side">
-        <strong class="pw-${dir}-txt">${r.net > 0 ? "+" : ""}${(r.net / 1000).toFixed(1)}k</strong>
-        <button class="pw-cmp" data-act="cmp" data-id="${r.id}" type="button" title="เทียบ 1v1" aria-label="เทียบ 1v1">⚔️</button>
-      </div>
-    </li>`;
-  };
-  document.querySelectorAll("[data-pw-n]").forEach((n) => (n.textContent = `(${n.dataset.pwN === "up" ? rising.length : falling.length})`));
-
-  body.innerHTML = `
-    <section class="pw-col up">
-      <div class="pw-col-head">📈 ใกล้ขึ้นราคา (${rising.length})</div>
-      <ul class="pw-list" data-more="8">${rising.map((r) => itemHtml(r, "up")).join("") || `<li class="pw-empty muted">ไม่มียอดย้ายเข้าที่สูงพอ</li>`}</ul>
-    </section>
-    <section class="pw-col down">
-      <div class="pw-col-head">📉 ใกล้ลงราคา (${falling.length})</div>
-      <ul class="pw-list" data-more="8">${falling.map((r) => itemHtml(r, "down")).join("") || `<li class="pw-empty muted">ไม่มียอดย้ายออกที่สูงพอ</li>`}</ul>
-    </section>
-    ${
-      priceSquadOnly && !rising.length && !falling.length
-        ? `<div style="grid-column:1/-1;"><button class="btn btn-secondary btn-sm" type="button" data-reset-filters="price">🔄 ล้างตัวกรอง</button></div>`
-        : ""
-    }`;
+  window.FPLTabs?.price?.render?.();
 }
 
 // Phase 3 item 14: quick 1v1 — 1st pick fills slot 1; 2nd pick fills slot 2 and runs the comparison
@@ -5226,173 +5037,15 @@ async function openRivalDiff(entry, name) {
 
 
 
-/* ==================== DEV MODE (INLINE TEXT EDITOR) ==================== */
-
-let devModeActive = false;
-let uiTextOverrides = {};
-
-// Editable-text keys used to be "ui_<index>_<tag>" = the Nth heading on the page. Any heading
-// added or rendered earlier shifted every index, so saved texts landed on the wrong headings
-// (e.g. the fixtures heading showed the model page title). Keys now come from getDevElementKey
-// (tab / element id / DOM path), and old positional keys are ignored when applying.
-const LEGACY_POSITIONAL_KEY = /^ui_\d+_[a-z0-9]+$/;
-function tagEditableElements() {}
-
-function getDevElementKey(el) {
-  if (el?.dataset?.devKey) return el.dataset.devKey;
-  if (el?.dataset?.tab) return `tab:${el.dataset.tab}`;
-  if (el?.id) return `sel:#${CSS.escape(el.id)}`;
-  const parts = [];
-  let cur = el;
-  while (cur && cur !== document.body && cur.nodeType === 1) {
-    if (cur.id) {
-      parts.unshift(`#${CSS.escape(cur.id)}`);
-      break;
-    }
-    const tag = cur.tagName.toLowerCase();
-    const siblings = cur.parentElement
-      ? Array.from(cur.parentElement.children).filter((c) => c.tagName === cur.tagName)
-      : [];
-    const idx = siblings.indexOf(cur) + 1;
-    parts.unshift(siblings.length > 1 ? `${tag}:nth-of-type(${idx})` : tag);
-    cur = cur.parentElement;
-  }
-  return `sel:${parts.join(" > ")}`;
+/* ==================== DEV MODE (code in /tabs/devmode.js) ==================== */
+function initDevMode() {
+  const hasSaved = !!(localStorage.getItem("fpl_dev_overrides_v1") || "").trim();
+  const btn = document.getElementById("devModeToggleBtn");
+  if (hasSaved) { loadTabModule("devmode").then((m) => m.init()).catch(() => {}); return; }
+  btn?.addEventListener("click", () => {
+    loadTabModule("devmode").then((m) => { m.init(); document.getElementById("devModeToggleBtn")?.click(); }).catch((e) => showError(e.message));
+  }, { once: true });
 }
-
-function applyUiTextOverrides(map) {
-  uiTextOverrides = map || {};
-  tagEditableElements();
-  Object.entries(uiTextOverrides).forEach(([key, val]) => {
-    if (LEGACY_POSITIONAL_KEY.test(key)) return;
-    if (key.startsWith("sel:") && key.includes("nav") && key.includes("button:nth-of-type")) return;
-    const el = key.startsWith("tab:")
-      ? document.querySelector(`.tab-btn[data-tab="${key.slice(4)}"]`)
-      : key.startsWith("sel:")
-      ? document.querySelector(key.slice(4))
-      : document.querySelector(`[data-dev-key="${key}"]`);
-    if (el && typeof val === "string" && val.trim() !== "") {
-      el.textContent = val;
-    }
-  });
-}
-
-async function initDevTextOverrides() {
-  tagEditableElements();
-  const saved = await window.FPLCloud?.loadUiTexts?.();
-  if (saved && Object.keys(saved).length > 0) {
-    applyUiTextOverrides(saved);
-  }
-}
-
-function updateDevModeAdminUI(user = window.FPLCloud?.getCurrentUser?.()) {
-  const isAdmin = isAdminUser;
-  $("#devModeRow")?.classList.toggle("hidden", !isAdmin);
-  if (!isAdmin && devModeActive) {
-    devModeActive = false;
-    document.body.classList.remove("dev-mode-on");
-  }
-  updateModelTabAdminUI(isAdmin);
-  $$(".demo-trigger-btn").forEach((b) => b.classList.toggle("hidden", Boolean(user || state.teamId)));
-}
-
-function updateModelTabAdminUI(isAdmin) {
-  const badge = $("#modelAdminBadge");
-  const actions = $("#modelAdminActions");
-  if (badge) {
-    badge.textContent = isAdmin ? "🛡️ สิทธิ์แอดมิน" : "🔒 ดูอย่างเดียว";
-    badge.classList.toggle("is-admin", Boolean(isAdmin));
-    badge.title = isAdmin ? "แก้ไขและบันทึกน้ำหนักโมเดลได้" : "เฉพาะแอดมินที่แก้ไขจูนสดได้";
-  }
-  if (actions) actions.classList.toggle("hidden", !isAdmin);
-  // Non-admins only pick a preset: sliders, formula and Backtest are admin tools
-  $("#tab-model")?.classList.toggle("mwx-guest", !isAdmin);
-  ["#mwPrevMax", "#mwL5", "#mwSeason", "#mwL3", "#mwL1", "#mwL10", "#mwVenue"].forEach((sel) => {
-    const el = $(sel);
-    if (el) el.disabled = !isAdmin;
-  });
-  $$("[data-mw-for]").forEach((r) => (r.disabled = !isAdmin));
-  updateModelWeightSummary();
-}
-
-// Form horizon inputs, ordered shortest -> longest window
-const MW_FORM_HORIZON_IDS = ["mwL1", "mwL3", "mwL5", "mwL10", "mwSeason"];
-
-// Live summary: total (5 horizons + prev season, must be 100 to save), stacked bar,
-// each horizon's share of the form weight, and the sliders kept in step with the number boxes.
-function updateModelWeightSummary() {
-  const values = MW_FORM_HORIZON_IDS.map((id) => {
-    const n = Number($(`#${id}`)?.value);
-    return Number.isFinite(n) && n > 0 ? n : 0;
-  });
-  const horizons = values.reduce((sum, n) => sum + n, 0);
-  const prev = Math.max(0, Number($("#mwPrevMax")?.value) || 0);
-  const total = Math.round((horizons + prev) * 100) / 100;
-
-  const badge = $("#mwFormSumBadge");
-  if (badge) {
-    badge.textContent = `รวมทั้งหมด: ${total} ส่วน`;
-    badge.title = `5 ช่วงฟอร์ม ${horizons} + ฤดูกาลก่อน ${prev}`;
-    badge.classList.toggle("is-off", total !== 100);
-  }
-  const fix = $("#mwNormalizeBtn");
-  if (fix) fix.classList.toggle("hidden", total === 100 || horizons <= 0 || !$("#mwL1") || $("#mwL1").disabled);
-
-  MW_FORM_HORIZON_IDS.forEach((id, i) => {
-    const pct = horizons > 0 ? Math.round((values[i] / horizons) * 1000) / 10 : 0;
-    const out = $(`[data-mw-pct="${id}"]`);
-    if (out) out.textContent = horizons > 0 ? `${pct}%` : "–";
-    const seg = $(`[data-mw-seg="${id}"]`);
-    if (seg) {
-      seg.style.flexGrow = String(values[i]);
-      seg.title = `${pct}%`;
-    }
-  });
-  $$("[data-mw-for]").forEach((r) => {
-    const v = $(`#${r.dataset.mwFor}`)?.value;
-    if (v !== undefined && v !== "" && r.value !== String(v)) r.value = v;
-  });
-}
-
-function setMwDirty(on) {
-  $("#mwDirty")?.classList.toggle("hidden", !on);
-}
-
-// Scales the 5 horizons proportionally so they plus ฤดูกาลก่อน add up to exactly 100
-function normalizeMwTo100() {
-  const prev = Math.max(0, Number($("#mwPrevMax")?.value) || 0);
-  const target = Math.max(0, 100 - prev);
-  const vals = MW_FORM_HORIZON_IDS.map((id) => Math.max(0, Number($(`#${id}`)?.value) || 0));
-  const sum = vals.reduce((x, y) => x + y, 0);
-  if (sum <= 0) return;
-  const scaled = vals.map((v) => Math.floor((v / sum) * target));
-  let left = target - scaled.reduce((x, y) => x + y, 0);
-  const order = vals.map((v, i) => [(v / sum) * target - scaled[i], i]).sort((x, y) => y[0] - x[0]);
-  for (let k = 0; left > 0; k = (k + 1) % order.length, left--) scaled[order[k][1]] += 1;
-  MW_FORM_HORIZON_IDS.forEach((id, i) => ($(`#${id}`).value = scaled[i]));
-  updateModelWeightSummary();
-  setMwDirty(true);
-}
-
-async function initModelWeights() {
-  const saved = await window.FPLCloud?.loadModelWeights?.();
-  if (saved) {
-    applyModelWeightValues(saved);
-    try {
-      const keep = {};
-      Object.keys(MW_FIELDS).forEach((k) => saved[k] !== undefined && (keep[k] = saved[k]));
-      localStorage.setItem(MW_CACHE_KEY, JSON.stringify(keep));
-    } catch {}
-  }
-  updateModelWeightSummary();
-  setMwDirty(false);
-  // The team / overview may have loaded before the saved weights arrived (default inputs):
-  // reload whatever was computed with different weights so every page shows the same xPts.
-  const mw = getModelWeightsParam();
-  if (state.teamId && state.teamMw && state.teamMw !== mw) loadTeam(state.teamId, false, false);
-  syncOverviewWeights();
-}
-
 /* ==================== ITEM 27: BYPASS CACHE & RECALCULATE ==================== */
 
 async function bypassCacheAndRecalculate() {
@@ -6202,7 +5855,7 @@ const NAV_GROUPS = [
   { key: "live", icon: "🔴", label: "สด", tabs: ["live"] },
   { key: "team", icon: "⚽", label: "ทีม", tabs: ["pitch"] },
   { key: "transfers", icon: "🔄", label: "ย้ายตัว", tabs: ["transfers"] },
-  { key: "explore", icon: "🔍", label: "สำรวจ", tabs: ["scout", "fixtures", "price", "form", "injuries", "setpieces", "standings", "model", "postreview"] },
+  { key: "explore", icon: "🔍", label: "สำรวจ", tabs: ["scout", "fixtures", "injuries", "standings", "model", "postreview"] },
   { key: "league", icon: "🏅", label: "ลีก", tabs: ["league", "nbcc", "creators"] },
 ];
 // The desktop top nav keeps "my team" as one dropdown, so its chip row lists live/pitch/transfers together
@@ -6442,7 +6095,7 @@ function qrDataUrl(text, cellSize = 6) {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = "237187b1";
+  const TAB_MODULE_V = "e56d2ebc";
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);
@@ -6690,6 +6343,27 @@ function runPendingLeagueLoad() {
 }
 
 function switchToTab(tabName, updateUrl = true) {
+  if (tabName === "price") {
+    switchToTab("scout", updateUrl);
+    activateSubTab("data-sc-sub", "price", "sc-sub-", false);
+    loadPriceWatch();
+    ensureAvailabilityIndex();
+    return;
+  }
+  if (tabName === "form") {
+    switchToTab("scout", updateUrl);
+    activateSubTab("data-sc-sub", "form", "sc-sub-", false);
+    syncOverviewWeights();
+    renderFormFixtureMatrix();
+    ensureFixturesLoaded();
+    return;
+  }
+  if (tabName === "setpieces") {
+    switchToTab("injuries", updateUrl);
+    activateSubTab("data-inj-sub", "setpieces", "inj-sub-", false);
+    loadSetPieceMatrix();
+    return;
+  }
   const target = VALID_TABS.has(tabName) ? tabName : "live";
   if (target === "league") setTimeout(runPendingLeagueLoad, 0);
   $$(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === target));
@@ -6795,6 +6469,21 @@ function bindEvents() {
   // Primary 6 tabs with per-tab URL hash (#pitch, #transfers, #wildcard, #fixtures, #injuries, #creators)
   $$(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => switchToTab(btn.dataset.tab, true));
+  });
+  $$("[data-sc-sub]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const sub = btn.dataset.scSub;
+      activateSubTab("data-sc-sub", sub, "sc-sub-", false);
+      if (sub === "price") { loadPriceWatch(); ensureAvailabilityIndex(); }
+      if (sub === "form") { syncOverviewWeights(); renderFormFixtureMatrix(); ensureFixturesLoaded(); }
+    });
+  });
+  $$("[data-inj-sub]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const sub = btn.dataset.injSub;
+      activateSubTab("data-inj-sub", sub, "inj-sub-", false);
+      if (sub === "setpieces") loadSetPieceMatrix();
+    });
   });
 
   // #tab or #tab/sub (e.g. #transfers/plan): the phone back button walks through tabs
