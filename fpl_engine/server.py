@@ -266,6 +266,7 @@ def _players(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
             query=q.get_str("q"),
             sort_by=q.get_str("sort", "horizon"),
             limit=q.get_int("limit", 60) or 60,
+            horizon=q.get_int("horizon", 6) or 6,
             model_weights=q.mw(),
         )
 

@@ -104,6 +104,28 @@ class TestBatch2Features(unittest.TestCase):
         self.assertEqual(out["available_gws"], [])
         self.assertIsNone(out["evaluation"])
 
+    def test_scout_horizon_clamped_1_to_7(self):
+        from unittest.mock import MagicMock, patch
+        from fpl_engine.services.players import PlayersMixin
+
+        svc = PlayersMixin()
+        svc.client = MagicMock()
+        svc.client.get_understat_epl_players.return_value = {}
+        seen = []
+
+        def fake_load(horizon=6, model_weights=None):
+            seen.append(horizon)
+            return {}, [], {"next_gw": 17}, {"players": {}}
+
+        svc._load_projections = fake_load
+        r_low = svc.get_players_list(horizon=0)
+        r_mid = svc.get_players_list(horizon=3)
+        r_hi = svc.get_players_list(horizon=10)
+        self.assertEqual(r_low["horizon"], 1)
+        self.assertEqual(r_mid["horizon"], 3)
+        self.assertEqual(r_hi["horizon"], 7)
+        self.assertEqual(seen, [1, 3, 7])
+
 
 if __name__ == "__main__":
     unittest.main()

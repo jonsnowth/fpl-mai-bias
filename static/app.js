@@ -4917,10 +4917,16 @@ async function loadScoutTable(options) {
     tbody.innerHTML = `<tr><td colspan="21" class="muted" style="text-align:center;padding:18px;">⏳ กำลังโหลดรายชื่อนักเตะ...</td></tr>`;
   }
   try {
+    const hz = Math.max(1, Math.min(7, Number($("#scoutHorizon")?.value || 6)));
+    const hOpt = $("#scoutSortHorizon");
+    if (hOpt) hOpt.textContent = `เรียง ${hz}-GW xPts`;
+    const hTh = $("#scoutHorizonTh");
+    if (hTh) hTh.textContent = `รวม ${hz} GW ⇅`;
     const params = new URLSearchParams({
       q: $("#scoutQuery")?.value || "",
       pos: $("#scoutPos")?.value || "",
       sort: $("#scoutSort")?.value || "horizon",
+      horizon: String(hz),
       limit: "40",
     });
     const maxCost = scoutMaxPriceTenths();
@@ -7010,6 +7016,7 @@ function bindEvents() {
     scoutSortDesc = true;
     loadScoutTable();
   });
+  $("#scoutHorizon")?.addEventListener("change", () => loadScoutTable());
   $("#scoutPos")?.addEventListener("change", loadScoutTable);
   $("#scoutMaxPrice")?.addEventListener("change", loadScoutTable);
   let scoutEoTimer = null;

@@ -289,9 +289,11 @@ class PlayersMixin:
         query: str = "",
         sort_by: str = "horizon",
         limit: int = 60,
+        horizon: int = 6,
         model_weights: dict[str, float] | None = None,
     ) -> dict[str, Any]:
-        _, _, gw_ctx, proj = self._load_projections(horizon=6, model_weights=model_weights)
+        hz = max(1, min(7, int(horizon if horizon is not None else 6)))
+        _, _, gw_ctx, proj = self._load_projections(horizon=hz, model_weights=model_weights)
         understat = self.client.get_understat_epl_players()
         players = list(proj["players"].values())
         q = query.strip().lower()
@@ -385,7 +387,7 @@ class PlayersMixin:
                     "explain": self._explain_player(p),
                 }
             )
-        return {"gw_ctx": gw_ctx, "total_matched": len(filtered), "players": items}
+        return {"gw_ctx": gw_ctx, "horizon": hz, "total_matched": len(filtered), "players": items}
 
     def compare_players(self, id1: int, id2: int, model_weights: dict[str, float] | None = None) -> dict[str, Any]:
         _, _, gw_ctx, proj = self._load_projections(extra_ids=[id1, id2], horizon=6, model_weights=model_weights)

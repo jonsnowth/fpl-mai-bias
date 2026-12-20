@@ -792,8 +792,17 @@
               <option value="3">MID</option>
               <option value="4">FWD</option>
             </select>
+            <select id="scoutHorizon" aria-label="จำนวน GW ที่มองล่วงหน้า">
+              <option value="1">1 GW</option>
+              <option value="2">2 GW</option>
+              <option value="3">3 GW</option>
+              <option value="4">4 GW</option>
+              <option value="5">5 GW</option>
+              <option value="6" selected>6 GW</option>
+              <option value="7">7 GW</option>
+            </select>
             <select id="scoutSort" aria-label="เรียงตาม">
-              <option value="horizon">เรียง 6-GW xPts</option>
+              <option id="scoutSortHorizon" value="horizon">เรียง 6-GW xPts</option>
               <option value="next">เรียง GW ถัดไป</option>
               <option value="xgi">เรียง xGI/90</option>
               <option value="defcon">เรียง DefCon/90</option>
@@ -831,7 +840,7 @@
                 <th class="sortable" data-sort="xmins" style="cursor:pointer;">xMin ⇅</th>
                 <th class="sortable" data-sort="next_gw_xpts" style="cursor:pointer;">GW ถัดไป ⇅</th>
                 <th class="sortable" data-sort="xpts_3gw" style="cursor:pointer;">รวม 3 GW ⇅</th>
-                <th class="sortable" data-sort="horizon_xpts" style="cursor:pointer;">รวม 6 GW ⇅</th>
+                <th id="scoutHorizonTh" class="sortable" data-sort="horizon_xpts" style="cursor:pointer;">รวม 6 GW ⇅</th>
                 <th class="sortable" data-sort="xg90" style="cursor:pointer;">xG/90 ⇅</th>
                 <th class="sortable" data-sort="xg90_home" style="cursor:pointer;" title="xG/90 ใน 5 นัดเหย้าล่าสุด">xG/90 เหย้า ⇅</th>
                 <th class="sortable" data-sort="xg90_away" style="cursor:pointer;" title="xG/90 ใน 5 นัดเยือนล่าสุด">xG/90 เยือน ⇅</th>
@@ -1491,7 +1500,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=d8913a39" defer></script>
+  <script src="/app.js?v=4ada1cff" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.
