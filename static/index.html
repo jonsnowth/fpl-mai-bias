@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=3f7a8c67" />
+  <link rel="stylesheet" href="/styles.css?v=cfbab66b" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -90,6 +90,7 @@
           <span>Google</span>
         </button>
 
+        <button id="cmdPaletteBtn" class="hdr-icon-btn" type="button" title="ค้นหาด่วน (Ctrl+K)" aria-label="ค้นหาด่วน">🔍</button>
         <button id="guideBtn" class="hdr-icon-btn" type="button" title="วิธีใช้" aria-label="วิธีใช้">?</button>
 
         <!-- Display Settings Popover Trigger -->
@@ -1500,7 +1501,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=4ada1cff" defer></script>
+  <script src="/app.js?v=86d51678" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.
@@ -1529,6 +1530,19 @@
     })();
   </script>
   <!-- Mobile bottom navigation: 5 groups by weekly job. A group with several pages opens its last page; tapping it again lists them -->
+  <div id="cmdPaletteModal" class="cmd-modal hidden" role="dialog" aria-modal="true" aria-label="ค้นหาด่วน (Command Palette)">
+    <div class="cmd-panel">
+      <div class="cmd-head">
+        <span class="cmd-icon" aria-hidden="true">🔍</span>
+        <input id="cmdPaletteInput" type="search" autocomplete="off" spellcheck="false" placeholder="พิมพ์ชื่อเมนู เช่น กัปตัน, ดวง, bb, ราคา หรือชื่อนักเตะ..." aria-label="ค้นหาฟังก์ชันหรือนักเตะ" />
+        <button id="cmdPaletteCloseBtn" class="cmd-close" type="button" aria-label="ปิดค้นหาด่วน">Esc</button>
+      </div>
+      <div id="cmdPaletteResults" class="cmd-results" role="listbox"></div>
+      <div class="cmd-foot muted">
+        <span>↑/↓ เลือก</span><span>Enter เปิด</span><span>Esc ปิด</span><span>Ctrl+K / Cmd+K</span>
+      </div>
+    </div>
+  </div>
   <nav id="bottomNav" class="bottom-nav" aria-label="เมนูหลัก (มือถือ)">
     <button class="bn-btn" data-tab="live" type="button"><span>🔴</span>แต้มสด</button>
     <button class="bn-btn" data-tab="pitch" type="button"><span>⚽</span>ทีม</button>
