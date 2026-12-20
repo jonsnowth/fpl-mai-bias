@@ -1,0 +1,384 @@
+/* Lazy tab module: Scout table, watchlist stars & Shortlist (static/tabs/scout.js) */
+(function () {
+/* ==================== SCOUT: filter table, watchlist, shortlist ==================== */
+
+let scoutTimer = null;
+
+let scoutPlayersCache = [];
+let scoutSortKey = "horizon_xpts";
+let scoutSortDesc = true;
+let scoutQuickFilter = "all";
+
+function toggleWatchlist(id) {
+  const set = getWatchlistSet();
+  if (set.has(id)) set.delete(id);
+  else set.add(id);
+  renderScoutRows();
+  renderPriceWatch();
+}
+
+// U1: column groups for the scout table (21 columns is a lot on a phone). Phones start on "core".
+function applyScoutColset(name) {
+  const set = ["core", "attack", "value", "all"].includes(name) ? name : window.innerWidth < 760 ? "core" : "all";
+  $("#scoutTable")?.setAttribute("data-colset", set);
+  $$(".scout-colset-btn").forEach((b) => {
+    const on = b.dataset.colset === set;
+    b.classList.toggle("btn-primary", on);
+    b.classList.toggle("btn-secondary", !on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  return set;
+}
+$$(".scout-colset-btn").forEach((b) =>
+  b.addEventListener("click", () => {
+    try {
+      localStorage.setItem("fpl_scout_colset", applyScoutColset(b.dataset.colset));
+    } catch (_) {}
+  })
+);
+try {
+  applyScoutColset(localStorage.getItem("fpl_scout_colset"));
+} catch (_) {
+  applyScoutColset(null);
+}
+
+function renderScoutRows() {
+  const getVal = (p, k) => {
+    if (k === "eff_xgi90" || k === "eff_defcon90") return Number(p.rolling?.[k] ?? 0);
+    if (k === "ga") return Number(p.goals ?? 0) + Number(p.assists ?? 0);
+    if ((k === "xg90_home" || k === "xg90_away") && p[k] == null) return -1;
+    if (k.startsWith("sh_") && p[k] == null) return -1;
+    return Number(p[k] ?? 0);
+  };
+  const watchSet = getWatchlistSet();
+  let rows = [...scoutPlayersCache];
+  if (scoutQuickFilter === "diff") rows = rows.filter((p) => Number(p.selected_by_percent ?? 0) < 10);
+  else if (scoutQuickFilter === "rise") rows = rows.filter((p) => Number(p.net_transfers ?? 0) >= 15000);
+  else if (scoutQuickFilter === "under") rows = rows.filter((p) => Number(p.goals_minus_xg ?? 0) <= -0.5);
+  else if (scoutQuickFilter === "watch") rows = rows.filter((p) => watchSet.has(Number(p.id)));
+
+  // Phase 3 item 13: Max Price / Max EO% filters
+  const maxCost = scoutMaxPriceTenths();
+  const maxEo = scoutMaxEoPct();
+  if (maxCost != null) rows = rows.filter((p) => Number(p.now_cost ?? 0) <= maxCost);
+  if (maxEo != null) rows = rows.filter((p) => Number(p.selected_by_percent ?? 0) <= maxEo);
+
+  rows.sort((a, b) =>
+    scoutSortDesc ? getVal(b, scoutSortKey) - getVal(a, scoutSortKey) : getVal(a, scoutSortKey) - getVal(b, scoutSortKey)
+  );
+  if (!rows.length) {
+    $("#scoutTable tbody").innerHTML = `<tr><td colspan="21" class="muted" style="text-align:center;padding:18px;">ไม่พบนักเตะในเงื่อนไขนี้ (หากเลือก ⭐ Watchlist ให้กดดาว ☆ หน้าชื่อนักเตะเพื่อเพิ่มก่อนครับ)<div class="mt-sm"><button class="btn btn-secondary btn-sm" type="button" data-reset-filters="scout">🔄 ล้างตัวกรอง</button></div></td></tr>`;
+    return;
+  }
+  const rowHtml = (p) => {
+      const starred = watchSet.has(Number(p.id));
+      const net = Number(p.net_transfers ?? 0);
+      const priceIcon = net >= 20000 ? ' <span title="ย้ายเข้าเยอะ ใกล้ขึ้นราคา">📈</span>' : net <= -20000 ? ' <span title="ย้ายออกเยอะ ใกล้ลงราคา">📉</span>' : "";
+      const gxg = Number(p.goals_minus_xg ?? 0);
+      const gxgTag = Math.abs(gxg) >= 0.5 ? ` <span class="muted" style="font-size:10px;color:${gxg < 0 ? "#059669" : "#d97706"};" title="Goals - xG">${gxg >= 0 ? `+${gxg}` : gxg} G-xG</span>` : "";
+      const calPills = [];
+      if (p.p_60 != null && Number(p.p_60) < 0.75) calPills.push(`<span class="cp-pill cp-pill-warn" title="โอกาสลง 60+ นาที">${Math.round(Number(p.p_60) * 100)}% 60m</span>`);
+      if (p.range?.p_ge10 != null && Number(p.range.p_ge10) >= 15) calPills.push(`<span class="cp-pill" title="โอกาสทำ 10+ แต้มนัดหน้า">🚀${Math.round(Number(p.range.p_ge10))}%</span>`);
+      if (p.dc_prob != null && Number(p.dc_prob) >= 0.30) calPills.push(`<span class="cp-pill" title="โอกาสได้แต้ม DefCon นัดหน้า">🛡️${Math.round(Number(p.dc_prob) * 100)}%</span>`);
+      const calTag = calPills.length ? ` ${calPills.join(" ")}` : "";
+      return `
+      <tr>
+        <td><button class="btn-ghost watch-star-btn" data-id="${p.id}" type="button" style="border:none;background:none;cursor:pointer;padding:0 4px 0 0;font-size:14px;" title="เก็บเข้า Watchlist">${starred ? "⭐" : "☆"}</button><span class="pos-pill pos-${p.pos}">${p.pos_name}</span> <strong class="scout-player-name" data-pid="${p.id}" style="cursor:pointer;" title="ดูรายละเอียดนักเตะ">${p.web_name}</strong> <span class="muted">${p.team_short}</span>${availabilityBadgeHtml(availabilityIndex?.get(Number(p.id)))}${priceIcon}${gxgTag}${calTag} <button class="btn-ghost quick-cmp-btn" data-id="${p.id}" type="button" title="เทียบ 1v1" style="border:1px solid var(--border);background:none;cursor:pointer;padding:0 6px;font-size:11px;border-radius:6px;">⚔️ 1v1</button> <button class="btn-ghost shortlist-add-btn" data-id="${p.id}" data-on="${shortlistHas(p.id) ? 1 : 0}" type="button" title="เพิ่มเข้า Shortlist (สูงสุด 3 คน)" style="border:1px solid var(--border);background:none;cursor:pointer;padding:0 6px;font-size:11px;border-radius:6px;">${shortlistHas(p.id) ? "✅ Shortlist" : "➕ Shortlist"}</button></td>
+        <td>${fmtCost(p.now_cost)}</td>
+        <td>${Math.round(Number(p.xmins ?? 0))}'</td>
+        <td><strong>${p.next_gw_xpts.toFixed(1)}</strong></td>
+        <td><strong>${Number(p.xpts_3gw ?? 0).toFixed(1)}</strong></td>
+        <td><strong>${p.horizon_xpts.toFixed(1)}</strong></td>
+        <td>${Number(p.xg90 ?? 0).toFixed(2)}</td>
+        <td>${p.xg90_home == null ? '<span class="muted">-</span>' : Number(p.xg90_home).toFixed(2)}</td>
+        <td>${p.xg90_away == null ? '<span class="muted">-</span>' : Number(p.xg90_away).toFixed(2)}</td>
+        <td>${Number(p.xa90 ?? 0).toFixed(2)}</td>
+        <td>${p.rolling.eff_xgi90.toFixed(2)}</td>
+        <td>${p.sh_shots90 == null ? '<span class="muted" title="ไม่มีข้อมูล หรือลงไม่ถึง 90 นาที">—</span>' : Number(p.sh_shots90).toFixed(2)}</td>
+        <td>${p.sh_sot90 == null ? '<span class="muted" title="ไม่มีข้อมูล หรือลงไม่ถึง 90 นาที">—</span>' : Number(p.sh_sot90).toFixed(2)}</td>
+        <td>${p.sh_kp90 == null ? '<span class="muted" title="ไม่มีข้อมูล หรือลงไม่ถึง 90 นาที">—</span>' : Number(p.sh_kp90).toFixed(2)}</td>
+        <td>${Number(p.bps90 ?? 0).toFixed(1)}</td>
+        <td>${Number(p.pts_per_m ?? 0).toFixed(2)}</td>
+        <td>${Number(p.form ?? 0).toFixed(1)}</td>
+        <td>${Number(p.goals ?? 0)}/${Number(p.assists ?? 0)}</td>
+        <td>${p.rolling.eff_defcon90.toFixed(1)}</td>
+        <td>${p.selected_by_percent}%</td>
+        <td class="muted">${p.upcoming_fixtures.slice(0, 3).map((f) => f.label).join(", ")}</td>
+      </tr>`;
+  };
+  // First screenful now, the rest on the next frame: sorting/filtering stays snappy on phones
+  const tbody = $("#scoutTable tbody");
+  const FIRST = 40;
+  const token = (renderScoutRows._token = (renderScoutRows._token || 0) + 1);
+  tbody.innerHTML = rows.slice(0, FIRST).map(rowHtml).join("");
+  if (rows.length > FIRST) {
+    requestAnimationFrame(() => {
+      if (token !== renderScoutRows._token) return; // a newer render replaced this one
+      tbody.insertAdjacentHTML("beforeend", rows.slice(FIRST).map(rowHtml).join(""));
+    });
+  }
+  // One delegated listener instead of 3 per row
+  if (!tbody.dataset.delegated) {
+    tbody.dataset.delegated = "1";
+    tbody.addEventListener("click", (e) => {
+      const btn = e.target.closest(".watch-star-btn, .quick-cmp-btn, .shortlist-add-btn");
+      if (!btn || !tbody.contains(btn)) return;
+      const id = Number(btn.dataset.id);
+      if (btn.classList.contains("watch-star-btn")) toggleWatchlist(id);
+      else if (btn.classList.contains("quick-cmp-btn")) quickComparePick(id);
+      else toggleShortlist(id);
+    });
+  }
+  renderShortlist();
+}
+
+// ---- Shortlist: เทียบ 3 นักเตะด้วยตัวเลขจากตารางค้นหาปัจจุบัน (เก็บเฉพาะ id ใน localStorage) ----
+const SHORTLIST_KEY = "fpl_shortlist_v1";
+const SHORTLIST_MAX = 3;
+
+function getShortlist() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(SHORTLIST_KEY) || "[]");
+    return Array.isArray(arr) ? arr.map(Number).filter(Number.isFinite).slice(0, SHORTLIST_MAX) : [];
+  } catch {
+    return [];
+  }
+}
+
+function setShortlist(ids) {
+  try {
+    localStorage.setItem(SHORTLIST_KEY, JSON.stringify(ids.slice(0, SHORTLIST_MAX)));
+  } catch {
+    /* private mode: ignore */
+  }
+}
+
+function shortlistHas(id) {
+  return getShortlist().includes(Number(id));
+}
+
+function toggleShortlist(id) {
+  id = Number(id);
+  const ids = getShortlist();
+  if (ids.includes(id)) {
+    setShortlist(ids.filter((x) => x !== id));
+  } else if (ids.length >= SHORTLIST_MAX) {
+    showQuickToast(`Shortlist เต็มแล้ว (${SHORTLIST_MAX} คน) — เอาคนใดคนหนึ่งออกก่อนครับ`);
+    return;
+  } else {
+    setShortlist([...ids, id]);
+  }
+  renderScoutRows();
+}
+
+function renderShortlist() {
+  const host = $("#shortlistCard");
+  if (!host) return;
+  const ids = getShortlist();
+  if (!ids.length) {
+    host.classList.add("hidden");
+    host.innerHTML = "";
+    return;
+  }
+  host.classList.remove("hidden");
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const players = ids.map((id) => scoutPlayersCache.find((p) => Number(p.id) === id) || null);
+  const missing = players.some((p) => !p);
+  const metrics = [
+    { label: "ราคา", get: (p) => Number(p.now_cost ?? 0) / 10, fmt: (v) => `£${v.toFixed(1)}m`, better: "low" },
+    { label: "xMin", get: (p) => Number(p.xmins ?? 0), fmt: (v) => `${Math.round(v)}'`, better: "high" },
+    { label: "GW ถัดไป xPts", get: (p) => Number(p.next_gw_xpts ?? 0), fmt: (v) => v.toFixed(1), better: "high" },
+    { label: "รวม 6 GW xPts", get: (p) => Number(p.horizon_xpts ?? 0), fmt: (v) => v.toFixed(1), better: "high" },
+    { label: "xG/90", get: (p) => Number(p.xg90 ?? 0), fmt: (v) => v.toFixed(2), better: "high" },
+    { label: "xA/90", get: (p) => Number(p.xa90 ?? 0), fmt: (v) => v.toFixed(2), better: "high" },
+    { label: "xGI/90", get: (p) => Number(p.rolling?.eff_xgi90 ?? 0), fmt: (v) => v.toFixed(2), better: "high" },
+    { label: "Pts/£m", get: (p) => Number(p.pts_per_m ?? 0), fmt: (v) => v.toFixed(2), better: "high" },
+    { label: "Form", get: (p) => Number(p.form ?? 0), fmt: (v) => v.toFixed(1), better: "high" },
+    { label: "DefCon/90", get: (p) => Number(p.rolling?.eff_defcon90 ?? 0), fmt: (v) => v.toFixed(1), better: "high" },
+    { label: "ถือครอง", get: (p) => Number(p.selected_by_percent ?? 0), fmt: (v) => `${v}%`, better: null },
+  ];
+  const head = players
+    .map((p, i) =>
+      p
+        ? `<th><div><strong>${esc(p.web_name)}</strong></div><div class="muted" style="font-size:11px;">${esc(p.team_short)} • ${esc(p.pos_name)}</div><button class="btn-ghost shortlist-remove-btn" data-id="${ids[i]}" type="button" style="border:none;background:none;cursor:pointer;font-size:11px;color:var(--muted,#888);padding:2px 0;">✕ เอาออก</button></th>`
+        : `<th><span class="muted">#${ids[i]} (โหลดรายชื่อก่อน)</span><br><button class="btn-ghost shortlist-remove-btn" data-id="${ids[i]}" type="button" style="border:none;background:none;cursor:pointer;font-size:11px;padding:2px 0;">✕ เอาออก</button></th>`
+    )
+    .join("");
+  const rows = metrics
+    .map((m) => {
+      const vals = players.map((p) => (p ? m.get(p) : null));
+      const valid = vals.filter((v) => v != null);
+      const best = m.better && valid.length > 1 ? (m.better === "low" ? Math.min(...valid) : Math.max(...valid)) : null;
+      const cells = vals
+        .map((v) => {
+          if (v == null) return "<td>-</td>";
+          const isBest = best != null && v === best;
+          return `<td${isBest ? ' class="sl-best"' : ""}>${m.fmt(v)}</td>`;
+        })
+        .join("");
+      return `<tr><th scope="row" class="muted">${m.label}</th>${cells}</tr>`;
+    })
+    .join("");
+  host.innerHTML = `
+    <div class="section-toolbar">
+      <h2>🧾 Shortlist เทียบ ${ids.length}/${SHORTLIST_MAX} คน</h2>
+      <button id="shortlistClearBtn" class="btn btn-secondary btn-sm" type="button">🗑️ ล้างทั้งหมด</button>
+    </div>
+    ${missing ? '<p class="muted" style="font-size:12px;">บางคนยังไม่มีตัวเลข — กด 🔍 โหลดรายชื่อในตารางด้านบนก่อนครับ</p>' : ""}
+    <div class="table-wrap mt-8">
+      <table class="data-table compact sl-table">
+        <thead><tr><th></th>${head}</tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    <p class="muted" style="font-size:11px;margin-top:6px;">ตัวเลขที่ดีที่สุดของแต่ละแถวจะถูกไฮไลต์ (ราคาต่ำดีกว่า, ถือครองไม่ตัดสิน)</p>`;
+  host.querySelectorAll(".shortlist-remove-btn").forEach((btn) => {
+    btn.addEventListener("click", () => toggleShortlist(Number(btn.dataset.id)));
+  });
+  $("#shortlistClearBtn")?.addEventListener("click", () => {
+    setShortlist([]);
+    renderScoutRows();
+  });
+}
+
+// Max price in tenths of £m (API unit), or null when unset
+function scoutMaxPriceTenths() {
+  const v = parseFloat($("#scoutMaxPrice")?.value);
+  return Number.isFinite(v) && v > 0 ? Math.round(v * 10) : null;
+}
+
+function scoutMaxEoPct() {
+  const v = parseFloat($("#scoutMaxEo")?.value);
+  return Number.isFinite(v) && v >= 0 ? v : null;
+}
+
+// Adds real shooting stats (Sofascore/FBref/Understat file) to scout rows: null when no match or < 90 mins
+async function enrichScoutShooting(players) {
+  const data = await loadShootingStats();
+  for (const p of players) {
+    const m = data ? matchShooting(data, p) : null;
+    p.sh_shots90 = m?.shots_per90 ?? null;
+    p.sh_sot90 = m?.sot_per90 ?? null;
+    p.sh_kp90 = m?.key_passes_per90 ?? null;
+  }
+  return data;
+}
+
+// Called directly from DOM events too, so only an explicit { forceRefresh: true } object forces a reload
+async function loadScoutTable(options) {
+  const forceRefresh = options?.forceRefresh === true;
+  const tbody = $("#scoutTable tbody");
+  if (tbody && (!scoutPlayersCache.length || forceRefresh)) {
+    tbody.innerHTML = `<tr><td colspan="21" class="muted" style="text-align:center;padding:18px;">⏳ กำลังโหลดรายชื่อนักเตะ...</td></tr>`;
+  }
+  try {
+    const hz = Math.max(1, Math.min(7, Number($("#scoutHorizon")?.value || 6)));
+    const hOpt = $("#scoutSortHorizon");
+    if (hOpt) hOpt.textContent = `เรียง ${hz}-GW xPts`;
+    const hTh = $("#scoutHorizonTh");
+    if (hTh) hTh.textContent = `รวม ${hz} GW ⇅`;
+    const params = new URLSearchParams({
+      q: $("#scoutQuery")?.value || "",
+      pos: $("#scoutPos")?.value || "",
+      sort: $("#scoutSort")?.value || "horizon",
+      horizon: String(hz),
+      limit: "40",
+    });
+    const maxCost = scoutMaxPriceTenths();
+    if (maxCost != null) params.set("max_cost", String(maxCost));
+    params.set("mw", getModelWeightsParam());
+    if (forceRefresh) params.set("force_refresh", "1");
+    const playersUrl = `/api/players?${params.toString()}`;
+    const res = forceRefresh ? await apiGet(playersUrl) : await cachedApiGet(playersUrl, 5 * 60 * 1000);
+    scoutPlayersCache = res.players || [];
+    try {
+      await enrichScoutShooting(scoutPlayersCache);
+    } catch {
+      // shooting stats are optional
+    }
+    renderScoutRows();
+  } catch (err) {
+    showError(err.message);
+  }
+}
+
+// Empty-state "ล้างตัวกรอง" buttons: reset filter controls, then re-render the table
+function resetScoutFilters() {
+  clearTimeout(scoutTimer);
+  const q = $("#scoutQuery");
+  if (q) q.value = "";
+  const pos = $("#scoutPos");
+  if (pos) pos.value = "";
+  const maxPrice = $("#scoutMaxPrice");
+  if (maxPrice) maxPrice.value = "";
+  const maxEo = $("#scoutMaxEo");
+  if (maxEo) maxEo.value = "";
+  applyQuickFilter("all");
+  loadScoutTable(); // max price is a server-side filter, so reload (this also re-renders)
+}
+
+// Used by the preset code in app.js: set the quick-filter chips without re-rendering
+function applyQuickFilter(qf) {
+  scoutQuickFilter = qf || "all";
+  $$(".scout-qf-btn").forEach((b) => {
+    const active = b.dataset.qf === scoutQuickFilter;
+    b.classList.toggle("btn-primary", active);
+    b.classList.toggle("btn-secondary", !active);
+  });
+}
+
+// Bind the scout controls once, when this module first loads
+function bindScoutControls() {
+  if (bindScoutControls.done) return;
+  bindScoutControls.done = true;
+  $("#scoutSort")?.addEventListener("change", () => {
+    const keyByOption = { horizon: "horizon_xpts", next: "next_gw_xpts", xgi: "eff_xgi90", defcon: "eff_defcon90", value: "pts_per_m" };
+    scoutSortKey = keyByOption[$("#scoutSort")?.value] || "horizon_xpts";
+    scoutSortDesc = true;
+    loadScoutTable();
+  });
+  $("#scoutHorizon")?.addEventListener("change", () => loadScoutTable());
+  $("#scoutPos")?.addEventListener("change", loadScoutTable);
+  $("#scoutMaxPrice")?.addEventListener("change", loadScoutTable);
+  let scoutEoTimer = null;
+  $("#scoutMaxEo")?.addEventListener("input", () => {
+    clearTimeout(scoutEoTimer);
+    scoutEoTimer = setTimeout(renderScoutRows, 150);
+  });
+  $("#scoutQuery")?.addEventListener("input", () => {
+    clearTimeout(scoutTimer);
+    scoutTimer = setTimeout(loadScoutTable, 250);
+  });
+  $$(".scout-qf-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      applyQuickFilter(btn.dataset.qf || "all");
+      renderScoutRows();
+    });
+  });
+  $("#scoutLoadBtn")?.addEventListener("click", loadScoutTable);
+  $$("#scoutTable th[data-sort]").forEach((th) => {
+    th.addEventListener("click", () => {
+      const key = th.dataset.sort;
+      if (scoutSortKey === key) {
+        scoutSortDesc = !scoutSortDesc;
+      } else {
+        scoutSortKey = key;
+        scoutSortDesc = true;
+      }
+      renderScoutRows();
+    });
+  });
+}
+bindScoutControls();
+
+window.FPLTabs = window.FPLTabs || {};
+window.FPLTabs.scout = {
+  load: loadScoutTable,
+  renderRows: renderScoutRows,
+  hasCache: () => scoutPlayersCache.length > 0,
+  cachedPlayers: () => scoutPlayersCache,
+  resetFilters: resetScoutFilters,
+  applyQuickFilter: applyQuickFilter,
+  quickFilter: () => scoutQuickFilter,
+};
+})();
