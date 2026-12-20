@@ -104,21 +104,36 @@ def _client_errors(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     return CLIENT_ERRORS.summary()
 
 
+_live_news_cache: dict[str, Any] = {"mtime": None, "data": None}
+
+
 def _live_injury_news(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     path = Path(__file__).resolve().parent.parent / "data" / "live_injury_news.json"
+    data: dict[str, Any] | None = None
     if path.exists():
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(data, dict) and isinstance(data.get("items"), list):
-                return data
+            mtime = path.stat().st_mtime
+            if _live_news_cache["mtime"] == mtime and isinstance(_live_news_cache["data"], dict):
+                data = _live_news_cache["data"]
+            else:
+                loaded = json.loads(path.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict) and isinstance(loaded.get("items"), list):
+                    _live_news_cache["mtime"] = mtime
+                    _live_news_cache["data"] = loaded
+                    data = loaded
         except (OSError, json.JSONDecodeError):
             pass
-    return {
-        "schema_version": 1,
-        "generated_at_utc": None,
-        "summary": {"total_items": 0, "conflicts_count": 0, "tier1_count": 0, "tier2_count": 0},
-        "items": [],
-    }
+    if data is None:
+        return {
+            "schema_version": 1,
+            "generated_at_utc": None,
+            "summary": {"total_items": 0, "conflicts_count": 0, "tier1_count": 0, "tier2_count": 0},
+            "items": [],
+        }
+    limit = q.get_int("limit") if q is not None else None
+    if limit is not None and limit > 0:
+        return {**data, "items": data["items"][:limit]}
+    return data
 
 
 def _cache_stats(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:

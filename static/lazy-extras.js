@@ -639,10 +639,12 @@
         const cx = xPos(i).toFixed(1);
         const cy = yPos(num(p.cum_luck_delta)).toFixed(1);
         const col = num(p.luck_delta) >= 0 ? "#10b981" : "#ef4444";
-        return `<circle cx="${cx}" cy="${cy}" r="4.5" fill="${col}" stroke="var(--bg-card)" stroke-width="1.5"><title>GW${esc(p.gw)}: จริง ${esc(p.actual_gross)} vs xPts ${num(p.team_xpts).toFixed(1)} (Luck ${signFmt(p.luck_delta, 1)}, สะสม ${signFmt(p.cum_luck_delta, 1)})</title></circle>
+        return `<circle class="pgr-trend-dot" data-ti="${i}" cx="${cx}" cy="${cy}" r="6" fill="${col}" stroke="var(--bg-card)" stroke-width="1.5" style="cursor:pointer;"><title>GW${esc(p.gw)}: จริง ${esc(p.actual_gross)} vs xPts ${num(p.team_xpts).toFixed(1)} (Luck ${signFmt(p.luck_delta, 1)}, สะสม ${signFmt(p.cum_luck_delta, 1)})</title></circle>
           <text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="10" fill="var(--text-muted)">GW${esc(p.gw)}</text>`;
       }).join("");
       const totLuck = num(trend.total_luck_delta);
+      const lastP = tpts[tpts.length - 1];
+      const tipText = (p) => `GW${p.gw}: จริง ${p.actual_gross} vs xPts ${num(p.team_xpts).toFixed(1)} • Luck ${signFmt(p.luck_delta, 1)} • สะสม ${signFmt(p.cum_luck_delta, 1)}`;
       trendHtml = `
         <div class="card pgr-trend-card">
           <div class="pgr-tr-head">
@@ -657,6 +659,7 @@
             ${tpts.length > 1 ? `<polyline fill="none" stroke="var(--brand)" stroke-width="2.2" points="${ptsStr}" />` : ""}
             ${dots}
           </svg>
+          <div id="pgrTrendTip" class="pgr-trend-tip muted">${esc(tipText(lastP))} <span class="pgr-tap-hint">(แตะจุดเพื่อดู GW อื่น)</span></div>
         </div>`;
     } else {
       trendHtml = `
@@ -676,6 +679,16 @@
       sel.addEventListener("change", () => {
         const nextGw = Number(sel.value);
         if (nextGw > 0) onSelectGw(nextGw);
+      });
+    }
+    const tipEl = host.querySelector("#pgrTrendTip");
+    if (tipEl && tpts.length > 0) {
+      host.querySelectorAll(".pgr-trend-dot").forEach((dot) => {
+        dot.addEventListener("click", () => {
+          const p = tpts[Number(dot.getAttribute("data-ti"))];
+          if (!p) return;
+          tipEl.textContent = `GW${p.gw}: จริง ${p.actual_gross} vs xPts ${num(p.team_xpts).toFixed(1)} • Luck ${signFmt(p.luck_delta, 1)} • สะสม ${signFmt(p.cum_luck_delta, 1)}`;
+        });
       });
     }
   }

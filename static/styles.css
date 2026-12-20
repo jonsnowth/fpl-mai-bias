@@ -6125,3 +6125,30 @@ table,.stat-val,.node-xpts,.kpi-val,.lc-row,.pts,.crc-stats{font-variant-numeric
     display: none;
   }
 }
+
+
+/* ==================== P1 AUDIT FIXES: MOBILE TOUCH TARGETS & SVG TIP ==================== */
+.pgr-trend-tip {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+}
+.pgr-tap-hint {
+  font-size: 11px;
+  opacity: 0.75;
+}
+@media (max-width: 480px) {
+  .cmd-close,
+  .snb-link,
+  .pgr-select,
+  #modelEvalGwSel {
+    min-height: 40px;
+    padding: 6px 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
