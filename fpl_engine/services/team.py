@@ -330,7 +330,7 @@ class TeamMixin:
             reverse=True,
         )
 
-        # Merge snapshot/legacy GWs with all finished GWs from FPL API (GW1..latest finished)
+        # Merge snapshot/legacy GWs with all finished GWs + current live GW from FPL API
         by_gw: dict[int, dict[str, Any]] = {int(r["gw"]): dict(r) for r in list_available_gws()}
         for g in finished_api_gws:
             if g not in by_gw:
@@ -343,10 +343,18 @@ class TeamMixin:
             elif not by_gw[g].get("has_actuals"):
                 by_gw[g]["has_actuals"] = True
 
+        current_gw = next((g for g, e in events.items() if e.get("is_current")), None)
+        if current_gw is not None and current_gw not in by_gw:
+            by_gw[current_gw] = {
+                "gw": current_gw,
+                "has_pre_snapshot": False,
+                "has_actuals": False,
+                "source": "api",
+            }
+
         available = [by_gw[g] for g in sorted(by_gw.keys(), reverse=True)]
-        actual_gws = [row for row in available if row.get("has_actuals")]
         if gw is None:
-            gw = int(actual_gws[0]["gw"]) if actual_gws else (finished_api_gws[0] if finished_api_gws else 1)
+            gw = int(available[0]["gw"]) if available else (finished_api_gws[0] if finished_api_gws else 1)
         gw = int(gw)
 
         is_finished_gw = any(int(r.get("gw", 0)) == gw and r.get("has_actuals") for r in available)
@@ -368,7 +376,7 @@ class TeamMixin:
             int(e["id"]): e for e in (bootstrap.get("elements") or [])
         }
         if actuals_live is None:
-            live_raw = self.client.get_event_live(gw, finished=True)
+            live_raw = self.client.get_event_live(gw, finished=is_finished_gw)
             actuals_live = {
                 int(el["id"]): {
                     "points": int((el.get("stats") or {}).get("total_points", 0) or 0),
@@ -388,6 +396,7 @@ class TeamMixin:
             projections=projections,
             available_gws=available,
             team_id=team_id,
+            is_finished=is_finished_gw,
         )
         if is_finished_gw:
             _POST_GW_REVIEW_CACHE[cache_key] = (time.monotonic(), result)

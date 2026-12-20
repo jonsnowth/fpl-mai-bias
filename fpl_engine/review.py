@@ -689,6 +689,7 @@ def build_post_gw_review(
     projections: dict[int, dict[str, Any]] | None = None,
     available_gws: list[dict[str, Any]] | None = None,
     team_id: int | None = None,
+    is_finished: bool = True,
 ) -> dict[str, Any]:
     """Compute Post-GW Review (Luck vs Skill Scorecard) in Full or Partial mode."""
     plist = sorted(picks.get("picks", []) or [], key=lambda p: int(p.get("position", 0)))
@@ -742,7 +743,7 @@ def build_post_gw_review(
     cap_actual_pts = int(pts_map.get(eff_cap_id, 0)) if eff_cap_id is not None else 0
     computed_gross = sum(int(pts_map.get(e, 0)) for e in playing_squad) + (cap_mult - 1) * cap_actual_pts
     eh_points = eh.get("points")
-    actual_gross_pts = int(eh_points) if (eh_points is not None and int(eh_points) != 0) else computed_gross
+    actual_gross_pts = int(eh_points) if (is_finished and eh_points is not None and int(eh_points) != 0) else computed_gross
     actual_net_pts = actual_gross_pts - hit
 
     has_proj = bool(projections)

@@ -458,6 +458,46 @@ class TestPostGwReview(unittest.TestCase):
         res_with_pmf = build_player_projections(boot, fixtures, {}, next_gw=1, horizon=1, include_pmfs=True)
         self.assertIn("next_gw_pmfs", res_with_pmf["players"][1])
 
+    def test_live_gw_uses_computed_gross_and_defaults_to_latest_gw(self):
+        from unittest.mock import MagicMock
+        from fpl_engine.services.team import TeamMixin, clear_post_gw_review_cache
+
+        clear_post_gw_review_cache()
+        elements, picks = _make_squad()
+        # Simulate stale entry_history.points during an active/live GW
+        picks["entry_history"]["points"] = 45
+        picks["entry_history"]["event_transfers_cost"] = 0
+
+        svc = TeamMixin()
+        svc.client = MagicMock()
+        svc.client.get_bootstrap.return_value = {
+            "events": [
+                {"id": 15, "finished": True, "data_checked": True, "is_current": False},
+                {"id": 16, "finished": False, "data_checked": False, "is_current": True},
+            ],
+            "elements": list(elements.values()),
+        }
+        svc.client.get_entry_picks.return_value = picks
+        svc.client.get_entry_transfers.return_value = []
+        # Live points: 11 starters * 7 pts + captain bonus 7 = 84 pts (not stale 45)
+        svc.client.get_event_live.return_value = {
+            "elements": [{"id": i, "stats": {"total_points": 7, "minutes": 90}} for i in range(1, 16)]
+        }
+
+        snap_avail = [
+            {"gw": 16, "has_pre_snapshot": True, "has_actuals": False, "source": "snapshot"},
+            {"gw": 15, "has_pre_snapshot": False, "has_actuals": True, "source": "snapshot"},
+        ]
+        with patch("fpl_engine.services.team.list_available_gws", return_value=snap_avail), \
+             patch("fpl_engine.services.team.load_gw_actuals", return_value=None), \
+             patch("fpl_engine.services.team.load_gw_elements", return_value=elements), \
+             patch("fpl_engine.services.team.get_cached_gw_projections", return_value=None):
+            res = svc.get_post_gw_review(199219, gw=None)
+            self.assertEqual(res["gw"], 16)
+            self.assertEqual(res["summary"]["actual_gross_pts"], 84)
+            self.assertEqual(res["summary"]["actual_net_pts"], 84)
+            svc.client.get_event_live.assert_called_once_with(16, finished=False)
+
 
 if __name__ == "__main__":
     unittest.main()
