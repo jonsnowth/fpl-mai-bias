@@ -33,7 +33,10 @@ class LeagueMixin:
         gw_ctx = get_gw_context(bootstrap)
         teams_by_id = {int(t["id"]): t for t in bootstrap.get("teams", [])}
 
-        finished_gws = [int(fx.get("event") or 0) for fx in fixtures if fx.get("finished") and fx.get("event")]
+        def _fx_done(fx: dict[str, Any]) -> bool:
+            return bool(fx.get("finished") or fx.get("finished_provisional"))
+
+        finished_gws = [int(fx.get("event") or 0) for fx in fixtures if _fx_done(fx) and fx.get("event")]
         max_gw = max(finished_gws) if finished_gws else max(1, int(gw_ctx.get("current_gw") or 1))
         is_filtered = from_gw is not None or to_gw is not None
         if is_filtered:
@@ -68,7 +71,7 @@ class LeagueMixin:
                     "cs": 0, "wdl5": [],
                 }
             for fx in sorted(fixtures, key=lambda x: (int(x.get("event") or 0), str(x.get("kickoff_time") or ""))):
-                if not fx.get("finished"):
+                if not _fx_done(fx):
                     continue
                 if is_filtered:
                     ev = int(fx.get("event") or 0)
