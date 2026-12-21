@@ -511,16 +511,20 @@ function urlTabParam() {
   return v ? v.trim().split("?")[0].split("/")[0] : "";
 }
 
-// Remove utm_* tracking params from the address bar while keeping other params & hash
-function stripUtmParams() {
+// Remove utm_* tracking params and ?tab= from the address bar while keeping other params & hash
+function stripUtmParams(fallbackHash = "") {
   try {
     const url = new URL(window.location.href);
     let changed = false;
     for (const key of [...url.searchParams.keys()]) {
-      if (/^utm_/i.test(key)) {
+      if (/^utm_/i.test(key) || key.toLowerCase() === "tab") {
         url.searchParams.delete(key);
         changed = true;
       }
+    }
+    if (fallbackHash && !url.hash) {
+      url.hash = `#${fallbackHash}`;
+      changed = true;
     }
     if (changed) {
       history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
@@ -6324,7 +6328,7 @@ function bindEvents() {
   } else {
     renderGroupChips("live");
   }
-  stripUtmParams();
+  stripUtmParams(initialTab);
 
   // Sub-tabs inside Transfers & Fixtures
   $$("[data-tr-sub]").forEach((btn) => {

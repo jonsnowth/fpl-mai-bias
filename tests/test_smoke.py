@@ -36,7 +36,7 @@ class TestUrlRoutingHelpers(unittest.TestCase):
         self.assertIn("function stripUtmParams(", src)
         self.assertIn('.split("?")[0]', src)
         self.assertIn("urlTabParam()", src)
-        self.assertIn("stripUtmParams()", src)
+        self.assertIn("stripUtmParams(", src)
 
     def test_parse_hash_route_behavior(self) -> None:
         script = (
@@ -61,6 +61,14 @@ class TestUrlRoutingHelpers(unittest.TestCase):
         )
         res = subprocess.run(["node", "-e", script], capture_output=True, text=True)
         self.assertEqual(res.returncode, 0, res.stderr or res.stdout)
+
+
+    def test_strip_utm_also_removes_tab_param(self) -> None:
+        from pathlib import Path
+
+        src = Path("static/app.js").read_text(encoding="utf-8")
+        self.assertIn('key.toLowerCase() === "tab"', src)
+        self.assertIn("stripUtmParams(initialTab)", src)
 
 
 if __name__ == "__main__":
