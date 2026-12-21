@@ -498,6 +498,36 @@ function urlTeamId() {
   return v && /^\d+$/.test(v) ? Number(v) : null;
 }
 
+// Parse #tab or #tab/sub, stripping any trailing ?query (e.g. #postreview?utm_source=openbot)
+function parseHashRoute(hashStr = window.location.hash) {
+  const clean = String(hashStr || "").replace(/^#/, "").split("?")[0];
+  const [tab = "", sub = ""] = clean.split("/");
+  return { tab: tab.trim(), sub: sub.trim() };
+}
+
+// ?tab=<name> fallback for external links/bots that drop or mangle #fragment
+function urlTabParam() {
+  const v = new URLSearchParams(window.location.search).get("tab");
+  return v ? v.trim().split("?")[0].split("/")[0] : "";
+}
+
+// Remove utm_* tracking params from the address bar while keeping other params & hash
+function stripUtmParams() {
+  try {
+    const url = new URL(window.location.href);
+    let changed = false;
+    for (const key of [...url.searchParams.keys()]) {
+      if (/^utm_/i.test(key)) {
+        url.searchParams.delete(key);
+        changed = true;
+      }
+    }
+    if (changed) {
+      history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    }
+  } catch (_) {}
+}
+
 async function apiPost(url, payload) {
   const res = await trackedFetch(`${API_BASE}${url}`, {
     method: "POST",
@@ -5734,7 +5764,7 @@ function bindBottomNav() {
     b.addEventListener("click", () => {
       const group = NAV_GROUPS.find((g) => g.key === b.dataset.group);
       if (!group) return;
-      const current = (window.location.hash || "").replace(/^#/, "").split("/")[0];
+      const { tab: current } = parseHashRoute();
       if (!group.tabs.includes(current)) return go(lastTabOf(group));
       $("#bnSheetBody").innerHTML = `<div class="bn-group"><div class="bn-group-title">${group.icon} ${group.label}</div><div class="bn-items">${group.tabs
         .map((t) => `<button type="button" class="bn-item${t === current ? " active" : ""}" data-tab="${t}">${tabLabel(t)}</button>`)
@@ -5747,7 +5777,7 @@ function bindBottomNav() {
     if (chip) switchToTab(chip.dataset.tab);
   });
   window.matchMedia("(max-width: 760px)").addEventListener?.("change", () => {
-    renderGroupChips((window.location.hash || "#live").replace(/^#/, "").split("/")[0] || "live");
+    renderGroupChips(parseHashRoute(window.location.hash || "#live").tab || "live");
   });
   sheet.addEventListener("click", (e) => {
     const item = e.target.closest(".bn-item");
@@ -6173,14 +6203,14 @@ function switchToTab(tabName, updateUrl = true) {
   renderGroupChips(target);
   rememberTab(target);
 
-  const [hashTab] = (window.location.hash || "").replace(/^#/, "").split("/");
+  const { tab: hashTab, sub: hashSub } = parseHashRoute();
   if (updateUrl && hashTab !== target) {
     // sub-page of this tab (e.g. #transfers/plan) comes back with it
     const sub = target === "transfers" ? savedSubTab("transfers") : "";
     history.pushState(null, "", `#${target}${sub ? `/${sub}` : ""}`);
   }
   if (target === "transfers") {
-    const sub = (window.location.hash || "").split("/")[1] || savedSubTab("transfers");
+    const sub = hashSub || savedSubTab("transfers");
     if (sub && document.querySelector(`[data-tr-sub="${sub}"]`)) activateSubTab("data-tr-sub", sub, "tr-sub-", false);
   }
   if (target === "fixtures") {
@@ -6280,16 +6310,21 @@ function bindEvents() {
 
   // #tab or #tab/sub (e.g. #transfers/plan): the phone back button walks through tabs
   window.addEventListener("hashchange", () => {
-    const hashTab = (window.location.hash || "").replace(/^#/, "").split("/")[0];
+    const { tab: hashTab } = parseHashRoute();
     if (VALID_TABS.has(hashTab)) switchToTab(hashTab, false);
   });
 
-  const initialHash = (window.location.hash || "").replace(/^#/, "").split("/")[0];
-  if (VALID_TABS.has(initialHash)) {
-    switchToTab(initialHash, false);
+  const { tab: initialHash } = parseHashRoute();
+  const initialParam = urlTabParam();
+  const initialTab = VALID_TABS.has(initialHash)
+    ? initialHash
+    : (VALID_TABS.has(initialParam) ? initialParam : "");
+  if (initialTab) {
+    switchToTab(initialTab, false);
   } else {
     renderGroupChips("live");
   }
+  stripUtmParams();
 
   // Sub-tabs inside Transfers & Fixtures
   $$("[data-tr-sub]").forEach((btn) => {

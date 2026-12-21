@@ -26,5 +26,42 @@ class TestSmoke(unittest.TestCase):
         self.assertEqual(res.returncode, 0, res.stderr or res.stdout)
 
 
+class TestUrlRoutingHelpers(unittest.TestCase):
+    def test_app_js_url_routing_helpers_present(self) -> None:
+        from pathlib import Path
+
+        src = Path("static/app.js").read_text(encoding="utf-8")
+        self.assertIn("function parseHashRoute(", src)
+        self.assertIn("function urlTabParam(", src)
+        self.assertIn("function stripUtmParams(", src)
+        self.assertIn('.split("?")[0]', src)
+        self.assertIn("urlTabParam()", src)
+        self.assertIn("stripUtmParams()", src)
+
+    def test_parse_hash_route_behavior(self) -> None:
+        script = (
+            'function parseHashRoute(hashStr = "") {'
+            '  const clean = String(hashStr || "").replace(/^#/, "").split("?")[0];'
+            '  const [tab = "", sub = ""] = clean.split("/");'
+            '  return { tab: tab.trim(), sub: sub.trim() };'
+            '}'
+            'const cases = ['
+            '  ["#postreview", { tab: "postreview", sub: "" }],'
+            '  ["#postreview?utm_source=openbot", { tab: "postreview", sub: "" }],'
+            '  ["#transfers/plan?utm_source=openbot", { tab: "transfers", sub: "plan" }],'
+            '  ["", { tab: "", sub: "" }],'
+            '];'
+            'for (const [input, exp] of cases) {'
+            '  const got = parseHashRoute(input);'
+            '  if (got.tab !== exp.tab || got.sub !== exp.sub) {'
+            '    console.error("FAIL", input, got, exp);'
+            '    process.exit(1);'
+            '  }'
+            '}'
+        )
+        res = subprocess.run(["node", "-e", script], capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, res.stderr or res.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()
