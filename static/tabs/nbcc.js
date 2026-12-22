@@ -179,10 +179,35 @@
       .join("");
   }
 
+  function buildProvisionalGwEntry(data) {
+    const live = data?.live_gw;
+    const rows = Array.isArray(live?.rows) ? live.rows : [];
+    const gw = Number(live?.gw || 0);
+    if (!gw || !rows.length) return null;
+    if ((data.gw_history || []).some((g) => Number(g.gw) === gw)) return null;
+    const allScores = rows.map((r) => ({
+      entry: r.entry,
+      entry_name: r.entry_name,
+      player_name: r.player_name,
+      place: r.place,
+      tied: Boolean(r.tied),
+      net_points: Number(r.live_points || 0),
+      gross_points: Number(r.live_points || 0),
+      hit: 0,
+      chip: r.chip || null,
+      prize: Number(r.projected_prize || 0),
+    }));
+    const podium = allScores.filter((r) => r.prize > 0);
+    const totalPayout = podium.reduce((sum, r) => sum + Number(r.prize || 0), 0);
+    return { gw, provisional: true, total_payout: totalPayout, podium, all_scores: allScores };
+  }
+
   function renderHistory() {
     const tbody = $("#nbccHistoryTable tbody");
     if (!tbody || !nbccCache) return;
     let list = [...(nbccCache.gw_history || [])];
+    const prov = buildProvisionalGwEntry(nbccCache);
+    if (prov) list.unshift(prov);
     if (gwOrder === "asc") list.reverse();
 
     if (gwFilter !== "all") {
@@ -216,7 +241,7 @@
 
         return `
           <tr class="nbcc-gw-row" data-gw="${g.gw}" title="คลิกเพื่อดูคะแนนทุกคนใน GW${g.gw}">
-            <td class="num"><strong>GW${g.gw}</strong><div class="nbcc-money" style="font-size:11px;">รวม ${fmtBaht(g.total_payout || 0)}</div><div class="muted" style="font-size:11px;">${isOpen ? "▲ ซ่อน" : "▼ ดูทั้งหมด"}</div></td>
+            <td class="num"><strong>GW${g.gw}</strong>${g.provisional ? ' <span class="cp-pill" style="font-size:10px;">ชั่วคราว</span>' : ""}<div class="nbcc-money" style="font-size:11px;">รวม ${fmtBaht(g.total_payout || 0)}</div><div class="muted" style="font-size:11px;">${isOpen ? "▲ ซ่อน" : "▼ ดูทั้งหมด"}</div></td>
             <td class="nbcc-podium-cell">${renderPodiumSlot(podium, 1)}</td>
             <td class="nbcc-podium-cell">${renderPodiumSlot(podium, 2)}</td>
             <td class="nbcc-podium-cell">${renderPodiumSlot(podium, 3)}</td>
@@ -243,10 +268,12 @@
     const gwSel = $("#nbccGwFilter");
     if (gwSel) {
       const prevGw = gwSel.value || "all";
-      const gws = data.gw_history || [];
+      const gws = [...(data.gw_history || [])];
+      const prov = buildProvisionalGwEntry(data);
+      if (prov) gws.unshift(prov);
       gwSel.innerHTML =
         `<option value="all">📅 ทุก GW (${gws.length})</option>` +
-        gws.map((g) => `<option value="${g.gw}">GW${g.gw}</option>`).join("");
+        gws.map((g) => `<option value="${g.gw}">GW${g.gw}${g.provisional ? " (ชั่วคราว)" : ""}</option>`).join("");
       if ([...gwSel.options].some((o) => o.value === prevGw)) gwSel.value = prevGw;
     }
 

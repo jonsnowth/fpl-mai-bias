@@ -70,6 +70,13 @@ class TestUrlRoutingHelpers(unittest.TestCase):
         self.assertIn('key.toLowerCase() === "tab"', src)
         self.assertIn("stripUtmParams(initialTab)", src)
 
+    def test_nbcc_provisional_gw_row_supported(self) -> None:
+        from pathlib import Path
+
+        src = Path("static/tabs/nbcc.js").read_text(encoding="utf-8")
+        self.assertIn("function buildProvisionalGwEntry(", src)
+        self.assertIn("ชั่วคราว", src)
+
 
 if __name__ == "__main__":
     unittest.main()
