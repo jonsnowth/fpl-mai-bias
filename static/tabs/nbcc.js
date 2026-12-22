@@ -22,6 +22,13 @@
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
 
+  function renderBadge(src, name = "") {
+    if (src && /^https?:\/\//i.test(src)) {
+      return `<img class="nbcc-badge" src="${esc(src)}" alt="${esc(name)}" loading="lazy" referrerpolicy="no-referrer" />`;
+    }
+    return `<span class="nbcc-badge nbcc-badge-empty" aria-hidden="true"></span>`;
+  }
+
   const fmtBaht = (val) => {
     const n = Number(val || 0);
     return `${Number.isInteger(n) ? n.toLocaleString("th-TH") : n.toFixed(2)}฿`;
@@ -317,10 +324,15 @@
           <tr${isMine ? ' class="league-my-row"' : ""}>
             <td class="num"><strong>#${r.place}</strong>${isMine ? ' <span title="ทีมของคุณ">⭐</span>' : ""}</td>
             <td>
-              <button type="button" class="nbcc-team-link" data-entry="${r.entry}" title="คลิกเพื่อส่องทีม">
-                <strong>${esc(r.entry_name)}</strong>
-              </button>
-              <span class="muted">(${esc(r.player_name)})</span>${chipTag}
+              <div class="nbcc-team-wrap">
+                ${renderBadge(r.club_badge_src || (data?.standings || []).find((m) => Number(m.entry) === Number(r.entry))?.club_badge_src, r.entry_name)}
+                <div>
+                  <button type="button" class="nbcc-team-link" data-entry="${r.entry}" title="คลิกเพื่อส่องทีม">
+                    <strong>${esc(r.entry_name)}</strong>
+                  </button>
+                  <span class="muted">(${esc(r.player_name)})</span>${chipTag}
+                </div>
+              </div>
             </td>
             <td>${r.captain ? esc(r.captain) : '<span class="muted">–</span>'}</td>
             <td class="num muted">${playedTxt}</td>
@@ -391,16 +403,22 @@
         const hitTag = hitPill || `<span class="muted">–</span>`;
         const mobileMeta = (chipPill || hitPill) ? `<span class="nbcc-mobile-meta">${chipPill}${hitPill}</span>` : "";
         const prizeTag = s.prize > 0 ? `<strong class="nbcc-money">${fmtBaht(s.prize)}</strong>${s.tied ? ' <span class="muted" style="font-size:11px;">(เสมอ)</span>' : ""}` : `<span class="muted">–</span>`;
+        const badge = renderBadge(s.club_badge_src || (data?.standings || []).find((m) => Number(m.entry) === Number(s.entry))?.club_badge_src, s.entry_name);
         return `
           <tr${isMine ? ' class="league-my-row"' : ""}>
             <td class="num nbcc-col-rank"><strong>${medal}</strong>${isMine ? ' <span title="ทีมของคุณ">⭐</span>' : ""}</td>
             <td class="nbcc-col-team">
-              <div class="nbcc-team-line">
-                <button type="button" class="nbcc-team-link" data-entry="${s.entry}" title="คลิกเพื่อส่องทีม">
-                  <strong>${esc(s.entry_name)}</strong>
-                </button>${mobileMeta}
+              <div class="nbcc-team-wrap">
+                ${badge}
+                <div class="nbcc-team-text">
+                  <div class="nbcc-team-line">
+                    <button type="button" class="nbcc-team-link" data-entry="${s.entry}" title="คลิกเพื่อส่องทีม">
+                      <strong>${esc(s.entry_name)}</strong>
+                    </button>${mobileMeta}
+                  </div>
+                  <div class="nbcc-player-sub muted">${esc(s.player_name)}</div>
+                </div>
               </div>
-              <div class="nbcc-player-sub muted">${esc(s.player_name)}</div>
             </td>
             <td class="num nbcc-col-desktop">${chipTag}</td>
             <td class="num nbcc-col-desktop">${hitTag}</td>

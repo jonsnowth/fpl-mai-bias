@@ -5315,6 +5315,29 @@ table,.stat-val,.node-xpts,.kpi-val,.lc-row,.pts,.crc-stats{font-variant-numeric
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+.nbcc-team-wrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.nbcc-team-text {
+  min-width: 0;
+  flex: 1;
+}
+.nbcc-badge {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: 0 0 24px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+}
+.nbcc-badge-empty {
+  display: inline-block;
+  opacity: 0.45;
+}
 .nbcc-team-line {
   display: flex;
   align-items: center;
