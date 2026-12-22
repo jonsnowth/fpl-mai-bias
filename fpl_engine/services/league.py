@@ -498,6 +498,18 @@ class LeagueMixin:
                 pass
 
             el_name = {int(el["id"]): str(el.get("web_name") or "") for el in (bootstrap.get("elements") or []) if el.get("id")}
+            el_pos = {int(el["id"]): int(el.get("element_type") or 0) for el in (bootstrap.get("elements") or []) if el.get("id")}
+            el_team = {int(el["id"]): int(el.get("team") or 0) for el in (bootstrap.get("elements") or []) if el.get("id")}
+            unfinished_teams: set[int] = set()
+            try:
+                for fx in (self.client.get_fixtures() or []):
+                    if fx.get("event") == in_progress_gw and not (fx.get("finished") or fx.get("finished_provisional")):
+                        if fx.get("team_h"):
+                            unfinished_teams.add(int(fx["team_h"]))
+                        if fx.get("team_a"):
+                            unfinished_teams.add(int(fx["team_a"]))
+            except Exception:
+                pass
 
             def fetch_picks(entry_id: int) -> dict[str, Any]:
                 try:
@@ -512,22 +524,81 @@ class LeagueMixin:
             for eid in entry_ids:
                 m = member_meta[eid]
                 pdata = picks_by_entry.get(eid) or {}
-                picks = pdata.get("picks") or []
+                picks = sorted(pdata.get("picks") or [], key=lambda x: int(x.get("position", 0) or 0))
+                active_chip = pdata.get("active_chip")
                 if picks and live_pts:
                     pts_sum = 0
                     played = 0
                     starters = 0
                     cap_name = ""
+                    cap_pick = None
+                    vc_pick = None
+                    starters_list: list[dict[str, Any]] = []
+                    bench_list: list[dict[str, Any]] = []
+                    pos_counts = {1: 0, 2: 0, 3: 0, 4: 0}
                     for p in picks:
                         pid = int(p.get("element", 0) or 0)
                         mult = int(p.get("multiplier", 0) or 0)
+                        pos = el_pos.get(pid, 0)
                         if mult > 0:
                             starters += 1
                             pts_sum += live_pts.get(pid, 0) * mult
                             if live_mins.get(pid, 0) > 0:
                                 played += 1
+                            pos_counts[pos] = pos_counts.get(pos, 0) + 1
+                            starters_list.append(p)
+                        else:
+                            bench_list.append(p)
                         if p.get("is_captain"):
                             cap_name = el_name.get(pid, "")
+                            cap_pick = p
+                        if p.get("is_vice_captain"):
+                            vc_pick = p
+
+                    # FPL-compliant live auto-sub (skipped on Bench Boost)
+                    auto_subs: list[dict[str, Any]] = []
+                    if active_chip != "bboost" and starters_list and bench_list:
+                        used_bench: set[int] = set()
+                        for st_p in starters_list:
+                            st_id = int(st_p.get("element", 0) or 0)
+                            st_pos = el_pos.get(st_id, 0)
+                            st_team = el_team.get(st_id, 0)
+                            if live_mins.get(st_id, 0) == 0 and st_team and st_team not in unfinished_teams:
+                                for b_p in bench_list:
+                                    b_id = int(b_p.get("element", 0) or 0)
+                                    b_pos = el_pos.get(b_id, 0)
+                                    if b_id in used_bench or live_mins.get(b_id, 0) <= 0:
+                                        continue
+                                    if (st_pos == 1) != (b_pos == 1):
+                                        continue
+                                    nc = dict(pos_counts)
+                                    nc[st_pos] = nc.get(st_pos, 0) - 1
+                                    nc[b_pos] = nc.get(b_pos, 0) + 1
+                                    if nc.get(1, 0) == 1 and nc.get(2, 0) >= 3 and nc.get(3, 0) >= 2 and nc.get(4, 0) >= 1:
+                                        pos_counts = nc
+                                        used_bench.add(b_id)
+                                        b_pts = live_pts.get(b_id, 0)
+                                        pts_sum += b_pts
+                                        played += 1
+                                        auto_subs.append({
+                                            "out_id": st_id,
+                                            "out_name": el_name.get(st_id, ""),
+                                            "in_id": b_id,
+                                            "in_name": el_name.get(b_id, ""),
+                                            "pts": b_pts,
+                                        })
+                                        break
+
+                    # Captain -> Vice-Captain switch if captain DNP after team's fixture finishes
+                    if cap_pick and vc_pick:
+                        c_id = int(cap_pick.get("element", 0) or 0)
+                        c_team = el_team.get(c_id, 0)
+                        c_mult = int(cap_pick.get("multiplier", 0) or 0)
+                        v_id = int(vc_pick.get("element", 0) or 0)
+                        if c_mult >= 2 and live_mins.get(c_id, 0) == 0 and c_team and c_team not in unfinished_teams and live_mins.get(v_id, 0) > 0:
+                            pts_sum += live_pts.get(v_id, 0) * (c_mult - 1)
+                            cap_name = el_name.get(v_id, cap_name)
+
                     live_rows.append({
                         "entry": eid,
                         "entry_name": m["entry_name"],
@@ -536,7 +607,8 @@ class LeagueMixin:
                         "played": played,
                         "starters": starters,
                         "captain": cap_name,
-                        "chip": pdata.get("active_chip"),
+                        "chip": active_chip,
+                        "auto_subs": auto_subs,
                     })
                 else:
                     live_rows.append({

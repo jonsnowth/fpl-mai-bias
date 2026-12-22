@@ -146,5 +146,64 @@ class TestLeaguePrizeHistory(unittest.TestCase):
         self.assertEqual(rows[0]["played"], 1)
 
 
+    def test_live_gw_applies_fpl_auto_sub_rules(self) -> None:
+        svc = self._make_service({1: [(1, 50, 0), (2, 40, 0), (3, 30, 0), (4, 20, 0)]})
+        # 1 GK, 3 DEF, 4 MID, 3 FWD = valid 3-4-3 starting XI
+        elements = [
+            {"id": 1, "web_name": "GK1", "element_type": 1, "team": 1},
+            {"id": 2, "web_name": "DEF1", "element_type": 2, "team": 1},
+            {"id": 3, "web_name": "DEF2", "element_type": 2, "team": 1},
+            {"id": 4, "web_name": "DEF3", "element_type": 2, "team": 1},
+            {"id": 5, "web_name": "MID1", "element_type": 3, "team": 1},
+            {"id": 6, "web_name": "MID2", "element_type": 3, "team": 1},
+            {"id": 7, "web_name": "MID3", "element_type": 3, "team": 1},
+            {"id": 8, "web_name": "MID4", "element_type": 3, "team": 1},
+            {"id": 9, "web_name": "FWD1", "element_type": 4, "team": 1},
+            {"id": 10, "web_name": "FWD2", "element_type": 4, "team": 1},
+            {"id": 11, "web_name": "FWD3", "element_type": 4, "team": 1},
+            # Bench: GK2, MID5 (pos 13), DEF4 (pos 14)
+            {"id": 12, "web_name": "GK2", "element_type": 1, "team": 1},
+            {"id": 13, "web_name": "MID5", "element_type": 3, "team": 1},
+            {"id": 14, "web_name": "DEF4", "element_type": 2, "team": 1},
+        ]
+        svc.client.get_bootstrap = lambda: {
+            "events": [
+                {"id": 1, "finished": True, "data_checked": True, "is_current": False},
+                {"id": 2, "finished": False, "data_checked": False, "is_current": True},
+            ],
+            "elements": elements,
+        }
+        svc.client.get_fixtures = lambda: [{"event": 2, "team_h": 1, "team_a": 2, "finished": True}]
+        live_elements = []
+        for el in elements:
+            eid = el["id"]
+            if eid == 2:  # DEF1 DNP -> must be replaced by DEF4 (not MID5, to keep >=3 DEF!)
+                live_elements.append({"id": eid, "stats": {"total_points": 0, "minutes": 0}})
+            elif eid == 13:
+                live_elements.append({"id": eid, "stats": {"total_points": 9, "minutes": 90}})
+            elif eid == 14:
+                live_elements.append({"id": eid, "stats": {"total_points": 6, "minutes": 90}})
+            else:
+                live_elements.append({"id": eid, "stats": {"total_points": 2, "minutes": 90}})
+        svc.client.get_event_live = lambda gw, finished=False: {"elements": live_elements}
+        picks_1 = [
+            {"element": i, "position": i, "multiplier": 1, "is_captain": False}
+            for i in range(1, 12)
+        ] + [
+            {"element": 12, "position": 12, "multiplier": 0, "is_captain": False},
+            {"element": 13, "position": 13, "multiplier": 0, "is_captain": False},
+            {"element": 14, "position": 14, "multiplier": 0, "is_captain": False},
+        ]
+        svc.client.get_entry_picks = lambda eid, gw: {"active_chip": None, "picks": picks_1}
+
+        res = svc.get_league_prize_history(165167)
+        row = res["live_gw"]["rows"][0]
+        self.assertEqual(row["played"], 11)
+        # 10 starters * 2 pts = 20 + DEF4 (6 pts) = 26 (NOT MID5 9 pts!)
+        self.assertEqual(row["live_points"], 26)
+        self.assertEqual(row["auto_subs"][0]["out_name"], "DEF1")
+        self.assertEqual(row["auto_subs"][0]["in_name"], "DEF4")
+
+
 if __name__ == "__main__":
     unittest.main()
