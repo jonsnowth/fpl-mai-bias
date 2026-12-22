@@ -1,4 +1,4 @@
-const CACHE_NAME = "fpl-pro-shell-d7e15984";
+const CACHE_NAME = "fpl-pro-shell-66c3818c";
 const SHELL_ASSETS = ["/", "/manifest.json", "/icon.svg"];
 
 // Do not skipWaiting on install: a new worker should wait until the user accepts

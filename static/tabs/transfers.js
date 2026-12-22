@@ -63,7 +63,8 @@ let trPriceMap = new Map();
 let trPriceFetchTried = false;
 
 function refreshTrPriceMap() {
-  trPriceMap = new Map(priceWatchCache.map((p) => [Number(p.id), p]));
+  const list = typeof priceWatchCache !== "undefined" && Array.isArray(priceWatchCache) ? priceWatchCache : [];
+  trPriceMap = new Map(list.map((p) => [Number(p.id), p]));
 }
 
 // Item 11: price rise/fall risk badge. side "in" = candidate to buy, "out" = squad player to sell.
@@ -540,10 +541,11 @@ function renderTransfersTab(tr = state.transferData) {
 
   // Phase 2 (item 8): every deal is drawn from the lock/ban-filtered pool
   refreshTrPriceMap();
-  if (!priceWatchCache.length && !trPriceFetchTried) {
+  const hasPriceCache = typeof priceWatchCache !== "undefined" && Array.isArray(priceWatchCache) && priceWatchCache.length > 0;
+  if (!hasPriceCache && !trPriceFetchTried && typeof loadPriceWatch === "function") {
     // Net-transfer data for the rise/fall badges comes from the Price Watch feed; fetch once, then re-render
     trPriceFetchTried = true;
-    loadPriceWatch().then(() => rerenderTransfers());
+    loadPriceWatch().then(() => rerenderTransfers()).catch(() => {});
   }
   const pool = trPlanPool(tr);
   const rollInfo = rollFtValue(tr, pool);

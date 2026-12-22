@@ -86,6 +86,13 @@ class TestUrlRoutingHelpers(unittest.TestCase):
         self.assertIn("function renderGwScoreCard(", js)
         self.assertIn('id="nbccScoreGwSelect"', js)
 
+    def test_transfers_guards_lazy_price_watch_cache(self) -> None:
+        from pathlib import Path
+
+        src = Path("static/tabs/transfers.js").read_text(encoding="utf-8")
+        self.assertIn('typeof priceWatchCache !== "undefined"', src)
+        self.assertIn('typeof loadPriceWatch === "function"', src)
+
 
 if __name__ == "__main__":
     unittest.main()
