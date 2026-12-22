@@ -4993,7 +4993,7 @@ h2>.info-tip,h3>.info-tip,h4>.info-tip{margin-left:6px;vertical-align:2px;font-f
 .scout-colsets { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; }
 #scoutTable[data-colset="core"] :is(th, td):not(:nth-child(1),:nth-child(2),:nth-child(3),:nth-child(4),:nth-child(5),:nth-child(6),:nth-child(20),:nth-child(21)) { display: none; }
 #scoutTable[data-colset="attack"] :is(th, td):not(:nth-child(1),:nth-child(2),:nth-child(7),:nth-child(8),:nth-child(9),:nth-child(10),:nth-child(11),:nth-child(12),:nth-child(13),:nth-child(14),:nth-child(18)) { display: none; }
-#scoutTable[data-colset="value"] :is(th, td):not(:nth-child(1),:nth-child(2),:nth-child(6),:nth-child(15),:nth-child(16),:nth-child(17),:nth-child(19),:nth-child(20)) { display: none; }
+#scoutTable[data-colset="value"] :is(th, td):not(:nth-child(1),:nth-child(2),:nth-child(6),:nth-child(7),:nth-child(15),:nth-child(16),:nth-child(17),:nth-child(19),:nth-child(20),:nth-child(22)) { display: none; }
 
 /* U7: one-line transfer verdict */
 .tr-verdict { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border, #e2e8f0); background: var(--card, #fff); font-size: 14px; line-height: 1.5; }

@@ -67,7 +67,7 @@ function renderScoutRows() {
     scoutSortDesc ? getVal(b, scoutSortKey) - getVal(a, scoutSortKey) : getVal(a, scoutSortKey) - getVal(b, scoutSortKey)
   );
   if (!rows.length) {
-    $("#scoutTable tbody").innerHTML = `<tr><td colspan="21" class="muted" style="text-align:center;padding:18px;">ไม่พบนักเตะในเงื่อนไขนี้ (หากเลือก ⭐ Watchlist ให้กดดาว ☆ หน้าชื่อนักเตะเพื่อเพิ่มก่อนครับ)<div class="mt-sm"><button class="btn btn-secondary btn-sm" type="button" data-reset-filters="scout">🔄 ล้างตัวกรอง</button></div></td></tr>`;
+    $("#scoutTable tbody").innerHTML = `<tr><td colspan="22" class="muted" style="text-align:center;padding:18px;">ไม่พบนักเตะในเงื่อนไขนี้ (หากเลือก ⭐ Watchlist ให้กดดาว ☆ หน้าชื่อนักเตะเพื่อเพิ่มก่อนครับ)<div class="mt-sm"><button class="btn btn-secondary btn-sm" type="button" data-reset-filters="scout">🔄 ล้างตัวกรอง</button></div></td></tr>`;
     return;
   }
   const rowHtml = (p) => {
@@ -104,6 +104,7 @@ function renderScoutRows() {
         <td>${p.rolling.eff_defcon90.toFixed(1)}</td>
         <td>${p.selected_by_percent}%</td>
         <td class="muted">${p.upcoming_fixtures.slice(0, 3).map((f) => f.label).join(", ")}</td>
+        <td>${Number(p.points_per_game ?? 0).toFixed(1)}</td>
       </tr>`;
   };
   // First screenful now, the rest on the next frame: sorting/filtering stays snappy on phones

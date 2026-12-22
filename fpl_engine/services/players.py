@@ -380,6 +380,7 @@ class PlayersMixin:
                     "xa90": round(float(p["rolling"].get("eff_xa90", 0) or 0), 2),
                     "bps90": round(float(p.get("bps", 0)) / max(1.0, float(p.get("minutes", 0)) / 90.0), 1) if int(p.get("minutes", 0) or 0) > 0 else 0.0,
                     "pts_per_m": round(float(p["horizon_xpts"]) / max(3.5, float(p["now_cost"]) / 10.0), 2),
+                    "points_per_game": round(float(p.get("points_per_game", 0) or 0), 1),
                     "goals": int(p.get("goals_scored", 0) or 0),
                     "assists": int(p.get("assists", 0) or 0),
                     "sot_p90": (understat.get(p["full_name"].lower()) or understat.get(p["web_name"].lower()) or {}).get("shots_p90", round((float(p.get("expected_goals", 0) or 0) * 3.1) / max(1.0, float(p.get("minutes", 0) or 0) / 90.0), 2) if int(p.get("minutes", 0) or 0) > 0 else 0.0),
