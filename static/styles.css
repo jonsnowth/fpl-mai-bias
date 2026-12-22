@@ -5315,6 +5315,63 @@ table,.stat-val,.node-xpts,.kpi-val,.lc-row,.pts,.crc-stats{font-variant-numeric
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+.nbcc-team-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  line-height: 1.25;
+}
+.nbcc-player-sub {
+  font-size: 11px;
+  line-height: 1.25;
+}
+.nbcc-mobile-meta {
+  display: none;
+  align-items: center;
+  gap: 3px;
+}
+@media (max-width: 640px) {
+  .nbcc-gw-score-table {
+    font-size: 12.5px;
+    width: 100%;
+    table-layout: auto;
+  }
+  .nbcc-gw-score-table th,
+  .nbcc-gw-score-table td {
+    padding: 6px 5px !important;
+    white-space: nowrap;
+  }
+  .nbcc-gw-score-table th:first-child,
+  .nbcc-gw-score-table td:first-child {
+    position: static !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    padding-left: 4px !important;
+    padding-right: 4px !important;
+  }
+  .nbcc-gw-score-table .nbcc-col-team {
+    white-space: normal;
+    min-width: 0;
+    width: 100%;
+  }
+  .nbcc-gw-score-table .nbcc-col-desktop {
+    display: none;
+  }
+  .nbcc-gw-score-table .nbcc-mobile-meta {
+    display: inline-flex;
+  }
+  .nbcc-gw-score-table .nbcc-player-sub {
+    font-size: 10.5px;
+    max-width: 165px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .nbcc-gw-score-table .nbcc-col-prize {
+    font-size: 12px;
+  }
+}
 
 
 /* ==================== CHIP PLANNER METRICS & BADGES ==================== */

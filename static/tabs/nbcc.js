@@ -385,22 +385,27 @@
       .map((s) => {
         const isMine = Number(s.entry) === Number(state.teamId);
         const medal = s.place === 1 ? "🥇" : s.place === 2 ? "🥈" : s.place === 3 ? "🥉" : `#${s.place}`;
-        const chipTag = s.chip ? `<span class="cp-pill">${esc(chipLabel[s.chip] || s.chip)}</span>` : `<span class="muted">–</span>`;
-        const hitTag = s.hit > 0 ? `<span class="nbcc-hit-tag">-${s.hit}</span>` : `<span class="muted">–</span>`;
+        const chipPill = s.chip ? `<span class="cp-pill">${esc(chipLabel[s.chip] || s.chip)}</span>` : "";
+        const hitPill = s.hit > 0 ? `<span class="nbcc-hit-tag">-${s.hit}</span>` : "";
+        const chipTag = chipPill || `<span class="muted">–</span>`;
+        const hitTag = hitPill || `<span class="muted">–</span>`;
+        const mobileMeta = (chipPill || hitPill) ? `<span class="nbcc-mobile-meta">${chipPill}${hitPill}</span>` : "";
         const prizeTag = s.prize > 0 ? `<strong class="nbcc-money">${fmtBaht(s.prize)}</strong>${s.tied ? ' <span class="muted" style="font-size:11px;">(เสมอ)</span>' : ""}` : `<span class="muted">–</span>`;
         return `
           <tr${isMine ? ' class="league-my-row"' : ""}>
-            <td class="num"><strong>${medal}</strong>${isMine ? ' <span title="ทีมของคุณ">⭐</span>' : ""}</td>
-            <td>
-              <button type="button" class="nbcc-team-link" data-entry="${s.entry}" title="คลิกเพื่อส่องทีม">
-                <strong>${esc(s.entry_name)}</strong>
-              </button>
-              <span class="muted">(${esc(s.player_name)})</span>
+            <td class="num nbcc-col-rank"><strong>${medal}</strong>${isMine ? ' <span title="ทีมของคุณ">⭐</span>' : ""}</td>
+            <td class="nbcc-col-team">
+              <div class="nbcc-team-line">
+                <button type="button" class="nbcc-team-link" data-entry="${s.entry}" title="คลิกเพื่อส่องทีม">
+                  <strong>${esc(s.entry_name)}</strong>
+                </button>${mobileMeta}
+              </div>
+              <div class="nbcc-player-sub muted">${esc(s.player_name)}</div>
             </td>
-            <td class="num">${chipTag}</td>
-            <td class="num">${hitTag}</td>
+            <td class="num nbcc-col-desktop">${chipTag}</td>
+            <td class="num nbcc-col-desktop">${hitTag}</td>
             <td class="num"><strong>${Number(s.net_points ?? 0).toLocaleString("th-TH")}</strong></td>
-            <td class="num">${prizeTag}</td>
+            <td class="num nbcc-col-prize">${prizeTag}</td>
           </tr>`;
       })
       .join("");
@@ -415,15 +420,15 @@
         <select id="nbccScoreGwSelect" aria-label="เลือก Gameweek">${opts}</select>
       </div>
       <div class="table-wrap mt-8">
-        <table id="nbccGwScoreTable" class="data-table compact">
+        <table id="nbccGwScoreTable" class="data-table compact nbcc-gw-score-table">
           <thead>
             <tr>
-              <th>#</th>
+              <th class="nbcc-col-rank">#</th>
               <th>ทีม</th>
-              <th class="num">ชิป</th>
-              <th class="num">Hit</th>
+              <th class="num nbcc-col-desktop">ชิป</th>
+              <th class="num nbcc-col-desktop">Hit</th>
               <th class="num">คะแนน</th>
-              <th class="num">รางวัล</th>
+              <th class="num nbcc-col-prize">รางวัล</th>
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
