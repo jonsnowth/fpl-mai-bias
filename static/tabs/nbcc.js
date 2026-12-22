@@ -7,6 +7,7 @@
 
   const NBCC_LEAGUE_ID = 165167;
   let nbccCache = null;
+  let selectedScoreGw = null;
   let sortMode = "prize"; // "prize" | "pts"
   let gwOrder = "desc"; // "desc" | "asc"
   let gwFilter = "all";
@@ -360,11 +361,94 @@
     });
   }
 
+  function renderGwScoreCard(data) {
+    const card = $("#nbccGwScoreCard");
+    if (!card) return;
+    const finished = [...(data?.gw_history || [])].sort((a, b) => Number(b.gw) - Number(a.gw));
+    const prov = buildProvisionalGwEntry(data);
+    const allGws = prov ? [prov, ...finished] : finished;
+    if (!allGws.length) {
+      card.classList.add("hidden");
+      card.innerHTML = "";
+      return;
+    }
+    if (!selectedScoreGw || !allGws.some((g) => Number(g.gw) === Number(selectedScoreGw))) {
+      selectedScoreGw = finished.length ? Number(finished[0].gw) : Number(allGws[0].gw);
+    }
+    const sel = allGws.find((g) => Number(g.gw) === Number(selectedScoreGw)) || allGws[0];
+    const scores = Array.isArray(sel.all_scores) ? sel.all_scores : [];
+    const chipLabel = { bboost: "BB", "3xc": "TC", freehit: "FH", wildcard: "WC" };
+    const opts = allGws
+      .map((g) => `<option value="${g.gw}"${Number(g.gw) === Number(sel.gw) ? " selected" : ""}>GW${g.gw}${g.provisional ? " (ชั่วคราว)" : ""}</option>`)
+      .join("");
+    const rowsHtml = scores
+      .map((s) => {
+        const isMine = Number(s.entry) === Number(state.teamId);
+        const medal = s.place === 1 ? "🥇" : s.place === 2 ? "🥈" : s.place === 3 ? "🥉" : `#${s.place}`;
+        const chipTag = s.chip ? `<span class="cp-pill">${esc(chipLabel[s.chip] || s.chip)}</span>` : `<span class="muted">–</span>`;
+        const hitTag = s.hit > 0 ? `<span class="nbcc-hit-tag">-${s.hit}</span>` : `<span class="muted">–</span>`;
+        const prizeTag = s.prize > 0 ? `<strong class="nbcc-money">${fmtBaht(s.prize)}</strong>${s.tied ? ' <span class="muted" style="font-size:11px;">(เสมอ)</span>' : ""}` : `<span class="muted">–</span>`;
+        return `
+          <tr${isMine ? ' class="league-my-row"' : ""}>
+            <td class="num"><strong>${medal}</strong>${isMine ? ' <span title="ทีมของคุณ">⭐</span>' : ""}</td>
+            <td>
+              <button type="button" class="nbcc-team-link" data-entry="${s.entry}" title="คลิกเพื่อส่องทีม">
+                <strong>${esc(s.entry_name)}</strong>
+              </button>
+              <span class="muted">(${esc(s.player_name)})</span>
+            </td>
+            <td class="num">${chipTag}</td>
+            <td class="num">${hitTag}</td>
+            <td class="num"><strong>${Number(s.net_points ?? 0).toLocaleString("th-TH")}</strong></td>
+            <td class="num">${prizeTag}</td>
+          </tr>`;
+      })
+      .join("");
+
+    card.classList.remove("hidden");
+    card.innerHTML = `
+      <div class="section-toolbar" style="flex-wrap:wrap;gap:8px;">
+        <div>
+          <h3 style="margin:0;">📊 ตารางคะแนนเฉพาะ GW${sel.gw}${sel.provisional ? ' <span class="cp-pill">ชั่วคราว</span>' : ""}</h3>
+          <p class="muted" style="font-size:12px;margin:2px 0 0;">${sel.provisional ? "คะแนนชั่วคราวระหว่างรอ FPL ปิดยอด" : `สรุปยอดแล้ว • รวมรางวัล ${fmtBaht(sel.total_payout || 0)}`}</p>
+        </div>
+        <select id="nbccScoreGwSelect" aria-label="เลือก Gameweek">${opts}</select>
+      </div>
+      <div class="table-wrap mt-8">
+        <table id="nbccGwScoreTable" class="data-table compact">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>ทีม</th>
+              <th class="num">ชิป</th>
+              <th class="num">Hit</th>
+              <th class="num">คะแนน</th>
+              <th class="num">รางวัล</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>`;
+    $("#nbccScoreGwSelect")?.addEventListener("change", (e) => {
+      selectedScoreGw = Number(e.target.value);
+      renderGwScoreCard(data);
+    });
+    $$("#nbccGwScoreTable .nbcc-team-link").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const eid = Number(btn.dataset.entry);
+        if (!eid) return;
+        switchToTab("creators", true);
+        loadCreatorTeam(eid);
+      });
+    });
+  }
+
   async function loadNbccLeague(force = false) {
     wireControls();
     if (nbccCache && !force) {
       renderKpis(nbccCache);
       renderLiveGw(nbccCache);
+      renderGwScoreCard(nbccCache);
       populateFilters(nbccCache);
       renderLeaderboard();
       renderHistory();
@@ -377,6 +461,7 @@
       nbccCache = data;
       renderKpis(data);
       renderLiveGw(data);
+      renderGwScoreCard(data);
       populateFilters(data);
       renderLeaderboard();
       renderHistory();

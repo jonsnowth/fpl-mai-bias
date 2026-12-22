@@ -77,6 +77,15 @@ class TestUrlRoutingHelpers(unittest.TestCase):
         self.assertIn("function buildProvisionalGwEntry(", src)
         self.assertIn("ชั่วคราว", src)
 
+    def test_nbcc_gw_score_card_present(self) -> None:
+        from pathlib import Path
+
+        html = Path("static/index.html").read_text(encoding="utf-8")
+        js = Path("static/tabs/nbcc.js").read_text(encoding="utf-8")
+        self.assertIn('id="nbccGwScoreCard"', html)
+        self.assertIn("function renderGwScoreCard(", js)
+        self.assertIn('id="nbccScoreGwSelect"', js)
+
 
 if __name__ == "__main__":
     unittest.main()
