@@ -3015,7 +3015,9 @@ function fixtureEaseByTeam(fixturesData, horizon) {
 }
 
 // Phase 3 item 15: Position / Team filters for the matrix ("" = all); label mode; active quadrant list tab
-const fxmFilter = { pos: "", team: "", labels: "auto", quad: "q-target" };
+const fxmFilter = { pos: "", team: "", labels: "auto", quad: "q-target", horizon: 1 };
+const fxmHorizonCache = new Map();
+const fxmHorizonPending = new Set();
 const FXM_QUADS = [
   { key: "q-target", label: "🎯 ลุยได้", color: "#059669" },
   { key: "q-tough", label: "🟠 ของดีแต่คู่ยาก", color: "#d97706" },
@@ -3036,8 +3038,14 @@ function fxmControlsHtml() {
     .map(([id, name]) => `<option value="${id}" ${id === fxmFilter.pos ? "selected" : ""}>${name}</option>`)
     .join("");
   const lblOpt = (v, t) => `<option value="${v}" ${fxmFilter.labels === v ? "selected" : ""}>${t}</option>`;
+  const gwOpts = [1, 2, 3, 4, 5, 6, 7]
+    .map((n) => `<option value="${n}" ${fxmFilter.horizon === n ? "selected" : ""}>รวม ${n} GW${n === 1 ? " ถัดไป" : " ข้างหน้า"}</option>`)
+    .join("");
   return `
     <div class="fxm-filters">
+      <select id="fxmHorizonSelect" aria-label="จำนวน GW">
+        ${gwOpts}
+      </select>
       <select id="fxmPosSelect" aria-label="ตำแหน่ง">
         <option value="">ทุกตำแหน่ง</option>
         ${posOpts}
@@ -3054,7 +3062,32 @@ function fxmControlsHtml() {
     </div>`;
 }
 
+function fxmEnsureHorizonData(h) {
+  if (h <= 1 || fxmHorizonCache.has(h) || fxmHorizonPending.has(h)) return;
+  fxmHorizonPending.add(h);
+  const url = `/api/players?sort=horizon&limit=800&horizon=${encodeURIComponent(h)}&mw=${encodeURIComponent(getModelWeightsParam())}`;
+  fetchJson(url)
+    .then((data) => {
+      const m = new Map();
+      (data?.players || []).forEach((pl) => {
+        m.set(Number(pl.id), Number(pl.horizon_xpts ?? pl.total_xpts ?? pl.xpts ?? 0));
+      });
+      fxmHorizonCache.set(h, m);
+    })
+    .catch(() => {})
+    .finally(() => {
+      fxmHorizonPending.delete(h);
+      if (fxmFilter.horizon === h) renderFormFixtureMatrix();
+    });
+}
+
 function bindFxmFilters() {
+  $("#fxmHorizonSelect")?.addEventListener("change", (e) => {
+    const h = Math.max(1, Math.min(7, Number(e.target.value) || 1));
+    fxmFilter.horizon = h;
+    if (h > 1) fxmEnsureHorizonData(h);
+    renderFormFixtureMatrix();
+  });
   $("#fxmPosSelect")?.addEventListener("change", (e) => {
     fxmFilter.pos = e.target.value;
     renderFormFixtureMatrix();
@@ -3113,14 +3146,25 @@ function fxmPlaceLabels(items, dots, bounds) {
 function renderFormFixtureMatrix() {
   const card = $("#formFixtureCard");
   if (!card) return;
-  const ease = fixtureEaseByTeam(state.fixturesData, FORM_MATRIX_HORIZON);
+  const h = fxmFilter.horizon || 1;
+  const easeHorizon = h === 1 ? FORM_MATRIX_HORIZON : h;
+  const ease = fixtureEaseByTeam(state.fixturesData, easeHorizon);
+  const hMap = h > 1 ? fxmHorizonCache.get(h) : null;
+  if (h > 1 && !hMap) {
+    fxmEnsureHorizonData(h);
+    card.innerHTML = `<h2 style="margin-top:0;">🧭 Form vs Fixture (4 Quadrant)</h2>${fxmControlsHtml()}<p class="muted">กำลังคำนวณ xPts รวม ${h} GW ข้างหน้า...</p>`;
+    bindFxmFilters();
+    return;
+  }
+  const yValOf = (p) => (h > 1 ? Number(hMap.get(Number(p.id)) ?? 0) : Number(p.next_gw_xpts || 0));
+  const yLabelShort = h > 1 ? `xPts รวม ${h} GW` : "xPts GW ถัดไป";
   const points = (state.playersIndex || [])
     .filter((p) => !OUT_STATUSES.has(String(p.status)) && ease.has(Number(p.team_id)))
     .filter((p) => !fxmFilter.pos || String(p.pos) === fxmFilter.pos)
     .filter((p) => !fxmFilter.team || String(p.team_id) === fxmFilter.team)
-    .sort((a, b) => Number(b.next_gw_xpts || 0) - Number(a.next_gw_xpts || 0))
+    .sort((a, b) => yValOf(b) - yValOf(a))
     .slice(0, FORM_MATRIX_TOP_N)
-    .map((p) => ({ p, id: Number(p.id), x: ease.get(Number(p.team_id)), y: Number(p.next_gw_xpts || 0) }));
+    .map((p) => ({ p, id: Number(p.id), x: ease.get(Number(p.team_id)), y: yValOf(p) }));
 
   if (!points.length) {
     card.innerHTML = `<h2 style="margin-top:0;">🧭 Form vs Fixture</h2>${fxmControlsHtml()}<p class="muted">${
@@ -3233,7 +3277,7 @@ function renderFormFixtureMatrix() {
     <div class="section-toolbar">
       <div>
         <h2 style="margin:0;">🧭 Form vs Fixture (4 Quadrant)</h2>
-        <p class="muted to-tip" style="font-size:11.5px;margin:2px 0 0;">X = Fixture Ease ${FORM_MATRIX_HORIZON} GW ข้างหน้า (ขวา = ง่าย) • Y = xPts GW ถัดไป (บน = สูง) • Top ${points.length} นักเตะ • แตะจุดเพื่อดูรายละเอียด</p>
+        <p class="muted to-tip" style="font-size:11.5px;margin:2px 0 0;">X = Fixture Ease ${easeHorizon} GW ข้างหน้า (ขวา = ง่าย) • Y = ${yLabelShort} (บน = สูง) • Top ${points.length} นักเตะ • แตะจุดเพื่อดูรายละเอียด</p>
       </div>
       ${fxmControlsHtml()}
     </div>
@@ -3251,7 +3295,7 @@ function renderFormFixtureMatrix() {
         <text x="${pad.l}" y="${H - 4}" class="fxm-tick">← ยาก</text>
         <text x="${right}" y="${H - 4}" text-anchor="end" class="fxm-tick">ง่าย →</text>
         <text x="${pad.l + plotW / 2}" y="${H - 4}" text-anchor="middle" class="fxm-tick">Fixture Ease</text>
-        <text transform="translate(11 ${pad.t + plotH / 2}) rotate(-90)" text-anchor="middle" class="fxm-tick">xPts GW ถัดไป ↑</text>
+        <text transform="translate(11 ${pad.t + plotH / 2}) rotate(-90)" text-anchor="middle" class="fxm-tick">${yLabelShort} ↑</text>
         ${dotsSvg}
         ${labelSvg}
       </svg>
