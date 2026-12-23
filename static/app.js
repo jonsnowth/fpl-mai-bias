@@ -919,7 +919,7 @@ function wirePlayerAutocomplete(inputId, listId) {
     list.innerHTML = matches
       .map(
         (p) =>
-          `<button type="button" class="cmp-ac-item" data-val="${escAc(
+          `<button type="button" class="cmp-ac-item" data-id="${p.id}" data-name="${escAc(p.web_name)}" data-val="${escAc(
             `${p.web_name} (${p.team_short}) - ${fmtCost(p.now_cost)} [#${p.id}]`
           )}"><span><strong>${escAc(p.web_name)}</strong> <span class="muted">${escAc(p.team_short)}</span></span><span class="muted">${fmtCost(p.now_cost)}</span></button>`
       )
@@ -927,14 +927,21 @@ function wirePlayerAutocomplete(inputId, listId) {
     list.classList.remove("hidden");
   };
 
-  input.addEventListener("input", render);
-  input.addEventListener("focus", render);
+  input.addEventListener("input", () => {
+    delete input.dataset.playerId;
+    render();
+  });
+  input.addEventListener("focus", () => {
+    try { input.select(); } catch (_) {}
+    render();
+  });
   input.addEventListener("blur", () => setTimeout(hide, 150));
   list.addEventListener("pointerdown", (e) => {
     const btn = e.target.closest(".cmp-ac-item");
     if (!btn) return;
     e.preventDefault();
-    input.value = btn.dataset.val || "";
+    input.dataset.playerId = btn.dataset.id || "";
+    input.value = btn.dataset.name || btn.dataset.val || "";
     hide();
     input.dispatchEvent(new Event("change", { bubbles: true }));
     input.blur();
