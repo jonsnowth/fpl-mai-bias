@@ -896,14 +896,21 @@ function wirePlayerAutocomplete(inputId, listId) {
     const q = raw.includes("[#") ? "" : raw;
     const pool = Array.isArray(state.playersIndex) ? state.playersIndex : [];
     const matches = (q
-      ? pool.filter(
-          (p) =>
-            (p.web_name || "").toLowerCase().includes(q) ||
-            (p.full_name || "").toLowerCase().includes(q) ||
-            (p.team_short || "").toLowerCase().includes(q)
-        )
+      ? pool
+          .filter(
+            (p) =>
+              (p.web_name || "").toLowerCase().includes(q) ||
+              (p.full_name || "").toLowerCase().includes(q) ||
+              (p.team_short || "").toLowerCase().includes(q)
+          )
+          .sort((a, b) => {
+            const aw = (a.web_name || "").toLowerCase();
+            const bw = (b.web_name || "").toLowerCase();
+            const rank = (w) => (w === q ? 0 : w.startsWith(q) ? 1 : w.includes(q) ? 2 : 3);
+            return rank(aw) - rank(bw);
+          })
       : pool
-    ).slice(0, 12);
+    ).slice(0, 20);
     if (!matches.length) {
       list.innerHTML = `<div class="cmp-ac-empty muted">ไม่พบนักเตะ</div>`;
       list.classList.remove("hidden");
