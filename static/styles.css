@@ -5349,17 +5349,22 @@ table,.stat-val,.node-xpts,.kpi-val,.lc-row,.pts,.crc-stats{font-variant-numeric
 }
 .cmp-ac-list {
   position: absolute;
-  top: calc(100% + 4px);
+  bottom: calc(100% + 4px);
+  top: auto;
   left: 0;
-  right: 0;
-  max-height: 260px;
+  min-width: min(260px, 82vw);
+  max-height: 240px;
   overflow-y: auto;
-  z-index: 120;
+  z-index: 250;
   background: var(--bg-card, #fff);
   border: 1px solid var(--border, #cbd5e1);
   border-radius: 10px;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
+  box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.16);
   padding: 4px;
+}
+#cmpAc2 {
+  left: auto;
+  right: 0;
 }
 .cmp-ac-item {
   width: 100%;
