@@ -889,6 +889,8 @@ function wirePlayerAutocomplete(inputId, listId) {
   input.dataset.acWired = "1";
 
   const hide = () => list.classList.add("hidden");
+  const escAc = (v) =>
+    String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const render = () => {
     const raw = (input.value || "").trim().toLowerCase();
     const q = raw.includes("[#") ? "" : raw;
@@ -910,9 +912,9 @@ function wirePlayerAutocomplete(inputId, listId) {
     list.innerHTML = matches
       .map(
         (p) =>
-          `<button type="button" class="cmp-ac-item" data-val="${escapeHtml(
+          `<button type="button" class="cmp-ac-item" data-val="${escAc(
             `${p.web_name} (${p.team_short}) - ${fmtCost(p.now_cost)} [#${p.id}]`
-          )}"><span><strong>${escapeHtml(p.web_name)}</strong> <span class="muted">${escapeHtml(p.team_short)}</span></span><span class="muted">${fmtCost(p.now_cost)}</span></button>`
+          )}"><span><strong>${escAc(p.web_name)}</strong> <span class="muted">${escAc(p.team_short)}</span></span><span class="muted">${fmtCost(p.now_cost)}</span></button>`
       )
       .join("");
     list.classList.remove("hidden");

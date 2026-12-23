@@ -93,6 +93,14 @@ class TestUrlRoutingHelpers(unittest.TestCase):
         self.assertIn('typeof priceWatchCache !== "undefined"', src)
         self.assertIn('typeof loadPriceWatch === "function"', src)
 
+    def test_compare_autocomplete_uses_defined_escaper(self) -> None:
+        from pathlib import Path
+
+        src = Path("static/app.js").read_text(encoding="utf-8")
+        self.assertIn("function wirePlayerAutocomplete(", src)
+        self.assertNotIn("escapeHtml(", src)
+        self.assertIn("escAc(", src)
+
 
 if __name__ == "__main__":
     unittest.main()
