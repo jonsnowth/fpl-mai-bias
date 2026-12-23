@@ -935,11 +935,23 @@ function wirePlayerAutocomplete(inputId, listId) {
     try { input.select(); } catch (_) {}
     render();
   });
-  input.addEventListener("blur", () => setTimeout(hide, 150));
-  list.addEventListener("pointerdown", (e) => {
+  let hideTimer = null;
+  const cancelHide = () => {
+    if (hideTimer) {
+      clearTimeout(hideTimer);
+      hideTimer = null;
+    }
+  };
+  input.addEventListener("blur", () => {
+    cancelHide();
+    hideTimer = setTimeout(hide, 220);
+  });
+  list.addEventListener("pointerdown", cancelHide);
+  list.addEventListener("touchstart", cancelHide, { passive: true });
+  list.addEventListener("click", (e) => {
     const btn = e.target.closest(".cmp-ac-item");
     if (!btn) return;
-    e.preventDefault();
+    cancelHide();
     input.dataset.playerId = btn.dataset.id || "";
     input.value = btn.dataset.name || btn.dataset.val || "";
     hide();
