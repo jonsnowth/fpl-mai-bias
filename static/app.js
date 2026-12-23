@@ -3841,6 +3841,7 @@ function quickComparePick(id) {
   }
   s2.value = label;
   switchToTab("scout");
+  activateSubTab("data-sc-sub", "compare", "sc-sub-", false);
   runCompare();
   $("#fx-sub-compare")?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
