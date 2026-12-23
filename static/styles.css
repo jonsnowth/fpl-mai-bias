@@ -3514,8 +3514,19 @@ td.chip-pick { font-weight: 700; background: var(--emerald-dim); }
     font-size: 13px; font-weight: 700; cursor: pointer; line-height: 1.3;
   }
   .bn-item:active { background: var(--emerald-dim); }
-  /* bottom-anchored popups must sit above the bar */
-  .quick-toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
+  /* compact top-anchored loading/status toast so it never blocks inputs or keyboard */
+  .quick-toast {
+    top: calc(10px + env(safe-area-inset-top));
+    bottom: auto;
+    padding: 5px 10px;
+    font-size: 11.5px;
+    border-radius: 999px;
+    max-width: min(86vw, 320px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transform: translate(-50%, -12px);
+  }
   .sw-update-banner { bottom: calc(76px + env(safe-area-inset-bottom)); }
 }
 
