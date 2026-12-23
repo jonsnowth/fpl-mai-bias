@@ -4419,11 +4419,11 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .net-load.on{opacity:1}
 .net-load-bar{height:3px;background:linear-gradient(90deg,transparent,#f97316,#fbbf24,transparent);background-size:50% 100%;background-repeat:no-repeat;animation:netbar 1.1s linear infinite}
 .net-load.is-err .net-load-bar{background:#ef4444;animation:none}
-.net-load-pill{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;background:var(--bg-card,#1e293b);border:1px solid var(--border,#334155);box-shadow:0 6px 20px rgba(0,0,0,.25);font-size:13px;font-weight:600;white-space:nowrap}
+.net-load-pill{position:fixed;left:50%;bottom:calc(72px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--bg-card,#1e293b);border:1px solid var(--border,#334155);box-shadow:0 3px 12px rgba(0,0,0,.18);font-size:11px;font-weight:500;white-space:nowrap}
 .net-load.is-err .net-load-pill{border-color:#ef4444;color:#ef4444}
 .net-load.is-err .load-spin{display:none}
 @keyframes netbar{from{background-position:-50% 0}to{background-position:150% 0}}
-.load-spin{width:14px;height:14px;border-radius:50%;border:2px solid rgba(249,115,22,.3);border-top-color:#f97316;animation:spin .8s linear infinite;flex:none}
+.load-spin{width:11px;height:11px;border-radius:50%;border:1.5px solid rgba(249,115,22,.3);border-top-color:#f97316;animation:spin .8s linear infinite;flex:none}
 @keyframes spin{to{transform:rotate(360deg)}}
 .load-inline{display:flex;align-items:center;gap:10px;padding:18px;justify-content:center;font-size:14px;color:var(--text-muted,#94a3b8)}
 .load-inline.is-err{color:#ef4444}
@@ -5016,7 +5016,7 @@ h2>.info-tip,h3>.info-tip,h4>.info-tip{margin-left:6px;vertical-align:2px;font-f
 .tr-verdict-sub { font-size: 11.5px; margin-top: 2px; }
 
 /* long cold-start text wraps inside the screen */
-.net-load-pill{white-space:normal;max-width:calc(100vw - 24px);width:max-content;border-radius:16px;line-height:1.4}
+.net-load-pill{white-space:normal;max-width:calc(100vw - 32px);width:max-content;border-radius:999px;line-height:1.3}
 
 /* Deadline checklist (feature 1) */
 .wk-progress { font-size: 13px; margin: 6px 0 2px; }
@@ -5049,7 +5049,7 @@ h2>.info-tip,h3>.info-tip,h4>.info-tip{margin-left:6px;vertical-align:2px;font-f
 
 /* Background refresh over cached data: quiet pill, no progress bar */
 .net-load.is-soft .net-load-bar{display:none}
-.net-load.is-soft .net-load-pill{font-size:12px;font-weight:500;padding:5px 12px;opacity:.92;color:var(--text-2,var(--muted))}
+.net-load.is-soft .net-load-pill{font-size:10.5px;font-weight:500;padding:3px 9px;opacity:.92;color:var(--text-2,var(--muted))}
 .net-load.is-soft .load-spin{width:10px;height:10px}
 /* Numbers line up in tables and stat rows */
 table,.stat-val,.node-xpts,.kpi-val,.lc-row,.pts,.crc-stats{font-variant-numeric:tabular-nums}
@@ -5360,17 +5360,17 @@ table,.stat-val,.node-xpts,.kpi-val,.lc-row,.pts,.crc-stats{font-variant-numeric
 }
 .cmp-ac-list {
   position: absolute;
-  bottom: calc(100% + 4px);
-  top: auto;
+  top: calc(100% + 4px);
+  bottom: auto;
   left: 0;
   min-width: min(260px, 82vw);
-  max-height: 240px;
+  max-height: 260px;
   overflow-y: auto;
   z-index: 250;
   background: var(--bg-card, #fff);
   border: 1px solid var(--border, #cbd5e1);
   border-radius: 10px;
-  box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.16);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
   padding: 4px;
 }
 #cmpAc2 {
