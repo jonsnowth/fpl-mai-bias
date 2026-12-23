@@ -47,7 +47,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=f2bfe0b1" />
+  <link rel="stylesheet" href="/styles.css?v=ce137ce1" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -840,9 +840,15 @@
       <div id="fx-sub-compare" class="card mt-16">
         <h2>⚔️ เปรียบเทียบนักเตะตัวต่อตัว (1 vs 1)</h2>
         <div class="compare-controls">
-          <input id="cmpSearch1" type="text" list="playersDatalist" placeholder="เลือกนักเตะคนที่ 1..." />
+          <div class="cmp-ac-wrap">
+            <input id="cmpSearch1" type="text" autocomplete="off" inputmode="search" placeholder="เลือกนักเตะคนที่ 1..." />
+            <div id="cmpAc1" class="cmp-ac-list hidden" role="listbox"></div>
+          </div>
           <button id="cmpSwapBtn" class="vs-badge cmp-swap" type="button" title="สลับฝั่ง" aria-label="สลับฝั่ง">⇄</button>
-          <input id="cmpSearch2" type="text" list="playersDatalist" placeholder="เลือกนักเตะคนที่ 2..." />
+          <div class="cmp-ac-wrap">
+            <input id="cmpSearch2" type="text" autocomplete="off" inputmode="search" placeholder="เลือกนักเตะคนที่ 2..." />
+            <div id="cmpAc2" class="cmp-ac-list hidden" role="listbox"></div>
+          </div>
         </div>
         <div id="compareResult" class="compare-result hidden"></div>
       </div>
@@ -1507,7 +1513,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=5f6c7ec9" defer></script>
+  <script src="/app.js?v=1f74fa2d" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.

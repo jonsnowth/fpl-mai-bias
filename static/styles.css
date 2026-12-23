@@ -5338,6 +5338,54 @@ table,.stat-val,.node-xpts,.kpi-val,.lc-row,.pts,.crc-stats{font-variant-numeric
   display: inline-block;
   opacity: 0.45;
 }
+/* Custom 1v1 compare autocomplete dropdown (avoids broken Android <datalist> pills) */
+.cmp-ac-wrap {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.cmp-ac-wrap input {
+  width: 100%;
+}
+.cmp-ac-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 260px;
+  overflow-y: auto;
+  z-index: 120;
+  background: var(--bg-card, #fff);
+  border: 1px solid var(--border, #cbd5e1);
+  border-radius: 10px;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
+  padding: 4px;
+}
+.cmp-ac-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.cmp-ac-item:hover,
+.cmp-ac-item:active {
+  background: var(--bg-soft, rgba(148, 163, 184, 0.16));
+}
+.cmp-ac-empty {
+  padding: 10px;
+  font-size: 12.5px;
+  text-align: center;
+}
 .nbcc-team-line {
   display: flex;
   align-items: center;

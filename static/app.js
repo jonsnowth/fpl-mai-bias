@@ -881,6 +881,62 @@ function parseDatalistPlayerId(inputVal) {
   return hit ? hit.id : null;
 }
 
+// Custom autocomplete dropdown for 1v1 compare inputs (replaces native <datalist>, which renders broken pills on Android keyboards)
+function wirePlayerAutocomplete(inputId, listId) {
+  const input = document.getElementById(inputId);
+  const list = document.getElementById(listId);
+  if (!input || !list || input.dataset.acWired) return;
+  input.dataset.acWired = "1";
+
+  const hide = () => list.classList.add("hidden");
+  const render = () => {
+    const raw = (input.value || "").trim().toLowerCase();
+    const q = raw.includes("[#") ? "" : raw;
+    const pool = Array.isArray(state.playersIndex) ? state.playersIndex : [];
+    const matches = (q
+      ? pool.filter(
+          (p) =>
+            (p.web_name || "").toLowerCase().includes(q) ||
+            (p.full_name || "").toLowerCase().includes(q) ||
+            (p.team_short || "").toLowerCase().includes(q)
+        )
+      : pool
+    ).slice(0, 12);
+    if (!matches.length) {
+      list.innerHTML = `<div class="cmp-ac-empty muted">ไม่พบนักเตะ</div>`;
+      list.classList.remove("hidden");
+      return;
+    }
+    list.innerHTML = matches
+      .map(
+        (p) =>
+          `<button type="button" class="cmp-ac-item" data-val="${escapeHtml(
+            `${p.web_name} (${p.team_short}) - ${fmtCost(p.now_cost)} [#${p.id}]`
+          )}"><span><strong>${escapeHtml(p.web_name)}</strong> <span class="muted">${escapeHtml(p.team_short)}</span></span><span class="muted">${fmtCost(p.now_cost)}</span></button>`
+      )
+      .join("");
+    list.classList.remove("hidden");
+  };
+
+  input.addEventListener("input", render);
+  input.addEventListener("focus", render);
+  input.addEventListener("blur", () => setTimeout(hide, 150));
+  list.addEventListener("pointerdown", (e) => {
+    const btn = e.target.closest(".cmp-ac-item");
+    if (!btn) return;
+    e.preventDefault();
+    input.value = btn.dataset.val || "";
+    hide();
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    input.blur();
+  });
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  wirePlayerAutocomplete("cmpSearch1", "cmpAc1");
+  wirePlayerAutocomplete("cmpSearch2", "cmpAc2");
+});
+
 /* ==================== LOAD TEAM & MANAGER BAR ==================== */
 
 function getModelWeightsParam() {
