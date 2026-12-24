@@ -10,11 +10,15 @@ let scoutSortDesc = true;
 let scoutQuickFilter = "all";
 
 function toggleWatchlist(id) {
+  const numId = Number(id);
   const set = getWatchlistSet();
-  if (set.has(id)) set.delete(id);
-  else set.add(id);
+  if (set.has(numId)) set.delete(numId);
+  else set.add(numId);
+  try {
+    localStorage.setItem("fpl_watchlist", JSON.stringify([...set]));
+  } catch {}
   renderScoutRows();
-  renderPriceWatch();
+  if (typeof renderPriceWatch === "function") renderPriceWatch();
 }
 
 // U1: column groups for the scout table (21 columns is a lot on a phone). Phones start on "core".
