@@ -3066,7 +3066,7 @@ function fxmEnsureHorizonData(h) {
   if (h <= 1 || fxmHorizonCache.has(h) || fxmHorizonPending.has(h)) return;
   fxmHorizonPending.add(h);
   const url = `/api/players?sort=horizon&limit=800&horizon=${encodeURIComponent(h)}&mw=${encodeURIComponent(getModelWeightsParam())}`;
-  fetchJson(url)
+  apiGet(url)
     .then((data) => {
       const m = new Map();
       (data?.players || []).forEach((pl) => {
@@ -3074,10 +3074,13 @@ function fxmEnsureHorizonData(h) {
       });
       fxmHorizonCache.set(h, m);
     })
-    .catch(() => {})
+    .catch((err) => {
+      showError(`โหลดข้อมูล xPts ${h} GW ไม่สำเร็จ: ${err.message}`);
+      fxmFilter.horizon = 1;
+    })
     .finally(() => {
       fxmHorizonPending.delete(h);
-      if (fxmFilter.horizon === h) renderFormFixtureMatrix();
+      renderFormFixtureMatrix();
     });
 }
 
