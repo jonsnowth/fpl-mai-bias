@@ -842,7 +842,18 @@
       </div>
       <div id="sc-sub-compare" class="sub-panel hidden">
       <div id="fx-sub-compare" class="card mt-16">
-        <h2>⚔️ เปรียบเทียบนักเตะตัวต่อตัว (1 vs 1)</h2>
+        <div class="section-toolbar" style="margin-bottom:8px;">
+          <h2 style="margin:0;">⚔️ เปรียบเทียบนักเตะตัวต่อตัว (1 vs 1)</h2>
+          <select id="cmpHorizonSelect" aria-label="เทียบ xPts กี่นัด">
+            <option value="1">เทียบ 1 นัด</option>
+            <option value="2">เทียบ 2 นัด</option>
+            <option value="3">เทียบ 3 นัด</option>
+            <option value="4">เทียบ 4 นัด</option>
+            <option value="5">เทียบ 5 นัด</option>
+            <option value="6" selected>เทียบ 6 นัด</option>
+            <option value="7">เทียบ 7 นัด</option>
+          </select>
+        </div>
         <div class="compare-controls">
           <div class="cmp-ac-wrap">
             <input id="cmpSearch1" type="text" autocomplete="off" inputmode="search" placeholder="เลือกนักเตะคนที่ 1..." />
@@ -1517,7 +1528,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=35db7f77" defer></script>
+  <script src="/app.js?v=6e83083d" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.

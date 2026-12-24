@@ -390,8 +390,15 @@ class PlayersMixin:
             )
         return {"gw_ctx": gw_ctx, "horizon": hz, "total_matched": len(filtered), "players": items}
 
-    def compare_players(self, id1: int, id2: int, model_weights: dict[str, float] | None = None) -> dict[str, Any]:
-        _, _, gw_ctx, proj = self._load_projections(extra_ids=[id1, id2], horizon=6, model_weights=model_weights)
+    def compare_players(
+        self,
+        id1: int,
+        id2: int,
+        horizon: int = 6,
+        model_weights: dict[str, float] | None = None,
+    ) -> dict[str, Any]:
+        hz = max(1, min(7, int(horizon if horizon is not None else 6)))
+        _, _, gw_ctx, proj = self._load_projections(extra_ids=[id1, id2], horizon=hz, model_weights=model_weights)
         p1 = proj["players"].get(id1)
         p2 = proj["players"].get(id2)
         if not p1 or not p2:
@@ -423,6 +430,7 @@ class PlayersMixin:
 
         return {
             "gw_ctx": gw_ctx,
+            "horizon": hz,
             "gws": proj["gws"],
             "shooting": {str(id1): shooting(p1), str(id2): shooting(p2)},
             "player1": enrich_cmp(p1),
@@ -554,6 +562,7 @@ class PlayersMixin:
 
         return {
             "gw_ctx": gw_ctx,
+            "horizon": hz,
             "fetched_at_thai": fetched_at_thai,
             "trusted_sources": [
                 {"name": "FPL Official API (ข้อมูลหลัก)", "url": "https://fantasy.premierleague.com/"},

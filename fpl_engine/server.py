@@ -295,7 +295,8 @@ def _compare(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     id1, id2 = q.get_int("id1"), q.get_int("id2")
     if not id1 or not id2:
         raise HTTPError("กรุณาระบุ id1 และ id2", 400)
-    return SERVICE.compare_players(id1, id2, model_weights=q.mw())
+    hz = q.get_int("horizon", 6)
+    return SERVICE.compare_players(id1, id2, horizon=hz if hz is not None else 6, model_weights=q.mw())
 
 
 def _injuries(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:

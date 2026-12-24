@@ -224,9 +224,11 @@ async function runCompare() {
   showError("");
   try {
     showLoading("กำลังเปรียบเทียบสถิติ...");
-    const res = await apiGet(`/api/compare?id1=${id1}&id2=${id2}&mw=${encodeURIComponent(getModelWeightsParam())}`);
+    const hz = Math.max(1, Math.min(7, Number($("#cmpHorizonSelect")?.value) || 6));
+    const res = await apiGet(`/api/compare?id1=${id1}&id2=${id2}&horizon=${hz}&mw=${encodeURIComponent(getModelWeightsParam())}`);
     const p1 = res.player1;
     const p2 = res.player2;
+    const usedHz = Number(res.horizon || hz);
     const shootData = await loadShootingStats();
     const s1 = matchShooting(shootData, p1) || {}, s2 = matchShooting(shootData, p2) || {};
     const ppm = (p) => Number(p.horizon_xpts) / Math.max(3.5, Number(p.now_cost) / 10);
@@ -235,7 +237,7 @@ async function runCompare() {
     const groups = [
       ["คาดการณ์ & ความคุ้มค่า", [
         ["xPts นัดถัดไป", p1.next_gw_xpts, p2.next_gw_xpts, 2],
-        ["xPts รวม 6 นัด", p1.horizon_xpts, p2.horizon_xpts, 2],
+        [`xPts รวม ${usedHz} นัด`, p1.horizon_xpts, p2.horizon_xpts, 2],
         ["ความคุ้มค่า (xPts / £1m)", ppm(p1), ppm(p2), 2],
         ["ลุ้น 10+ แต้ม P(10+)", p1.next_gw_range?.p_ge10, p2.next_gw_range?.p_ge10, 1, "%"],
         ["เสี่ยงบอด ≤2 แต้ม P(blank)", p1.next_gw_range?.p_blank, p2.next_gw_range?.p_blank, 1, "%"],
@@ -292,6 +294,12 @@ async function runCompare() {
     hideLoading();
   }
 }
+
+$("#cmpHorizonSelect")?.addEventListener("change", () => {
+  if (parseDatalistPlayerId($("#cmpSearch1")?.value) && parseDatalistPlayerId($("#cmpSearch2")?.value)) {
+    runCompare();
+  }
+});
 
 // Click a team in the FDR table -> its best-value players (by xPts per £m over the horizon)
 let fdrTeamSeq = 0;
