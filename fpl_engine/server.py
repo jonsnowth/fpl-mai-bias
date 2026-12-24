@@ -468,7 +468,7 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
         self._send_cors_headers()
         self.end_headers()
 
-    def _send_json(self, data: Any, status: int = 200) -> None:
+    def _send_json(self, data: Any, status: int = 200, cache_control: str | None = None) -> None:
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")
         use_gzip = len(body) > 1024 and "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
         if use_gzip:
@@ -479,7 +479,17 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
         if use_gzip:
             self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        if cache_control is None:
+            path = (self.path or "").split("?", 1)[0]
+            if status == 200 and path in ("/api/backtest", "/api/set-pieces", "/api/model-eval"):
+                cache_control = "public, max-age=900, stale-while-revalidate=1800"
+            elif status == 200 and path == "/api/fixtures":
+                cache_control = "public, max-age=180, stale-while-revalidate=300"
+            elif status == 200 and path.startswith(("/api/post-gw-review", "/api/post-gw-trend", "/api/gw-review")):
+                cache_control = "private, max-age=300, stale-while-revalidate=600"
+            else:
+                cache_control = "no-store"
+        self.send_header("Cache-Control", cache_control)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         if self.command != "HEAD":
