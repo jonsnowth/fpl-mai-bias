@@ -6313,20 +6313,30 @@ table,.stat-val,.node-xpts,.kpi-val,.lc-row,.pts,.crc-stats{font-variant-numeric
   body {
     padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 16px);
   }
+  .topbar {
+    flex-wrap: wrap !important;
+    row-gap: 6px;
+  }
   .brand {
     min-width: 0;
+    flex: 1 0 100%;
+    overflow: visible;
+  }
+  .brand-text {
+    min-width: 0;
     flex: 1 1 auto;
-    overflow: hidden;
   }
   .brand h1 {
-    font-size: 13px !important;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-size: 13.5px !important;
+    line-height: 1.25;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
   }
-  .topbar-right {
-    flex: 0 0 auto;
-    gap: 4px;
+  .topbar-actions {
+    flex: 1 0 100%;
+    justify-content: flex-end;
+    gap: 6px;
   }
 }
 
