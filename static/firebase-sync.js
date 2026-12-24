@@ -179,6 +179,9 @@ function sanitizeProfile(raw) {
       .slice(0, 8)
       .map((x) => ({ id: Math.min(99999999, parseInt(x.id, 10)), name: String(x.name || "").slice(0, 60) }));
   }
+  if (Array.isArray(raw.watchlist)) {
+    clean.watchlist = [...new Set(raw.watchlist.map((id) => parseInt(id, 10)).filter((n) => n > 0))].slice(0, 100);
+  }
   if (raw.lastLeagueId !== undefined) {
     clean.lastLeagueId = raw.lastLeagueId === null ? null : parseInt(raw.lastLeagueId, 10) || null;
   }

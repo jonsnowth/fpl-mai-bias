@@ -17,6 +17,9 @@ function toggleWatchlist(id) {
   try {
     localStorage.setItem("fpl_watchlist", JSON.stringify([...set]));
   } catch {}
+  if (typeof syncProfileToCloud === "function") {
+    syncProfileToCloud({ watchlist: [...set] });
+  }
   renderScoutRows();
   if (typeof renderPriceWatch === "function") renderPriceWatch();
 }

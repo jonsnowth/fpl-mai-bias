@@ -234,6 +234,14 @@ window.onFplCloudAuthChange = function (user, saved) {
     try { localStorage.setItem("fpl_saved_teams", JSON.stringify(state.savedTeams)); } catch {}
     renderSavedTeamsPills();
   }
+  if (Array.isArray(saved.watchlist) && saved.watchlist.length) {
+    // union: cloud watchlist + stars added on this device before sign-in
+    saved.watchlist.forEach((id) => {
+      const n = Number(id);
+      if (n > 0) state.watchlist.add(n);
+    });
+    try { localStorage.setItem("fpl_watchlist", JSON.stringify([...state.watchlist])); } catch {}
+  }
   isApplyingCloudData = true;
   const prevHorizon = state.horizon;
   try {
@@ -6088,7 +6096,7 @@ function qrDataUrl(text, cellSize = 6) {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = "202e37b5";
+  const TAB_MODULE_V = "e749adb1";
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);
