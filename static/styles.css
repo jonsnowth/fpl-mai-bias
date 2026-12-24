@@ -6296,3 +6296,84 @@ table,.stat-val,.node-xpts,.kpi-val,.lc-row,.pts,.crc-stats{font-variant-numeric
     justify-content: center;
   }
 }
+
+/* ==================== PRODUCTION MOBILE ARCHITECTURE (SWR / SKELETON / STICKY / SHEET) ==================== */
+:root {
+  --bottom-nav-height: 68px;
+}
+
+@media (max-width: 760px) {
+  /* Use clip (never hidden) so position: sticky works inside scrollable wrappers */
+  html,
+  body,
+  .app-shell,
+  .tab-panel {
+    overflow-x: clip;
+  }
+  body {
+    padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 16px);
+  }
+}
+
+/* Non-blocking Shimmer Skeleton Loaders */
+@keyframes fplShimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.sk-shimmer {
+  background: linear-gradient(90deg, var(--bg-soft, #f1f5f9) 25%, rgba(148, 163, 184, 0.22) 50%, var(--bg-soft, #f1f5f9) 75%);
+  background-size: 200% 100%;
+  animation: fplShimmer 1.35s ease-in-out infinite;
+  border-radius: 8px;
+}
+.sk-line { height: 14px; margin: 6px 0; }
+.sk-line.short { width: 45%; }
+.sk-line.mid { width: 70%; }
+.sk-card { height: 92px; border-radius: 12px; margin-bottom: 10px; }
+.sk-row { height: 42px; border-radius: 8px; margin-bottom: 6px; }
+.sk-pitch { height: 320px; border-radius: 14px; }
+
+/* Adaptive Overlay: Popover on desktop (>=768px), Bottom Sheet on mobile (<768px) */
+.fpl-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  z-index: 900;
+}
+.fpl-adaptive-overlay {
+  position: fixed;
+  z-index: 910;
+  background: var(--bg-card, #fff);
+  border: 1px solid var(--border, #cbd5e1);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.24);
+  overflow-y: auto;
+}
+.fpl-sheet-handle {
+  display: none;
+  width: 38px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border, #94a3b8);
+  margin: 8px auto 6px;
+}
+@media (min-width: 768px) {
+  .fpl-adaptive-overlay {
+    border-radius: 12px;
+    max-width: 380px;
+    max-height: 70vh;
+    padding: 14px 16px;
+  }
+}
+@media (max-width: 767px) {
+  .fpl-adaptive-overlay {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    border-radius: 18px 18px 0 0;
+    max-height: 82vh;
+    padding: 4px 16px calc(18px + env(safe-area-inset-bottom));
+  }
+  .fpl-sheet-handle {
+    display: block;
+  }
+}

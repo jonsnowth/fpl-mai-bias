@@ -101,6 +101,21 @@ class TestUrlRoutingHelpers(unittest.TestCase):
         self.assertNotIn("escapeHtml(", src)
         self.assertIn("escAc(", src)
 
+    def test_pwa_and_swr_upgrades_present(self) -> None:
+        from pathlib import Path
+
+        app_js = Path("static/app.js").read_text(encoding="utf-8")
+        css = Path("static/styles.css").read_text(encoding="utf-8")
+        html = Path("static/index.html").read_text(encoding="utf-8")
+        manifest = Path("static/manifest.json").read_text(encoding="utf-8")
+        self.assertIn('SWR_PREFIX = "fpl_swr_"', app_js)
+        self.assertIn(".sk-shimmer", css)
+        self.assertIn(".fpl-adaptive-overlay", css)
+        self.assertIn("--bottom-nav-height", css)
+        self.assertIn("viewport-fit=cover", html)
+        self.assertIn("apple-mobile-web-app-status-bar-style", html)
+        self.assertIn('"short_name": "FPL NBA"', manifest)
+
 
 if __name__ == "__main__":
     unittest.main()

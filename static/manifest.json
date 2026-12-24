@@ -1,5 +1,5 @@
 {
-  "name": "FPL NBA",
+  "name": "FPL ไร้คติ",
   "short_name": "FPL NBA",
   "description": "วิเคราะห์และจัดตัว Fantasy Premier League ด้วยโมเดล xPts, ราคาขายจริง และตัวจัดทีมอัตโนมัติ",
   "start_url": "/",
@@ -8,15 +8,15 @@
   "theme_color": "#00e68a",
   "icons": [
     {
-      "src": "/icon-192.png",
+      "src": "/logo-192.jpg",
       "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
+      "type": "image/jpeg",
+      "purpose": "any maskable"
     },
     {
-      "src": "/icon-512.png",
+      "src": "/logo.jpg",
       "sizes": "512x512",
-      "type": "image/png",
+      "type": "image/jpeg",
       "purpose": "any maskable"
     }
   ]

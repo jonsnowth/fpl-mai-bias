@@ -1,5 +1,5 @@
-const CACHE_NAME = "fpl-pro-shell-ed734927";
-const SHELL_ASSETS = ["/", "/manifest.json", "/icon.svg"];
+const CACHE_NAME = "fpl-pro-shell-fbf202f9";
+const SHELL_ASSETS = ["/", "/manifest.json", "/logo-192.jpg", "/icon.svg"];
 
 // Do not skipWaiting on install: a new worker should wait until the user accepts
 // the in-page "New version available" banner, which posts SKIP_WAITING.

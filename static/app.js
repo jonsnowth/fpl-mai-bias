@@ -8,7 +8,7 @@
       "fpl_theme", "fpl_font", "fpl_font_scale", "fpl_saved_teams", "fpl_std_cols",
       "fpl_mw_cache", "fpl_scout_colset", "fpl_tr_adv", "fpl_shortlist_v1", "fpl_watchlist", "fpl_last_team", "fpl_my_team", "fpl_density",
     ]);
-    const keepPrefix = ["fpl_lineup_", "fpl_wk_ticks_", "fpl_snap_"];
+    const keepPrefix = ["fpl_lineup_", "fpl_wk_ticks_", "fpl_snap_", "fpl_swr_"];
     const keys = [];
     for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
     keys.forEach((k) => {
@@ -409,22 +409,61 @@ async function apiGet(url, { quiet = false } = {}) {
   return data;
 }
 
-// GET with a short-lived cache: repeat calls inside ttlMs reuse the last answer, and calls made while
-// the same request is still in flight share it instead of hitting Render twice.
+// GET with Stale-While-Revalidate (SWR) caching (memory + localStorage) and request deduplication.
 const apiCache = new Map(); // url -> { at, data } | { promise }
+const SWR_PREFIX = "fpl_swr_";
+function _swrReadStorage(url) {
+  try {
+    const raw = localStorage.getItem(SWR_PREFIX + url);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed.at === "number" && "data" in parsed ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+function _swrWriteStorage(url, at, data) {
+  try {
+    const payload = JSON.stringify({ at, data });
+    if (payload.length < 300000) { // avoid blowing localStorage quota on huge payloads
+      localStorage.setItem(SWR_PREFIX + url, payload);
+    }
+  } catch {
+    // quota full or storage disabled
+  }
+}
 function cachedApiGet(url, ttlMs) {
-  const hit = apiCache.get(url);
+  const now = Date.now();
+  let hit = apiCache.get(url);
   if (hit?.promise) return hit.promise;
-  if (hit && Date.now() - hit.at < ttlMs) return Promise.resolve(hit.data);
-  const promise = apiGet(url)
-    .then((data) => {
-      apiCache.set(url, { at: Date.now(), data });
-      return data;
-    })
-    .catch((err) => {
-      apiCache.delete(url);
-      throw err;
-    });
+  if (!hit) {
+    const stored = _swrReadStorage(url);
+    if (stored) {
+      hit = stored;
+      apiCache.set(url, stored);
+    }
+  }
+  const fetchAndStore = () => {
+    const p = apiGet(url)
+      .then((data) => {
+        const entry = { at: Date.now(), data };
+        apiCache.set(url, entry);
+        _swrWriteStorage(url, entry.at, data);
+        return data;
+      })
+      .catch((err) => {
+        if (!hit || !("data" in hit)) apiCache.delete(url);
+        throw err;
+      });
+    return p;
+  };
+  if (hit && "data" in hit) {
+    if (now - hit.at < ttlMs) return Promise.resolve(hit.data);
+    // Stale-While-Revalidate: return cached immediately and revalidate silently in background
+    fetchAndStore().catch(() => {});
+    return Promise.resolve(hit.data);
+  }
+  const promise = fetchAndStore();
   apiCache.set(url, { promise });
   return promise;
 }
@@ -432,6 +471,12 @@ function clearApiCache(prefix = "") {
   [...apiCache.keys()].forEach((k) => {
     if (k.startsWith(prefix)) apiCache.delete(k);
   });
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(SWR_PREFIX + prefix)) localStorage.removeItem(k);
+    }
+  } catch {}
 }
 // Saved answers (stale-while-revalidate): the page draws the last answer for the same request at once,
 // then refreshes it in the background. Kept on this device, per exact URL, for at most maxAgeMs.
