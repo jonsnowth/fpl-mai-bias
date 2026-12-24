@@ -8265,3 +8265,31 @@ const GLOSSARY = {
     }
   });
 })();
+
+// ==================== MIDDLE-CLICK (SCROLL WHEEL) OPEN MENU IN NEW TAB ====================
+(function initMiddleClickNewTab() {
+  const SELECTOR = "[data-tab], .sub-tab-btn[data-sc-sub], .sub-tab-btn[data-tr-sub], .sub-tab-btn[data-lv-sub], .sub-tab-btn[data-fx-sub]";
+  function buildMenuUrl(el) {
+    const base = `${window.location.origin}${window.location.pathname}`;
+    if (el.dataset.tab) return `${base}#${el.dataset.tab}`;
+    if (el.dataset.scSub) return `${base}#scout/${el.dataset.scSub}`;
+    if (el.dataset.trSub) return `${base}#transfers/${el.dataset.trSub}`;
+    if (el.dataset.lvSub) return `${base}#live/${el.dataset.lvSub}`;
+    if (el.dataset.fxSub) return `${base}#fixtures/${el.dataset.fxSub}`;
+    return null;
+  }
+  document.addEventListener("mousedown", (e) => {
+    if (e.button !== 1) return;
+    const el = e.target.closest?.(SELECTOR);
+    if (el) e.preventDefault(); // prevent browser auto-scroll icon
+  });
+  document.addEventListener("auxclick", (e) => {
+    if (e.button !== 1) return;
+    const el = e.target.closest?.(SELECTOR);
+    if (!el) return;
+    const url = buildMenuUrl(el);
+    if (!url) return;
+    e.preventDefault();
+    window.open(url, "_blank", "noopener");
+  });
+})();

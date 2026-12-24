@@ -562,7 +562,6 @@ class PlayersMixin:
 
         return {
             "gw_ctx": gw_ctx,
-            "horizon": hz,
             "fetched_at_thai": fetched_at_thai,
             "trusted_sources": [
                 {"name": "FPL Official API (ข้อมูลหลัก)", "url": "https://fantasy.premierleague.com/"},
