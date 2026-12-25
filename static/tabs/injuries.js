@@ -92,6 +92,10 @@ async function loadLiveInjuryNews() {
 
 async function loadInjuriesReport() {
   injuriesLoadedOnce = true;
+  const injTbody = $("#injuriesTable tbody");
+  if (injTbody && !injuriesCache.length && typeof renderSkeletonHtml === "function") {
+    injTbody.innerHTML = `<tr><td colspan="6" style="padding:10px;">${renderSkeletonHtml("rows", 5)}</td></tr>`;
+  }
   loadLiveInjuryNews();
   try {
     const minEo = $("#injMinEoSelect")?.value ?? "5";
@@ -200,7 +204,10 @@ function renderInjuriesRows() {
     const outCnt = rows.filter((x) => x.chance_of_playing === 0).length;
     const doubtCnt = rows.filter((x) => x.chance_of_playing > 0 && x.chance_of_playing < 100).length;
     const highEoCnt = rows.filter((x) => x.selected_by_percent >= 5.0).length;
+    const myHitCnt = myIds.size ? rows.filter((x) => myIds.has(Number(x.id))).length : 0;
+    const myAlertHtml = myHitCnt > 0 ? `<span class="cp-pill cp-pill-warn">🚨 ในทีมคุณ: <strong>${myHitCnt}</strong> คน</span>` : "";
     kpi.innerHTML = `
+      ${myAlertHtml}
       <span>📋 แสดง: <strong>${rows.length}</strong> คน</span>
       <span>🔥 ตัวหลัก EO≥5%: <strong>${highEoCnt}</strong></span>
       <span>🔴 เจ็บ/แบน 0%: <strong>${outCnt}</strong></span>
@@ -212,53 +219,67 @@ function renderInjuriesRows() {
     `<tr><td colspan="6" class="muted" style="text-align:center;padding:18px;">${msg}${
       resetScope ? `<div class="mt-sm"><button class="btn btn-secondary btn-sm" type="button" data-reset-filters="${resetScope}">🔄 ล้างตัวกรอง</button></div>` : ""
     }</td></tr>`;
+  const watchSet = typeof getWatchlistSet === "function" ? getWatchlistSet() : new Set();
 
   if (injTbody) {
     injTbody.innerHTML = injuryRows.length
-      ? injuryRows.map(renderInjuryRow).join("")
+      ? injuryRows.map((p) => renderInjuryRow(p, myIds, watchSet)).join("")
       : emptyRow("ไม่พบนักเตะบาดเจ็บในเงื่อนไขที่เลือก", "injuries");
   }
   if (suspTbody) {
     suspTbody.innerHTML = suspensionRows.length
-      ? suspensionRows.map(renderInjuryRow).join("")
+      ? suspensionRows.map((p) => renderInjuryRow(p, myIds, watchSet)).join("")
       : emptyRow("ไม่พบนักเตะติดโทษแบน / เสี่ยงใบเหลืองในเงื่อนไขที่เลือก");
   }
   const injCountEl = $("#injInjuriesCount");
   if (injCountEl) injCountEl.textContent = `${injuryRows.length} คน`;
   const suspCountEl = $("#injSuspensionsCount");
   if (suspCountEl) suspCountEl.textContent = `${suspensionRows.length} คน`;
+  $$("#injuriesTable .inj-player-link, #suspensionsTable .inj-player-link").forEach((el) => {
+    el.addEventListener("click", () => {
+      const pid = Number(el.dataset.pid);
+      if (pid && typeof openPlayerDetail === "function") openPlayerDetail(pid);
+    });
+  });
 }
 
-function renderInjuryRow(p) {
+function renderInjuryRow(p, myIds = new Set(), watchSet = new Set()) {
+  const isMine = myIds.has(Number(p.id));
+  const isWatch = watchSet.has(Number(p.id));
   const eoHtml = p.is_high_eo
-    ? `<span class="eo-hot">${p.selected_by_percent.toFixed(1)}%</span>`
-    : `${p.selected_by_percent.toFixed(1)}%`;
+    ? `<span class="eo-hot">${Number(p.selected_by_percent || 0).toFixed(1)}%</span>`
+    : `${Number(p.selected_by_percent || 0).toFixed(1)}%`;
   const chCls =
     p.status === "yc" ? "chance-yc" : p.chance_of_playing === 0 ? "chance-0" : "chance-mid";
   const chText =
     p.status === "yc"
-      ? `${p.yellow_cards} เหลือง`
-      : `${p.chance_of_playing}% • ${p.chance_of_playing === 0 ? "ไม่พร้อม" : "เช็กฟิต"}`;
+      ? `${_escHtml(p.yellow_cards)} เหลือง`
+      : `${_escHtml(p.chance_of_playing)}% • ${p.chance_of_playing === 0 ? "ไม่พร้อม" : "เช็กฟิต"}`;
   // Item 21: shared badge first; legacy chance chip only when the shared helper has nothing to show
   const chHtml = availabilityBadgeHtml(p) || `<span class="${chCls}">${chText}</span>`;
   const isStale = p.news_added && Date.now() - Date.parse(p.news_added) > 7 * 86400 * 1000;
   const staleTag = isStale ? ` • <span style="color:#d97706;font-weight:700;">⚠️ ข่าวเก่า (&gt;7 วัน)</span>` : "";
   const timeInfo =
     p.news_updated_thai && p.news_updated_thai !== "-"
-      ? `อัปเดต ${p.news_updated_thai}${p.news_age_th ? ` (${p.news_age_th})` : ""}${staleTag}`
+      ? `อัปเดต ${_escHtml(p.news_updated_thai)}${p.news_age_th ? ` (${_escHtml(p.news_age_th)})` : ""}${staleTag}`
       : `ข้อมูลจาก FPL Official${staleTag}`;
+  const safeSourceUrl = /^https?:\/\//i.test(String(p.source_url || "")) ? p.source_url : "";
+  const sourceHtml = safeSourceUrl
+    ? ` • <a class="source-link" href="${_escHtml(safeSourceUrl)}" target="_blank" rel="noopener noreferrer">${_escHtml(p.source_name || "เช็กข่าว")} ↗</a>`
+    : "";
+  const tags = `${isMine ? ' <span class="inj-mine-tag">ในทีม</span>' : ""}${isWatch ? ' <span title="อยู่ใน Watchlist">⭐</span>' : ""}`;
 
   return `
-    <tr>
+    <tr class="${isMine ? "inj-my-row" : ""}">
       <td>${eoHtml}</td>
-      <td><span class="pos-pill pos-${p.pos}">${p.pos_name}</span> <strong>${p.web_name}</strong> <span class="muted">${p.team_short}</span></td>
+      <td><span class="pos-pill pos-${Number(p.pos || 0)}">${_escHtml(p.pos_name || "")}</span> <strong class="inj-player-link" data-pid="${Number(p.id)}" role="button" tabindex="0" title="ดูรายละเอียดนักเตะ">${_escHtml(p.web_name || "")}</strong> <span class="muted">${_escHtml(p.team_short || "")}</span>${tags}</td>
       <td>${fmtCost(p.now_cost)}</td>
       <td>${chHtml}</td>
       <td class="inj-news-cell">
-        <div>${translateInjuryNews(p.news)}</div>
-        <div class="muted" style="font-size:11px;">${timeInfo} • <a class="source-link" href="${p.source_url}" target="_blank" rel="noopener noreferrer">${p.source_name || "เช็กข่าว"} ↗</a></div>
+        <div>${_escHtml(translateInjuryNews(p.news))}</div>
+        <div class="muted" style="font-size:11px;">${timeInfo}${sourceHtml}</div>
       </td>
-      <td class="muted">${p.next_fixture}</td>
+      <td class="muted">${_escHtml(p.next_fixture || "")}</td>
     </tr>`;
 }
 

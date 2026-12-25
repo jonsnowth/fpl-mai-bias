@@ -1,0 +1,542 @@
+/* FPL ไร้อคติ — Share Card & GW Summary Canvas exporter (lazy-loaded via loadTabModule("sharecard")).
+ * Exposes window.FPLTabs.sharecard = { shareGwSummaryCard, exportNodeAsPng, deliverShareImage }.
+ */
+(function () {
+"use strict";
+
+function canvasToPngBlob(canvas) {
+  return new Promise((resolve, reject) => {
+    if (!canvas || typeof canvas.toBlob !== "function") {
+      reject(new Error("เบราว์เซอร์ไม่รองรับการสร้างไฟล์ PNG"));
+      return;
+    }
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("สร้างไฟล์ PNG ไม่สำเร็จ"))), "image/png");
+  });
+}
+
+// Opens a preview modal (#sharePreviewModal) showing the generated PNG.
+// Actions: download PNG, share (only when the browser can share files), close.
+// Closing (button, backdrop, Escape) removes the modal and revokes the object URL.
+// Resolves with "previewed" once the modal is closed.
+// Feature 7: auto Thai summary card of the last finished GW, drawn on canvas (no html2canvas needed)
+function gwSummaryFacts(mgr, lineup) {
+  const hist = (mgr?.rank_history || []).filter((h) => h.pts != null);
+  if (!hist.length) return null;
+  const last = hist[hist.length - 1];
+  const prev = hist[hist.length - 2];
+  const avg = hist.reduce((s, h) => s + h.pts, 0) / hist.length;
+  const best = hist.reduce((b, h) => (h.pts > b.pts ? h : b), hist[0]);
+  const rankDelta = prev?.rank && last.rank ? prev.rank - last.rank : null;
+  const transfers = (mgr.transfer_history || []).filter((t) => t.gw === last.gw);
+  // median, not mean: one huge GW (e.g. a chip week) would make every normal week look bad
+  const sorted = hist.map((h) => h.pts).sort((a, b) => a - b);
+  const med = sorted.length % 2 ? sorted[(sorted.length - 1) / 2] : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2;
+  const diff = last.pts - med;
+  const rankPct = rankDelta && prev?.rank ? (rankDelta / prev.rank) * 100 : 0;
+  let headline;
+  if (best.gw === last.gw && hist.length > 2) headline = "🔥 สถิติดีที่สุดของฤดูกาล!";
+  else if (diff >= 12) headline = "🔥 สัปดาห์ระเบิด!";
+  else if (diff >= 4 || rankPct >= 10) headline = "📈 สัปดาห์ที่ดี";
+  else if (diff > -6 || rankPct > 0) headline = "😐 สัปดาห์กลางๆ";
+  else headline = "🥲 สัปดาห์ที่ต้องลืม";
+  const lines = [];
+  lines.push(diff === 0 ? `ทำได้ ${last.pts} แต้ม เท่ากับปกติของตัวเอง` : `ทำได้ ${last.pts} แต้ม ${diff > 0 ? "มากกว่า" : "น้อยกว่า"}ปกติของตัวเอง ${Math.abs(diff).toFixed(0)} แต้ม`);
+  if (rankDelta) {
+    const pct = Math.abs(rankDelta / prev.rank) * 100;
+    lines.push(rankDelta > 0 ? `อันดับโลกขึ้น ${rankDelta.toLocaleString()} อันดับ (${pct.toFixed(0)}%) 🟢` : `อันดับโลกลง ${(-rankDelta).toLocaleString()} อันดับ 🔴`);
+  }
+  if (transfers.length) lines.push(`ย้ายตัว ${transfers.length} คน: ${transfers.slice(0, 2).map((t) => `${t.out_name} → ${t.in_name}`).join(", ")}${transfers.length > 2 ? " …" : ""}`);
+  else lines.push("ไม่ได้ย้ายตัว เก็บสิทธิ์ไว้");
+  const cap = (lineup?.starters || []).find((p) => p.is_captain);
+  const next = cap
+    ? { name: cap.web_name, fix: cap.fixture?.label || "", xpts: cap.xpts, p10: cap.range?.p_ge10, gw: lineup.gw }
+    : null;
+  return { last, hist, avg, best, rankDelta, headline, lines, next, total: mgr.overall_points, team: mgr.team_name || "FPL" };
+}
+
+async function shareGwSummaryCard() {
+  const mgr = state.teamData?.manager;
+  const f = gwSummaryFacts(mgr, state.teamData?.lineup);
+  if (!f) return showError("โหลดทีมก่อน แล้วค่อยกดการ์ดสรุป GW ครับ");
+  try { await document.fonts?.ready; } catch {}
+  const W = 1080, H = 1350;
+  const c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const x = c.getContext("2d");
+  const font = getComputedStyle(document.body).fontFamily || "sans-serif";
+  const F = (w, px) => `${w} ${px}px ${font}`;
+  const g = x.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, "#0f172a"); g.addColorStop(1, "#1e293b");
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const P = 72;
+  x.textBaseline = "top";
+  x.fillStyle = "#94a3b8"; x.font = F(600, 34);
+  x.fillText(`สรุป GW${f.last.gw} • ${f.team}`, P, 70);
+  x.fillStyle = "#ffffff"; x.font = F(800, 56);
+  x.fillText(f.headline, P, 125);
+  // big score
+  x.fillStyle = "#34d399"; x.font = F(900, 220);
+  x.fillText(String(f.last.pts), P - 8, 215);
+  const sw = x.measureText(String(f.last.pts)).width;
+  x.fillStyle = "#cbd5e1"; x.font = F(700, 48);
+  x.fillText("แต้ม", P + sw + 10, 370);
+  // stat tiles
+  const tiles = [
+    ["อันดับโลก", f.last.rank ? f.last.rank.toLocaleString() : "–"],
+    ["แต้มรวม", f.total != null ? String(f.total) : "–"],
+    ["เฉลี่ย/GW", f.avg.toFixed(1)],
+  ];
+  const tw = (W - P * 2 - 40) / 3;
+  tiles.forEach(([k, v], i) => {
+    const tx = P + i * (tw + 20), ty = 480;
+    x.fillStyle = "rgba(255,255,255,0.07)";
+    x.beginPath(); x.roundRect ? x.roundRect(tx, ty, tw, 130, 22) : x.rect(tx, ty, tw, 130); x.fill();
+    x.fillStyle = "#94a3b8"; x.font = F(600, 28); x.fillText(k, tx + 24, ty + 22);
+    x.fillStyle = "#ffffff"; x.font = F(800, 46); x.fillText(v, tx + 24, ty + 62);
+  });
+  // points bars, last 10 GWs
+  const bars = f.hist.slice(-10);
+  const maxPts = Math.max(...bars.map((h) => h.pts), 1);
+  const bx = P, by = 660, bh = 190, bw = (W - P * 2) / bars.length;
+  bars.forEach((h, i) => {
+    const hgt = Math.max(4, (h.pts / maxPts) * (bh - 40));
+    x.fillStyle = h.gw === f.last.gw ? "#34d399" : "rgba(148,163,184,0.45)";
+    x.fillRect(bx + i * bw + 8, by + bh - 30 - hgt, bw - 16, hgt);
+    x.fillStyle = "#94a3b8"; x.font = F(600, 22);
+    x.textAlign = "center"; x.fillText(String(h.gw), bx + i * bw + bw / 2, by + bh - 24); x.textAlign = "left";
+  });
+  // summary lines
+  x.fillStyle = "#e2e8f0"; x.font = F(600, 36);
+  let ly = 890;
+  f.lines.forEach((l) => { x.fillText(`• ${l}`.slice(0, 60), P, ly); ly += 58; });
+  // next GW captain
+  if (f.next) {
+    const cy = Math.max(ly + 20, 1090);
+    x.fillStyle = "rgba(52,211,153,0.12)";
+    x.beginPath(); x.roundRect ? x.roundRect(P, cy, W - P * 2, 120, 22) : x.rect(P, cy, W - P * 2, 120); x.fill();
+    x.fillStyle = "#34d399"; x.font = F(700, 28); x.fillText(`กัปตัน GW${f.next.gw}`, P + 28, cy + 20);
+    x.fillStyle = "#ffffff"; x.font = F(800, 40);
+    x.fillText(`${f.next.name} ${f.next.fix} • ${Number(f.next.xpts || 0).toFixed(1)} xPts${f.next.p10 != null ? ` • 10+ ${Math.round(f.next.p10)}%` : ""}`, P + 28, cy + 62);
+  }
+  x.fillStyle = "#64748b"; x.font = F(600, 28);
+  x.fillText("FPL ไร้อคติ (NO BIAS) • fplnba.web.app", P, H - 70);
+  const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+  if (!blob) return showError("สร้างรูปไม่สำเร็จ กรุณาลองใหม่ครับ");
+  return deliverShareImage(blob, `fpl-gw${f.last.gw}-summary.png`);
+}
+
+function deliverShareImage(blob, filename) {
+  return new Promise((resolve) => {
+    document.getElementById("sharePreviewModal")?.classList.add("hidden");
+    document.getElementById("sharePreviewOverlay")?.remove();
+
+    const url = URL.createObjectURL(blob);
+    let closed = false;
+
+    const canShareFile = (() => {
+      try {
+        return (
+          typeof File === "function" &&
+          !!navigator.canShare &&
+          navigator.canShare({ files: [new File([blob], filename, { type: "image/png" })] })
+        );
+      } catch {
+        return false;
+      }
+    })();
+
+    const overlay = document.createElement("div");
+    overlay.id = "sharePreviewOverlay";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.setAttribute("aria-label", "พรีวิวรูปแชร์ทีม");
+    overlay.style.cssText =
+      "position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(15,23,42,0.72);";
+
+    const card = document.createElement("div");
+    card.style.cssText =
+      "position:relative;width:100%;max-width:480px;max-height:100%;overflow:auto;box-sizing:border-box;padding:16px;border-radius:16px;background:#ffffff;color:#0f172a;display:flex;flex-direction:column;gap:12px;box-shadow:0 20px 50px rgba(0,0,0,0.35);";
+
+    const header = document.createElement("div");
+    header.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;";
+
+    const title = document.createElement("strong");
+    title.textContent = "พรีวิวรูปแชร์ทีม";
+    title.style.cssText = "font-size:16px;";
+
+    const closeX = document.createElement("button");
+    closeX.type = "button";
+    closeX.setAttribute("aria-label", "ปิด");
+    closeX.textContent = "✕";
+    closeX.style.cssText =
+      "border:none;background:#f1f5f9;color:#0f172a;width:32px;height:32px;border-radius:8px;font-size:16px;cursor:pointer;";
+
+    header.append(title, closeX);
+
+    const img = document.createElement("img");
+    img.src = url;
+    img.alt = filename;
+    img.style.cssText =
+      "display:block;max-width:100%;max-height:68vh;object-fit:contain;border-radius:10px;margin:0 auto;";
+
+    const actions = document.createElement("div");
+    actions.style.cssText = "display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;";
+
+    const btnStyle =
+      "border:none;padding:10px 14px;border-radius:10px;font-size:14px;cursor:pointer;background:#e2e8f0;color:#0f172a;";
+    const btnPrimaryStyle =
+      "border:none;padding:10px 14px;border-radius:10px;font-size:14px;cursor:pointer;background:#2563eb;color:#ffffff;";
+
+    const downloadFile = () => {
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    };
+
+    const downloadBtn = document.createElement("button");
+    downloadBtn.type = "button";
+    downloadBtn.textContent = "💾 ดาวน์โหลด PNG";
+    downloadBtn.style.cssText = btnPrimaryStyle;
+    downloadBtn.addEventListener("click", downloadFile);
+    actions.append(downloadBtn);
+
+    if (canShareFile) {
+      const shareBtn = document.createElement("button");
+      shareBtn.type = "button";
+      shareBtn.textContent = "📤 แชร์";
+      shareBtn.style.cssText = btnPrimaryStyle;
+      shareBtn.addEventListener("click", async () => {
+        try {
+          const file = new File([blob], filename, { type: "image/png" });
+          await navigator.share({ files: [file], title: filename });
+        } catch (err) {
+          if (err?.name !== "AbortError") {
+            console.warn("share failed, falling back to download:", err);
+            downloadFile();
+          }
+        }
+      });
+      actions.append(shareBtn);
+    }
+
+    const doneBtn = document.createElement("button");
+    doneBtn.type = "button";
+    doneBtn.textContent = "ปิด";
+    doneBtn.style.cssText = btnStyle;
+    actions.append(doneBtn);
+
+    card.append(header, img, actions);
+    overlay.append(card);
+
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") close();
+    };
+
+    function close() {
+      if (closed) return;
+      closed = true;
+      document.removeEventListener("keydown", onKeyDown);
+      overlay.remove();
+      URL.revokeObjectURL(url);
+      resolve("previewed");
+    }
+
+    closeX.addEventListener("click", close);
+    doneBtn.addEventListener("click", close);
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) close();
+    });
+    document.addEventListener("keydown", onKeyDown);
+
+    document.body.appendChild(overlay);
+    downloadBtn.focus();
+  });
+}
+
+
+  const exportNodeAsPng = async (selector, filename, isLive = false, triggerBtn = null) => {
+    if (typeof window.html2canvas !== "function") {
+      try {
+        await loadHtml2Canvas(); // ~194 KB, only fetched the first time someone shares an image
+      } catch {
+        return showError("โหลดเครื่องมือแชร์รูปไม่สำเร็จ กรุณาลองใหม่ครับ");
+      }
+    }
+    const mgr = state.teamData?.manager || {};
+    const mgrName = mgr.team_name || "FPL NBA";
+    const posLabel = { 1: "GKP", 2: "DEF", 3: "MID", 4: "FWD" };
+
+    let starters = [];
+    let bench = [];
+    let gwNum = "";
+    let scoreHeadline = "";
+    let unit = "pts";
+
+    if (isLive && state.lastLiveData) {
+      const lv = state.lastLiveData;
+      const all = lv.players || [];
+      starters = all.filter((p) => p.mult > 0).map((p) => ({
+        ...p,
+        scoreVal: p.pts * Math.max(1, p.mult),
+        isCap: p.mult >= 2,
+        isVc: Boolean(p.is_vice),
+      }));
+      bench = all.filter((p) => p.mult === 0);
+      gwNum = lv.gw || state.overview?.gw_ctx?.current_gw || "";
+      scoreHeadline = `${lv.total_live_pts ?? 0} Points`;
+      unit = "pts";
+    } else if (state.teamData?.lineup) {
+      const lu = state.teamData.lineup;
+      starters = (lu.starters || []).map((p) => ({
+        ...p,
+        scoreVal: Number((Number(p.xpts || 0) * (p.is_captain ? 2 : 1)).toFixed(1)),
+        isCap: Boolean(p.is_captain),
+        isVc: Boolean(p.is_vice_captain),
+      }));
+      bench = lu.bench || [];
+      gwNum = state.overview?.gw_ctx?.next_gw || "";
+      scoreHeadline = `${Number(lu.starting_xpts_with_captain || 0).toFixed(1)} xPts`;
+      unit = "xPts";
+    } else {
+      return showError("กรุณาโหลดข้อมูลทีมก่อนสร้างการ์ดแชร์ครับ");
+    }
+
+    if (!starters.length) return showError("ไม่พบรายชื่อผู้เล่นตัวจริง");
+
+    const topP = [...starters].sort((a, b) => Number(b.scoreVal) - Number(a.scoreVal))[0];
+    const capP = starters.find((p) => p.isCap) || starters[0];
+    const vcP = starters.find((p) => p.isVc) || starters[1] || starters[0];
+    const totalNum = Math.max(1, starters.reduce((s, p) => s + Number(p.scoreVal || 0), 0));
+    const topPct = ((Number(topP.scoreVal || 0) / totalNum) * 100).toFixed(1);
+    const rows = { 1: [], 2: [], 3: [], 4: [] };
+    starters.forEach((p) => (rows[p.pos] || rows[3]).push(p));
+    const formation = `${rows[2].length}-${rows[3].length}-${rows[4].length}`;
+
+    const eventIcons = (p) => {
+      const icons = [];
+      if (Number(p.goals_scored || 0) > 0) icons.push("⚽".repeat(Math.min(3, Number(p.goals_scored))));
+      if (Number(p.assists || 0) > 0) icons.push("🅰️".repeat(Math.min(3, Number(p.assists))));
+      if (Number(p.clean_sheets || 0) > 0 && Number(p.pos) <= 3) icons.push("🧤");
+      if (Number(p.defensive_contribution || 0) >= 10) icons.push("🛡️");
+      return icons.join("");
+    };
+
+    const pitchCard = (p, rowLen = 4) => {
+      const compact = rowLen <= 3;
+      const cardPct = rowLen >= 5 ? "18.8%" : "22.5%";
+      const ev = eventIcons(p);
+      const isGk = p.pos === 1;
+      const badgeStyle =
+        "position:absolute;top:-4px;right:-4px;width:28px;height:28px;border-radius:50%;background:#37003c;color:#fff;font-size:15px;font-weight:900;display:flex;align-items:center;justify-content:center;border:1.5px solid #fff;box-sizing:border-box;";
+      const badge = p.isCap
+        ? `<span style="${badgeStyle}">C</span>`
+        : p.isVc
+        ? `<span style="${badgeStyle}">V</span>`
+        : "";
+      const isStar = Number(p.id) === Number(topP.id);
+      const pts = Number(p.scoreVal);
+      const scoreBg = isStar ? "#00ff87" : pts >= 6 ? "#d1fae5" : pts >= 1 ? "#ffffff" : "#e2e8f0";
+      const scoreColor = !isStar && pts >= 6 ? "#065f46" : "#0f172a";
+      const nameSize = compact ? "18px" : "16px";
+      const nameLs = compact ? "" : "letter-spacing:-0.02em;";
+      const scoreSize = compact ? "19px" : "17px";
+      const cardWidth = `flex:0 0 ${cardPct};max-width:${cardPct};min-width:0;`;
+      const kitShadow = isGk ? "filter:drop-shadow(0 1px 2px rgba(255,255,255,0.45));" : "";
+      return `
+        <div style="display:flex;flex-direction:column;align-items:center;${cardWidth}">
+          <div style="position:relative;width:72px;height:72px;display:flex;align-items:center;justify-content:center;margin-bottom:6px;${kitShadow}">
+            <div style="transform:scale(1.5);display:flex;align-items:center;justify-content:center;">${renderKitSvg(p.team_short || "", p.pos)}</div>
+            ${badge}
+          </div>
+          <div style="width:100%;height:32px;box-sizing:border-box;background:#1e1b4b;color:#fff;font-size:${nameSize};font-weight:800;line-height:32px;text-align:center;padding:0 4px;border-radius:6px 6px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${nameLs}">${p.web_name}</div>
+          <div style="width:100%;height:34px;box-sizing:border-box;background:${scoreBg};color:${scoreColor};font-size:${scoreSize};font-weight:900;line-height:34px;text-align:center;padding:0 4px;border-radius:0 0 6px 6px;white-space:nowrap;overflow:hidden;">${p.scoreVal} ${unit}${ev ? ` ${ev}` : ""}</div>
+        </div>`;
+    };
+
+    const pitchRow = (row) => {
+      if (!row || !row.length) return "";
+      const n = row.length;
+      const gap = n >= 5 ? 6 : 8;
+      return `<div style="display:flex;justify-content:center;align-items:flex-start;gap:${gap}px;position:relative;">${row
+        .map((p) => pitchCard(p, n))
+        .join("")}</div>`;
+    };
+
+    const cardEl = document.createElement("div");
+    cardEl.style.cssText =
+      "position:absolute;left:-9999px;top:0;width:500px;padding:12px;box-sizing:border-box;border-radius:26px;" +
+      "background:linear-gradient(180deg,#ffffff 0%,#f8fafc 50%,#f1f5f9 100%);" +
+      "font-family:'Noto Sans Thai',system-ui,-apple-system,sans-serif;color:#0f172a;";
+
+    const benchTotal = bench.slice(0, 4).reduce((s, b) => s + Number(b.pts ?? b.xpts ?? 0), 0);
+    const totalNumDisplay = scoreHeadline.split(" ")[0];
+    const topEv = eventIcons(topP);
+
+    // QR → deep link to this team, so a shared PNG can be scanned and opened (no typing).
+    const shareTeamId = state.teamId || Number($("#teamIdInput")?.value) || null;
+    const qr = await (async () => {
+      try {
+        await loadQrLib();
+        return { url: qrDataUrl(shareTeamId ? `${window.location.origin}/?team=${shareTeamId}` : `${window.location.origin}/`), id: shareTeamId };
+      } catch {
+        return { url: "", id: shareTeamId };
+      }
+    })();
+
+    cardEl.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;padding:0 2px;white-space:nowrap;">
+        <div style="display:inline-flex;align-items:center;gap:6px;color:#0f172a;">
+          <span style="background:#37003c;color:#00ff87;padding:2px 7px;border-radius:6px;font-size:15px;font-weight:800;">FPL</span>
+          <span style="font-size:19px;font-weight:900;">FPL ไร้อคติ</span>
+        </div>
+        <div style="background:#fff;border:1px solid #e2e8f0;border-radius:99px;padding:2px 10px;font-size:15px;font-weight:700;color:#0f172a;">
+          <span style="color:#059669;">●</span> GW${gwNum} • ${formation}
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:stretch;margin-bottom:10px;">
+        <div style="background:#ffffff;border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between;min-width:0;box-shadow:0 4px 12px rgba(15,23,42,0.06);">
+          <div style="min-width:0;">
+            <div style="font-size:15px;font-weight:700;color:#64748b;letter-spacing:0.6px;">TEAM</div>
+            <div style="font-size:43px;font-weight:900;color:#0f172a;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${mgrName}</div>
+          </div>
+          <div style="border-top:1px solid #e2e8f0;margin:6px 0;"></div>
+          <div style="line-height:1;white-space:nowrap;"><span style="font-size:72px;font-weight:900;color:#37003c;">${totalNumDisplay}</span> <span style="font-size:20px;font-weight:800;color:#059669;">${unit.toUpperCase()}</span></div>
+        </div>
+
+        <div style="background:linear-gradient(135deg,#37003c 0%,#240046 50%,#1e1b4b 100%);border-radius:16px;padding:12px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;min-width:0;">
+          <div><span style="background:#00ff87;color:#140024;font-size:13px;font-weight:900;padding:2px 8px;border-radius:99px;white-space:nowrap;">🏆 TOP PERFORMER</span></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin:6px 0;">
+            <div style="min-width:0;">
+              <div style="line-height:1;white-space:nowrap;"><span style="font-size:55px;font-weight:900;">${topP.scoreVal}</span> <span style="font-size:15px;font-weight:700;opacity:0.85;">${unit.toUpperCase()}</span></div>
+              ${topEv ? `<div style="font-size:18px;margin-top:3px;">${topEv}</div>` : ""}
+            </div>
+            <div style="width:72px;height:72px;flex-shrink:0;display:flex;align-items:center;justify-content:center;">
+              <div style="transform:scale(1.5);display:flex;align-items:center;justify-content:center;">${renderKitSvg(topP.team_short || "", topP.pos)}</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <span style="font-size:19px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;">${topP.web_name}</span>
+            <span style="background:rgba(255,255,255,0.16);padding:1px 6px;border-radius:5px;font-size:14px;white-space:nowrap;">${posLabel[topP.pos] || "MID"}</span>
+          </div>
+        </div>
+      </div>
+
+      <div style="background:#059669;background-image:linear-gradient(180deg,#059669 0,#059669 48px,#047857 48px,#047857 96px);background-size:100% 96px;border-radius:16px;padding:14px 8px;display:flex;flex-direction:column;gap:12px;margin-bottom:10px;position:relative;overflow:hidden;">
+        <svg style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;" viewBox="0 0 400 320" preserveAspectRatio="none" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1.5">
+          <rect x="6" y="6" width="388" height="308" rx="2"/>
+          <line x1="6" y1="160" x2="394" y2="160"/>
+          <circle cx="200" cy="160" r="44"/>
+          <circle cx="200" cy="160" r="2.5" fill="#ffffff" fill-opacity="0.16"/>
+          <rect x="110" y="6" width="180" height="46"/>
+          <rect x="110" y="268" width="180" height="46"/>
+          <rect x="150" y="6" width="100" height="20"/>
+          <rect x="150" y="294" width="100" height="20"/>
+          <path d="M164 52 A36 36 0 0 0 236 52"/>
+          <path d="M164 268 A36 36 0 0 1 236 268"/>
+        </svg>
+        ${pitchRow(rows[1])}
+        ${pitchRow(rows[2])}
+        ${pitchRow(rows[3])}
+        ${pitchRow(rows[4])}
+      </div>
+
+      <div style="background:#fff;border-radius:12px;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;white-space:nowrap;">
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span style="font-size:16px;font-weight:800;color:#475569;">ตัวสำรอง (BENCH)</span>
+          <span style="background:#37003c;color:#00ff87;font-size:17.5px;font-weight:900;padding:2px 8px;border-radius:6px;">${benchTotal.toFixed(isLive ? 0 : 1)} ${unit.toUpperCase()}</span>
+        </div>
+        <div style="display:flex;gap:4px;">
+          ${bench.slice(0, 4).map((b) => `<span style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:2px 7px;font-size:17.5px;font-weight:800;color:#0f172a;">${Number(b.pts ?? b.xpts ?? 0).toFixed(isLive ? 0 : 1)}p</span>`).join("")}
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:10px;padding:0 2px;font-weight:700;color:#64748b;">
+        <img src="/icon-192.png" alt="" style="width:40px;height:40px;border-radius:10px;object-fit:cover;flex:none;border:1px solid #e2e8f0;" />
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;">
+          <div style="font-size:15.5px;">⚽ ยิง • 🅰️ แอสซิสต์ • 🧤 CS • 🛡️ DC</div>
+          <div style="display:flex;align-items:center;gap:6px;font-size:16px;color:#0f172a;white-space:nowrap;">
+            <span style="font-weight:900;">FPL ไร้อคติ</span>
+            <span style="color:#94a3b8;">•</span>
+            <span style="font-weight:700;color:#64748b;">fplnba.web.app</span>
+          </div>
+          <div style="font-size:13px;color:#94a3b8;white-space:nowrap;">${qr.id ? `สแกน QR เพื่อดูทีมนี้ • Team #${qr.id}` : "สแกน QR เพื่อเปิดเว็บ"} • GW${gwNum}</div>
+        </div>
+        ${qr.url ? `<div style="flex:none;text-align:center;"><img src="${qr.url}" alt="" style="width:84px;height:84px;display:block;background:#fff;padding:4px;border-radius:9px;border:1px solid #e2e8f0;" /><div style="font-size:11px;color:#94a3b8;margin-top:3px;line-height:1.3;">สแกนดูทีม</div></div>` : ""}
+      </div>
+    `;
+
+    const img = $("#sharePreviewImg");
+    const dl = $("#downloadShareImgBtn");
+    const modal = $("#sharePreviewModal");
+    if (!img || !dl || !modal) {
+      return showError("ไม่พบหน้าต่างพรีวิวรูป กรุณารีเฟรชหน้าแล้วลองใหม่ครับ");
+    }
+
+    const prevBtnText = triggerBtn ? triggerBtn.textContent : "";
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.textContent = "⏳ กำลังสร้างรูป...";
+    }
+    // Preload the card's images as Image() objects (with a cap) before rendering: html2canvas
+    // blocks forever on an <img> whose load event already fired. Cached, it renders instantly.
+    await Promise.all(
+      ["/icon-192.png", ...[qr.url ? qr.url : ""].filter(Boolean)].map(
+        (src) =>
+          new Promise((resolve) => {
+            const probe = new Image();
+            const done = () => resolve();
+            probe.onload = done;
+            probe.onerror = done;
+            probe.src = src;
+            setTimeout(done, 2500);
+          })
+      )
+    );
+    document.body.appendChild(cardEl);
+    try {
+      if (document.fonts?.ready) {
+        try {
+          await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]);
+        } catch {
+          // ignore font readiness errors
+        }
+      }
+      const out = await window.html2canvas(cardEl, { scale: 3, useCORS: true, backgroundColor: null });
+      const dataUrl = out.toDataURL("image/png");
+      img.src = dataUrl;
+      dl.href = dataUrl;
+      dl.download = filename;
+      modal.classList.remove("hidden");
+      // The preview stays open until the user closes it, so free the button now.
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.textContent = prevBtnText;
+      }
+      try {
+        const blob = await canvasToPngBlob(out);
+        const result = await deliverShareImage(blob, filename);
+        if (result !== "cancelled") showQuickToast("บันทึกรูปแล้ว");
+      } catch (err) {
+        console.error("exportNodeAsPng delivery error:", err);
+        showError("ไม่สามารถบันทึกรูปได้: " + (err?.message || "ไม่ทราบสาเหตุ"));
+      }
+    } catch (err) {
+      console.error("exportNodeAsPng error:", err);
+      showError("ไม่สามารถสร้างรูปภาพได้: " + err.message);
+    } finally {
+      cardEl.remove();
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.textContent = prevBtnText;
+      }
+    }
+  };
+
+window.FPLTabs = window.FPLTabs || {};
+window.FPLTabs.sharecard = { shareGwSummaryCard, exportNodeAsPng, deliverShareImage };
+})();

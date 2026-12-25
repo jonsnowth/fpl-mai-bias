@@ -6433,3 +6433,25 @@ table,.stat-val,.node-xpts,.kpi-val,.lc-row,.pts,.crc-stats{font-variant-numeric
 .wl-alert-pill.is-up { border-color: rgba(16, 185, 129, 0.45); color: #059669; }
 .wl-alert-pill.is-down { border-color: rgba(239, 68, 68, 0.45); color: #dc2626; }
 .wl-alert-pill.is-inj { border-color: rgba(245, 158, 11, 0.5); color: #d97706; }
+
+/* Injuries tab enhancements */
+.inj-my-row {
+  background: rgba(245, 158, 11, 0.08);
+}
+.inj-mine-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(245, 158, 11, 0.18);
+  color: #b45309;
+  border: 1px solid rgba(245, 158, 11, 0.4);
+}
+.inj-player-link {
+  cursor: pointer;
+}
+.inj-player-link:hover {
+  color: var(--cyan, #0284c7);
+  text-decoration: underline;
+}
