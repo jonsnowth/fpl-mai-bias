@@ -635,12 +635,16 @@
       const xPos = (i) => (tpts.length === 1 ? padL + innerW / 2 : padL + (innerW * i) / (tpts.length - 1));
       const zeroY = yPos(0);
       const ptsStr = tpts.map((p, i) => `${xPos(i).toFixed(1)},${yPos(num(p.cum_luck_delta)).toFixed(1)}`).join(" ");
+      const labelStep = tpts.length > 8 ? Math.ceil(tpts.length / 8) : 1;
       const dots = tpts.map((p, i) => {
         const cx = xPos(i).toFixed(1);
         const cy = yPos(num(p.cum_luck_delta)).toFixed(1);
         const col = num(p.luck_delta) >= 0 ? "#10b981" : "#ef4444";
-        return `<circle class="pgr-trend-dot" data-ti="${i}" cx="${cx}" cy="${cy}" r="6" fill="${col}" stroke="var(--bg-card)" stroke-width="1.5" style="cursor:pointer;"><title>GW${esc(p.gw)}: จริง ${esc(p.actual_gross)} vs xPts ${num(p.team_xpts).toFixed(1)} (Luck ${signFmt(p.luck_delta, 1)}, สะสม ${signFmt(p.cum_luck_delta, 1)})</title></circle>
-          <text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="10" fill="var(--text-muted)">GW${esc(p.gw)}</text>`;
+        const showLabel = i === 0 || i === tpts.length - 1 || i % labelStep === 0;
+        const lbl = showLabel
+          ? `<text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="10" fill="var(--text-muted)">GW${esc(p.gw)}</text>`
+          : "";
+        return `<circle class="pgr-trend-dot" data-ti="${i}" cx="${cx}" cy="${cy}" r="6" fill="${col}" stroke="var(--bg-card)" stroke-width="1.5" style="cursor:pointer;"><title>GW${esc(p.gw)}: จริง ${esc(p.actual_gross)} vs xPts ${num(p.team_xpts).toFixed(1)} (Luck ${signFmt(p.luck_delta, 1)}, สะสม ${signFmt(p.cum_luck_delta, 1)})</title></circle>${lbl}`;
       }).join("");
       const totLuck = num(trend.total_luck_delta);
       const lastP = tpts[tpts.length - 1];
