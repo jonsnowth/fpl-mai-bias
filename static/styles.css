@@ -6402,3 +6402,34 @@ table,.stat-val,.node-xpts,.kpi-val,.lc-row,.pts,.crc-stats{font-variant-numeric
     display: block;
   }
 }
+
+/* Watchlist alerts strip in Scout */
+.wl-alerts-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  font-size: 12px;
+}
+.wl-alerts-bar strong {
+  color: var(--text);
+}
+.wl-alert-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-card, #fff);
+  border: 1px solid var(--border, #cbd5e1);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.wl-alert-pill.is-up { border-color: rgba(16, 185, 129, 0.45); color: #059669; }
+.wl-alert-pill.is-down { border-color: rgba(239, 68, 68, 0.45); color: #dc2626; }
+.wl-alert-pill.is-inj { border-color: rgba(245, 158, 11, 0.5); color: #d97706; }

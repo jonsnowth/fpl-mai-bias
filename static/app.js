@@ -1023,7 +1023,54 @@ function wirePlayerAutocomplete(inputId, listId) {
 document.addEventListener("DOMContentLoaded", () => {
   wirePlayerAutocomplete("cmpSearch1", "cmpAc1");
   wirePlayerAutocomplete("cmpSearch2", "cmpAc2");
+  initPwaInstallButton();
 });
+
+// Global lightweight shimmer skeleton helper (non-blocking perceived speed)
+function renderSkeletonHtml(kind = "rows", count = 5) {
+  const n = Math.max(1, Math.min(12, Number(count) || 5));
+  if (kind === "pitch") return `<div class="sk-shimmer sk-pitch" aria-hidden="true"></div>`;
+  const cls = kind === "cards" ? "sk-card" : "sk-row";
+  return Array.from({ length: n }, () => `<div class="sk-shimmer ${cls}" aria-hidden="true"></div>`).join("");
+}
+window.renderSkeletonHtml = renderSkeletonHtml;
+
+// PWA Install App button inside #settingsPopover (Android/Desktop beforeinstallprompt + iOS Safari tip)
+function initPwaInstallButton() {
+  const row = document.getElementById("pwaInstallRow");
+  const btn = document.getElementById("pwaInstallBtn");
+  if (!row || !btn) return;
+  const isStandalone = window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  if (isStandalone) return;
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent || "");
+  let deferredPrompt = null;
+  if (isIos) {
+    row.classList.remove("hidden");
+  }
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    row.classList.remove("hidden");
+  });
+  window.addEventListener("appinstalled", () => {
+    deferredPrompt = null;
+    row.classList.add("hidden");
+  });
+  btn.addEventListener("click", async () => {
+    if (deferredPrompt) {
+      try {
+        deferredPrompt.prompt();
+        const choice = await deferredPrompt.userChoice;
+        if (choice?.outcome === "accepted") row.classList.add("hidden");
+      } catch (_) {}
+      deferredPrompt = null;
+      return;
+    }
+    if (isIos && typeof showQuickToast === "function") {
+      showQuickToast("บน iOS: กดปุ่มแชร์ (Share) แล้วเลือก 'เพิ่มไปยังหน้าจอโฮม'");
+    }
+  });
+}
 
 /* ==================== LOAD TEAM & MANAGER BAR ==================== */
 
@@ -5785,7 +5832,7 @@ function qrDataUrl(text, cellSize = 6) {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = "b68e9de9";
+  const TAB_MODULE_V = "eec62bcd";
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);

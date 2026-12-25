@@ -21,7 +21,43 @@ function toggleWatchlist(id) {
     syncProfileToCloud({ watchlist: [...set] });
   }
   renderScoutRows();
+  renderWatchlistAlerts();
   if (typeof renderPriceWatch === "function") renderPriceWatch();
+}
+
+function renderWatchlistAlerts() {
+  const bar = $("#watchlistAlertsBar");
+  if (!bar) return;
+  const watchSet = getWatchlistSet();
+  if (!watchSet || !watchSet.size) {
+    bar.classList.add("hidden");
+    bar.innerHTML = "";
+    return;
+  }
+  const source = scoutPlayersCache.length ? scoutPlayersCache : (state.playersIndex || []);
+  const esc = (v) =>
+    String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const pills = [];
+  source.forEach((p) => {
+    if (!watchSet.has(Number(p.id))) return;
+    const net = Number(p.net_transfers ?? 0);
+    const chance = p.chance_of_playing_next_round;
+    const isInj = ["i", "d", "s", "u"].includes(String(p.status || "")) || (chance != null && Number(chance) < 100);
+    if (isInj) {
+      pills.push(`<span class="wl-alert-pill is-inj">⚠️ ${esc(p.web_name)}${chance != null ? ` ${Number(chance)}%` : ""}</span>`);
+    } else if (net >= 20000) {
+      pills.push(`<span class="wl-alert-pill is-up">📈 ${esc(p.web_name)}</span>`);
+    } else if (net <= -20000) {
+      pills.push(`<span class="wl-alert-pill is-down">📉 ${esc(p.web_name)}</span>`);
+    }
+  });
+  if (!pills.length) {
+    bar.classList.add("hidden");
+    bar.innerHTML = "";
+    return;
+  }
+  bar.innerHTML = `<strong>⭐ Watchlist แจ้งเตือน:</strong> ${pills.slice(0, 8).join("")}`;
+  bar.classList.remove("hidden");
 }
 
 // U1: column groups for the scout table (21 columns is a lot on a phone). Phones start on "core".
@@ -74,9 +110,11 @@ function renderScoutRows() {
     scoutSortDesc ? getVal(b, scoutSortKey) - getVal(a, scoutSortKey) : getVal(a, scoutSortKey) - getVal(b, scoutSortKey)
   );
   if (!rows.length) {
+    renderWatchlistAlerts();
     $("#scoutTable tbody").innerHTML = `<tr><td colspan="22" class="muted" style="text-align:center;padding:18px;">ไม่พบนักเตะในเงื่อนไขนี้ (หากเลือก ⭐ Watchlist ให้กดดาว ☆ หน้าชื่อนักเตะเพื่อเพิ่มก่อนครับ)<div class="mt-sm"><button class="btn btn-secondary btn-sm" type="button" data-reset-filters="scout">🔄 ล้างตัวกรอง</button></div></td></tr>`;
     return;
   }
+  renderWatchlistAlerts();
   const rowHtml = (p) => {
       const starred = watchSet.has(Number(p.id));
       const net = Number(p.net_transfers ?? 0);
@@ -114,21 +152,32 @@ function renderScoutRows() {
         <td>${Number(p.points_per_game ?? 0).toFixed(1)}</td>
       </tr>`;
   };
-  // First screenful now, the rest on the next frame: sorting/filtering stays snappy on phones
+  // Paginated rendering (60 rows initially + "Load More") keeps mobile DOM lean and scroll silky
   const tbody = $("#scoutTable tbody");
-  const FIRST = 40;
-  const token = (renderScoutRows._token = (renderScoutRows._token || 0) + 1);
-  tbody.innerHTML = rows.slice(0, FIRST).map(rowHtml).join("");
-  if (rows.length > FIRST) {
-    requestAnimationFrame(() => {
-      if (token !== renderScoutRows._token) return; // a newer render replaced this one
-      tbody.insertAdjacentHTML("beforeend", rows.slice(FIRST).map(rowHtml).join(""));
-    });
-  }
+  const PAGE = 60;
+  let shown = Math.min(PAGE, rows.length);
+  const renderMoreBtn = () => {
+    const rem = rows.length - shown;
+    if (rem <= 0) return "";
+    const step = Math.min(80, rem);
+    return `<tr class="scout-more-row"><td colspan="20" style="text-align:center;padding:10px 6px;">
+      <button type="button" class="btn btn-secondary btn-sm scout-load-more">แสดงเพิ่มอีก ${step} คน (เหลือ ${rem} คน)</button>
+      ${rem > step ? ` <button type="button" class="btn btn-secondary btn-sm scout-load-all">ดูทั้งหมด (${rows.length})</button>` : ""}
+    </td></tr>`;
+  };
+  tbody.innerHTML = rows.slice(0, shown).map(rowHtml).join("") + renderMoreBtn();
+  tbody._scoutAppend = (all) => {
+    const next = all ? rows.length : Math.min(rows.length, shown + 80);
+    const moreRow = tbody.querySelector(".scout-more-row");
+    if (moreRow) moreRow.remove();
+    tbody.insertAdjacentHTML("beforeend", rows.slice(shown, next).map(rowHtml).join("") + (() => { shown = next; return renderMoreBtn(); })());
+  };
   // One delegated listener instead of 3 per row
   if (!tbody.dataset.delegated) {
     tbody.dataset.delegated = "1";
     tbody.addEventListener("click", (e) => {
+      if (e.target.closest(".scout-load-more")) { tbody._scoutAppend?.(false); return; }
+      if (e.target.closest(".scout-load-all")) { tbody._scoutAppend?.(true); return; }
       const btn = e.target.closest(".watch-star-btn, .quick-cmp-btn, .shortlist-add-btn");
       if (!btn || !tbody.contains(btn)) return;
       const id = Number(btn.dataset.id);
@@ -277,7 +326,8 @@ async function loadScoutTable(options) {
   const forceRefresh = options?.forceRefresh === true;
   const tbody = $("#scoutTable tbody");
   if (tbody && (!scoutPlayersCache.length || forceRefresh)) {
-    tbody.innerHTML = `<tr><td colspan="21" class="muted" style="text-align:center;padding:18px;">⏳ กำลังโหลดรายชื่อนักเตะ...</td></tr>`;
+    const sk = typeof renderSkeletonHtml === "function" ? renderSkeletonHtml("rows", 6) : "⏳ กำลังโหลดรายชื่อนักเตะ...";
+    tbody.innerHTML = `<tr><td colspan="22" style="padding:10px;">${sk}</td></tr>`;
   }
   try {
     const hz = Math.max(1, Math.min(7, Number($("#scoutHorizon")?.value || 6)));

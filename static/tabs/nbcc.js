@@ -478,6 +478,11 @@
       return;
     }
     try {
+      const scoreCard = $("#nbccGwScoreCard");
+      if (scoreCard && !nbccCache && typeof renderSkeletonHtml === "function") {
+        scoreCard.classList.remove("hidden");
+        scoreCard.innerHTML = renderSkeletonHtml("rows", 5);
+      }
       showLoading(`กำลังโหลดประวัติลีก #${NBCC_LEAGUE_ID}...`);
       const qs = force ? "?force_refresh=1" : "";
       const data = await apiGet(`/api/league/${NBCC_LEAGUE_ID}/history${qs}`);

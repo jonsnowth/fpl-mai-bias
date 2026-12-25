@@ -142,13 +142,27 @@ class TestSecurityHardening(unittest.TestCase):
 
         fb = Path("firebase.json").read_text(encoding="utf-8")
         self.assertIn("Strict-Transport-Security", fb)
-        self.assertIn("Content-Security-Policy-Report-Only", fb)
+        self.assertIn('"key": "Content-Security-Policy"', fb)
 
         ci = Path(".github/workflows/ci-tests.yml").read_text(encoding="utf-8")
         self.assertIn("contents: read", ci)
 
         rules = Path("firestore.rules").read_text(encoding="utf-8")
         self.assertIn("'watchlist'", rules)
+
+    def test_pwa_install_skeleton_and_watchlist_alerts(self) -> None:
+        from pathlib import Path
+
+        html = Path("static/index.html").read_text(encoding="utf-8")
+        app_js = Path("static/app.js").read_text(encoding="utf-8")
+        scout_js = Path("static/tabs/scout.js").read_text(encoding="utf-8")
+        ci = Path(".github/workflows/ci-tests.yml").read_text(encoding="utf-8")
+        self.assertIn('id="pwaInstallBtn"', html)
+        self.assertIn("beforeinstallprompt", app_js)
+        self.assertIn("function renderSkeletonHtml(", app_js)
+        self.assertIn('id="watchlistAlertsBar"', html)
+        self.assertIn("function renderWatchlistAlerts(", scout_js)
+        self.assertIn("pip-audit", ci)
 
 
 if __name__ == "__main__":

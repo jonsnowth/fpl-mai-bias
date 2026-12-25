@@ -11,6 +11,7 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/png" href="/icon-192.png" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
+  <link rel="preconnect" href="https://fpl-mai-bias.onrender.com" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -49,7 +50,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=4d496d52" />
+  <link rel="stylesheet" href="/styles.css?v=813c5980" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -141,6 +142,10 @@
             <div id="devModeRow" class="popover-row hidden">
               <span class="popover-label">โหมด Dev (แอดมิน)</span>
               <button id="devModeBtn" class="btn btn-secondary btn-sm" type="button">🛠️ เปิดแก้ข้อความ</button>
+            </div>
+            <div id="pwaInstallRow" class="popover-row hidden">
+              <span class="popover-label">ติดตั้งแอปลงหน้าจอ</span>
+              <button id="pwaInstallBtn" class="btn btn-secondary btn-sm" type="button">📲 ติดตั้งแอป</button>
             </div>
           </div>
         </div>
@@ -803,6 +808,7 @@
           <button type="button" class="btn btn-secondary btn-sm minimal-pill scout-colset-btn" data-colset="value">💰 ความคุ้ม/ฟอร์ม</button>
           <button type="button" class="btn btn-secondary btn-sm minimal-pill scout-colset-btn" data-colset="all">ทั้งหมด</button>
         </div>
+        <div id="watchlistAlertsBar" class="wl-alerts-bar hidden mt-8"></div>
         <div class="table-wrap mt-8">
           <table class="data-table compact" id="scoutTable">
             <thead>
@@ -1529,7 +1535,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=5ebf3020" defer></script>
+  <script src="/app.js?v=e02bbcd2" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.
