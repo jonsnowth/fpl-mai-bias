@@ -17,6 +17,7 @@ rules_version = '2';
 //   - wcBudget:     number         (optional, 70..130)
 //   - wcLocked:     list           (optional, max size 15)
 //   - wcExcluded:   list           (optional, max size 30)
+//   - watchlist:    list           (optional, max size 100)
 //   - updatedAt:    timestamp      (optional)
 //
 // ===============================================================
@@ -107,6 +108,7 @@ service cloud.firestore {
                'lastLeagueId',
                'scoutPresets',
                'savedTeams',
+               'watchlist',
                'updatedAt'
              ]) &&
              isValidOptionalNullableInt(data, 'teamId', 1, 99999999) &&
@@ -123,6 +125,7 @@ service cloud.firestore {
              isValidOptionalNullableInt(data, 'lastLeagueId', 1, 99999999) &&
              isValidOptionalList(data, 'scoutPresets', 10) &&
              isValidOptionalList(data, 'savedTeams', 8) &&
+             isValidOptionalList(data, 'watchlist', 100) &&
              isValidOptionalTimestamp(data, 'updatedAt');
     }
 

@@ -24,6 +24,45 @@ STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 ADMIN_TOKEN = os.environ.get("ADMIN_TOKEN", "")  # enables GET /api/client-errors when set
 CLIENT_ERRORS = ClientErrorLog()
 
+ALLOWED_ORIGINS = {
+    "https://fplnba.web.app",
+    "https://fplnba.firebaseapp.com",
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+}
+MAX_POST_BYTES = 65536
+_RATE_LOCK = threading.Lock()
+_RATE_BUCKETS: dict[tuple[str, str], list[float]] = {}
+_RATE_MAX_KEYS = 4096
+
+
+def _check_rate_limit(ip: str, bucket: str, limit: int, window_s: int = 60) -> None:
+    if ip in ("127.0.0.1", "::1", "") or os.environ.get("DISABLE_RATE_LIMIT") == "1":
+        return
+    now = time.time()
+    cutoff = now - window_s
+    key = (ip, bucket)
+    with _RATE_LOCK:
+        if len(_RATE_BUCKETS) > _RATE_MAX_KEYS:
+            stale_keys = [k for k, ts in _RATE_BUCKETS.items() if not ts or ts[-1] < cutoff]
+            for sk in stale_keys:
+                _RATE_BUCKETS.pop(sk, None)
+            if len(_RATE_BUCKETS) > _RATE_MAX_KEYS:
+                _RATE_BUCKETS.clear()
+        hits = [t for t in _RATE_BUCKETS.get(key, ()) if t >= cutoff]
+        if len(hits) >= limit:
+            _RATE_BUCKETS[key] = hits
+            raise HTTPError("คำขอมากเกินไป กรุณารอสักครู่", 429)
+        hits.append(now)
+        _RATE_BUCKETS[key] = hits
+
+
+def _validate_gw(gw: int | None) -> int | None:
+    if gw is not None and not (1 <= gw <= 38):
+        raise HTTPError("gw ต้องอยู่ระหว่าง 1–38", 400)
+    return gw
+
+
 SERVICE = FPLService()
 
 NOT_FOUND_MSG = "ไม่พบ API endpoint ที่ร้องขอ"
@@ -137,27 +176,31 @@ def _live_injury_news(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
 
 
 def _cache_stats(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
-    rss_mb = None
-    try:
-        with open("/proc/self/status", encoding="utf-8") as fh:
-            rss_mb = next(int(l.split()[1]) // 1024 for l in fh if l.startswith("VmRSS:"))
-    except (OSError, StopIteration, ValueError):
-        pass
-    rc, mc = SERVICE._resp_cache, SERVICE.client._mem_cache
+    is_admin = bool(ADMIN_TOKEN and hmac.compare_digest(h.headers.get("X-Admin-Token") or "", ADMIN_TOKEN))
+    include_internal = is_admin or not ADMIN_TOKEN
     odds_q = getattr(SERVICE.client, "odds_quota", None)
     has_live_odds = (
         isinstance(odds_q, dict)
         and bool(odds_q.get("key_set"))
         and int(odds_q.get("events_count") or 0) > 0
     )
-    return {
-        "rss_mb": rss_mb,
+    out: dict[str, Any] = {
         "goal_source_active": "sharp_odds" if has_live_odds else "fallback",
         "odds_updated_at": odds_q.get("updated_at") if isinstance(odds_q, dict) else None,
-        "odds_status": odds_q if isinstance(odds_q, dict) else None,
-        "resp_cache": {"entries": len(rc), "max": rc.max_entries, "evictions": rc.evictions},
-        "client_cache": {"entries": len(mc), "max": mc.max_entries, "evictions": mc.evictions},
     }
+    if include_internal:
+        rss_mb = None
+        try:
+            with open("/proc/self/status", encoding="utf-8") as fh:
+                rss_mb = next(int(l.split()[1]) // 1024 for l in fh if l.startswith("VmRSS:"))
+        except (OSError, StopIteration, ValueError):
+            pass
+        rc, mc = SERVICE._resp_cache, SERVICE.client._mem_cache
+        out["rss_mb"] = rss_mb
+        out["odds_status"] = odds_q if isinstance(odds_q, dict) else None
+        out["resp_cache"] = {"entries": len(rc), "max": rc.max_entries, "evictions": rc.evictions}
+        out["client_cache"] = {"entries": len(mc), "max": mc.max_entries, "evictions": mc.evictions}
+    return out
 
 
 def _team(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
@@ -228,7 +271,7 @@ def _player_history(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
 
 
 def _gw_review(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
-    team_id, gw = int(m.group(1)), q.get_int("gw")
+    team_id, gw = int(m.group(1)), _validate_gw(q.get_int("gw"))
     return SERVICE._cached(f"gw_review:{team_id}:{gw}", 300, lambda: SERVICE.get_gw_review(team_id, gw))
 
 
@@ -236,7 +279,7 @@ def _post_gw_review(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     team_id = q.get_int("team_id")
     if not team_id or team_id <= 0:
         raise HTTPError("กรุณาระบุ team_id ที่ถูกต้อง", 400)
-    gw = q.get_int("gw")
+    gw = _validate_gw(q.get_int("gw"))
     return SERVICE._cached(f"post_gw_review:{team_id}:{gw}", 300, lambda: SERVICE.get_post_gw_review(team_id, gw))
 
 
@@ -248,7 +291,7 @@ def _post_gw_trend(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
 
 
 def _model_eval(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
-    gw = q.get_int("gw")
+    gw = _validate_gw(q.get_int("gw"))
     return SERVICE._cached(f"model_eval:{gw}", 1800, lambda: SERVICE.get_model_gw_eval(gw))
 
 
@@ -273,27 +316,37 @@ def _rivals(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
 
 
 def _players(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
+    pos = q.get_int("pos")
+    team_id = q.get_int("team")
+    max_cost = q.get_int("max_cost")
+    query = q.get_str("q")
+    sort_by = q.get_str("sort", "horizon")
+    limit = max(1, min(500, q.get_int("limit", 60) or 60))
+    horizon = max(1, min(38, q.get_int("horizon", 6) or 6))
+    mw = q.mw()
+
     def build() -> dict[str, Any]:
         return SERVICE.get_players_list(
-            pos=q.get_int("pos"),
-            team_id=q.get_int("team"),
-            max_cost=q.get_int("max_cost"),
-            query=q.get_str("q"),
-            sort_by=q.get_str("sort", "horizon"),
-            limit=q.get_int("limit", 60) or 60,
-            horizon=q.get_int("horizon", 6) or 6,
-            model_weights=q.mw(),
+            pos=pos,
+            team_id=team_id,
+            max_cost=max_cost,
+            query=query,
+            sort_by=sort_by,
+            limit=limit,
+            horizon=horizon,
+            model_weights=mw,
         )
 
     if q.force_refresh:
         SERVICE._invalidate_prefix("base_proj:")
         return build()
-    return SERVICE._cached(f"players:{q.raw}", 120, build)
+    cache_key = f"players:{pos}:{team_id}:{max_cost}:{query}:{sort_by}:{limit}:{horizon}:{_mw_key(mw)}"
+    return SERVICE._cached(cache_key, 120, build)
 
 
 def _compare(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     id1, id2 = q.get_int("id1"), q.get_int("id2")
-    if not id1 or not id2:
+    if not id1 or not id2 or id1 <= 0 or id2 <= 0:
         raise HTTPError("กรุณาระบุ id1 และ id2", 400)
     hz = q.get_int("horizon", 6)
     return SERVICE.compare_players(id1, id2, horizon=hz if hz is not None else 6, model_weights=q.mw())
@@ -458,8 +511,14 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
         # Keep console output concise
         pass
 
+    def _client_ip(self) -> str:
+        return (self.headers.get("X-Forwarded-For") or self.client_address[0] or "").split(",")[0].strip()
+
     def _send_cors_headers(self) -> None:
-        self.send_header("Access-Control-Allow-Origin", "*")
+        origin = (self.headers.get("Origin") or "").strip()
+        if origin in ALLOWED_ORIGINS:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Admin-Token")
 
@@ -502,6 +561,8 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length", "0") or 0)
         if length <= 0:
             return {}
+        if length > MAX_POST_BYTES:
+            raise HTTPError("ขนาดข้อมูลคำขอเกินกำหนด", 413)
         raw = self.rfile.read(length)
         return json.loads(raw.decode("utf-8"))
 
@@ -511,11 +572,17 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
         if not path.startswith("/api/"):
             return self._serve_static(path)
         try:
+            q = Query(parsed.query)
+            if path != "/api/health":
+                ip = self._client_ip()
+                _check_rate_limit(ip, "get", 120, 60)
+                if q.force_refresh:
+                    _check_rate_limit(ip, "refresh", 10, 60)
             hit = match_get_route(path)
             if not hit:
                 return self._send_error_json(NOT_FOUND_MSG, status=404)
             fn, m = hit
-            return self._send_json(fn(self, m, Query(parsed.query)))
+            return self._send_json(fn(self, m, q))
         except HTTPError as exc:
             return self._send_error_json(str(exc), status=exc.status)
         except FPLAPIError as exc:
@@ -523,7 +590,8 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
         except ValueError as exc:
             return self._send_error_json(f"พารามิเตอร์ไม่ถูกต้อง: {exc}", status=400)
         except Exception as exc:
-            return self._send_error_json(f"เกิดข้อผิดพลาดภายในเซิร์ฟเวอร์: {exc}", status=500)
+            print(f"[500] {path}: {exc!r}", flush=True)
+            return self._send_error_json("เกิดข้อผิดพลาดภายในเซิร์ฟเวอร์ กรุณาลองใหม่อีกครั้ง", status=500)
 
     def do_HEAD(self) -> None:
         # Uptime monitors often probe with HEAD; answer API paths like GET minus the body.
@@ -536,27 +604,32 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
+        ip = self._client_ip()
         if path == "/api/client-error":
             # Sent as text/plain JSON (no CORS preflight); never fails loudly toward the browser.
             try:
+                _check_rate_limit(ip, "err", 30, 60)
                 data = self._read_json_body()
-            except (ValueError, UnicodeDecodeError):
+            except (HTTPError, ValueError, UnicodeDecodeError):
                 data = {}
-            ip = (self.headers.get("X-Forwarded-For") or self.client_address[0] or "").split(",")[0].strip()
             CLIENT_ERRORS.add(data if isinstance(data, dict) else {}, ip)
             return self._send_json({"ok": True})
         try:
+            _check_rate_limit(ip, "post", 10, 60)
             payload = self._read_json_body()
             fn = POST_ROUTES.get(path)
             if not fn:
                 return self._send_error_json(NOT_FOUND_MSG, status=404)
             return self._send_json(fn(payload))
+        except HTTPError as exc:
+            return self._send_error_json(str(exc), status=exc.status)
         except FPLAPIError as exc:
             return self._send_error_json(str(exc), status=exc.status_code)
         except (ValueError, KeyError, json.JSONDecodeError) as exc:
             return self._send_error_json(f"ข้อมูลคำขอไม่ถูกต้อง: {exc}", status=400)
         except Exception as exc:
-            return self._send_error_json(f"เกิดข้อผิดพลาดภายในเซิร์ฟเวอร์: {exc}", status=500)
+            print(f"[500] {path}: {exc!r}", flush=True)
+            return self._send_error_json("เกิดข้อผิดพลาดภายในเซิร์ฟเวอร์ กรุณาลองใหม่อีกครั้ง", status=500)
 
     def _serve_static(self, req_path: str) -> None:
         rel = "index.html" if req_path in ("", "/") else req_path.lstrip("/")

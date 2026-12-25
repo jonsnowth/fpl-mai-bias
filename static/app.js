@@ -5785,7 +5785,7 @@ function qrDataUrl(text, cellSize = 6) {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = "422cc10f";
+  const TAB_MODULE_V = "b68e9de9";
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);
@@ -6903,19 +6903,23 @@ function bindEvents() {
             (r) => {
               const gap = Number(r.total || 0) - leaderPts;
               const gapHtml = gap < 0 ? ` <span class="muted" style="font-size:11.5px;">(${gap})</span>` : "";
-              const nameAttr = (r.entry_name || "").replace(/"/g, "&quot;");
+              const nameAttr = escapeHtmlAttr(r.entry_name || "");
+              const safeEntryName = escapeHtmlAttr(r.entry_name || "");
+              const safePlayerName = escapeHtmlAttr(r.player_name || "");
+              const safeCapName = escapeHtmlAttr(r.captain?.name || "");
+              const safeViceName = escapeHtmlAttr(r.captain?.vice || "");
               const isMine = Number(r.entry) === Number(state.teamId);
               return `
           <tr${isMine ? ' class="league-my-row" style="background:rgba(16,185,129,0.14);font-weight:700;"' : ""}>
             <td><strong>#${r.rank}</strong>${isMine ? ' <span title="ทีมของคุณ">⭐</span>' : ""}</td>
-            <td><strong class="rival-name-link" data-entry="${r.entry}" data-name="${nameAttr}" title="คลิกเพื่อเทียบ Diff" style="cursor:pointer;">${r.entry_name}</strong> <span class="muted">(${r.player_name})</span></td>
+            <td><strong class="rival-name-link" data-entry="${r.entry}" data-name="${nameAttr}" title="คลิกเพื่อเทียบ Diff" style="cursor:pointer;">${safeEntryName}</strong> <span class="muted">(${safePlayerName})</span></td>
             <td>${r.event_total}</td>
             <td><strong>${r.total}</strong>${gapHtml}</td>
-            <td class="league-cap-cell">${r.captain?.name ? `<strong>${r.captain.name}</strong>${r.captain.mult >= 3 ? ' <span class="cap-mini">TC</span>' : ""}${r.captain.vice ? `<div class="muted league-vc">VC ${r.captain.vice}</div>` : ""}` : '<span class="muted">–</span>'}</td>
+            <td class="league-cap-cell">${r.captain?.name ? `<strong>${safeCapName}</strong>${r.captain.mult >= 3 ? ' <span class="cap-mini">TC</span>' : ""}${r.captain.vice ? `<div class="muted league-vc">VC ${safeViceName}</div>` : ""}` : '<span class="muted">–</span>'}</td>
             <td class="rival-chips-cell">${renderRivalChips(r.chips_history, gwNow)}</td>
             <td>
               <button class="btn btn-secondary btn-sm scout-rival-btn" data-entry="${r.entry}" type="button">👁️ ส่องทีม</button>
-              <button class="btn btn-primary btn-sm diff-rival-btn" data-entry="${r.entry}" data-name="${(r.entry_name || "").replace(/"/g, "&quot;")}" type="button">⚔️ เทียบ Diff</button>
+              <button class="btn btn-primary btn-sm diff-rival-btn" data-entry="${r.entry}" data-name="${nameAttr}" type="button">⚔️ เทียบ Diff</button>
             </td>
           </tr>`;
             }

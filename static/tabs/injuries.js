@@ -130,17 +130,21 @@ function renderBbcInjuryNews(bbcNews, ffsTeamNews) {
   const bbcList = Array.isArray(bbcNews) ? bbcNews : [];
   if (bbcList.length) {
     grid.innerHTML = bbcList
-      .map(
-        (n) => `
+      .map((n) => {
+        const safeLink = /^https?:\/\//i.test(String(n.link || "")) ? n.link : "";
+        const titleHtml = safeLink
+          ? `<a href="${_escHtml(safeLink)}" target="_blank" rel="noopener noreferrer" style="font-weight:700;color:var(--text);text-decoration:none;display:block;margin-bottom:4px;">${_escHtml(n.title || "")} ↗</a>`
+          : `<div style="font-weight:700;color:var(--text);margin-bottom:4px;">${_escHtml(n.title || "")}</div>`;
+        return `
       <div class="card" style="padding:12px 14px;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
           <span style="font-size:11px;font-weight:800;color:${n.is_injury ? "#dc2626" : "var(--emerald)"};">${n.is_injury ? "🏥 ข่าวเจ็บ / ทีม" : "⚽ พรีเมียร์ลีก"}</span>
-          <span class="muted" style="font-size:10.5px;">${(n.pub_date || "").replace("+0000", "GMT")}</span>
+          <span class="muted" style="font-size:10.5px;">${_escHtml((n.pub_date || "").replace("+0000", "GMT"))}</span>
         </div>
-        <a href="${n.link}" target="_blank" rel="noopener noreferrer" style="font-weight:700;color:var(--text);text-decoration:none;display:block;margin-bottom:4px;">${n.title} ↗</a>
-        <div class="muted" style="font-size:12px;line-height:1.45;">${n.summary || ""}</div>
-      </div>`
-      )
+        ${titleHtml}
+        <div class="muted" style="font-size:12px;line-height:1.45;">${_escHtml(n.summary || "")}</div>
+      </div>`;
+      })
       .join("");
     return;
   }
@@ -153,8 +157,8 @@ function renderBbcInjuryNews(bbcNews, ffsTeamNews) {
     .map(
       ([team, text]) => `
       <div class="card" style="padding:12px 14px;">
-        <div style="font-weight:700;color:var(--emerald);margin-bottom:4px;">${team}</div>
-        <div class="muted" style="font-size:12.5px;line-height:1.5;color:var(--text);">${String(text).replace(/</g, "&lt;")}</div>
+        <div style="font-weight:700;color:var(--emerald);margin-bottom:4px;">${_escHtml(team)}</div>
+        <div class="muted" style="font-size:12.5px;line-height:1.5;color:var(--text);">${_escHtml(String(text))}</div>
       </div>`
     )
     .join("");

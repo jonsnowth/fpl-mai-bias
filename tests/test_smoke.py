@@ -117,5 +117,39 @@ class TestUrlRoutingHelpers(unittest.TestCase):
         self.assertIn('"short_name": "FPL NBA"', manifest)
 
 
+class TestSecurityHardening(unittest.TestCase):
+    def test_injuries_and_league_xss_mitigations(self) -> None:
+        from pathlib import Path
+
+        inj = Path("static/tabs/injuries.js").read_text(encoding="utf-8")
+        self.assertIn("_escHtml(n.title", inj)
+        self.assertIn("_escHtml(n.summary", inj)
+        self.assertIn("const safeLink = /^https?:\\/\\//i.test", inj)
+
+        app_js = Path("static/app.js").read_text(encoding="utf-8")
+        self.assertIn("escapeHtmlAttr(r.entry_name", app_js)
+        self.assertIn("escapeHtmlAttr(r.player_name", app_js)
+
+    def test_server_headers_validation_and_ci_config(self) -> None:
+        from pathlib import Path
+
+        srv = Path("fpl_engine/server.py").read_text(encoding="utf-8")
+        self.assertIn("ALLOWED_ORIGINS", srv)
+        self.assertIn("MAX_POST_BYTES", srv)
+        self.assertIn("def _check_rate_limit(", srv)
+        self.assertIn("เกิดข้อผิดพลาดภายในเซิร์ฟเวอร์ กรุณาลองใหม่อีกครั้ง", srv)
+        self.assertIn("1 <= gw <= 38", srv)
+
+        fb = Path("firebase.json").read_text(encoding="utf-8")
+        self.assertIn("Strict-Transport-Security", fb)
+        self.assertIn("Content-Security-Policy-Report-Only", fb)
+
+        ci = Path(".github/workflows/ci-tests.yml").read_text(encoding="utf-8")
+        self.assertIn("contents: read", ci)
+
+        rules = Path("firestore.rules").read_text(encoding="utf-8")
+        self.assertIn("'watchlist'", rules)
+
+
 if __name__ == "__main__":
     unittest.main()
