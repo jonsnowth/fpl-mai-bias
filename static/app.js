@@ -5424,7 +5424,7 @@ function qrDataUrl(text, cellSize = 6) {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = "9a719942";
+  const TAB_MODULE_V = "71d84f62";
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);

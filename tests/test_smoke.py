@@ -164,6 +164,27 @@ class TestSecurityHardening(unittest.TestCase):
         self.assertIn("function renderWatchlistAlerts(", scout_js)
         self.assertIn("pip-audit", ci)
 
+    def test_injuries_search_filters_live_news_and_hides_empty_sections(self) -> None:
+        from pathlib import Path
+
+        inj = Path("static/tabs/injuries.js").read_text(encoding="utf-8")
+        self.assertIn("const _normSearch =", inj)
+        self.assertIn("function renderLiveInjuryNews()", inj)
+        self.assertIn('$("#liveInjuryNewsSection")', inj)
+        self.assertIn('$("#injuriesSection")', inj)
+        self.assertIn('$("#suspensionsSection")', inj)
+
+        script = (
+            'const _normSearch = (s) => String(s ?? "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().trim();'
+            'const n = _normSearch("João Pedro");'
+            'if (n !== "joao pedro" || !n.includes(_normSearch("pedro")) || !n.includes(_normSearch("joao pedro"))) {'
+            '  console.error("FAIL", n);'
+            '  process.exit(1);'
+            '}'
+        )
+        res = subprocess.run(["node", "-e", script], capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, res.stderr or res.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

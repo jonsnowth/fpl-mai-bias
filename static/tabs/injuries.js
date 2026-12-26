@@ -30,47 +30,95 @@ const _LIVE_NEWS_SIGNAL_STYLE = {
   INFO: { label: "📰 อัปเดต", cls: "cp-pill" },
 };
 
-async function loadLiveInjuryNews() {
+const _normSearch = (s) =>
+  String(s ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+
+let _liveNewsData = null;
+
+function renderLiveInjuryNews() {
+  const sec = $("#liveInjuryNewsSection");
   const list = $("#liveInjuryNewsList");
   const meta = $("#liveInjuryNewsMeta");
-  if (!list) return;
-  try {
-    const res = await apiGet("/api/live-injury-news");
-    const items = Array.isArray(res?.items) ? res.items : [];
-    const s = res?.summary || {};
-    if (meta) {
-      let timeTxt = "";
-      if (res?.generated_at_utc) {
-        const dt = new Date(res.generated_at_utc);
-        if (!Number.isNaN(dt.getTime())) {
-          timeTxt = `• อัปเดต ${dt.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", hour12: false })}`;
+  if (!list || !_liveNewsData) return 0;
+
+  const items = Array.isArray(_liveNewsData?.items) ? _liveNewsData.items : [];
+  const s = _liveNewsData?.summary || {};
+  const q = _normSearch($("#injSearchInput")?.value);
+  const myOnly = Boolean($("#injMyTeamOnly")?.checked);
+  const squad = state.teamData?.squad || [];
+  const myIds = new Set(squad.map((p) => Number(p.id)));
+  const myNames = new Set(squad.map((p) => _normSearch(p.web_name)).filter(Boolean));
+  const isFiltering = Boolean(q || myOnly);
+
+  const filtered = isFiltering
+    ? items.filter((item) => {
+        if (myOnly) {
+          const idMatch = item.player_id != null && myIds.has(Number(item.player_id));
+          const nameMatch = Boolean(item.web_name) && myNames.has(_normSearch(item.web_name));
+          if (!idMatch && !nameMatch) return false;
         }
+        if (q) {
+          const hay = _normSearch(
+            [item.web_name, item.player_name, item.team_short, item.team, item.title, item.further_detail, item.reason].join(" ")
+          );
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+    : items;
+
+  if (meta) {
+    let timeTxt = "";
+    if (_liveNewsData?.generated_at_utc) {
+      const dt = new Date(_liveNewsData.generated_at_utc);
+      if (!Number.isNaN(dt.getTime())) {
+        timeTxt = `• อัปเดต ${dt.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", hour12: false })}`;
       }
-      const conflictTxt = s.conflicts_count ? ` • ⚠️ ขัดกับธง FPL ${s.conflicts_count}` : "";
-      meta.textContent = items.length ? `(${items.length} ข่าว${conflictTxt} ${timeTxt})` : "";
     }
+    const conflictTxt = s.conflicts_count ? ` • ⚠️ ขัดกับธง FPL ${s.conflicts_count}` : "";
     if (!items.length) {
-      list.innerHTML = `<div class="muted" style="font-size:12.5px;">ยังไม่มีข่าวสดในช่วง 72 ชม. ล่าสุด</div>`;
-      return;
+      meta.textContent = "";
+    } else if (isFiltering) {
+      meta.textContent = `(พบ ${filtered.length} / ${items.length} ข่าว${conflictTxt} ${timeTxt})`;
+    } else {
+      meta.textContent = `(${items.length} ข่าว${conflictTxt} ${timeTxt})`;
     }
-    const top = items.slice(0, 12);
-    list.innerHTML = top
-      .map((item) => {
-        const sig = _LIVE_NEWS_SIGNAL_STYLE[item.signal] || _LIVE_NEWS_SIGNAL_STYLE.INFO;
-        const srcLabel = _LIVE_NEWS_SOURCE_LABEL[item.source] || item.source || "News";
-        const tierLabel = item.tier ? `Tier ${item.tier}` : "";
-        const conflictBadge = item.conflict_with_fpl_api
-          ? `<span class="cp-pill cp-pill-warn">⚠️ ขัดกับธง FPL</span>`
-          : "";
-        const who = item.web_name
-          ? `<strong>${_escHtml(item.web_name)}</strong>${item.team_short ? ` <span class="muted">(${_escHtml(item.team_short)})</span>` : ""}`
-          : `<span class="muted">${_escHtml(srcLabel)}</span>`;
-        const detail = item.further_detail || item.reason || "";
-        const safeUrl = /^https?:\/\//i.test(String(item.url || "")) ? item.url : "";
-        const titleHtml = safeUrl
-          ? `<a href="${_escHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" style="font-weight:600;color:var(--text);text-decoration:none;font-size:12.5px;line-height:1.4;display:block;margin-top:4px;">${_escHtml(item.title || "")} ↗</a>`
-          : `<div style="font-weight:600;font-size:12.5px;line-height:1.4;margin-top:4px;">${_escHtml(item.title || "")}</div>`;
-        return `
+  }
+
+  if (isFiltering && filtered.length === 0) {
+    sec?.classList.add("hidden");
+    list.innerHTML = "";
+    return 0;
+  }
+
+  sec?.classList.remove("hidden");
+  if (!filtered.length) {
+    list.innerHTML = `<div class="muted" style="font-size:12.5px;">ยังไม่มีข่าวสดในช่วง 72 ชม. ล่าสุด</div>`;
+    return 0;
+  }
+
+  const top = filtered.slice(0, isFiltering ? 24 : 12);
+  list.innerHTML = top
+    .map((item) => {
+      const sig = _LIVE_NEWS_SIGNAL_STYLE[item.signal] || _LIVE_NEWS_SIGNAL_STYLE.INFO;
+      const srcLabel = _LIVE_NEWS_SOURCE_LABEL[item.source] || item.source || "News";
+      const tierLabel = item.tier ? `Tier ${item.tier}` : "";
+      const conflictBadge = item.conflict_with_fpl_api
+        ? `<span class="cp-pill cp-pill-warn">⚠️ ขัดกับธง FPL</span>`
+        : "";
+      const who = item.web_name
+        ? `<strong>${_escHtml(item.web_name)}</strong>${item.team_short ? ` <span class="muted">(${_escHtml(item.team_short)})</span>` : ""}`
+        : `<span class="muted">${_escHtml(srcLabel)}</span>`;
+      const detail = item.further_detail || item.reason || "";
+      const safeUrl = /^https?:\/\//i.test(String(item.url || "")) ? item.url : "";
+      const titleHtml = safeUrl
+        ? `<a href="${_escHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" style="font-weight:600;color:var(--text);text-decoration:none;font-size:12.5px;line-height:1.4;display:block;margin-top:4px;">${_escHtml(item.title || "")} ↗</a>`
+        : `<div style="font-weight:600;font-size:12.5px;line-height:1.4;margin-top:4px;">${_escHtml(item.title || "")}</div>`;
+      return `
         <article class="card" style="padding:10px 12px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
             <span style="font-size:12.5px;">${who}</span>
@@ -83,8 +131,18 @@ async function loadLiveInjuryNews() {
           ${detail ? `<div class="muted" style="font-size:11.5px;line-height:1.4;margin-top:3px;">${_escHtml(detail)}</div>` : ""}
           <div class="muted" style="font-size:11px;margin-top:5px;">${_escHtml(srcLabel)}${tierLabel ? ` • ${tierLabel}` : ""}</div>
         </article>`;
-      })
-      .join("");
+    })
+    .join("");
+  return top.length;
+}
+
+async function loadLiveInjuryNews() {
+  const list = $("#liveInjuryNewsList");
+  if (!list) return;
+  try {
+    const res = await apiGet("/api/live-injury-news");
+    _liveNewsData = res || { items: [], summary: {} };
+    renderLiveInjuryNews();
   } catch {
     if (list) list.innerHTML = `<div class="muted" style="font-size:12.5px;">โหลดข่าวสดไม่สำเร็จ</div>`;
   }
@@ -176,17 +234,19 @@ function renderInjuriesRows() {
   const injTbody = $("#injuriesTable tbody");
   const suspTbody = $("#suspensionsTable tbody");
   if (!injTbody && !suspTbody) return;
-  const q = ($("#injSearchInput")?.value || "").trim().toLowerCase();
+  const liveShown = renderLiveInjuryNews();
+  const q = _normSearch($("#injSearchInput")?.value);
   const myOnly = $("#injMyTeamOnly")?.checked;
+  const isFiltering = Boolean(q || myOnly);
   const myIds = new Set((state.teamData?.squad || []).map((p) => Number(p.id)));
   const rows = injuriesCache.filter(
     (p) =>
       (!myOnly || myIds.has(Number(p.id))) &&
       (!q ||
-        p.web_name.toLowerCase().includes(q) ||
-        p.full_name.toLowerCase().includes(q) ||
-        p.team_short.toLowerCase().includes(q) ||
-        (p.news || "").toLowerCase().includes(q))
+        _normSearch(p.web_name).includes(q) ||
+        _normSearch(p.full_name).includes(q) ||
+        _normSearch(p.team_short).includes(q) ||
+        _normSearch(p.news).includes(q))
   );
 
   const sortBy = $("#injSortSelect")?.value || "latest";
@@ -235,6 +295,28 @@ function renderInjuriesRows() {
   if (injCountEl) injCountEl.textContent = `${injuryRows.length} คน`;
   const suspCountEl = $("#injSuspensionsCount");
   if (suspCountEl) suspCountEl.textContent = `${suspensionRows.length} คน`;
+
+  const injSec = $("#injuriesSection");
+  const suspSec = $("#suspensionsSection");
+  if (!isFiltering) {
+    injSec?.classList.remove("hidden");
+    suspSec?.classList.remove("hidden");
+  } else if (injuryRows.length > 0 && suspensionRows.length > 0) {
+    injSec?.classList.remove("hidden");
+    suspSec?.classList.remove("hidden");
+  } else if (injuryRows.length === 0 && suspensionRows.length > 0) {
+    injSec?.classList.add("hidden");
+    suspSec?.classList.remove("hidden");
+  } else if (suspensionRows.length === 0 && injuryRows.length > 0) {
+    injSec?.classList.remove("hidden");
+    suspSec?.classList.add("hidden");
+  } else if (liveShown > 0) {
+    injSec?.classList.add("hidden");
+    suspSec?.classList.add("hidden");
+  } else {
+    injSec?.classList.remove("hidden");
+    suspSec?.classList.add("hidden");
+  }
   $$("#injuriesTable .inj-player-link, #suspensionsTable .inj-player-link").forEach((el) => {
     el.addEventListener("click", () => {
       const pid = Number(el.dataset.pid);
