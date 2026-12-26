@@ -45,11 +45,13 @@ class PlayersMixin:
             for h in summary.get("history", [])[-6:]
         ]
         proj_xpts: dict[int, float] = {}
+        explain: dict[str, Any] | None = None
         try:
             _, _, _, proj = self._load_projections(horizon=6, model_weights=model_weights)
             pp = proj["players"].get(element_id)
             if pp:
                 proj_xpts = {int(g): round(float(v), 2) for g, v in pp["gw_xpts"].items()}
+                explain = self._explain_player(pp)
         except Exception as exc:  # projections are a bonus; history alone is still useful
             print(f"[player-history] projections unavailable: {exc}", flush=True)
         upcoming = []
@@ -70,7 +72,10 @@ class PlayersMixin:
             )
             if gw:
                 seen_gw.add(gw)
-        return {"id": element_id, "web_name": el.get("web_name"), "past": past, "upcoming": upcoming}
+        out: dict[str, Any] = {"id": element_id, "web_name": el.get("web_name"), "past": past, "upcoming": upcoming}
+        if explain is not None:
+            out["explain"] = explain
+        return out
 
     def get_set_piece_matrix(self) -> dict[str, Any]:
         bootstrap = self.client.get_bootstrap()
@@ -281,6 +286,12 @@ class PlayersMixin:
             "weighted_net": weighted_net,
         }
 
+    _SLIM_ROLLING_KEYS = (
+        "matches_sampled", "last3_xg", "last3_xgi", "rolling_mins_avg",
+        "rolling_xg90", "rolling_xa90", "rolling_xgi90", "rolling_defcon90",
+        "rolling_pts_pg", "eff_xgi90", "eff_defcon90",
+    )
+
     def get_players_list(
         self,
         pos: int | None = None,
@@ -291,6 +302,7 @@ class PlayersMixin:
         limit: int = 60,
         horizon: int = 6,
         model_weights: dict[str, float] | None = None,
+        slim: bool = False,
     ) -> dict[str, Any]:
         hz = max(1, min(7, int(horizon if horizon is not None else 6)))
         _, _, gw_ctx, proj = self._load_projections(horizon=hz, model_weights=model_weights)
@@ -338,8 +350,7 @@ class PlayersMixin:
             p_60 = round(sum(prob for prob, _, app in scen if app == 2), 4)
             p_none = round(sum(prob for prob, mins, _ in scen if mins <= 0.0), 4)
             first_fx = (p.get("upcoming_fixtures") or [{}])[0] or {}
-            items.append(
-                {
+            row: dict[str, Any] = {
                     "id": p["id"],
                     "web_name": p["web_name"],
                     "full_name": p["full_name"],
@@ -355,12 +366,9 @@ class PlayersMixin:
                     "pos_name": p["pos_name"],
                     "now_cost": p["now_cost"],
                     "cost_change_start": p.get("cost_change_start", 0),
-                    "cost_change_event": p.get("cost_change_event", 0),
                     "status": p["status"],
                     "news": p["news"],
-                    "selected_by_percent": p["selected_by_percent"],
                     "form": p["form"],
-                    "total_points": p["total_points"],
                     "next_gw_xpts": p["next_gw_xpts"],
                     "horizon_xpts": p["horizon_xpts"],
                     "xmins": p["next_gw_xmins"],
@@ -368,11 +376,13 @@ class PlayersMixin:
                     "p_none": p_none,
                     "range": p.get("next_gw_range"),
                     "dc_prob": first_fx.get("dc_prob"),
-                    "rolling": p["rolling"],
+                    "rolling": (
+                        {k: p["rolling"][k] for k in self._SLIM_ROLLING_KEYS if k in p["rolling"]}
+                        if slim
+                        else p["rolling"]
+                    ),
                     "net_transfers": p.get("transfers_in_event", 0) - p.get("transfers_out_event", 0),
                     "goals_minus_xg": round(float(p.get("goals_scored", 0)) - float(p.get("expected_goals", 0)), 2),
-                    "shots_pg": (understat.get(p["full_name"].lower()) or understat.get(p["web_name"].lower()) or {}).get("shots_pg", round(float(p.get("threat", 0) or 0) / 18.0 / max(1, int(p.get("starts", 0) or 1)), 2)),
-                    "shots_p90": (understat.get(p["full_name"].lower()) or understat.get(p["web_name"].lower()) or {}).get("shots_p90", round((float(p.get("threat", 0) or 0) / 18.0) / max(1.0, float(p.get("minutes", 0) or 0) / 90.0), 2) if int(p.get("minutes", 0) or 0) > 0 else 0.0),
                     "xg90": round(float(p["rolling"].get("eff_xg90", 0) or 0), 2),
                     "xpts_3gw": round(sum(v for _gw, v in sorted((p.get("gw_xpts") or {}).items())[:3]), 2),
                     "xg90_home": round(float(p["rolling"]["home_rates"][0]), 2) if p["rolling"].get("has_home_rates") else None,
@@ -383,11 +393,17 @@ class PlayersMixin:
                     "points_per_game": round(float(p.get("points_per_game", 0) or 0), 1),
                     "goals": int(p.get("goals_scored", 0) or 0),
                     "assists": int(p.get("assists", 0) or 0),
-                    "sot_p90": (understat.get(p["full_name"].lower()) or understat.get(p["web_name"].lower()) or {}).get("shots_p90", round((float(p.get("expected_goals", 0) or 0) * 3.1) / max(1.0, float(p.get("minutes", 0) or 0) / 90.0), 2) if int(p.get("minutes", 0) or 0) > 0 else 0.0),
                     "upcoming_fixtures": p["upcoming_fixtures"][:5],
-                    "explain": self._explain_player(p),
-                }
-            )
+            }
+            if not slim:
+                us = understat.get(p["full_name"].lower()) or understat.get(p["web_name"].lower()) or {}
+                row["cost_change_event"] = p.get("cost_change_event", 0)
+                row["total_points"] = p["total_points"]
+                row["shots_pg"] = us.get("shots_pg", round(float(p.get("threat", 0) or 0) / 18.0 / max(1, int(p.get("starts", 0) or 1)), 2))
+                row["shots_p90"] = us.get("shots_p90", round((float(p.get("threat", 0) or 0) / 18.0) / max(1.0, float(p.get("minutes", 0) or 0) / 90.0), 2) if int(p.get("minutes", 0) or 0) > 0 else 0.0)
+                row["sot_p90"] = us.get("shots_p90", round((float(p.get("expected_goals", 0) or 0) * 3.1) / max(1.0, float(p.get("minutes", 0) or 0) / 90.0), 2) if int(p.get("minutes", 0) or 0) > 0 else 0.0)
+                row["explain"] = self._explain_player(p)
+            items.append(row)
         return {"gw_ctx": gw_ctx, "horizon": hz, "total_matched": len(filtered), "players": items}
 
     def compare_players(

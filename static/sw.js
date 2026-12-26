@@ -1,5 +1,5 @@
-const CACHE_NAME = "fpl-pro-shell-e21d2ad1";
-const SHELL_ASSETS = ["/", "/manifest.json", "/logo-192.jpg", "/icon.svg"];
+const CACHE_NAME = "fpl-pro-shell-8e37ab55";
+const SHELL_ASSETS = ["/", "/manifest.json", "/icon-192.png"];
 
 // Do not skipWaiting on install: a new worker should wait until the user accepts
 // the in-page "New version available" banner, which posts SKIP_WAITING.
@@ -42,6 +42,23 @@ self.addEventListener("fetch", (event) => {
             }
             return resp;
           })
+      )
+    );
+    return;
+  }
+  // Static images/data JSON without ?v=: Stale-While-Revalidate for instant loads with fresh updates.
+  if (/\.(png|jpg|jpeg|webp|svg|json)$/i.test(url.pathname)) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(event.request).then((cached) => {
+          const network = fetch(event.request)
+            .then((resp) => {
+              if (resp.ok) cache.put(event.request, resp.clone());
+              return resp;
+            })
+            .catch(() => cached);
+          return cached || network;
+        })
       )
     );
     return;

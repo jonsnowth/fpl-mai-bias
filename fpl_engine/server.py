@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gzip
+import hashlib
 import hmac
 import json
 import mimetypes
@@ -325,6 +326,8 @@ def _players(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     horizon = max(1, min(38, q.get_int("horizon", 6) or 6))
     mw = q.mw()
 
+    slim = q.get_str("slim", "") in ("1", "true")
+
     def build() -> dict[str, Any]:
         return SERVICE.get_players_list(
             pos=pos,
@@ -335,12 +338,13 @@ def _players(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
             limit=limit,
             horizon=horizon,
             model_weights=mw,
+            slim=slim,
         )
 
     if q.force_refresh:
         SERVICE._invalidate_prefix("base_proj:")
         return build()
-    cache_key = f"players:{pos}:{team_id}:{max_cost}:{query}:{sort_by}:{limit}:{horizon}:{_mw_key(mw)}"
+    cache_key = f"players:{pos}:{team_id}:{max_cost}:{query}:{sort_by}:{limit}:{horizon}:{int(slim)}:{_mw_key(mw)}"
     return SERVICE._cached(cache_key, 120, build)
 
 
@@ -520,7 +524,8 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Vary", "Origin")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Admin-Token")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Admin-Token, If-None-Match")
+        self.send_header("Access-Control-Expose-Headers", "ETag")
 
     def do_OPTIONS(self) -> None:
         self.send_response(HTTPStatus.NO_CONTENT)
@@ -528,16 +533,7 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def _send_json(self, data: Any, status: int = 200, cache_control: str | None = None) -> None:
-        body = json.dumps(data, ensure_ascii=False).encode("utf-8")
-        use_gzip = len(body) > 1024 and "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
-        if use_gzip:
-            body = gzip.compress(body, compresslevel=6)
-        self.send_response(status)
-        self._send_cors_headers()
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        if use_gzip:
-            self.send_header("Content-Encoding", "gzip")
-        self.send_header("Content-Length", str(len(body)))
+        raw_body = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         if cache_control is None:
             path = (self.path or "").split("?", 1)[0]
             if status == 200 and path in ("/api/backtest", "/api/set-pieces", "/api/model-eval"):
@@ -548,6 +544,31 @@ class FPLRequestHandler(BaseHTTPRequestHandler):
                 cache_control = "private, max-age=300, stale-while-revalidate=600"
             else:
                 cache_control = "no-store"
+
+        etag: str | None = None
+        if status == 200 and self.command in ("GET", "HEAD"):
+            etag = f'W/"{hashlib.sha1(raw_body).hexdigest()[:16]}"'
+            inm = (self.headers.get("If-None-Match") or "").strip()
+            if inm and any(tok.strip() in (etag, "*") for tok in inm.split(",")):
+                self.send_response(HTTPStatus.NOT_MODIFIED)
+                self._send_cors_headers()
+                self.send_header("ETag", etag)
+                self.send_header("Cache-Control", cache_control)
+                self.send_header("Vary", "Accept-Encoding")
+                self.end_headers()
+                return
+
+        use_gzip = len(raw_body) > 1024 and "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
+        body = gzip.compress(raw_body, compresslevel=6) if use_gzip else raw_body
+        self.send_response(status)
+        self._send_cors_headers()
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        if etag:
+            self.send_header("ETag", etag)
+        if use_gzip:
+            self.send_header("Content-Encoding", "gzip")
+        self.send_header("Vary", "Accept-Encoding")
+        self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", cache_control)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()

@@ -56,8 +56,8 @@ function fxmEnsureHorizonData(h) {
   fxmHorizonPending.add(h);
   const mw = encodeURIComponent(getModelWeightsParam());
   const url = h === 6
-    ? `/api/players?sort=horizon&limit=800&mw=${mw}`
-    : `/api/players?sort=horizon&limit=800&horizon=${encodeURIComponent(h)}&mw=${mw}`;
+    ? `/api/players?sort=horizon&limit=800&slim=1&mw=${mw}`
+    : `/api/players?sort=horizon&limit=800&slim=1&horizon=${encodeURIComponent(h)}&mw=${mw}`;
   cachedApiGet(url, 5 * 60 * 1000)
     .then((data) => {
       const m = new Map();

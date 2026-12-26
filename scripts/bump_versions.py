@@ -48,12 +48,12 @@ def main() -> None:
     if sub(app, r'/lazy-extras\.js\?v=[\w]+', f'/lazy-extras.js?v={h(STATIC / "lazy-extras.js")}'):
         changed.append("app.js (lazy-extras)")
 
-    for name in ("app.js", "styles.css", "firebase-sync.js"):
+    for name in ("app.js", "styles.css", "styles-extra.css", "firebase-sync.js"):
         pat = r'/' + re.escape(name) + r'\?v=[\w]+'
         if sub(idx, pat, f'/{name}?v={h(STATIC / name)}'):
             changed.append(f"index.html ({name})")
 
-    shell = [idx, app, css, STATIC / "lazy-extras.js", STATIC / "firebase-sync.js", *tabs]
+    shell = [idx, app, css, STATIC / "styles-extra.css", STATIC / "lazy-extras.js", STATIC / "firebase-sync.js", *tabs]
     if sub(sw, r'const CACHE_NAME = "fpl-pro-shell-[\w]+";', f'const CACHE_NAME = "fpl-pro-shell-{h(*shell)}";'):
         changed.append("sw.js")
 

@@ -76,6 +76,10 @@ async function renderTrend(pid) {
     const now = document.getElementById("pdTrend"); // modal may have been reopened for another player
     if (!now || document.getElementById("playerDetailModal")?.dataset.pid !== String(pid)) return;
     now.innerHTML = html(d);
+    if (d?.explain && typeof explainBlockHtml === "function") {
+      const exEl = document.getElementById("pdExplain");
+      if (exEl) exEl.innerHTML = explainBlockHtml({ ...d, explain: d.explain });
+    }
   } catch (err) {
     box.innerHTML = `<span class="muted" style="font-size:12px;">โหลดฟอร์มย้อนหลังไม่สำเร็จ</span>`;
   }

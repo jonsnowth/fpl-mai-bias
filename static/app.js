@@ -3696,7 +3696,7 @@ let fixtureMatrixCache = null;
 let fixtureMatrixPromise = null;
 
 function ensurePlayerListCache(force = false) {
-  const url = `/api/players?sort=horizon&limit=800&mw=${encodeURIComponent(getModelWeightsParam())}`;
+  const url = `/api/players?sort=horizon&limit=800&slim=1&mw=${encodeURIComponent(getModelWeightsParam())}`;
   if (force) {
     playerListCache = null;
     playerListPromise = null;
@@ -5424,7 +5424,7 @@ function qrDataUrl(text, cellSize = 6) {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = "e4e758f4";
+  const TAB_MODULE_V = "84a35992";
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);

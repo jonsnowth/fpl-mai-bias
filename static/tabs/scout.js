@@ -341,6 +341,7 @@ async function loadScoutTable(options) {
       sort: $("#scoutSort")?.value || "horizon",
       horizon: String(hz),
       limit: "40",
+      slim: "1",
     });
     const maxCost = scoutMaxPriceTenths();
     if (maxCost != null) params.set("max_cost", String(maxCost));

@@ -42,6 +42,18 @@ class ServiceCore:
         # Bounded: per-team keys (team_analysis:<id>, chip_plan:<id>, ...) would otherwise grow forever.
         self._resp_cache: LRUDict = LRUDict(max_entries=RESP_CACHE_MAX_ENTRIES)
         self._refreshing_keys: set[str] = set()
+        self._cache_meta_lock = threading.Lock()
+        self._key_locks: dict[str, threading.Lock] = {}
+
+    def _get_key_lock(self, key: str) -> threading.Lock:
+        with self._cache_meta_lock:
+            lock = self._key_locks.get(key)
+            if lock is None:
+                if len(self._key_locks) > RESP_CACHE_MAX_ENTRIES * 2:
+                    self._key_locks.clear()
+                lock = threading.Lock()
+                self._key_locks[key] = lock
+            return lock
 
     def _cached(self, key: str, ttl: int, fn: Any) -> Any:
         now = time.time()
@@ -52,9 +64,11 @@ class ServiceCore:
             if now - hit[0] < ttl:
                 return hit[1]
             # Stale-while-revalidate: return stale immediately and refresh in background
-            if key not in self._refreshing_keys:
-                self._refreshing_keys.add(key)
-
+            with self._cache_meta_lock:
+                should_refresh = key not in self._refreshing_keys
+                if should_refresh:
+                    self._refreshing_keys.add(key)
+            if should_refresh:
                 def _bg_refresh() -> None:
                     try:
                         val = fn()
@@ -62,13 +76,21 @@ class ServiceCore:
                     except Exception as exc:
                         print(f"[cache bg refresh failed] {key}: {exc}", flush=True)
                     finally:
-                        self._refreshing_keys.discard(key)
+                        with self._cache_meta_lock:
+                            self._refreshing_keys.discard(key)
 
                 threading.Thread(target=_bg_refresh, daemon=True).start()
             return hit[1]
-        val = fn()
-        self._resp_cache[key] = (now, val)
-        return val
+        # Single-flight lock on cold miss prevents thundering herd after spin-down
+        lock = self._get_key_lock(key)
+        with lock:
+            now = time.time()
+            hit = self._resp_cache.get(key)
+            if hit and now - hit[0] <= max(ttl, RESP_CACHE_MAX_STALE_S):
+                return hit[1]
+            val = fn()
+            self._resp_cache[key] = (now, val)
+            return val
 
     def _invalidate_prefix(self, prefix: str) -> None:
         """Drop all cached entries whose key starts with ``prefix``."""
@@ -366,7 +388,6 @@ class ServiceCore:
                 "now_cost": p["now_cost"],
                 "next_gw_xpts": p["next_gw_xpts"],
                 "horizon_xpts": p["horizon_xpts"],
-                "selected_by_percent": p["selected_by_percent"],
                 "status": p["status"],
                 "yellow_cards": int(p.get("yellow_cards", 0) or 0),
                 "next_fx": ((p.get("upcoming_fixtures") or [{}])[0] or {}).get("label"),
