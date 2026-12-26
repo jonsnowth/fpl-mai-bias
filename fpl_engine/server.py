@@ -249,9 +249,81 @@ def parse_swaps(raw: str) -> list[tuple[int, int]] | None:
     return out or None
 
 
+_VALID_MULTI_GW_CHIPS = {"wildcard", "freehit", "bboost", "3xc"}
+
+
 def _chip_plan(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     team_id, mw = int(m.group(1)), q.mw()
     return SERVICE._cached(f"chip_plan:{team_id}:{_mw_key(mw)}", 600, lambda: SERVICE.get_chip_plan(team_id, model_weights=mw))
+
+
+def _multi_gw_plan(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
+    team_id = int(m.group(1))
+    if team_id <= 0:
+        raise HTTPError("team_id ต้องเป็นจำนวนเต็มบวก", 400)
+
+    horizon_raw = q.get_str("horizon", "").strip()
+    if horizon_raw == "":
+        horizon = 6
+    else:
+        try:
+            horizon = int(horizon_raw)
+        except ValueError as exc:
+            raise HTTPError("horizon ต้องอยู่ระหว่าง 2–8 GW", 400) from exc
+        if not (2 <= horizon <= 8):
+            raise HTTPError("horizon ต้องอยู่ระหว่าง 2–8 GW", 400)
+
+    chips_raw = q.get_str("chips", "").strip().lower()
+    if chips_raw in ("", "auto"):
+        chips_list: list[str] | None = None
+        chips_key = "auto"
+    elif chips_raw == "none":
+        chips_list = []
+        chips_key = "none"
+    else:
+        tokens = [tok.strip() for tok in chips_raw.split(",") if tok.strip()]
+        invalid = [tok for tok in tokens if tok not in _VALID_MULTI_GW_CHIPS]
+        if invalid:
+            raise HTTPError(
+                "ชื่อชิปไม่ถูกต้อง (รองรับ wildcard, freehit, bboost, 3xc)",
+                400,
+            )
+        chips_list = list(dict.fromkeys(tokens))
+        chips_key = ",".join(sorted(chips_list))
+
+    ft_ov = q.get_int("ft")
+    if ft_ov is not None and not (0 <= ft_ov <= 5):
+        raise HTTPError("ft ต้องอยู่ระหว่าง 0–5", 400)
+
+    bank_ov = q.get_int("bank")
+    if bank_ov is not None and bank_ov < 0:
+        raise HTTPError("bank ต้องไม่ติดลบ", 400)
+
+    mw = q.mw()
+    if q.force_refresh:
+        SERVICE._invalidate_prefix("base_proj:")
+        return SERVICE.get_multi_gw_plan(
+            team_id=team_id,
+            horizon=horizon,
+            chips=chips_list,
+            ft_override=ft_ov,
+            bank_override=bank_ov,
+            model_weights=mw,
+        )
+
+    cache_key = f"multi_gw_plan:{team_id}:{horizon}:{chips_key}:{ft_ov}:{bank_ov}:{_mw_key(mw)}"
+    return SERVICE._cached(
+        cache_key,
+        600,
+        lambda: SERVICE.get_multi_gw_plan(
+            team_id=team_id,
+            horizon=horizon,
+            chips=chips_list,
+            ft_override=ft_ov,
+            bank_override=bank_ov,
+            model_weights=mw,
+        ),
+    )
 
 
 def _creator(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
@@ -451,6 +523,7 @@ GET_ROUTES: list[tuple[re.Pattern[str], Any]] = [
         (r"/api/team/(\d+)", _team),
         (r"/api/transfers/(\d+)", _transfers),
         (r"/api/chip-plan/(\d+)", _chip_plan),
+        (r"/api/multi-gw-plan/(\d+)", _multi_gw_plan),
         (r"/api/creator/(\d+)", _creator),
         (r"/api/fixtures", _fixtures),
         (

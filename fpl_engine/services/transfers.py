@@ -18,6 +18,7 @@ from fpl_engine.chips import (
 )
 from fpl_engine.client import get_gw_context
 from fpl_engine.model import build_player_projections
+from fpl_engine.multi_gw_optimizer import optimize_multi_gw_joint
 from fpl_engine.optimizer import (
     optimize_squad_from_scratch,
     recommend_transfers,
@@ -214,6 +215,59 @@ class TransfersMixin:
             "total_gain": total_gain,
             "second_half": second_half,
         }
+
+    def get_multi_gw_plan(
+        self,
+        team_id: int,
+        horizon: int = 6,
+        chips: list[str] | None = None,
+        ft_override: int | None = None,
+        bank_override: int | None = None,
+        model_weights: dict[str, float] | None = None,
+    ) -> dict[str, Any]:
+        """Jointly optimize transfers and chips over 6-8 GW comparing 3 strategies."""
+        hz = max(2, min(8, int(horizon)))
+        ctx = self._load_team_context(
+            team_id,
+            ft_override=ft_override,
+            bank_override=bank_override,
+            horizon=max(6, hz),
+            include_candidates=True,
+            model_weights=model_weights,
+        )
+        players_map = ctx["players_map"]
+        gws = list(ctx["proj"]["gws"][:hz])
+        mw_key = json.dumps(model_weights or {}, sort_keys=True)
+        chips_info = ctx["available_chips"]
+        allowed_chips = (
+            [c["name"] for c in chips_info if c.get("available")]
+            if chips is None
+            else list(chips)
+        )
+
+        def chip_solver(sub_gws: list[int], mode: str, budget: int) -> list[int] | None:
+            bucket = int(budget) - (int(budget) % 5)
+            return self._chip_squad(players_map, sub_gws, mode, bucket, mw_key)
+
+        t0 = time.time()
+        res = optimize_multi_gw_joint(
+            squad_ids=ctx["squad_ids"],
+            valuations_by_id=ctx["valuations_by_id"],
+            bank=ctx["bank"],
+            available_ft=ctx["available_ft"],
+            players_map=players_map,
+            gws=gws,
+            allowed_chips=allowed_chips,
+            chip_solver=chip_solver,
+            max_ft=ctx["gw_ctx"]["max_ft"],
+        )
+        print(
+            f"[multi-gw-plan] team={team_id} hz={hz} chips={allowed_chips} {time.time() - t0:.2f}s",
+            flush=True,
+        )
+        res["team_id"] = int(team_id)
+        res["available_chips_info"] = chips_info
+        return res
 
     def _second_half_preview(
         self,

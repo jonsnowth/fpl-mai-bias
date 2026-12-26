@@ -51,8 +51,8 @@
     })();
   </script>
   <link rel="stylesheet" href="/styles.css?v=0a834d54" />
-  <link rel="stylesheet" href="/styles-extra.css?v=117956ea" media="print" onload="this.media='all'" />
-  <noscript><link rel="stylesheet" href="/styles-extra.css?v=117956ea" /></noscript>
+  <link rel="stylesheet" href="/styles-extra.css?v=cb1ba2fd" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="/styles-extra.css?v=cb1ba2fd" /></noscript>
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -478,9 +478,9 @@
       <div class="sub-tabs-bar tr-subtabs tr-toptabs">
         <button class="sub-tab-btn active" data-tr-sub="rec" type="button">⚡ แนะนำสัปดาห์นี้</button>
         <button class="sub-tab-btn" data-tr-sub="chips" type="button">🎯 แผนใช้ชิป</button>
+        <button class="sub-tab-btn" data-tr-sub="plan" type="button">📅 วางแผนหลาย GW</button>
         <button class="sub-tab-btn tr-adv-toggle" id="trAdvToggle" type="button" aria-expanded="false">⚙️ ขั้นสูง ▾</button>
         <span class="tr-adv hidden" id="trAdv">
-          <button class="sub-tab-btn" data-tr-sub="plan" type="button">📅 วางแผนหลาย GW</button>
           <button class="sub-tab-btn" data-tr-sub="sandbox" type="button">🛠️ จำลองเอง</button>
         </span>
       </div>
@@ -571,7 +571,10 @@
       </div>
 
       <div id="tr-sub-plan" class="mt-12 hidden">
-        <div id="mgwPlanner" class="card hidden"></div>
+        <div id="mgwJointOptimizer" class="card mgw-joint-card">
+          <span class="muted">🧠 โหลดทีมก่อนเพื่อคำนวณแผนย้ายตัว &amp; ชิปล่วงหน้า 6–8 GW</span>
+        </div>
+        <div id="mgwPlanner" class="card mt-12 hidden"></div>
         <div id="trHistory" class="card mt-12"><span class="muted">โหลดทีมเพื่อวางแผนหลาย GW</span></div>
       </div>
 
@@ -1606,7 +1609,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=a0afa7d9" defer></script>
+  <script src="/app.js?v=b2b67fd1" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.
