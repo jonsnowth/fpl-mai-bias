@@ -4895,7 +4895,7 @@ function exportTableToCsv(tableId, filename) {
 
 $("#injMyTeamOnly")?.addEventListener("change", renderInjuriesRows);
 $("#exportStandingsCsvBtn")?.addEventListener("click", () => exportTableToCsv("standingsTable", "fpl-standings.csv"));
-$(".brand")?.addEventListener("click", () => switchToTab("live"));
+$(".brand")?.addEventListener("click", () => switchToTab("pitch"));
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     // #guideModal has its own Esc handler (capture phase) in initApp
@@ -5395,7 +5395,7 @@ function bindBottomNav() {
     if (chip) switchToTab(chip.dataset.tab);
   });
   window.matchMedia("(max-width: 760px)").addEventListener?.("change", () => {
-    renderGroupChips(parseHashRoute(window.location.hash || "#live").tab || "live");
+    renderGroupChips(parseHashRoute(window.location.hash || "#pitch").tab || "pitch");
   });
   sheet.addEventListener("click", (e) => {
     const item = e.target.closest(".bn-item");
@@ -5807,7 +5807,7 @@ function switchToTab(tabName, updateUrl = true) {
     loadSetPieceMatrix();
     return;
   }
-  const target = VALID_TABS.has(tabName) ? tabName : "live";
+  const target = VALID_TABS.has(tabName) ? tabName : "pitch";
   if (target === "league") setTimeout(runPendingLeagueLoad, 0);
   $$(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === target));
   $$(".tab-cat-btn").forEach((c) => c.classList.remove("active"));
@@ -5940,7 +5940,7 @@ function bindEvents() {
   if (initialTab) {
     switchToTab(initialTab, false);
   } else {
-    renderGroupChips("live");
+    switchToTab("pitch", false);
   }
   stripUtmParams(initialTab);
 

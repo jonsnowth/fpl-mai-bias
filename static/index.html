@@ -50,7 +50,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=a718a864" />
+  <link rel="stylesheet" href="/styles.css?v=0a834d54" />
   <link rel="stylesheet" href="/styles-extra.css?v=e86de468" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="/styles-extra.css?v=e86de468" /></noscript>
   <script>
@@ -191,8 +191,8 @@
       <div class="tab-group">
         <button class="tab-cat-btn active" type="button">⚽ ทีมของฉัน ▾</button>
         <div class="tab-dropdown hidden">
-          <button class="tab-btn active" data-tab="live">🔴 คะแนนสด</button>
-          <button class="tab-btn" data-tab="pitch">⚽ จัด 11 ตัวจริง</button>
+          <button class="tab-btn" data-tab="live">🔴 คะแนนสด</button>
+          <button class="tab-btn active" data-tab="pitch">⚽ จัด 11 ตัวจริง</button>
           <button class="tab-btn" data-tab="transfers">🔄 แผนเปลี่ยนตัว / WC / FH</button>
           <button class="tab-btn" data-tab="postreview">🎯 Post-GW Review</button>
         </div>
@@ -223,7 +223,7 @@
     <div id="offlineBar" class="offline-bar hidden" role="status">📴 ออฟไลน์อยู่ · แสดงข้อมูลล่าสุดที่บันทึกไว้ในเครื่อง</div>
 
     <!-- ==================== TAB 1: PITCH & LINEUP ==================== -->
-    <main id="tab-pitch" class="tab-panel">
+    <main id="tab-pitch" class="tab-panel active">
       <div id="pitchEmptyState" class="hero-empty">
         <div class="hero-empty-main">
           <h2>วิเคราะห์และจัดทีม FPL ด้วยข้อมูลจริง</h2>
@@ -404,7 +404,7 @@
     </main>
 
     <!-- ==================== TAB: LIVE POINTS ==================== -->
-    <main id="tab-live" class="tab-panel active">
+    <main id="tab-live" class="tab-panel">
       <div id="liveManagerStats" class="manager-meta" style="margin-bottom:12px;"></div>
       <div id="welcomeCard" class="card wl">
         <h2 class="wl-title">👋 ยินดีต้อนรับสู่ FPL ไร้อคติ</h2>
@@ -1577,7 +1577,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=0a7161e8" defer></script>
+  <script src="/app.js?v=f12ef4e2" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.
