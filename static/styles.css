@@ -5514,3 +5514,772 @@ table,.stat-val,.node-xpts,.kpi-val,.lc-row,.pts,.crc-stats{font-variant-numeric
   color: var(--cyan, #0284c7);
   text-decoration: underline;
 }
+
+
+/* ==================== FPL REVIEW PITCH STYLE (.pitch-fplr) ==================== */
+.pitch-layout.pitch-fplr {
+  display: grid;
+  grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr);
+  gap: 18px;
+  align-items: start;
+  background: #f6f7f9;
+  padding: 14px;
+  border-radius: 16px;
+}
+[data-theme="dark"] .pitch-layout.pitch-fplr {
+  background: rgba(15, 23, 42, 0.55);
+}
+@media (max-width: 1020px) {
+  .pitch-layout.pitch-fplr {
+    grid-template-columns: 1fr;
+    padding: 8px;
+    gap: 12px;
+  }
+}
+
+/* Transparent left column so the white header card & perspective pitch float cleanly */
+.pitch-fplr .pitch-column {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  min-width: 0;
+}
+
+/* ---------- 2-Tier Unified Header Card ---------- */
+.pitch-fplr .fplr-header-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 10px 14px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  margin-bottom: 10px;
+}
+[data-theme="dark"] .pitch-fplr .fplr-header-card {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
+.pitch-fplr .fplr-gw-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 9px;
+  margin-bottom: 9px;
+  border-bottom: 1px solid var(--border);
+}
+
+.pitch-fplr .fplr-gw-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.pitch-fplr .fplr-gw-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  max-width: 100%;
+}
+.pitch-fplr .fplr-gw-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.pitch-fplr .fplr-gw-pill {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.2;
+  padding: 6px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.pitch-fplr .fplr-gw-pill:hover {
+  background: var(--bg-soft);
+  color: var(--text);
+}
+.pitch-fplr .fplr-gw-pill.is-active {
+  background: #e11d48;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(225, 29, 72, 0.28);
+}
+
+.pitch-fplr .gw-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+}
+.pitch-fplr .gw-switcher .btn {
+  min-height: 28px;
+  padding: 3px 7px;
+  font-size: 11.5px;
+  border-radius: 8px;
+}
+.pitch-fplr .gw-select {
+  min-width: 68px;
+  font-size: 11.5px;
+}
+
+/* Chips dropdown button */
+.pitch-fplr .fplr-chips-drop {
+  position: relative;
+  flex-shrink: 0;
+}
+.pitch-fplr .fplr-chips-btn {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.pitch-fplr .fplr-chips-btn::-webkit-details-marker {
+  display: none;
+}
+.pitch-fplr .fplr-chips-btn:hover {
+  background: var(--bg-soft);
+}
+.pitch-fplr .fplr-chips-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 45;
+  min-width: 196px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+}
+[data-theme="dark"] .pitch-fplr .fplr-chips-pop {
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+}
+
+/* KPI strip */
+.pitch-fplr .fplr-kpi-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  flex-wrap: wrap;
+}
+.pitch-fplr .fplr-kpi {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+.pitch-fplr .fplr-kpi-lbl {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.pitch-fplr .fplr-kpi strong {
+  font-size: 16px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.pitch-fplr #fplrFt.is-multi {
+  color: #e11d48;
+}
+.pitch-fplr .fplr-kpi-bar .pth-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+/* Compact toolbar right below header card */
+.pitch-fplr .pitch-toolbar {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 7px 10px;
+  margin-bottom: 12px;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
+}
+
+/* ---------- Minimalist Perspective Pitch ---------- */
+.pitch-fplr .football-pitch {
+  position: relative;
+  overflow: visible;
+  background: linear-gradient(180deg, #fafbfc 0%, #f1f5f9 100%);
+  border: 5px solid #ffffff;
+  border-radius: 22px;
+  box-shadow:
+    0 14px 34px rgba(15, 23, 42, 0.08),
+    0 0 0 1px rgba(148, 163, 184, 0.25);
+  padding: 12px 10px 20px;
+  gap: 10px;
+  isolation: isolate;
+}
+.pitch-fplr .football-pitch::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border-radius: 16px;
+  pointer-events: none;
+  z-index: 0;
+  border: 1.5px solid rgba(148, 163, 184, 0.26);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 520' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%2394a3b8' stroke-opacity='0.28' stroke-width='2'%3E%3Cline x1='0' y1='260' x2='400' y2='260'/%3E%3Ccircle cx='200' cy='260' r='54'/%3E%3Crect x='95' y='0' width='210' height='74'/%3E%3Crect x='150' y='0' width='100' height='28'/%3E%3Cpath d='M160 74 A45 45 0 0 0 240 74'/%3E%3Crect x='95' y='446' width='210' height='74'/%3E%3Crect x='150' y='492' width='100' height='28'/%3E%3Cpath d='M160 446 A45 45 0 0 1 240 446'/%3E%3C/g%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 100% 100%;
+}
+@media (min-width: 768px) {
+  .pitch-fplr .football-pitch::before {
+    transform: perspective(1000px) rotateX(4deg);
+    transform-origin: center top;
+  }
+}
+[data-theme="dark"] .pitch-fplr .football-pitch {
+  background: linear-gradient(180deg, #111827 0%, #1e293b 100%);
+  border-color: #334155;
+  box-shadow:
+    0 14px 32px rgba(0, 0, 0, 0.38),
+    0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+[data-theme="dark"] .pitch-fplr .football-pitch::before {
+  border-color: rgba(255, 255, 255, 0.12);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 520' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.11' stroke-width='2'%3E%3Cline x1='0' y1='260' x2='400' y2='260'/%3E%3Ccircle cx='200' cy='260' r='54'/%3E%3Crect x='95' y='0' width='210' height='74'/%3E%3Crect x='150' y='0' width='100' height='28'/%3E%3Cpath d='M160 74 A45 45 0 0 0 240 74'/%3E%3Crect x='95' y='446' width='210' height='74'/%3E%3Crect x='150' y='492' width='100' height='28'/%3E%3Cpath d='M160 446 A45 45 0 0 1 240 446'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+.pitch-fplr .pitch-legend-bar,
+.pitch-fplr .pitch-row {
+  position: relative;
+  z-index: 1;
+}
+
+.pitch-fplr .pitch-legend-bar {
+  background: rgba(15, 23, 42, 0.04);
+  color: #64748b;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  margin: 0 2px 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 10.5px;
+}
+.pitch-fplr .pitch-legend-bar .plb-icons b {
+  color: #0284c7;
+}
+.pitch-fplr .pitch-legend-bar .plb-sub {
+  color: #334155;
+}
+[data-theme="dark"] .pitch-fplr .pitch-legend-bar {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+}
+[data-theme="dark"] .pitch-fplr .pitch-legend-bar .plb-icons b {
+  color: #38bdf8;
+}
+[data-theme="dark"] .pitch-fplr .pitch-legend-bar .plb-sub {
+  color: #f1f5f9;
+}
+
+.pitch-fplr .pitch-row {
+  justify-content: center;
+  gap: 8px;
+}
+.pitch-fplr #pitchRowDEF {
+  gap: 10px;
+}
+
+/* ---------- FPL Review Player Cards (Floating Shirt + 2-Tier Plate) ---------- */
+.pitch-fplr .player-node.fplr-node {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  width: 104px;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: transform 0.15s ease;
+}
+.pitch-fplr .player-node.fplr-node:hover {
+  transform: translateY(-2px);
+}
+.pitch-fplr .player-node.fplr-node.bias-highlight {
+  transform: scale(1.08);
+  z-index: 20;
+}
+.pitch-fplr .player-node.fplr-node.bias-highlight .fplr-plate {
+  border-color: #fb923c;
+  box-shadow: 0 0 0 3px #fb923c, 0 8px 22px rgba(251, 146, 60, 0.45);
+}
+
+.pitch-fplr .fplr-kit-stage {
+  position: relative;
+  width: 66px;
+  height: 56px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  margin-bottom: -4px;
+  z-index: 1;
+}
+.pitch-fplr .player-node.fplr-node .kit-wrap {
+  margin: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.pitch-fplr .player-node.fplr-node .kit-img,
+.pitch-fplr .player-node.fplr-node .kit-svg {
+  width: 58px;
+  height: 52px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 5px 8px rgba(15, 23, 42, 0.2));
+}
+
+.pitch-fplr .fplr-badges-left {
+  position: absolute;
+  top: 0;
+  left: -12px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 9px;
+  line-height: 1;
+  z-index: 3;
+}
+.pitch-fplr .fplr-badges-left:empty {
+  display: none;
+}
+
+.pitch-fplr .fplr-cap-dot {
+  position: absolute;
+  right: -5px;
+  bottom: 6px;
+  width: 19px;
+  height: 19px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 1;
+  z-index: 3;
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.25);
+}
+.pitch-fplr .fplr-cap-dot.is-c {
+  background: #facc15;
+  color: #0f172a;
+}
+.pitch-fplr .fplr-cap-dot.is-v {
+  background: #ffffff;
+  color: #334155;
+  border: 1.5px solid #cbd5e1;
+}
+
+.pitch-fplr .fplr-plate {
+  width: 100%;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  overflow: hidden;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+  position: relative;
+  z-index: 2;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+[data-theme="dark"] .pitch-fplr .fplr-plate {
+  background: #1e293b;
+  border-color: #475569;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.pitch-fplr .fplr-name {
+  padding: 3px 4px 2px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #0f172a;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-bottom: 1px solid #e2e8f0;
+  line-height: 1.25;
+}
+[data-theme="dark"] .pitch-fplr .fplr-name {
+  color: #f8fafc;
+  border-bottom-color: #334155;
+}
+
+.pitch-fplr .player-node.fplr-node.is-selected .fplr-name,
+.pitch-fplr .fplr-name.is-selected {
+  background: #0f172a;
+  color: #ffffff;
+  border-bottom-color: #0f172a;
+}
+[data-theme="dark"] .pitch-fplr .player-node.fplr-node.is-selected .fplr-name,
+[data-theme="dark"] .pitch-fplr .fplr-name.is-selected {
+  background: #e11d48;
+  color: #ffffff;
+  border-bottom-color: #e11d48;
+}
+
+.pitch-fplr .fplr-bench-role {
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--muted);
+  text-align: center;
+  padding: 1px 2px;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+}
+
+.pitch-fplr .fplr-meta-bar {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr 0.9fr;
+  align-items: stretch;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+
+.pitch-fplr .fplr-stat {
+  font-weight: 800;
+  padding: 1px 2px;
+  text-align: center;
+  background: #e0f2fe;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+.pitch-fplr .fplr-stat small {
+  font-size: 0.72em;
+  opacity: 0.78;
+  font-weight: 700;
+}
+.pitch-fplr .fplr-stat.xp-high {
+  background: #bfdbfe;
+  color: #1e3a8a;
+}
+.pitch-fplr .fplr-stat.xp-mid {
+  background: #dbeafe;
+  color: #1e40af;
+}
+.pitch-fplr .fplr-stat.xp-low {
+  background: #f1f5f9;
+  color: #475569;
+}
+.pitch-fplr .fplr-stat.xg {
+  font-size: 8.5px;
+  background: #ecfeff;
+  color: #0e7490;
+}
+.pitch-fplr .fplr-stat.form {
+  background: #f8fafc;
+  padding: 1px;
+  gap: 1px;
+}
+.pitch-fplr .fplr-stat.form .wdl-pill {
+  font-size: 7.5px;
+  padding: 0 2px;
+  min-width: 10px;
+}
+
+[data-theme="dark"] .pitch-fplr .fplr-stat {
+  background: #1e3a5f;
+  color: #e0f2fe;
+}
+[data-theme="dark"] .pitch-fplr .fplr-stat.xp-high {
+  background: #1d4ed8;
+  color: #eff6ff;
+}
+[data-theme="dark"] .pitch-fplr .fplr-stat.xp-mid {
+  background: #1e40af;
+  color: #dbeafe;
+}
+[data-theme="dark"] .pitch-fplr .fplr-stat.xp-low {
+  background: #334155;
+  color: #cbd5e1;
+}
+[data-theme="dark"] .pitch-fplr .fplr-stat.xg {
+  background: #164e63;
+  color: #cffafe;
+}
+[data-theme="dark"] .pitch-fplr .fplr-stat.form {
+  background: #0f172a;
+}
+
+/* Soft translucent FDR tints on opponent cell for clean FPL Review look */
+.pitch-fplr .fplr-opp {
+  font-weight: 700;
+  text-align: center;
+  padding: 1px 2px;
+  font-size: 9.5px;
+  letter-spacing: 0.01em;
+  color: #334155;
+  background: #ffffff;
+  border-left: 1px solid #e2e8f0;
+  border-right: 1px solid #e2e8f0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.pitch-fplr .fplr-opp.fdr-1 { background: rgba(16, 185, 129, 0.16); color: #065f46; }
+.pitch-fplr .fplr-opp.fdr-2 { background: rgba(20, 184, 166, 0.14); color: #115e59; }
+.pitch-fplr .fplr-opp.fdr-3 { background: #f8fafc; color: #334155; }
+.pitch-fplr .fplr-opp.fdr-4 { background: rgba(244, 63, 94, 0.12); color: #9f1239; }
+.pitch-fplr .fplr-opp.fdr-5 { background: rgba(190, 18, 60, 0.18); color: #881337; }
+
+[data-theme="dark"] .pitch-fplr .fplr-opp {
+  color: #e2e8f0;
+  background: #1e293b;
+  border-left-color: #334155;
+  border-right-color: #334155;
+}
+[data-theme="dark"] .pitch-fplr .fplr-opp.fdr-1 { background: rgba(16, 185, 129, 0.22); color: #a7f3d0; }
+[data-theme="dark"] .pitch-fplr .fplr-opp.fdr-2 { background: rgba(20, 184, 166, 0.2); color: #99f6e4; }
+[data-theme="dark"] .pitch-fplr .fplr-opp.fdr-3 { background: rgba(100, 116, 139, 0.22); color: #e2e8f0; }
+[data-theme="dark"] .pitch-fplr .fplr-opp.fdr-4 { background: rgba(244, 63, 94, 0.2); color: #fecdd3; }
+[data-theme="dark"] .pitch-fplr .fplr-opp.fdr-5 { background: rgba(190, 18, 60, 0.3); color: #ffe4e6; }
+
+.pitch-fplr .fplr-min {
+  font-weight: 600;
+  text-align: center;
+  padding: 1px 2px;
+  font-size: 9.5px;
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+[data-theme="dark"] .pitch-fplr .fplr-min {
+  color: #94a3b8;
+}
+
+/* ---------- Airy Bench Dock ---------- */
+.pitch-fplr .bench-dock {
+  background: transparent !important;
+  border: none !important;
+  padding: 12px 4px 4px !important;
+  margin-top: 6px !important;
+}
+.pitch-fplr .bench-label {
+  text-align: center;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.pitch-fplr .bench-row {
+  gap: 10px;
+}
+.pitch-fplr .bench-row .player-node.fplr-node {
+  width: 104px;
+  flex: 0 0 104px;
+}
+.pitch-fplr .fplr-bench-details {
+  margin-top: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-card);
+  padding: 6px 10px;
+}
+.pitch-fplr .fplr-bench-details > summary {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+}
+.pitch-fplr .fplr-bench-details > summary::-webkit-details-marker {
+  display: none;
+}
+.pitch-fplr .fplr-bench-details[open] > summary {
+  margin-bottom: 6px;
+  color: var(--text);
+}
+
+/* ---------- Right Sidebar Segmented Tabs ---------- */
+.pitch-fplr .sidebar-column {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pitch-fplr .fplr-side-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  max-width: 100%;
+  background: #eef1f5;
+  padding: 4px;
+  border-radius: 12px;
+  gap: 4px;
+  border: 1px solid var(--border);
+}
+.pitch-fplr .fplr-side-tabs::-webkit-scrollbar {
+  display: none;
+}
+[data-theme="dark"] .pitch-fplr .fplr-side-tabs {
+  background: #0f172a;
+}
+
+.pitch-fplr .fplr-side-tab {
+  flex: 1 0 auto;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 12.5px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.pitch-fplr .fplr-side-tab:hover {
+  color: var(--text);
+}
+.pitch-fplr .fplr-side-tab.is-active {
+  background: var(--bg-card);
+  color: var(--text);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
+}
+
+.pitch-fplr .fplr-side-panel > .card,
+.pitch-fplr .fplr-side-panel > .copy-creator-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+}
+[data-theme="dark"] .pitch-fplr .fplr-side-panel > .card,
+[data-theme="dark"] .pitch-fplr .fplr-side-panel > .copy-creator-card {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
+/* ---------- Mobile Responsiveness ---------- */
+@media (max-width: 639px) {
+  .pitch-fplr .fplr-header-card {
+    padding: 8px 10px;
+    border-radius: 12px;
+  }
+  .pitch-fplr .fplr-gw-pill {
+    padding: 5px 10px;
+    font-size: 12px;
+  }
+  .pitch-fplr .fplr-kpi-bar {
+    gap: 6px 12px;
+  }
+  .pitch-fplr .fplr-kpi strong {
+    font-size: 14px;
+  }
+  .pitch-fplr .fplr-kpi-bar .pth-summary {
+    margin-left: 0;
+  }
+  .pitch-fplr .football-pitch {
+    border-width: 3px;
+    border-radius: 16px;
+    padding: 10px 4px 12px;
+    gap: 8px;
+  }
+  .pitch-fplr .pitch-row,
+  .pitch-fplr #pitchRowDEF {
+    gap: 3px;
+  }
+  .pitch-fplr .player-node.fplr-node {
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+    max-width: 78px;
+  }
+  .pitch-fplr .bench-row {
+    gap: 5px;
+  }
+  .pitch-fplr .bench-row .player-node.fplr-node {
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+    max-width: 96px;
+  }
+  .pitch-fplr .fplr-kit-stage {
+    width: 44px;
+    height: 38px;
+    margin-bottom: -3px;
+  }
+  .pitch-fplr .player-node.fplr-node .kit-img,
+  .pitch-fplr .player-node.fplr-node .kit-svg {
+    width: 38px;
+    height: 34px;
+  }
+  .pitch-fplr .fplr-badges-left {
+    left: -8px;
+    font-size: 7.5px;
+  }
+  .pitch-fplr .fplr-cap-dot {
+    width: 15px;
+    height: 15px;
+    right: -3px;
+    bottom: 4px;
+    font-size: 8.5px;
+  }
+  .pitch-fplr .fplr-plate {
+    border-radius: 6px;
+  }
+  .pitch-fplr .fplr-name {
+    font-size: 9.5px !important;
+    padding: 2px 2px 1px;
+  }
+  .pitch-fplr .fplr-bench-role {
+    font-size: 8px;
+  }
+  .pitch-fplr .fplr-meta-bar {
+    font-size: 8.5px;
+    grid-template-columns: 1.05fr 1fr 0.85fr;
+  }
+  .pitch-fplr .fplr-stat,
+  .pitch-fplr .fplr-opp,
+  .pitch-fplr .fplr-min {
+    padding: 1px 1px;
+    font-size: 8px !important;
+  }
+  .pitch-fplr .fplr-stat.xg {
+    font-size: 7.5px !important;
+  }
+  .pitch-fplr .fplr-side-tab {
+    font-size: 11.5px;
+    padding: 6px 10px;
+  }
+}

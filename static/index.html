@@ -50,7 +50,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=26d9dd42" />
+  <link rel="stylesheet" href="/styles.css?v=a718a864" />
   <link rel="stylesheet" href="/styles-extra.css?v=e86de468" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="/styles-extra.css?v=e86de468" /></noscript>
   <script>
@@ -243,25 +243,32 @@
       <!-- Feature #2: My Squad Injury News Banner -->
       <div id="pitchSquadNewsBanner" class="squad-news-banner hidden"></div>
 
-      <div id="pitchContent" class="pitch-layout hidden">
+      <div id="pitchContent" class="pitch-layout pitch-fplr hidden">
         <section class="pitch-column">
-          <!-- Row 1: GW + chips (left) | readiness, grade, xPts (right) -->
-          <div class="pitch-top-header">
-            <div class="pth-left">
-              <div class="gw-switcher">
-                <button type="button" id="prevGwPitchBtn" class="btn btn-secondary btn-sm" title="GW ก่อนหน้า">◀</button>
-                <select id="pitchGwSelect" class="btn btn-secondary btn-sm gw-select" aria-label="เลือก Gameweek"></select>
-                <button type="button" id="nextGwPitchBtn" class="btn btn-secondary btn-sm" title="GW ถัดไป">▶</button>
+          <!-- Row 1: GW + chips | Row 2: KPIs (GW PTS / TOTAL / ITB / FT) -->
+          <div class="fplr-header-card">
+            <div class="fplr-gw-bar">
+              <div class="fplr-gw-left">
+                <div id="fplrGwTabs" class="fplr-gw-tabs" role="tablist" aria-label="เลือก Gameweek"></div>
+                <div class="gw-switcher">
+                  <button type="button" id="prevGwPitchBtn" class="btn btn-secondary btn-sm" title="GW ก่อนหน้า">◀</button>
+                  <select id="pitchGwSelect" class="btn btn-secondary btn-sm gw-select" aria-label="เลือก Gameweek"></select>
+                  <button type="button" id="nextGwPitchBtn" class="btn btn-secondary btn-sm" title="GW ถัดไป">▶</button>
+                </div>
               </div>
-              <div id="pitchChips" class="pth-chips"></div>
+              <details class="fplr-chips-drop">
+                <summary class="fplr-chips-btn">Chips ▾</summary>
+                <div id="pitchChips" class="pth-chips fplr-chips-pop"></div>
+              </details>
             </div>
-            <div class="pth-right">
+            <div class="fplr-kpi-bar">
+              <div class="fplr-kpi"><span class="fplr-kpi-lbl">GW PTS</span><strong id="totalXiXpts">–</strong></div>
+              <div class="fplr-kpi"><span class="fplr-kpi-lbl">TOTAL</span><strong id="fplrTotalXpts">–</strong></div>
+              <div class="fplr-kpi"><span class="fplr-kpi-lbl">ITB</span><strong id="fplrItb">–</strong></div>
+              <div class="fplr-kpi"><span class="fplr-kpi-lbl">FT</span><strong id="fplrFt">–</strong></div>
               <div class="pth-summary">
                 <span id="readinessScore" class="pth-pill" title="ความพร้อมของ 11 ตัวจริง (ตัวเจ็บ/แบน/โรเตชั่น)">พร้อม –/10</span>
                 <span id="teamGradeBanner" class="pth-pill pth-grade hidden"></span>
-              </div>
-              <div class="pth-xpts" title="แต้มคาดหวังของ 11 ตัวจริง รวมกัปตัน">
-                <span>xPts</span> <strong id="totalXiXpts">–</strong> <small>(+C)</small>
               </div>
             </div>
           </div>
@@ -320,63 +327,77 @@
           <div class="bench-dock">
             <div class="bench-label">ตัวสำรอง (เรียงตามโอกาสทำแต้ม) <span id="bbBadge" class="verdict-pill hidden"></span></div>
             <div class="bench-row" id="pitchBench"></div>
-            <div id="benchWhyBox" class="bench-why mt-8"></div>
-            <div id="benchBoostScoreBox" class="mt-8" style="font-size:12px;padding:6px 10px;border-radius:8px;background:var(--bg-card);border:1px solid var(--border);"></div>
-          </div>
-
-          <!-- Copy / Compare with FPL Creator -->
-          <div class="copy-creator-card mt-12">
-            <div class="copy-creator-head">
-              <div>
-                <h3>📋 ลอกทีม (เทียบทีมเรา vs FPL คนดัง)</h3>
-                <p class="muted to-tip">เลือกชื่อทีมคนดังเพื่อเปรียบเทียบความต่างทันที</p>
-              </div>
-              <div class="copy-creator-controls">
-                <select id="copyCreatorSelect" title="เลือกทีม FPL คนดัง"></select>
-              </div>
-            </div>
-            <div id="copyCreatorResult" class="copy-result hidden"></div>
+            <details class="fplr-bench-details">
+              <summary>รายละเอียดการเรียงสำรอง &amp; Bench Boost ▾</summary>
+              <div id="benchWhyBox" class="bench-why mt-8"></div>
+              <div id="benchBoostScoreBox" class="mt-8" style="font-size:12px;padding:6px 10px;border-radius:8px;background:var(--bg-card);border:1px solid var(--border);"></div>
+            </details>
           </div>
         </section>
 
         <aside class="sidebar-column">
-          <!-- 1. Compact Live BIAS Match Predictor (10 Fixtures) -->
-          <div class="card bias-card-compact">
-            <div class="bias-header-compact">
-              <div>
-                <h3>🔥 โหมด BIAS (ทายประตู 10 คู่)</h3>
-                <span class="muted" id="biasLiveStatus">ปรับ +/− ประตูคาดหวัง</span>
+          <div class="fplr-side-tabs" role="tablist" aria-label="แผงด้านข้าง">
+            <button type="button" class="fplr-side-tab is-active" data-fplr-side="bias" role="tab" aria-selected="true">🔥 ทายผล BIAS</button>
+            <button type="button" class="fplr-side-tab" data-fplr-side="cap" role="tab" aria-selected="false">©️ กัปตัน &amp; ชิป</button>
+            <button type="button" class="fplr-side-tab" data-fplr-side="risk" role="tab" aria-selected="false">🛡️ ความเสี่ยง &amp; EO</button>
+            <button type="button" class="fplr-side-tab" data-fplr-side="copy" role="tab" aria-selected="false">📋 ลอกทีม</button>
+          </div>
+
+          <!-- bias panel -->
+          <div class="fplr-side-panel" data-fplr-panel="bias">
+            <div class="card bias-card-compact">
+              <div class="bias-header-compact">
+                <div>
+                  <h3>🔥 โหมด BIAS (ทายประตู 10 คู่)</h3>
+                  <span class="muted" id="biasLiveStatus">ปรับ +/− ประตูคาดหวัง</span>
+                </div>
+                <div class="bias-head-actions">
+                  <button id="biasMineOnlyBtn" class="bias-filter-pill" type="button" aria-pressed="false" title="แสดงเฉพาะคู่ที่มีนักเตะของคุณ">👤 เฉพาะทีมฉัน</button>
+                  <button id="biasResetBtn" class="btn btn-ghost btn-sm" type="button">รีเซ็ต</button>
+                </div>
               </div>
-              <div class="bias-head-actions">
-                <button id="biasMineOnlyBtn" class="bias-filter-pill" type="button" aria-pressed="false" title="แสดงเฉพาะคู่ที่มีนักเตะของคุณ">👤 เฉพาะทีมฉัน</button>
-                <button id="biasResetBtn" class="btn btn-ghost btn-sm" type="button">รีเซ็ต</button>
-              </div>
+              <div id="biasTeamsGrid" class="bias-matches-list"></div>
+              <div id="biasSourcesNote" class="muted" style="margin-top:8px;font-size:11px;"></div>
             </div>
-            <div id="biasTeamsGrid" class="bias-matches-list"></div>
-            <div id="biasSourcesNote" class="muted" style="margin-top:8px;font-size:11px;"></div>
           </div>
 
-          <!-- 2. Captain Picks -->
-          <div class="card">
-            <h3>©️ กัปตันแนะนำ 3 สไตล์</h3>
-            <div id="captainCompareStrip" class="cap-compare-strip hidden"></div>
-            <div id="captainCards" class="captain-list"></div>
-            <div id="captainMatrixBox" class="mt-12" style="overflow-x:auto;"></div>
-            <div id="captaincyPollBox" class="cap-poll mt-12 hidden"></div>
+          <!-- cap panel -->
+          <div class="fplr-side-panel hidden" data-fplr-panel="cap">
+            <div class="card">
+              <h3>©️ กัปตันแนะนำ 3 สไตล์</h3>
+              <div id="captainCompareStrip" class="cap-compare-strip hidden"></div>
+              <div id="captainCards" class="captain-list"></div>
+              <div id="captainMatrixBox" class="mt-12" style="overflow-x:auto;"></div>
+              <div id="captaincyPollBox" class="cap-poll mt-12 hidden"></div>
+            </div>
+            <!-- Chip Strategy Advisor (WC / FH / BB / TC over 5 GWs) -->
+            <div id="chipAdvisorCard" class="card mt-12 hidden"></div>
           </div>
 
-          <!-- 2. Chip Strategy Advisor (WC / FH / BB / TC over 5 GWs) -->
-          <div id="chipAdvisorCard" class="card mt-12 hidden"></div>
+          <!-- risk panel -->
+          <div class="fplr-side-panel hidden" data-fplr-panel="risk">
+            <div id="eoSafetyCard" class="card hidden"></div>
+            <div id="rankHistoryCard" class="card mt-12 hidden"></div>
+            <div class="card mt-12">
+              <h3>🔔 ข้อควรระวังของทีม</h3>
+              <div id="teamAlertsList" class="alerts-list"></div>
+            </div>
+          </div>
 
-          <!-- 4. EO vs Template Safety -->
-          <div id="eoSafetyCard" class="card mt-12 hidden"></div>
-
-          <div id="rankHistoryCard" class="card mt-12 hidden"></div>
-
-          <!-- 3. Actionable Team Alerts -->
-          <div class="card">
-            <h3>🔔 ข้อควรระวังของทีม</h3>
-            <div id="teamAlertsList" class="alerts-list"></div>
+          <!-- copy panel -->
+          <div class="fplr-side-panel hidden" data-fplr-panel="copy">
+            <div class="copy-creator-card">
+              <div class="copy-creator-head">
+                <div>
+                  <h3>📋 ลอกทีม (เทียบทีมเรา vs FPL คนดัง)</h3>
+                  <p class="muted to-tip">เลือกชื่อทีมคนดังเพื่อเปรียบเทียบความต่างทันที</p>
+                </div>
+                <div class="copy-creator-controls">
+                  <select id="copyCreatorSelect" title="เลือกทีม FPL คนดัง"></select>
+                </div>
+              </div>
+              <div id="copyCreatorResult" class="copy-result hidden"></div>
+            </div>
           </div>
         </aside>
       </div>
@@ -1556,7 +1577,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=2c3ebad1" defer></script>
+  <script src="/app.js?v=0a7161e8" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.

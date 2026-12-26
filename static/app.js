@@ -3296,6 +3296,41 @@ function renderCaptainCompareStrip(lu) {
   box.classList.remove("hidden");
 }
 
+// FPL Review: opponent short name (uppercase home, lowercase away)
+function fplrOppShort(fx) {
+  if (!fx || fx.is_blank || fx.label === "BLANK") return "—";
+  const opp = fx.opponent_short || String(fx.label || "").replace(/\s*\((H|A)\)\s*/g, "").trim();
+  if (!opp) return "—";
+  const isHome = fx.is_home ?? String(fx.label || "").includes("(H)");
+  return isHome ? opp.toUpperCase() : opp.toLowerCase();
+}
+
+// FPL Review: compact availability icon for the card badge cluster
+function fplrAvailIcon(p) {
+  const av = availabilityIndex?.get(Number(p.id));
+  const status = String(av?.status ?? p.status ?? "a");
+  const chance = Number(av?.chance_of_playing ?? 100);
+  const yc = Number(av?.yellow_cards ?? 0);
+  if (status === "s") return `<span class="fplr-badge fplr-inj" title="ถูกแบน">🚫</span>`;
+  if (status === "i" || status === "u" || status === "n" || chance === 0) return `<span class="fplr-badge fplr-inj" title="ไม่พร้อมลงเล่น">🔴</span>`;
+  if (yc === 4 || yc === 9) return `<span class="fplr-badge fplr-yc" title="อีก 1 ใบเหลืองจะโดนแบน">🟨</span>`;
+  if (chance > 0 && chance < 100) return `<span class="fplr-badge fplr-doubt" title="โอกาสลงเล่น ${chance}%">🟡</span>`;
+  return "";
+}
+
+// FPL Review: total XI xPts across the next 4 GWs (captain multiplied each GW)
+function fplrFourGwXpts(lu) {
+  const starters = lu?.starters || [];
+  if (!starters.length) return 0;
+  const capMult = Number(starters.find((p) => p.is_captain)?.multiplier) === 3 ? 3 : 2;
+  const gwX = (p, k) => (k === 0 ? Number(p.xpts || 0) : estGwXpts(p, k));
+  let total = 0;
+  for (let k = 0; k <= 3; k++) {
+    total += starters.reduce((s, p) => s + gwX(p, k) * (p.is_captain ? capMult : 1), 0);
+  }
+  return total;
+}
+
 function renderPitchTab(data) {
   syncOverviewWeights();
   $("#pitchEmptyState").classList.add("hidden");
@@ -3308,6 +3343,19 @@ function renderPitchTab(data) {
   $("#readinessScore").textContent = `พร้อม ${data.readiness_score}/10`;
   $("#pitchSub").textContent = `ลง ${data.playable_starters}/11 • สำรอง ${lu.bench_xpts.toFixed(1)}`;
   $("#totalXiXpts").textContent = lu.starting_xpts_with_captain.toFixed(1);
+
+  // FPL Review KPIs: money in the bank, free transfers, and 4-GW projected total
+  const mgr = data.manager || {};
+  const itbEl = $("#fplrItb");
+  if (itbEl) itbEl.textContent = fmtCost(mgr.bank ?? mgr.entry_bank ?? 0);
+  const ftEl = $("#fplrFt");
+  if (ftEl) {
+    const ftVal = Number(mgr.free_transfers ?? mgr.available_ft ?? mgr.inferred_ft ?? 1);
+    ftEl.textContent = `${ftVal}/5`;
+    ftEl.classList.toggle("is-multi", ftVal >= 2);
+  }
+  const totalXEl = $("#fplrTotalXpts");
+  if (totalXEl) totalXEl.textContent = fplrFourGwXpts(lu).toFixed(1);
 
   const gradeBanner = $("#teamGradeBanner");
   if (gradeBanner) {
@@ -3491,6 +3539,28 @@ function renderPitchNodes(lu, prefix) {
     gwSel.value = String(gwOffset);
   }
 
+  // FPL Review: horizontal GW pills + 4-GW projected total (pitch tab only)
+  if (prefix === "pitch") {
+    const tabs = $("#fplrGwTabs");
+    if (tabs) {
+      const maxTabs = Math.min(3, Math.max(0, 38 - nextGw));
+      tabs.innerHTML = Array.from({ length: maxTabs + 1 }, (_, i) =>
+        `<button type="button" class="fplr-gw-pill${i === gwOffset ? " is-active" : ""}" data-gw-offset="${i}" role="tab" aria-selected="${i === gwOffset}">GW${nextGw + i}</button>`
+      ).join("");
+      if (!tabs.dataset.bound) {
+        tabs.dataset.bound = "1";
+        tabs.addEventListener("click", (e) => {
+          const btn = e.target.closest("[data-gw-offset]");
+          if (!btn) return;
+          state.pitchGwOffset = Number(btn.dataset.gwOffset || 0);
+          if (state.teamData?.lineup) renderPitchNodes(state.teamData.lineup, "pitch");
+        });
+      }
+    }
+    const totalXEl = $("#fplrTotalXpts");
+    if (totalXEl) totalXEl.textContent = fplrFourGwXpts(lu).toFixed(1);
+  }
+
   const statMode = $("#pitchStatSelect")?.value || "xpts";
   const getGwXpts = (p) => (gwOffset === 0 ? Number(p.xpts || 0) : estGwXpts(p, gwOffset));
   if ($("#totalXiXpts") && gwOffset > 0) {
@@ -3545,6 +3615,43 @@ function renderPitchNodes(lu, prefix) {
     const spTag = `${p.penalties_order === 1 ? '<span title="Penalty Taker #1">🎯</span>' : ""}${p.direct_freekicks_order === 1 ? '<span title="Free Kick Taker #1">⚡</span>' : ""}`;
     const csVal = Number(p.cs_prob ?? 0);
     const csBadge = p.pos <= 2 && csVal > 0 ? `<span class="muted" style="font-size:9px;font-weight:700;color:#059669;" title="โอกาสคลีนชีต">CS ${Math.round(csVal)}%</span>` : "";
+    if (prefix === "pitch") {
+      const statHtml =
+        statMode === "xpts"
+          ? `<span class="fplr-stat ${cardXpts >= 7 ? "xp-high" : cardXpts >= 5 ? "xp-mid" : "xp-low"}">${(p.is_captain && !benchRole ? cardXpts * capMult : cardXpts).toFixed(1)}${p.is_captain && !benchRole ? `<small>×${capMult}</small>` : ""}</span>`
+          : statMode === "xg"
+          ? `<span class="fplr-stat xg">${last3Xg}/${last3Xgi}</span>`
+          : statMode === "xmin"
+          ? `<span class="fplr-stat xmin ${xmCls}">${xm}'</span>`
+          : `<span class="fplr-stat form">${wdlHtml}</span>`;
+      const priceBadge =
+        p.price_alert === "falling"
+          ? '<span class="fplr-badge fplr-price" title="ราคาอาจลงคืนนี้">📉</span>'
+          : p.price_alert === "rising"
+          ? '<span class="fplr-badge fplr-price" title="ราคาอาจขึ้นคืนนี้">📈</span>'
+          : "";
+      const rotIcon = rot.risky || lowP60
+        ? `<span class="fplr-badge fplr-rot" title="${lowP60 ? `เสี่ยงโรเตชัน (โอกาสลง 60+ นาที ${Math.round(Number(p.p_60) * 100)}%)` : `xMin ${rot.xm}' • โอกาสลงเล่น ${rot.chance}%`}">⚠️</span>`
+        : "";
+      return `
+      <div class="player-node fplr-node ${venueCls}${subFor ? " autosub-in" : ""}" data-team-id="${p.team_id}" data-pid="${p.id}" data-prefix="${prefix}" style="cursor:pointer;" aria-label="${p.full_name || p.web_name}: ${cardXpts.toFixed(1)} xPts">
+        <div class="fplr-kit-stage">
+          <span class="fplr-badges-left">${eoTag}${spTag}${priceBadge}${rotIcon}${fplrAvailIcon(p)}</span>
+          <div class="kit-wrap">${renderKitSvg(p.team_short, p.pos)}</div>
+          ${p.is_captain ? '<span class="fplr-cap-dot is-c" title="กัปตัน">C</span>' : p.is_vice_captain ? '<span class="fplr-cap-dot is-v" title="รองกัปตัน">V</span>' : ""}
+        </div>
+        <div class="fplr-plate">
+          <div class="fplr-name">${nameCounts[p.web_name] > 1 ? `${p.web_name} (${p.team_short})` : p.web_name}</div>
+          ${benchRole ? `<div class="fplr-bench-role">${benchRole}</div>` : ""}
+          ${subFor ? `<div class="autosub-badge" title="ประมาณการก่อนแมตช์: ${subFor} มีโอกาสไม่ได้ลงเล่น">🔄 Auto-Sub ลงแทน ${subFor}</div>` : ""}
+          <div class="fplr-meta-bar">
+            ${statHtml}
+            <span class="fplr-opp ${fdrCls}">${fplrOppShort(fx)}</span>
+            <span class="fplr-min">${xm}'</span>
+          </div>
+        </div>
+      </div>`;
+    }
     return `
       <div class="player-node ${venueCls}${subFor ? " autosub-in" : ""}" data-team-id="${p.team_id}" data-pid="${p.id}" data-prefix="${prefix}" style="cursor:pointer;" aria-label="${p.full_name || p.web_name}: ${cardXpts.toFixed(1)} xPts">
         <span class="card-tags card-tags-left">${eoTag}${spTag}</span>
@@ -4810,6 +4917,38 @@ $("#pitchGwSelect")?.addEventListener("change", (e) => {
   state.pitchGwOffset = Math.max(0, Number(e.target.value || 0));
   if (state.teamData?.lineup) renderPitchNodes(state.teamData.lineup, "pitch");
 });
+
+// FPL Review: segmented sidebar tabs (persisted per browser tab)
+const FPLR_SIDE_KEY = "fpl_fplr_side";
+function setFplrSide(side) {
+  const valid = ["bias", "cap", "risk", "copy"];
+  if (!valid.includes(side)) side = "bias";
+  $$(".fplr-side-tab[data-fplr-side]").forEach((btn) => {
+    const on = btn.dataset.fplrSide === side;
+    btn.classList.toggle("is-active", on);
+    btn.setAttribute("aria-selected", on ? "true" : "false");
+  });
+  $$(".fplr-side-panel[data-fplr-panel]").forEach((panel) => {
+    panel.classList.toggle("hidden", panel.dataset.fplrPanel !== side);
+  });
+  try { sessionStorage.setItem(FPLR_SIDE_KEY, side); } catch {}
+}
+$$(".fplr-side-tab[data-fplr-side]").forEach((btn) => {
+  btn.addEventListener("click", () => setFplrSide(btn.dataset.fplrSide));
+});
+try { setFplrSide(sessionStorage.getItem(FPLR_SIDE_KEY) || "bias"); } catch { setFplrSide("bias"); }
+
+// FPL Review: clear the selected-node highlight whenever the player modal closes
+{
+  const playerModal = $("#playerDetailModal");
+  if (playerModal && typeof MutationObserver !== "undefined") {
+    new MutationObserver(() => {
+      if (playerModal.classList.contains("hidden")) {
+        $$(".player-node.fplr-node.is-selected").forEach((n) => n.classList.remove("is-selected"));
+      }
+    }).observe(playerModal, { attributes: true, attributeFilter: ["class"] });
+  }
+}
 $("#autoBenchBtn")?.addEventListener("click", () => {
   const lu = state.teamData?.lineup;
   if (!lu?.bench) return;
@@ -5937,6 +6076,10 @@ function bindEvents() {
   document.addEventListener("click", async (e) => {
     const node = e.target.closest(".player-node[data-pid], .scout-player-name[data-pid]");
     if (!node || devModeActive) return;
+    if (node.classList.contains("fplr-node")) {
+      $$(".player-node.fplr-node.is-selected").forEach((n) => n.classList.remove("is-selected"));
+      node.classList.add("is-selected");
+    }
     const pid = Number(node.dataset.pid);
     const allP = [
       ...(state.teamData?.lineup?.starters || []),
