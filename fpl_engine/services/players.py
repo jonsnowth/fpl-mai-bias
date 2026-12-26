@@ -366,6 +366,7 @@ class PlayersMixin:
                     "pos_name": p["pos_name"],
                     "now_cost": p["now_cost"],
                     "cost_change_start": p.get("cost_change_start", 0),
+                    "cost_change_event": p.get("cost_change_event", 0),
                     "status": p["status"],
                     "news": p["news"],
                     "form": p["form"],
@@ -397,7 +398,6 @@ class PlayersMixin:
             }
             if not slim:
                 us = understat.get(p["full_name"].lower()) or understat.get(p["web_name"].lower()) or {}
-                row["cost_change_event"] = p.get("cost_change_event", 0)
                 row["total_points"] = p["total_points"]
                 row["shots_pg"] = us.get("shots_pg", round(float(p.get("threat", 0) or 0) / 18.0 / max(1, int(p.get("starts", 0) or 1)), 2))
                 row["shots_p90"] = us.get("shots_p90", round((float(p.get("threat", 0) or 0) / 18.0) / max(1.0, float(p.get("minutes", 0) or 0) / 90.0), 2) if int(p.get("minutes", 0) or 0) > 0 else 0.0)

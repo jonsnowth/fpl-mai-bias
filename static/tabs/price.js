@@ -9,7 +9,7 @@
 
   let priceSquadOnly = false;
   let priceWatchActionsBound = false;
-  let priceMode = "pred";       // "pred" | "actual"
+  let priceMode = "pred";       // "pred" | "gw" | "actual"
   let priceScope = "all";       // "all" | "watch" | "mine"
   let priceView = "summary";    // "summary" | "list"
   let priceMobileSide = "up";   // "up" | "down" (used in List view on narrow screens)
@@ -128,7 +128,9 @@
     const up = changed.filter((p) => Number(p.cost_change_start) > 0).length;
     const down = changed.length - up;
     const netTenths = changed.reduce((s, p) => s + Number(p.cost_change_start), 0);
-    el.innerHTML = `<span>ฤดูกาลนี้เปลี่ยนแล้ว <strong>${changed.length}</strong> คน • <span class="pw-up-txt">↑${up}</span> / <span class="pw-down-txt">↓${down}</span> • สุทธิ <strong class="${netTenths >= 0 ? "pw-up-txt" : "pw-down-txt"}">${netTenths > 0 ? "+" : ""}${(netTenths / 10).toFixed(1)}m</strong></span>`;
+    const gwUp = list.filter((p) => Number(p.cost_change_event || 0) > 0).length;
+    const gwDown = list.filter((p) => Number(p.cost_change_event || 0) < 0).length;
+    el.innerHTML = `<span>Official รอบนี้: <span class="pw-up-txt">↑${gwUp}</span> / <span class="pw-down-txt">↓${gwDown}</span> • ทั้งฤดูกาล <strong>${changed.length}</strong> คน (<span class="pw-up-txt">↑${up}</span> / <span class="pw-down-txt">↓${down}</span>, สุทธิ <strong class="${netTenths >= 0 ? "pw-up-txt" : "pw-down-txt"}">${netTenths > 0 ? "+" : ""}${(netTenths / 10).toFixed(1)}m</strong>)</span>`;
   }
 
   function bindPriceWatchActions() {
@@ -210,6 +212,7 @@
     const net = Number(p.net_transfers ?? 0);
     const eo = Number(p.selected_by_percent || 0);
     const chg = Number(p.cost_change_start || 0);
+    const chgEvent = Number(p.cost_change_event || 0);
     return {
       id: Number(p.id),
       web_name: p.web_name,
@@ -220,6 +223,7 @@
       eo,
       net,
       chg,
+      chgEvent,
       status: String(p.status || "a"),
       pct: estimateProgressPct(net, eo),
     };
@@ -288,7 +292,9 @@
       const own = squadIds.has(r.id);
       const flag = r.status !== "a" ? `<span class="pw-flag" title="มีสถานะเจ็บ/สงสัย">!</span>` : "";
       const rightVal =
-        priceMode === "actual"
+        priceMode === "gw"
+          ? `${r.chgEvent > 0 ? "+" : ""}${(r.chgEvent / 10).toFixed(1)}m`
+          : priceMode === "actual"
           ? `${r.chg > 0 ? "+" : ""}${(r.chg / 10).toFixed(1)}m`
           : `${fmtCost(r.now_cost)}`;
       const dotCls = dir === "up" ? "pw-dot-up" : "pw-dot-down";
@@ -320,12 +326,13 @@
     const listRowHtml = (r, dir) => {
       const starred = watchSet.has(r.id);
       const own = squadIds.has(r.id);
-      const meterW = Math.min(100, Math.round(priceMode === "actual" ? Math.min(100, Math.abs(r.chg) * 20) : r.pct));
-      const rightTxt =
-        priceMode === "actual"
-          ? `${r.chg > 0 ? "+" : ""}${(r.chg / 10).toFixed(1)}m`
-          : `${r.net > 0 ? "+" : ""}${(r.net / 1000).toFixed(1)}k`;
-      const subRight = priceMode === "actual" ? fmtCost(r.now_cost) : `${Math.min(199, Math.round(r.pct))}%`;
+      const deltaVal = priceMode === "gw" ? r.chgEvent : r.chg;
+      const isOfficial = priceMode === "gw" || priceMode === "actual";
+      const meterW = Math.min(100, Math.round(isOfficial ? Math.min(100, Math.abs(deltaVal) * (priceMode === "gw" ? 50 : 20)) : r.pct));
+      const rightTxt = isOfficial
+        ? `${deltaVal > 0 ? "+" : ""}${(deltaVal / 10).toFixed(1)}m`
+        : `${r.net > 0 ? "+" : ""}${(r.net / 1000).toFixed(1)}k`;
+      const subRight = isOfficial ? fmtCost(r.now_cost) : `${Math.min(199, Math.round(r.pct))}%`;
       return `
         <li class="pw-row${own ? " is-mine" : ""}">
           <div class="pw-main">
@@ -346,32 +353,37 @@
         </li>`;
     };
 
-    if (priceMode === "actual") {
-      const rises = filtered.filter((r) => r.chg > 0).sort((a, b) => b.chg - a.chg || b.eo - a.eo);
-      const falls = filtered.filter((r) => r.chg < 0).sort((a, b) => a.chg - b.chg || b.eo - a.eo);
+    if (priceMode === "gw" || priceMode === "actual") {
+      const key = priceMode === "gw" ? "chgEvent" : "chg";
+      const rises = filtered.filter((r) => r[key] > 0).sort((a, b) => b[key] - a[key] || b.eo - a.eo);
+      const falls = filtered.filter((r) => r[key] < 0).sort((a, b) => a[key] - b[key] || b.eo - a.eo);
+      const upTitle = priceMode === "gw" ? "ขึ้นแล้วรอบนี้ (Official)" : "ขึ้นราคาแล้วทั้งฤดูกาล";
+      const downTitle = priceMode === "gw" ? "ลงแล้วรอบนี้ (Official)" : "ลงราคาแล้วทั้งฤดูกาล";
+      const emptyUp = priceMode === "gw" ? "ยังไม่มีนักเตะขึ้นราคารอบนี้" : "ไม่มีนักเตะขึ้นราคา";
+      const emptyDown = priceMode === "gw" ? "ยังไม่มีนักเตะลงราคารอบนี้" : "ไม่มีนักเตะลงราคา";
       document.querySelectorAll("[data-pw-n]").forEach((n) => (n.textContent = `(${n.dataset.pwN === "up" ? rises.length : falls.length})`));
 
       if (priceView === "summary") {
         body.className = "pw-body pw-summary-grid";
         body.innerHTML = `
           <section class="pw-sum-col up">
-            <div class="pw-sum-head">ขึ้นราคาแล้ว (${rises.length})</div>
-            ${renderSummaryBucket(rises.slice(0, 40), "up", "riseMain", "ไม่มีนักเตะขึ้นราคา")}
+            <div class="pw-sum-head">${upTitle} (${rises.length})</div>
+            ${renderSummaryBucket(rises.slice(0, 40), "up", "riseMain", emptyUp)}
           </section>
           <section class="pw-sum-col down">
-            <div class="pw-sum-head">ลงราคาแล้ว (${falls.length})</div>
-            ${renderSummaryBucket(falls.slice(0, 40), "down", "fallMain", "ไม่มีนักเตะลงราคา")}
+            <div class="pw-sum-head">${downTitle} (${falls.length})</div>
+            ${renderSummaryBucket(falls.slice(0, 40), "down", "fallMain", emptyDown)}
           </section>`;
       } else {
         body.className = `pw-body pw-grid ${priceMobileSide === "up" ? "pw-show-up" : "pw-show-down"}`;
         body.innerHTML = `
           <section class="pw-col up">
-            <div class="pw-col-head">📈 ขึ้นราคาแล้ว (${rises.length})</div>
-            <ul class="pw-list">${rises.slice(0, 30).map((r) => listRowHtml(r, "up")).join("") || `<li class="pw-empty muted">ไม่มีข้อมูล</li>`}</ul>
+            <div class="pw-col-head">📈 ${upTitle} (${rises.length})</div>
+            <ul class="pw-list">${rises.slice(0, 30).map((r) => listRowHtml(r, "up")).join("") || `<li class="pw-empty muted">${emptyUp}</li>`}</ul>
           </section>
           <section class="pw-col down">
-            <div class="pw-col-head">📉 ลงราคาแล้ว (${falls.length})</div>
-            <ul class="pw-list">${falls.slice(0, 30).map((r) => listRowHtml(r, "down")).join("") || `<li class="pw-empty muted">ไม่มีข้อมูล</li>`}</ul>
+            <div class="pw-col-head">📉 ${downTitle} (${falls.length})</div>
+            <ul class="pw-list">${falls.slice(0, 30).map((r) => listRowHtml(r, "down")).join("") || `<li class="pw-empty muted">${emptyDown}</li>`}</ul>
           </section>`;
       }
       return;

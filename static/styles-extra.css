@@ -982,8 +982,8 @@ td.chip-pick { font-weight: 700; background: var(--emerald-dim); }
 .pw-clock { color: var(--text); font-weight: 800; }
 .pw-mode-bar {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
   margin-bottom: 10px;
 }
 .pw-mode-btn {
@@ -991,8 +991,8 @@ td.chip-pick { font-weight: 700; background: var(--emerald-dim); }
   background: var(--bg-card);
   color: var(--text);
   border-radius: 999px;
-  padding: 8px 12px;
-  font-size: 13px;
+  padding: 7px 8px;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
   min-height: 38px;
