@@ -51,8 +51,8 @@
     })();
   </script>
   <link rel="stylesheet" href="/styles.css?v=0a834d54" />
-  <link rel="stylesheet" href="/styles-extra.css?v=e86de468" media="print" onload="this.media='all'" />
-  <noscript><link rel="stylesheet" href="/styles-extra.css?v=e86de468" /></noscript>
+  <link rel="stylesheet" href="/styles-extra.css?v=74a660fc" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="/styles-extra.css?v=74a660fc" /></noscript>
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -898,18 +898,47 @@
       </div>
       </div>
       <div id="sc-sub-price" class="sub-panel hidden">
-      <!-- 3. Price Change Predictor -->
+      <!-- 3. Price Change Predictor (LiveFPL-style Summary & List) -->
       <div id="priceWatchCard" class="card pw-card" style="margin-bottom:14px;">
         <div class="pw-header">
-          <h2 class="pw-title">📈 ราคาใกล้ขึ้น / ใกล้ลง
-            <span class="pw-info" tabindex="0" role="note" aria-label="ที่มาของข้อมูล" data-tip="คำนวณจากยอดย้ายเข้า − ย้ายออกในรอบนี้ (transfers_in_event − transfers_out_event) • เป็นการประมาณการเท่านั้น • ดูโอกาสขึ้น/ลงที่แม่นที่สุดได้จากหน้า Price Changes ของ FPL">ⓘ</span>
+          <h2 class="pw-title">📈 ราคาขึ้น / ลง
+            <span class="pw-info" tabindex="0" role="note" aria-label="ที่มาของข้อมูล" data-tip="ประมาณการจากยอดย้ายเข้า − ย้ายออกรอบนี้ (transfers_in_event − transfers_out_event) เทียบสัดส่วน EO% • ใช้ดูแนวโน้มเบื้องต้น กด LiveFPL ↗ เพื่อเทียบตัวเลขละเอียด">ⓘ</span>
           </h2>
           <div class="pw-actions">
-            <button id="priceSquadOnlyBtn" class="pw-toggle" type="button" aria-pressed="false" title="แสดงเฉพาะนักเตะในทีมของคุณ">👥 เฉพาะทีมฉัน <span id="priceSquadCount"></span></button>
+            <button id="priceSquadOnlyBtn" class="pw-toggle" type="button" aria-pressed="false" title="แสดงเฉพาะนักเตะในทีมของคุณ">👥 ทีมฉัน <span id="priceSquadCount"></span></button>
             <button id="priceWatchRefreshBtn" class="pw-icon-btn" type="button" title="รีเฟรช" aria-label="รีเฟรช">🔄</button>
-            <a class="pw-ghost-btn" href="https://www.livefpl.net/prices" target="_blank" rel="noopener" title="LiveFPL – ตัวคาดการณ์ราคาขึ้น/ลง (แม่นยำ)">LiveFPL ↗</a>
-            <a class="pw-ghost-btn" href="https://fantasy.premierleague.com/en/price-changes" target="_blank" rel="noopener" title="หน้า Price Changes ของ FPL (ต้องล็อกอิน FPL)">Official ↗</a>
+            <a class="pw-ghost-btn" href="https://www.livefpl.net/prices" target="_blank" rel="noopener" title="LiveFPL – ตัวคาดการณ์ราคาขึ้น/ลง">LiveFPL ↗</a>
+            <a class="pw-ghost-btn" href="https://fantasy.premierleague.com/en/price-changes" target="_blank" rel="noopener" title="หน้า Price Changes ของ FPL">Official ↗</a>
           </div>
+        </div>
+        <div id="priceCountdownBanner" class="pw-countdown">
+          ราคา FPL ปรับประมาณ <strong>01:30 UTC (08:30 น. ไทย)</strong> • รอบถัดไปใน <strong id="priceCountdownClock" class="pw-clock">--:--:--</strong>
+        </div>
+        <div class="pw-mode-bar" role="tablist" aria-label="โหมดดูราคา">
+          <button type="button" class="pw-mode-btn is-on" data-pw-mode="pred" role="tab" aria-selected="true">คาดการณ์คืนนี้</button>
+          <button type="button" class="pw-mode-btn" data-pw-mode="actual" role="tab" aria-selected="false">เปลี่ยนแล้วในฤดูกาล</button>
+        </div>
+        <div class="pw-scope-tabs" role="tablist" aria-label="กลุ่มนักเตะ">
+          <button type="button" class="pw-scope-tab is-on" data-pw-scope="all" role="tab" aria-selected="true">ทั้งหมด</button>
+          <button type="button" class="pw-scope-tab" data-pw-scope="watch" role="tab" aria-selected="false">⭐ Watchlist</button>
+          <button type="button" class="pw-scope-tab" data-pw-scope="mine" role="tab" aria-selected="false">👥 ทีมฉัน</button>
+        </div>
+        <div class="pw-filter-bar">
+          <div class="pw-view-pills" role="group" aria-label="มุมมอง">
+            <button type="button" class="pw-view-pill is-on" data-pw-view="summary">Summary</button>
+            <button type="button" class="pw-view-pill" data-pw-view="list">List view</button>
+          </div>
+          <input id="priceSearchInput" class="pw-search" type="search" placeholder="ค้นหานักเตะ..." aria-label="ค้นหานักเตะ" />
+          <select id="pricePosSelect" class="pw-select" aria-label="กรองตำแหน่ง">
+            <option value="">ทุกตำแหน่ง</option>
+            <option value="1">GKP</option>
+            <option value="2">DEF</option>
+            <option value="3">MID</option>
+            <option value="4">FWD</option>
+          </select>
+          <select id="priceClubSelect" class="pw-select" aria-label="กรองสโมสร">
+            <option value="">ทุกทีม</option>
+          </select>
         </div>
         <div class="pw-strip">
           <button id="priceTeamAlert" class="pw-alert" type="button" title="กดเพื่อดูเฉพาะนักเตะในทีมคุณ"></button>
@@ -919,7 +948,7 @@
           <button type="button" class="pw-tab up is-on" data-pw-side="up" role="tab">📈 ใกล้ขึ้น <span data-pw-n="up"></span></button>
           <button type="button" class="pw-tab down" data-pw-side="down" role="tab">📉 ใกล้ลง <span data-pw-n="down"></span></button>
         </div>
-        <div id="priceWatchBody" class="pw-grid pw-show-up"><span class="muted">กำลังโหลด...</span></div>
+        <div id="priceWatchBody" class="pw-body"><span class="muted">กำลังโหลด...</span></div>
       </div>
       </div>
       <div id="sc-sub-form" class="sub-panel hidden">
@@ -1576,7 +1605,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=e315c902" defer></script>
+  <script src="/app.js?v=35813c43" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.
