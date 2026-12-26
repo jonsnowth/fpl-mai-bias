@@ -296,6 +296,60 @@ function renderInjuriesRows() {
   const suspCountEl = $("#injSuspensionsCount");
   if (suspCountEl) suspCountEl.textContent = `${suspensionRows.length} คน`;
 
+  // When searching by text, also show matching FIT players (not injured / not suspended) from playersIndex
+  const fitSec = $("#fitPlayersSection");
+  const fitTbody = $("#fitPlayersTable tbody");
+  const fitCountEl = $("#injFitCount");
+  let fitRows = [];
+  if (q && Array.isArray(state.playersIndex)) {
+    const shownIds = new Set(rows.map((p) => Number(p.id)));
+    fitRows = state.playersIndex
+      .filter((p) => {
+        if (shownIds.has(Number(p.id))) return false;
+        if (myOnly && !myIds.has(Number(p.id))) return false;
+        return (
+          _normSearch(p.web_name).includes(q) ||
+          _normSearch(p.full_name).includes(q) ||
+          _normSearch(p.team_short).includes(q)
+        );
+      })
+      .sort((a, b) => Number(b.selected_by_percent || 0) - Number(a.selected_by_percent || 0))
+      .slice(0, 15);
+  }
+  if (fitTbody && fitSec) {
+    if (fitRows.length > 0) {
+      fitSec.classList.remove("hidden");
+      if (fitCountEl) fitCountEl.textContent = `${fitRows.length} คน`;
+      fitTbody.innerHTML = fitRows
+        .map((p) => {
+          const isMine = myIds.has(Number(p.id));
+          const isWatch = watchSet.has(Number(p.id));
+          const yc = Number(p.yellow_cards || 0);
+          const ycTxt = yc > 0 ? ` • เหลือง ${yc} ใบ` : " • ไม่มีใบเหลือง";
+          const tags = `${isMine ? ' <span class="inj-mine-tag">ในทีม</span>' : ""}${isWatch ? ' <span title="อยู่ใน Watchlist">⭐</span>' : ""}`;
+          return `
+            <tr class="${isMine ? "inj-my-row" : ""}">
+              <td>${Number(p.selected_by_percent || 0).toFixed(1)}%</td>
+              <td><span class="pos-pill pos-${Number(p.pos || 0)}">${_escHtml(p.pos_name || "")}</span> <strong class="inj-player-link" data-pid="${Number(p.id)}" role="button" tabindex="0" title="ดูรายละเอียดนักเตะ">${_escHtml(p.web_name || "")}</strong> <span class="muted">${_escHtml(p.team_short || "")}</span>${tags}</td>
+              <td>${fmtCost(p.now_cost)}</td>
+              <td><span class="cp-pill" style="color:#059669;border-color:rgba(16,185,129,0.45);background:rgba(16,185,129,0.08);">✅ ฟิต 100%</span></td>
+              <td class="inj-news-cell"><div>ไม่เจ็บ${ycTxt}</div><div class="muted" style="font-size:11px;">พร้อมลงสนาม (FPL Official)</div></td>
+              <td class="muted">${_escHtml(p.next_fx || "-")}</td>
+            </tr>`;
+        })
+        .join("");
+      $$("#fitPlayersTable .inj-player-link").forEach((el) => {
+        el.addEventListener("click", () => {
+          const pid = Number(el.dataset.pid);
+          if (pid && typeof openPlayerDetail === "function") openPlayerDetail(pid);
+        });
+      });
+    } else {
+      fitSec.classList.add("hidden");
+      fitTbody.innerHTML = "";
+    }
+  }
+
   const injSec = $("#injuriesSection");
   const suspSec = $("#suspensionsSection");
   if (!isFiltering) {
@@ -310,7 +364,7 @@ function renderInjuriesRows() {
   } else if (suspensionRows.length === 0 && injuryRows.length > 0) {
     injSec?.classList.remove("hidden");
     suspSec?.classList.add("hidden");
-  } else if (liveShown > 0) {
+  } else if (liveShown > 0 || fitRows.length > 0) {
     injSec?.classList.add("hidden");
     suspSec?.classList.add("hidden");
   } else {

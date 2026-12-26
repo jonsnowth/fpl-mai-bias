@@ -1139,6 +1139,25 @@
           </div>
         </section>
 
+        <section class="mt-20 hidden" id="fitPlayersSection">
+          <h3 style="margin:0 0 8px;font-size:15px;">✅ นักเตะที่พร้อมลงสนาม / ไม่เจ็บ <span class="muted" id="injFitCount" style="font-size:12px;font-weight:600;"></span></h3>
+          <div class="table-wrap">
+            <table class="data-table compact" id="fitPlayersTable">
+              <thead>
+                <tr>
+                  <th>ถือครอง</th>
+                  <th>นักเตะ</th>
+                  <th>ราคา</th>
+                  <th>สถานะ</th>
+                  <th>รายละเอียด</th>
+                  <th>นัดหน้า</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
+
         <details class="tr-accordion mt-20">
           <summary>📰 ข่าวตัวเจ็บ &amp; อัปเดตพรีเมียร์ลีกเรียลไทม์ (BBC Sport RSS)</summary>
           <div id="ffsTeamNewsGrid" class="grid-2 mt-8"></div>
@@ -1535,7 +1554,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=872fdb95" defer></script>
+  <script src="/app.js?v=6be814a2" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.

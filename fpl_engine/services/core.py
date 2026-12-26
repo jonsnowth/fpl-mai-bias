@@ -368,6 +368,7 @@ class ServiceCore:
                 "horizon_xpts": p["horizon_xpts"],
                 "selected_by_percent": p["selected_by_percent"],
                 "status": p["status"],
+                "yellow_cards": int(p.get("yellow_cards", 0) or 0),
                 "next_fx": ((p.get("upcoming_fixtures") or [{}])[0] or {}).get("label"),
                 "next_fdr": ((p.get("upcoming_fixtures") or [{}])[0] or {}).get("fdr"),
             }
