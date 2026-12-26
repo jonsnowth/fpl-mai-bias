@@ -4936,7 +4936,7 @@ function setFplrSide(side) {
 $$(".fplr-side-tab[data-fplr-side]").forEach((btn) => {
   btn.addEventListener("click", () => setFplrSide(btn.dataset.fplrSide));
 });
-try { setFplrSide(sessionStorage.getItem(FPLR_SIDE_KEY) || "bias"); } catch { setFplrSide("bias"); }
+try { setFplrSide(sessionStorage.getItem(FPLR_SIDE_KEY) || "cap"); } catch { setFplrSide("cap"); }
 
 // FPL Review: clear the selected-node highlight whenever the player modal closes
 {

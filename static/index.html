@@ -336,14 +336,14 @@
 
         <aside class="sidebar-column">
           <div class="fplr-side-tabs" role="tablist" aria-label="แผงด้านข้าง">
-            <button type="button" class="fplr-side-tab is-active" data-fplr-side="bias" role="tab" aria-selected="true">🔥 ทายผล BIAS</button>
-            <button type="button" class="fplr-side-tab" data-fplr-side="cap" role="tab" aria-selected="false">©️ กัปตัน &amp; ชิป</button>
+            <button type="button" class="fplr-side-tab is-active" data-fplr-side="cap" role="tab" aria-selected="true">©️ กัปตัน &amp; ชิป</button>
+            <button type="button" class="fplr-side-tab" data-fplr-side="bias" role="tab" aria-selected="false">🔥 ทายผล BIAS</button>
             <button type="button" class="fplr-side-tab" data-fplr-side="risk" role="tab" aria-selected="false">🛡️ ความเสี่ยง &amp; EO</button>
             <button type="button" class="fplr-side-tab" data-fplr-side="copy" role="tab" aria-selected="false">📋 ลอกทีม</button>
           </div>
 
           <!-- bias panel -->
-          <div class="fplr-side-panel" data-fplr-panel="bias">
+          <div class="fplr-side-panel hidden" data-fplr-panel="bias">
             <div class="card bias-card-compact">
               <div class="bias-header-compact">
                 <div>
@@ -361,7 +361,7 @@
           </div>
 
           <!-- cap panel -->
-          <div class="fplr-side-panel hidden" data-fplr-panel="cap">
+          <div class="fplr-side-panel" data-fplr-panel="cap">
             <div class="card">
               <h3>©️ กัปตันแนะนำ 3 สไตล์</h3>
               <div id="captainCompareStrip" class="cap-compare-strip hidden"></div>
@@ -1576,7 +1576,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=91fed26c" defer></script>
+  <script src="/app.js?v=26033c47" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.
