@@ -1847,6 +1847,16 @@ function bindEvents() {
   $("#rivalsBtn")?.addEventListener("click", () =>
     loadTabModule("rivals").then((m) => m.load()).catch((err) => showError(err.message))
   );
+  $("#leagueIntelBtn")?.addEventListener("click", () => {
+    const lid = Number($("#leagueIdInput")?.value);
+    if (!lid) return showError("กรุณากรอกเลข Classic League ID ก่อนครับ");
+    const box = $("#leagueIntelBox");
+    if (!box) return;
+    box.classList.remove("hidden");
+    loadTabModule("nbcc")
+      .then((m) => m.loadIntelForLeague(lid, box))
+      .catch((err) => showError(err.message));
+  });
   $("#leagueShowAll")?.addEventListener("click", (e) => {
     const btn = e.currentTarget;
     btn.dataset.all = btn.dataset.all === "1" ? "0" : "1";

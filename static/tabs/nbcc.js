@@ -1,11 +1,25 @@
-/* FPL NBA — C&I FPL NBCC LEAGUE 26/27 (#165167) Prize History & Leaderboard
+/* FPL NBA — Mini-League Intelligence Suite & NBCC League (#165167)
  * Lazy-loaded by app.js via loadTabModule("nbcc").
- * Exposes window.FPLTabs.nbcc = { load }.
+ * Exposes window.FPLTabs.nbcc = { load, loadIntelForLeague }.
  */
 (function () {
   "use strict";
 
   const NBCC_LEAGUE_ID = 165167;
+  const BUMP_COLORS = [
+    "#10b981", "#38bdf8", "#f59e0b", "#ec4899", "#a78bfa", "#f97316",
+    "#22d3ee", "#84cc16", "#f43f5e", "#60a5fa", "#fbbf24", "#c084fc",
+    "#2dd4bf", "#fb7185", "#4ade80", "#818cf8", "#e879f9", "#facc15",
+  ];
+  const POS_LABEL = { 1: "GKP", 2: "DEF", 3: "MID", 4: "FWD" };
+  const CHIP_LABEL = { bboost: "BB", "3xc": "TC", freehit: "FH", wildcard: "WC" };
+  const WHATIF_META = {
+    goal: { label: "⚽ +1 ประตู", ptsForPos: (pos) => (pos <= 2 ? 6 : pos === 3 ? 5 : 4) },
+    assist: { label: "🅰️ +1 แอสซิสต์", ptsForPos: () => 3 },
+    cs_lost: { label: "💔 คลีนชีตแตก", ptsForPos: (pos) => (pos <= 2 ? -4 : pos === 3 ? -1 : 0) },
+    yellow: { label: "🟨 ใบเหลือง", ptsForPos: () => -1 },
+  };
+
   let nbccCache = null;
   let selectedScoreGw = null;
   let sortMode = "prize"; // "prize" | "pts"
@@ -14,16 +28,22 @@
   let memberFilter = "all";
   let expandedGws = new Set();
   let wiredOnce = false;
+  let whatIfEvents = []; // [{ uid, pid, name, pos, type, ptsDelta, owners }]
+  let whatIfUid = 1;
+  let intelReqSeq = 0;
 
   const esc = (s) =>
     String(s ?? "")
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+
+  const isSafeUrl = (src) => typeof src === "string" && /^https?:\/\//i.test(src);
 
   function renderBadge(src, name = "") {
-    if (src && /^https?:\/\//i.test(src)) {
+    if (isSafeUrl(src)) {
       return `<img class="nbcc-badge" src="${esc(src)}" alt="${esc(name)}" loading="lazy" referrerpolicy="no-referrer" />`;
     }
     return `<span class="nbcc-badge nbcc-badge-empty" aria-hidden="true"></span>`;
@@ -34,11 +54,31 @@
     return `${Number.isInteger(n) ? n.toLocaleString("th-TH") : n.toFixed(2)}฿`;
   };
 
+  function bindTeamLinks(root) {
+    if (!root) return;
+    root.querySelectorAll(".nbcc-team-link").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const eid = Number(btn.dataset.entry);
+        if (!eid) return;
+        switchToTab("creators", true);
+        loadCreatorTeam(eid);
+      });
+    });
+  }
+
   function wireControls() {
     if (wiredOnce) return;
     wiredOnce = true;
 
     $("#nbccRefreshBtn")?.addEventListener("click", () => loadNbccLeague(true));
+
+    $("#nbccShareLineBtn")?.addEventListener("click", () => {
+      if (!nbccCache) {
+        showError("กรุณารอโหลดข้อมูลลีกก่อนแชร์รูปครับ");
+        return;
+      }
+      shareLeagueGwPng(nbccCache);
+    });
 
     $("#nbccSortPrizeBtn")?.addEventListener("click", () => {
       sortMode = "prize";
@@ -129,20 +169,23 @@
         <td class="num"><strong class="nbcc-money">${fmtBaht(totalPayout)}</strong></td>
       </tr>`;
 
-    tbody.innerHTML = rows
-      .map((r, idx) => {
-        const isMine = Number(r.entry) === Number(state.teamId);
-        const displayRank = sortMode === "pts" ? r.rank || idx + 1 : idx + 1;
-        const leagueRankHint =
-          sortMode === "prize" && r.rank ? ` <span class="muted" style="font-size:11px;">(ลีก #${r.rank})</span>` : "";
-        const orHtml = r.overall_rank
-          ? `<div class="muted" style="font-size:11px;font-weight:400;">OR #${Number(r.overall_rank).toLocaleString("th-TH")}</div>`
-          : "";
-        return `
+    tbody.innerHTML =
+      rows
+        .map((r, idx) => {
+          const isMine = Number(r.entry) === Number(state.teamId);
+          const displayRank = sortMode === "pts" ? r.rank || idx + 1 : idx + 1;
+          const leagueRankHint =
+            sortMode === "prize" && r.rank
+              ? ` <span class="muted" style="font-size:11px;">(ลีก #${r.rank})</span>`
+              : "";
+          const orHtml = r.overall_rank
+            ? `<div class="muted" style="font-size:11px;font-weight:400;">OR #${Number(r.overall_rank).toLocaleString("th-TH")}</div>`
+            : "";
+          return `
           <tr${isMine ? ' class="league-my-row"' : ""}>
             <td class="num"><strong>#${displayRank}</strong>${isMine ? ' <span title="ทีมของคุณ">⭐</span>' : ""}</td>
             <td>
-              <button type="button" class="nbcc-team-link" data-entry="${r.entry}" title="คลิกเพื่อส่องทีม">
+              <button type="button" class="nbcc-team-link" data-entry="${Number(r.entry)}" title="คลิกเพื่อส่องทีม">
                 <strong>${esc(r.entry_name)}</strong>
               </button>
               <span class="muted">(${esc(r.player_name)})</span>${leagueRankHint}${orHtml}
@@ -154,17 +197,10 @@
             <td class="num">${r.podiums || 0}</td>
             <td class="num"><strong class="nbcc-money">${fmtBaht(r.total_prize || 0)}</strong></td>
           </tr>`;
-      })
-      .join("") + totalRow;
+        })
+        .join("") + totalRow;
 
-    $$("#nbccLeaderboardTable .nbcc-team-link").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const eid = Number(btn.dataset.entry);
-        if (!eid) return;
-        switchToTab("creators", true);
-        loadCreatorTeam(eid);
-      });
-    });
+    bindTeamLinks($("#nbccLeaderboardTable"));
   }
 
   function renderPodiumSlot(entries, placeTarget) {
@@ -173,7 +209,7 @@
     return matched
       .map((p) => {
         const isMine = Number(p.entry) === Number(state.teamId);
-        const hitTag = p.hit > 0 ? `<span class="nbcc-hit-tag">-${p.hit}</span>` : "";
+        const hitTag = p.hit > 0 ? `<span class="nbcc-hit-tag">-${Number(p.hit)}</span>` : "";
         const tieTag = p.tied ? `<span class="nbcc-tie-tag">เสมอ</span>` : "";
         return `
           <div class="nbcc-podium-item${isMine ? " is-mine" : ""}">
@@ -182,7 +218,7 @@
               <span class="muted">(${esc(p.player_name)})</span>
             </div>
             <div class="nbcc-podium-meta num">
-              <strong>${p.net_points}</strong> คะแนน ${hitTag} ${tieTag}
+              <strong>${Number(p.net_points || 0)}</strong> คะแนน ${hitTag} ${tieTag}
               <span class="nbcc-money">${fmtBaht(p.prize)}</span>
             </div>
           </div>`;
@@ -200,6 +236,7 @@
       entry: r.entry,
       entry_name: r.entry_name,
       player_name: r.player_name,
+      club_badge_src: r.club_badge_src || null,
       place: r.place,
       tied: Boolean(r.tied),
       net_points: Number(r.live_points || 0),
@@ -243,16 +280,16 @@
         const detailRows = (g.all_scores || [])
           .map((s) => {
             const medal = s.place === 1 ? "🥇" : s.place === 2 ? "🥈" : s.place === 3 ? "🥉" : `#${s.place}`;
-            const hitStr = s.hit > 0 ? ` <span class="nbcc-hit-tag">-${s.hit}</span>` : "";
-            const chipStr = s.chip ? ` <span class="cap-mini">${esc(s.chip)}</span>` : "";
+            const hitStr = s.hit > 0 ? ` <span class="nbcc-hit-tag">-${Number(s.hit)}</span>` : "";
+            const chipStr = s.chip ? ` <span class="cap-mini">${esc(CHIP_LABEL[s.chip] || s.chip)}</span>` : "";
             const prizeStr = s.prize > 0 ? ` · <strong class="nbcc-money">${fmtBaht(s.prize)}</strong>` : "";
-            return `<div class="nbcc-all-item"><span>${medal} <strong>${esc(s.entry_name)}</strong>${chipStr}</span><span class="num"><strong>${s.net_points}</strong>${hitStr}${prizeStr}</span></div>`;
+            return `<div class="nbcc-all-item"><span>${medal} <strong>${esc(s.entry_name)}</strong>${chipStr}</span><span class="num"><strong>${Number(s.net_points || 0)}</strong>${hitStr}${prizeStr}</span></div>`;
           })
           .join("");
 
         return `
-          <tr class="nbcc-gw-row" data-gw="${g.gw}" title="คลิกเพื่อดูคะแนนทุกคนใน GW${g.gw}">
-            <td class="num"><strong>GW${g.gw}</strong>${g.provisional ? ' <span class="cp-pill" style="font-size:10px;">ชั่วคราว</span>' : ""}<div class="nbcc-money" style="font-size:11px;">รวม ${fmtBaht(g.total_payout || 0)}</div><div class="muted" style="font-size:11px;">${isOpen ? "▲ ซ่อน" : "▼ ดูทั้งหมด"}</div></td>
+          <tr class="nbcc-gw-row" data-gw="${Number(g.gw)}" title="คลิกเพื่อดูคะแนนทุกคนใน GW${Number(g.gw)}">
+            <td class="num"><strong>GW${Number(g.gw)}</strong>${g.provisional ? ' <span class="cp-pill" style="font-size:10px;">ชั่วคราว</span>' : ""}<div class="nbcc-money" style="font-size:11px;">รวม ${fmtBaht(g.total_payout || 0)}</div><div class="muted" style="font-size:11px;">${isOpen ? "▲ ซ่อน" : "▼ ดูทั้งหมด"}</div></td>
             <td class="nbcc-podium-cell">${renderPodiumSlot(podium, 1)}</td>
             <td class="nbcc-podium-cell">${renderPodiumSlot(podium, 2)}</td>
             <td class="nbcc-podium-cell">${renderPodiumSlot(podium, 3)}</td>
@@ -284,7 +321,9 @@
       if (prov) gws.unshift(prov);
       gwSel.innerHTML =
         `<option value="all">📅 ทุก GW (${gws.length})</option>` +
-        gws.map((g) => `<option value="${g.gw}">GW${g.gw}${g.provisional ? " (ชั่วคราว)" : ""}</option>`).join("");
+        gws
+          .map((g) => `<option value="${Number(g.gw)}">GW${Number(g.gw)}${g.provisional ? " (ชั่วคราว)" : ""}</option>`)
+          .join("");
       if ([...gwSel.options].some((o) => o.value === prevGw)) gwSel.value = prevGw;
     }
 
@@ -294,16 +333,60 @@
     const members = data.standings || [];
     sel.innerHTML =
       `<option value="all">👥 ทุกคน (${members.length} ทีม)</option>` +
-      members.map((m) => `<option value="${m.entry}">${esc(m.entry_name)} (${esc(m.player_name)})</option>`).join("");
+      members
+        .map((m) => `<option value="${Number(m.entry)}">${esc(m.entry_name)} (${esc(m.player_name)})</option>`)
+        .join("");
     if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
+  }
+
+  /* ==================== LIVE WHAT-IF SIMULATOR ==================== */
+  function computeWhatIfRows(baseRows, prizes) {
+    const deltaByEntry = new Map();
+    for (const ev of whatIfEvents) {
+      for (const own of ev.owners || []) {
+        const eid = Number(own.entry);
+        deltaByEntry.set(eid, (deltaByEntry.get(eid) || 0) + ev.ptsDelta * Number(own.mult || 1));
+      }
+    }
+    const simRows = baseRows.map((r) => {
+      const delta = deltaByEntry.get(Number(r.entry)) || 0;
+      return {
+        ...r,
+        base_place: Number(r.place || 0),
+        sim_delta: delta,
+        sim_points: Number(r.live_points || 0) + delta,
+      };
+    });
+    simRows.sort((a, b) => b.sim_points - a.sim_points || String(a.entry_name || "").toLowerCase().localeCompare(String(b.entry_name || "").toLowerCase()));
+    const prizeList = Array.isArray(prizes) && prizes.length ? prizes : [60, 40, 20];
+    let idx = 0;
+    while (idx < simRows.length) {
+      const val = simRows[idx].sim_points;
+      let end = idx + 1;
+      while (end < simRows.length && simRows[end].sim_points === val) end += 1;
+      const k = end - idx;
+      let pool = 0;
+      for (let p = idx; p < Math.min(idx + k, prizeList.length); p += 1) pool += Number(prizeList[p] || 0);
+      const share = pool > 0 ? (pool % k === 0 ? pool / k : Math.round((pool / k) * 100) / 100) : 0;
+      const place = idx + 1;
+      const tied = k > 1;
+      for (let j = idx; j < end; j += 1) {
+        simRows[j].sim_place = place;
+        simRows[j].sim_tied = tied;
+        simRows[j].sim_prize = share;
+        simRows[j].rank_delta = simRows[j].base_place ? simRows[j].base_place - place : 0;
+      }
+      idx = end;
+    }
+    return simRows;
   }
 
   function renderLiveGw(data) {
     const card = $("#nbccLiveCard");
     if (!card) return;
     const live = data?.live_gw;
-    const rows = Array.isArray(live?.rows) ? live.rows : [];
-    if (!live || !rows.length) {
+    const baseRows = Array.isArray(live?.rows) ? live.rows : [];
+    if (!live || !baseRows.length) {
       card.classList.add("hidden");
       card.innerHTML = "";
       return;
@@ -316,41 +399,41 @@
         timeTxt = ` · อัปเดต ${dt.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", hour12: false })}`;
       }
     }
-    const chipLabel = { bboost: "BB", "3xc": "TC", freehit: "FH", wildcard: "WC" };
-    const bodyRows = rows
-      .map((r) => {
-        const isMine = Number(r.entry) === Number(state.teamId);
-        const chipTag = r.chip ? ` <span class="cp-pill">${esc(chipLabel[r.chip] || r.chip)}</span>` : "";
-        const prizeTxt = r.projected_prize > 0 ? `<strong class="nbcc-money">${fmtBaht(r.projected_prize)}</strong>${r.tied ? ' <span class="muted" style="font-size:11px;">(เสมอ)</span>' : ""}` : `<span class="muted">–</span>`;
-        const playedTxt = r.starters ? `${r.played}/${r.starters}` : "–";
-        return `
-          <tr${isMine ? ' class="league-my-row"' : ""}>
-            <td class="num"><strong>#${r.place}</strong>${isMine ? ' <span title="ทีมของคุณ">⭐</span>' : ""}</td>
-            <td>
-              <div class="nbcc-team-wrap">
-                ${renderBadge(r.club_badge_src || (data?.standings || []).find((m) => Number(m.entry) === Number(r.entry))?.club_badge_src, r.entry_name)}
-                <div>
-                  <button type="button" class="nbcc-team-link" data-entry="${r.entry}" title="คลิกเพื่อส่องทีม">
-                    <strong>${esc(r.entry_name)}</strong>
-                  </button>
-                  <span class="muted">(${esc(r.player_name)})</span>${chipTag}
-                </div>
-              </div>
-            </td>
-            <td>${r.captain ? esc(r.captain) : '<span class="muted">–</span>'}</td>
-            <td class="num muted">${playedTxt}</td>
-            <td class="num"><strong>${Number(r.live_points || 0).toLocaleString("th-TH")}</strong></td>
-            <td class="num">${prizeTxt}</td>
-          </tr>`;
-      })
-      .join("");
+    const wiPlayers = Array.isArray(live.what_if_players) ? live.what_if_players : [];
+    const wiHtml = wiPlayers.length
+      ? `
+      <div class="nbcc-whatif-bar">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <strong style="font-size:13px;">🎮 Live What-If Simulator</strong>
+          <span class="muted" style="font-size:11.5px;">จำลองเหตุการณ์สดแล้วดูอันดับ &amp; เงินรางวัล 60฿/40฿/20฿ เปลี่ยนทันที</span>
+        </div>
+        <div class="nbcc-whatif-controls">
+          <select class="nbcc-whatif-select" aria-label="เลือกนักเตะสำหรับจำลองเหตุการณ์">
+            ${wiPlayers
+              .map(
+                (p) =>
+                  `<option value="${Number(p.id)}">${esc(p.name)} (${esc(POS_LABEL[p.pos] || "?")} · ${(p.owners || []).length} คนมี)</option>`
+              )
+              .join("")}
+          </select>
+          <button type="button" class="btn btn-secondary btn-sm" data-wi-type="goal">⚽ +1 ประตู</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-wi-type="assist">🅰️ +1 แอสซิสต์</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-wi-type="cs_lost">💔 คลีนชีตแตก</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-wi-type="yellow">🟨 ใบเหลือง</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-wi-reset>↺ รีเซ็ต</button>
+        </div>
+        <div class="nbcc-whatif-chips"></div>
+      </div>`
+      : "";
+
     card.innerHTML = `
       <div class="section-toolbar">
         <div>
-          <h3 style="margin:0;">🔴 คะแนนสด GW${live.gw}</h3>
-          <p class="muted" style="font-size:12px;margin:2px 0 0;">คะแนนสดประจำวีค (ยังไม่จบวีค • ไม่หักแต้ม Hit)${timeTxt}</p>
+          <h3 style="margin:0;">🔴 คะแนนสด GW${Number(live.gw)}</h3>
+          <p class="muted" style="font-size:12px;margin:2px 0 0;">คะแนนสดประจำวีค (ยังไม่จบวีค • ไม่หักแต้ม Hit)${esc(timeTxt)}</p>
         </div>
       </div>
+      ${wiHtml}
       <div class="table-wrap mt-8">
         <table id="nbccLiveTable" class="data-table compact">
           <thead>
@@ -363,17 +446,106 @@
               <th class="num">รางวัลคาดการณ์</th>
             </tr>
           </thead>
-          <tbody>${bodyRows}</tbody>
+          <tbody></tbody>
         </table>
       </div>`;
-    $$("#nbccLiveTable .nbcc-team-link").forEach((btn) => {
+
+    const drawLiveRows = () => {
+      const tbody = card.querySelector("#nbccLiveTable tbody");
+      if (!tbody) return;
+      const simRows = computeWhatIfRows(baseRows, data.prizes);
+      const hasSim = whatIfEvents.length > 0;
+      tbody.innerHTML = simRows
+        .map((r) => {
+          const isMine = Number(r.entry) === Number(state.teamId);
+          const chipTag = r.chip ? ` <span class="cp-pill">${esc(CHIP_LABEL[r.chip] || r.chip)}</span>` : "";
+          const prizeTxt =
+            r.sim_prize > 0
+              ? `<strong class="nbcc-money">${fmtBaht(r.sim_prize)}</strong>${r.sim_tied ? ' <span class="muted" style="font-size:11px;">(เสมอ)</span>' : ""}`
+              : `<span class="muted">–</span>`;
+          const playedTxt = r.starters ? `${Number(r.played || 0)}/${Number(r.starters)}` : "–";
+          const rankDeltaHtml =
+            hasSim && r.rank_delta > 0
+              ? `<span class="nbcc-delta-up">▲${r.rank_delta}</span>`
+              : hasSim && r.rank_delta < 0
+              ? `<span class="nbcc-delta-down">▼${Math.abs(r.rank_delta)}</span>`
+              : "";
+          const ptsDeltaHtml =
+            hasSim && r.sim_delta !== 0
+              ? ` <span class="${r.sim_delta > 0 ? "nbcc-delta-up" : "nbcc-delta-down"}">(${r.sim_delta > 0 ? "+" : ""}${r.sim_delta})</span>`
+              : "";
+          const badgeSrc =
+            r.club_badge_src || (data?.standings || []).find((m) => Number(m.entry) === Number(r.entry))?.club_badge_src;
+          return `
+          <tr${isMine ? ' class="league-my-row"' : ""}>
+            <td class="num"><strong>#${r.sim_place}</strong>${rankDeltaHtml}${isMine ? ' <span title="ทีมของคุณ">⭐</span>' : ""}</td>
+            <td>
+              <div class="nbcc-team-wrap">
+                ${renderBadge(badgeSrc, r.entry_name)}
+                <div>
+                  <button type="button" class="nbcc-team-link" data-entry="${Number(r.entry)}" title="คลิกเพื่อส่องทีม">
+                    <strong>${esc(r.entry_name)}</strong>
+                  </button>
+                  <span class="muted">(${esc(r.player_name)})</span>${chipTag}
+                </div>
+              </div>
+            </td>
+            <td>${r.captain ? esc(r.captain) : '<span class="muted">–</span>'}</td>
+            <td class="num muted">${playedTxt}</td>
+            <td class="num"><strong>${Number(r.sim_points || 0).toLocaleString("th-TH")}</strong>${ptsDeltaHtml}</td>
+            <td class="num">${prizeTxt}</td>
+          </tr>`;
+        })
+        .join("");
+
+      const chipsBox = card.querySelector(".nbcc-whatif-chips");
+      if (chipsBox) {
+        chipsBox.innerHTML = whatIfEvents
+          .map(
+            (ev) =>
+              `<span class="nbcc-whatif-chip">${esc(ev.name)} ${esc(WHATIF_META[ev.type]?.label || ev.type)} (${ev.ptsDelta > 0 ? "+" : ""}${ev.ptsDelta}) <button type="button" data-wi-rm="${ev.uid}" aria-label="ลบเหตุการณ์">×</button></span>`
+          )
+          .join("");
+        chipsBox.querySelectorAll("[data-wi-rm]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const uid = Number(btn.dataset.wiRm);
+            whatIfEvents = whatIfEvents.filter((e) => e.uid !== uid);
+            drawLiveRows();
+          });
+        });
+      }
+
+      bindTeamLinks(card.querySelector("#nbccLiveTable"));
+    };
+
+    const sel = card.querySelector(".nbcc-whatif-select");
+    card.querySelectorAll("[data-wi-type]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const eid = Number(btn.dataset.entry);
-        if (!eid) return;
-        switchToTab("creators", true);
-        loadCreatorTeam(eid);
+        const pid = Number(sel?.value || 0);
+        const type = btn.dataset.wiType;
+        const player = wiPlayers.find((p) => Number(p.id) === pid);
+        const meta = WHATIF_META[type];
+        if (!player || !meta) return;
+        const ptsDelta = meta.ptsForPos(Number(player.pos || 0));
+        if (ptsDelta === 0) return;
+        whatIfEvents.push({
+          uid: whatIfUid++,
+          pid,
+          name: player.name,
+          pos: Number(player.pos || 0),
+          type,
+          ptsDelta,
+          owners: player.owners || [],
+        });
+        drawLiveRows();
       });
     });
+    card.querySelector("[data-wi-reset]")?.addEventListener("click", () => {
+      whatIfEvents = [];
+      drawLiveRows();
+    });
+
+    drawLiveRows();
   }
 
   function renderGwScoreCard(data) {
@@ -392,21 +564,29 @@
     }
     const sel = allGws.find((g) => Number(g.gw) === Number(selectedScoreGw)) || allGws[0];
     const scores = Array.isArray(sel.all_scores) ? sel.all_scores : [];
-    const chipLabel = { bboost: "BB", "3xc": "TC", freehit: "FH", wildcard: "WC" };
     const opts = allGws
-      .map((g) => `<option value="${g.gw}"${Number(g.gw) === Number(sel.gw) ? " selected" : ""}>GW${g.gw}${g.provisional ? " (ชั่วคราว)" : ""}</option>`)
+      .map(
+        (g) =>
+          `<option value="${Number(g.gw)}"${Number(g.gw) === Number(sel.gw) ? " selected" : ""}>GW${Number(g.gw)}${g.provisional ? " (ชั่วคราว)" : ""}</option>`
+      )
       .join("");
     const rowsHtml = scores
       .map((s) => {
         const isMine = Number(s.entry) === Number(state.teamId);
         const medal = s.place === 1 ? "🥇" : s.place === 2 ? "🥈" : s.place === 3 ? "🥉" : `#${s.place}`;
-        const chipPill = s.chip ? `<span class="cp-pill">${esc(chipLabel[s.chip] || s.chip)}</span>` : "";
-        const hitPill = s.hit > 0 ? `<span class="nbcc-hit-tag">-${s.hit}</span>` : "";
+        const chipPill = s.chip ? `<span class="cp-pill">${esc(CHIP_LABEL[s.chip] || s.chip)}</span>` : "";
+        const hitPill = s.hit > 0 ? `<span class="nbcc-hit-tag">-${Number(s.hit)}</span>` : "";
         const chipTag = chipPill || `<span class="muted">–</span>`;
         const hitTag = hitPill || `<span class="muted">–</span>`;
-        const mobileMeta = (chipPill || hitPill) ? `<span class="nbcc-mobile-meta">${chipPill}${hitPill}</span>` : "";
-        const prizeTag = s.prize > 0 ? `<strong class="nbcc-money">${fmtBaht(s.prize)}</strong>${s.tied ? ' <span class="muted" style="font-size:11px;">(เสมอ)</span>' : ""}` : `<span class="muted">–</span>`;
-        const badge = renderBadge(s.club_badge_src || (data?.standings || []).find((m) => Number(m.entry) === Number(s.entry))?.club_badge_src, s.entry_name);
+        const mobileMeta = chipPill || hitPill ? `<span class="nbcc-mobile-meta">${chipPill}${hitPill}</span>` : "";
+        const prizeTag =
+          s.prize > 0
+            ? `<strong class="nbcc-money">${fmtBaht(s.prize)}</strong>${s.tied ? ' <span class="muted" style="font-size:11px;">(เสมอ)</span>' : ""}`
+            : `<span class="muted">–</span>`;
+        const badge = renderBadge(
+          s.club_badge_src || (data?.standings || []).find((m) => Number(m.entry) === Number(s.entry))?.club_badge_src,
+          s.entry_name
+        );
         return `
           <tr${isMine ? ' class="league-my-row"' : ""}>
             <td class="num nbcc-col-rank"><strong>${medal}</strong>${isMine ? ' <span title="ทีมของคุณ">⭐</span>' : ""}</td>
@@ -415,7 +595,7 @@
                 ${badge}
                 <div class="nbcc-team-text">
                   <div class="nbcc-team-line">
-                    <button type="button" class="nbcc-team-link" data-entry="${s.entry}" title="คลิกเพื่อส่องทีม">
+                    <button type="button" class="nbcc-team-link" data-entry="${Number(s.entry)}" title="คลิกเพื่อส่องทีม">
                       <strong>${esc(s.entry_name)}</strong>
                     </button>${mobileMeta}
                   </div>
@@ -435,7 +615,7 @@
     card.innerHTML = `
       <div class="section-toolbar" style="flex-wrap:wrap;gap:8px;">
         <div>
-          <h3 style="margin:0;">📊 ตารางคะแนนเฉพาะ GW${sel.gw}${sel.provisional ? ' <span class="cp-pill">ชั่วคราว</span>' : ""}</h3>
+          <h3 style="margin:0;">📊 ตารางคะแนนเฉพาะ GW${Number(sel.gw)}${sel.provisional ? ' <span class="cp-pill">ชั่วคราว</span>' : ""}</h3>
           <p class="muted" style="font-size:12px;margin:2px 0 0;">${sel.provisional ? "คะแนนชั่วคราวระหว่างรอ FPL ปิดยอด" : `สรุปยอดแล้ว • รวมรางวัล ${fmtBaht(sel.total_payout || 0)}`}</p>
         </div>
         <select id="nbccScoreGwSelect" aria-label="เลือก Gameweek">${opts}</select>
@@ -459,25 +639,616 @@
       selectedScoreGw = Number(e.target.value);
       renderGwScoreCard(data);
     });
-    $$("#nbccGwScoreTable .nbcc-team-link").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const eid = Number(btn.dataset.entry);
-        if (!eid) return;
-        switchToTab("creators", true);
-        loadCreatorTeam(eid);
+    bindTeamLinks($("#nbccGwScoreTable"));
+  }
+
+  /* ==================== SVG BUMP CHART ==================== */
+  function renderBumpChart(container, data) {
+    if (!container) return;
+    const traj = data?.season_trajectory;
+    const gws = Array.isArray(traj?.gws) ? traj.gws : [];
+    const series = Array.isArray(traj?.series) ? traj.series : [];
+    if (!gws.length || !series.length) {
+      container.classList.add("hidden");
+      container.innerHTML = "";
+      return;
+    }
+
+    const nTeams = series.length;
+    const W = 820;
+    const padL = 44;
+    const padR = 26;
+    const padT = 20;
+    const padB = 34;
+    const rowH = Math.max(22, Math.min(34, 340 / Math.max(1, nTeams)));
+    const H = Math.max(210, padT + padB + rowH * Math.max(1, nTeams - 1));
+    const plotW = W - padL - padR;
+    const xOf = (i) => (gws.length === 1 ? padL + plotW / 2 : padL + (i / (gws.length - 1)) * plotW);
+    const yOf = (rank) => (nTeams <= 1 ? padT + (H - padT - padB) / 2 : padT + ((rank - 1) / (nTeams - 1)) * (H - padT - padB));
+
+    const myId = Number(state.teamId || 0);
+    const gridLines = [];
+    for (let r = 1; r <= nTeams; r += 1) {
+      const y = yOf(r).toFixed(1);
+      gridLines.push(
+        `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="rgba(148,163,184,0.18)" stroke-dasharray="3,4" />` +
+          `<text x="${padL - 8}" y="${(Number(y) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="currentColor" opacity="0.65">#${r}</text>`
+      );
+    }
+
+    const stepX = gws.length > 16 ? Math.ceil(gws.length / 14) : 1;
+    const xLabels = gws
+      .map((gw, i) => {
+        if (i !== 0 && i !== gws.length - 1 && i % stepX !== 0) return "";
+        return `<text x="${xOf(i).toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="11" fill="currentColor" opacity="0.72">GW${Number(gw)}</text>`;
+      })
+      .join("");
+
+    // Render user's team last so it sits on top
+    const ordered = series
+      .map((s, idx) => ({ s, color: BUMP_COLORS[idx % BUMP_COLORS.length], isMine: Number(s.entry) === myId }))
+      .sort((a, b) => Number(a.isMine) - Number(b.isMine));
+
+    const linesSvg = ordered
+      .map(({ s, color, isMine }) => {
+        const ranks = s.ranks || [];
+        if (!ranks.length) return "";
+        const pts = ranks.map((r, i) => `${xOf(i).toFixed(1)},${yOf(r).toFixed(1)}`).join(" ");
+        const glow = isMine
+          ? `<polyline points="${pts}" fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" data-entry-line="${Number(s.entry)}" />`
+          : "";
+        const line = `<polyline class="nbcc-bump-line" data-entry-line="${Number(s.entry)}" points="${pts}" stroke="${color}" stroke-width="${isMine ? 3.6 : 2}" opacity="${isMine ? 1 : 0.78}" />`;
+        const dots = ranks
+          .map((r, i) => {
+            const cx = xOf(i).toFixed(1);
+            const cy = yOf(r).toFixed(1);
+            const tip = `${s.entry_name} (${s.player_name}) • GW${gws[i]}: #${r} (${(s.points || [])[i] ?? 0} แต้ม)`;
+            return `<circle class="nbcc-bump-dot" data-entry="${Number(s.entry)}" data-gw-idx="${i}" cx="${cx}" cy="${cy}" r="${isMine ? 4.6 : 3.2}" fill="${color}" stroke="#0f172a" stroke-width="1"><title>${esc(tip)}</title></circle>`;
+          })
+          .join("");
+        const lastIdx = ranks.length - 1;
+        const endMark = isMine
+          ? `<text x="${(xOf(lastIdx) + 8).toFixed(1)}" y="${(yOf(ranks[lastIdx]) + 4).toFixed(1)}" font-size="12">⭐</text>`
+          : "";
+        return `<g data-bump-group="${Number(s.entry)}">${glow}${line}${dots}${endMark}</g>`;
+      })
+      .join("");
+
+    const legendHtml = ordered
+      .slice()
+      .sort((a, b) => (a.s.current_rank || 999) - (b.s.current_rank || 999))
+      .map(
+        ({ s, color, isMine }) =>
+          `<button type="button" class="nbcc-bump-pill${isMine ? " is-active" : ""}" data-legend-entry="${Number(s.entry)}">` +
+          `<span class="nbcc-bump-swatch" style="background:${color};"></span>` +
+          `<span>#${s.current_rank || "-"} ${esc(s.entry_name)}${isMine ? " ⭐" : ""}</span></button>`
+      )
+      .join("");
+
+    container.classList.remove("hidden");
+    container.innerHTML = `
+      <div class="section-toolbar">
+        <div>
+          <h3 style="margin:0;">📈 อันดับราย GW ตลอดฤดูกาล (Bump Chart)</h3>
+          <p class="muted" style="font-size:12px;margin:2px 0 0;">ชี้หรือคลิกที่จุด/เส้น หรือกดชื่อทีมด้านล่างเพื่อไฮไลต์ทีมเดียว (⭐ = ทีมของคุณ)</p>
+        </div>
+      </div>
+      <div class="nbcc-bump-wrap">
+        <svg class="nbcc-bump-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="กราฟอันดับราย GW ตลอดฤดูกาล">
+          ${gridLines.join("")}
+          ${xLabels}
+          ${linesSvg}
+        </svg>
+      </div>
+      <div class="nbcc-bump-tooltip muted">แตะหรือชี้จุดบนกราฟเพื่อดูรายละเอียด GW, อันดับ และแต้มสะสม</div>
+      <div class="nbcc-bump-legend">${legendHtml}</div>`;
+
+    let focusedEntry = null;
+    const tipEl = container.querySelector(".nbcc-bump-tooltip");
+    const byEntry = new Map(series.map((s) => [Number(s.entry), s]));
+
+    const applyFocus = (eid) => {
+      container.querySelectorAll("[data-bump-group]").forEach((g) => {
+        const ge = Number(g.dataset.bumpGroup);
+        g.style.opacity = eid && ge !== eid ? "0.14" : "1";
+      });
+      container.querySelectorAll(".nbcc-bump-pill").forEach((pill) => {
+        const pe = Number(pill.dataset.legendEntry);
+        pill.classList.toggle("is-active", eid ? pe === eid : pe === myId);
+        pill.classList.toggle("is-dim", Boolean(eid && pe !== eid));
+      });
+    };
+
+    const showTip = (eid, gwIdx) => {
+      const s = byEntry.get(eid);
+      if (!s || !tipEl) return;
+      const idx = Math.max(0, Math.min(gws.length - 1, gwIdx));
+      const rank = (s.ranks || [])[idx];
+      const gwPts = (s.gw_points || [])[idx] ?? 0;
+      const cumPts = (s.points || [])[idx] ?? 0;
+      tipEl.classList.remove("muted");
+      tipEl.innerHTML =
+        `<strong>${esc(s.entry_name)}</strong> <span class="muted">(${esc(s.player_name)})</span>` +
+        `<span>· GW${Number(gws[idx])}</span>` +
+        `<span>· อันดับ <strong>#${Number(rank || 0)}</strong></span>` +
+        `<span>· วีคนี้ <strong>${Number(gwPts)}</strong> แต้ม</span>` +
+        `<span>· สะสม <strong>${Number(cumPts).toLocaleString("th-TH")}</strong> แต้ม</span>` +
+        `<span class="muted">(ดีสุด #${s.best_rank || "-"} / แย่สุด #${s.worst_rank || "-"})</span>`;
+    };
+
+    container.querySelectorAll(".nbcc-bump-dot").forEach((dot) => {
+      const handle = () => {
+        const eid = Number(dot.dataset.entry);
+        const gi = Number(dot.dataset.gwIdx);
+        showTip(eid, gi);
+        if (!focusedEntry) applyFocus(eid);
+      };
+      dot.addEventListener("mouseenter", handle);
+      dot.addEventListener("click", () => {
+        const eid = Number(dot.dataset.entry);
+        focusedEntry = focusedEntry === eid ? null : eid;
+        applyFocus(focusedEntry);
+        showTip(eid, Number(dot.dataset.gwIdx));
       });
     });
+
+    container.querySelectorAll(".nbcc-bump-line").forEach((line) => {
+      line.addEventListener("click", () => {
+        const eid = Number(line.dataset.entryLine);
+        focusedEntry = focusedEntry === eid ? null : eid;
+        applyFocus(focusedEntry);
+        showTip(eid, gws.length - 1);
+      });
+    });
+
+    container.querySelectorAll(".nbcc-bump-pill").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        const eid = Number(pill.dataset.legendEntry);
+        focusedEntry = focusedEntry === eid ? null : eid;
+        applyFocus(focusedEntry);
+        showTip(eid, gws.length - 1);
+      });
+    });
+
+    container.querySelector("svg")?.addEventListener("mouseleave", () => {
+      if (!focusedEntry) applyFocus(null);
+    });
+  }
+
+  /* ==================== MONTE CARLO SIMULATOR ==================== */
+  function renderMonteCarlo(container, data) {
+    if (!container) return;
+    const mc = data?.monte_carlo;
+    const rows = Array.isArray(mc?.rows) ? mc.rows : [];
+    if (!rows.length) {
+      container.classList.add("hidden");
+      container.innerHTML = "";
+      return;
+    }
+    const sims = Number(mc.simulations || 5000).toLocaleString("th-TH");
+    const gwsLeft = Number(mc.gws_left || 0);
+    const bodyHtml = rows
+      .map((r, idx) => {
+        const isMine = Number(r.entry) === Number(state.teamId);
+        const winPct = Number(r.season_win_pct || 0);
+        const t3Pct = Number(r.next_gw_top3_pct || 0);
+        return `
+        <tr${isMine ? ' class="league-my-row"' : ""}>
+          <td class="num"><strong>#${idx + 1}</strong>${isMine ? ' <span title="ทีมของคุณ">⭐</span>' : ""}</td>
+          <td>
+            <button type="button" class="nbcc-team-link" data-entry="${Number(r.entry)}" title="คลิกเพื่อส่องทีม">
+              <strong>${esc(r.entry_name)}</strong>
+            </button>
+            <div class="muted" style="font-size:11px;">${esc(r.player_name)} · ลีก #${Number(r.current_rank || "-")}</div>
+          </td>
+          <td class="num">${Number(r.current_total || 0).toLocaleString("th-TH")}</td>
+          <td class="num"><strong>${Number(r.next_gw_xpts || 0).toFixed(1)}</strong><div class="muted" style="font-size:11px;">${Number(r.next_gw_p10 || 0).toFixed(0)}–${Number(r.next_gw_p90 || 0).toFixed(0)}</div></td>
+          <td class="num">
+            <div class="nbcc-mc-bar-wrap">
+              <span class="nbcc-mc-bar nbcc-mc-bar-win"><i style="width:${Math.min(100, winPct)}%"></i></span>
+              <strong>${winPct.toFixed(1)}%</strong>
+            </div>
+          </td>
+          <td class="num">
+            <div class="nbcc-mc-bar-wrap">
+              <span class="nbcc-mc-bar nbcc-mc-bar-top3"><i style="width:${Math.min(100, t3Pct)}%"></i></span>
+              <strong>${t3Pct.toFixed(1)}%</strong>
+            </div>
+          </td>
+          <td class="num"><strong>${Number(r.expected_final_pts || 0).toFixed(0)}</strong><div class="muted" style="font-size:11px;">เฉลี่ย #${Number(r.expected_final_rank || 0).toFixed(1)}</div></td>
+        </tr>`;
+      })
+      .join("");
+
+    container.classList.remove("hidden");
+    container.innerHTML = `
+      <div class="section-toolbar">
+        <div>
+          <h3 style="margin:0;">🎲 Monte Carlo Season &amp; Weekly Win Simulator</h3>
+          <p class="muted" style="font-size:12px;margin:2px 0 0;">จำลอง ${sims} รอบจาก xPts + P10/P90 • เหลือ ${gwsLeft} GW</p>
+        </div>
+      </div>
+      <div class="table-wrap mt-8">
+        <table class="data-table compact">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>ทีม</th>
+              <th class="num">แต้มรวม</th>
+              <th class="num">xPts วีคหน้า (P10–P90)</th>
+              <th class="num">🏆 โอกาสแชมป์ลีก</th>
+              <th class="num">💰 โอกาส Top 3 วีคหน้า</th>
+              <th class="num">แต้มคาดการณ์จบซีซั่น</th>
+            </tr>
+          </thead>
+          <tbody>${bodyHtml}</tbody>
+        </table>
+      </div>`;
+    bindTeamLinks(container);
+  }
+
+  /* ==================== MANAGER AWARDS & SKILL METRICS ==================== */
+  function renderAwardsAndMetrics(container, data) {
+    if (!container) return;
+    const metrics = Array.isArray(data?.skill_metrics) ? data.skill_metrics : [];
+    const awards = data?.awards || {};
+    if (!metrics.length) {
+      container.classList.add("hidden");
+      container.innerHTML = "";
+      return;
+    }
+
+    const awardSpecs = [
+      { key: "best_captain", title: "🎯 กัปตันแม่นสุด", cls: "nbcc-award-best" },
+      { key: "bench_warmer", title: "🪑 ดองแต้มสำรองเยอะสุด", cls: "nbcc-award-shame" },
+      { key: "hit_maniac", title: "🩸 ติดลบโหดสุด", cls: "nbcc-award-shame" },
+      { key: "luckiest", title: "🍀 ดวงดีสุด", cls: "" },
+      { key: "most_consistent", title: "📏 สม่ำเสมอสุด", cls: "nbcc-award-best" },
+      { key: "best_hit_roi", title: "💹 ย้ายติดลบคุ้มสุด", cls: "" },
+    ];
+    const awardCards = awardSpecs
+      .map((spec) => {
+        const a = awards[spec.key];
+        if (!a) {
+          return `
+            <div class="nbcc-award-card ${spec.cls}">
+              <span class="nbcc-award-title">${spec.title}</span>
+              <span class="nbcc-award-val muted">–</span>
+              <span class="nbcc-award-sub">ยังไม่มีข้อมูล</span>
+            </div>`;
+        }
+        return `
+          <div class="nbcc-award-card ${spec.cls}">
+            <span class="nbcc-award-title">${spec.title}</span>
+            <strong class="nbcc-award-val">${esc(a.entry_name)}</strong>
+            <span class="nbcc-award-sub">${esc(a.player_name)} · ${esc(a.detail)}</span>
+          </div>`;
+      })
+      .join("");
+
+    const rowsHtml = metrics
+      .map((m, idx) => {
+        const isMine = Number(m.entry) === Number(state.teamId);
+        const capTag =
+          m.captaincy_source === "history_proxy" ? ' <span class="muted" style="font-size:10px;">(ประมาณ)</span>' : "";
+        const hitTxt = m.total_hit_cost > 0 ? `-${Number(m.total_hit_cost)} (${Number(m.hit_gws)})` : "0";
+        const roiCls =
+          m.transfer_hit_verdict === "คุ้ม"
+            ? "nbcc-roi-pos"
+            : m.transfer_hit_verdict === "ไม่คุ้ม"
+            ? "nbcc-roi-neg"
+            : "muted";
+        const roiTxt =
+          m.total_hit_cost > 0
+            ? `<span class="${roiCls}">${Number(m.transfer_hit_roi) >= 0 ? "+" : ""}${Number(m.transfer_hit_roi).toFixed(1)} (${esc(m.transfer_hit_verdict)})</span>`
+            : `<span class="muted">–</span>`;
+        const bestTxt = m.best_gw ? `GW${m.best_gw}: <strong>${m.best_gw_pts}</strong>` : "–";
+        const worstTxt = m.worst_gw ? `GW${m.worst_gw}: ${m.worst_gw_pts}` : "–";
+        const luckVal = Number(m.luck_index || 0);
+        const luckCls = luckVal > 0 ? "nbcc-roi-pos" : luckVal < 0 ? "nbcc-roi-neg" : "muted";
+        return `
+          <tr${isMine ? ' class="league-my-row"' : ""}>
+            <td class="num"><strong>#${m.rank || idx + 1}</strong>${isMine ? ' <span title="ทีมของคุณ">⭐</span>' : ""}</td>
+            <td>
+              <button type="button" class="nbcc-team-link" data-entry="${Number(m.entry)}" title="คลิกเพื่อส่องทีม">
+                <strong>${esc(m.entry_name)}</strong>
+              </button>
+              <div class="muted" style="font-size:11px;">${esc(m.player_name)}</div>
+            </td>
+            <td class="num"><strong>${Number(m.captaincy_efficiency_pct || 0).toFixed(1)}%</strong>${capTag}</td>
+            <td class="num">${Number(m.bench_points_left || 0)}</td>
+            <td class="num">${hitTxt}</td>
+            <td class="num">${roiTxt}</td>
+            <td class="num">${Number(m.consistency_sd || 0).toFixed(2)}</td>
+            <td class="num">${bestTxt}</td>
+            <td class="num">${worstTxt}</td>
+            <td class="num"><span class="${luckCls}">${luckVal >= 0 ? "+" : ""}${luckVal.toFixed(1)}%</span></td>
+          </tr>`;
+      })
+      .join("");
+
+    container.classList.remove("hidden");
+    container.innerHTML = `
+      <div class="section-toolbar">
+        <div>
+          <h3 style="margin:0;">🏅 Manager Awards &amp; Hall of Shame</h3>
+          <p class="muted" style="font-size:12px;margin:2px 0 0;">สรุปสกิลผู้จัดการทั้งฤดูกาลจากประวัติ GW (ไม่ต้องยิง API เพิ่ม)</p>
+        </div>
+      </div>
+      <div class="nbcc-awards-grid">${awardCards}</div>
+      <div class="table-wrap mt-12">
+        <table class="data-table compact">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>ทีม</th>
+              <th class="num">กัปตัน %</th>
+              <th class="num">ดองสำรอง</th>
+              <th class="num">Hit (GW)</th>
+              <th class="num">Hit ROI</th>
+              <th class="num">SD</th>
+              <th class="num">Best GW</th>
+              <th class="num">Worst GW</th>
+              <th class="num">Luck</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>`;
+    bindTeamLinks(container);
+  }
+
+  /* ==================== LINE SHARE PNG GENERATOR ==================== */
+  function loadImageSafe(url, timeoutMs = 2000) {
+    return new Promise((resolve) => {
+      if (!isSafeUrl(url)) return resolve(null);
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.referrerPolicy = "no-referrer";
+      let done = false;
+      const finish = (res) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve(res);
+      };
+      const timer = setTimeout(() => finish(null), timeoutMs);
+      img.onload = () => finish(img);
+      img.onerror = () => finish(null);
+      img.src = url;
+    });
+  }
+
+  function drawBadgeOrInitials(ctx, img, cx, cy, radius, name, bgColor) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.clip();
+    if (img) {
+      try {
+        ctx.drawImage(img, cx - radius, cy - radius, radius * 2, radius * 2);
+        ctx.restore();
+        return;
+      } catch {
+        // fall through to initials on any draw error
+      }
+    }
+    ctx.fillStyle = bgColor || "#334155";
+    ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+    ctx.restore();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `800 ${Math.round(radius * 0.85)}px "Noto Sans Thai", system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const initials = String(name || "?").trim().slice(0, 2).toUpperCase();
+    ctx.fillText(initials, cx, cy + 2);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+  }
+
+  function roundRectFill(ctx, x, y, w, h, r, fill, stroke = null) {
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+    else ctx.rect(x, y, w, h);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (stroke) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+  }
+
+  async function shareLeagueGwPng(data) {
+    try {
+      await document.fonts?.ready;
+    } catch {}
+    const finished = [...(data.gw_history || [])].sort((a, b) => Number(b.gw) - Number(a.gw));
+    const prov = buildProvisionalGwEntry(data);
+    const chosenGw = finished[0] || prov;
+    const gwLabel = chosenGw ? `GW${chosenGw.gw}${chosenGw.provisional ? " (ชั่วคราว)" : " (สรุปแล้ว)"}` : `ลีก #${data.league_id}`;
+    const podium = (chosenGw?.podium || []).slice(0, 3);
+    const standings = (data.standings || []).slice(0, 10);
+    const prizeByEntry = new Map((data.prize_leaderboard || []).map((r) => [Number(r.entry), Number(r.total_prize || 0)]));
+    const badgeByEntry = new Map((data.standings || []).map((r) => [Number(r.entry), r.club_badge_src || null]));
+
+    const loadedBadges = new Map();
+    const entriesToLoad = [...new Set([...podium.map((p) => Number(p.entry)), ...standings.slice(0, 3).map((s) => Number(s.entry))])];
+    await Promise.all(
+      entriesToLoad.map(async (eid) => {
+        const img = await loadImageSafe(badgeByEntry.get(eid), 2000);
+        if (img) loadedBadges.set(eid, img);
+      })
+    );
+
+    const W = 1080;
+    const H = 1350;
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext("2d");
+    const FONT = (w, px) => `${w} ${px}px "Noto Sans Thai", system-ui, -apple-system, sans-serif`;
+
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, "#0b1220");
+    grad.addColorStop(0.55, "#0f172a");
+    grad.addColorStop(1, "#064e3b");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    const P = 64;
+    ctx.textBaseline = "top";
+
+    // Header
+    ctx.fillStyle = "#34d399";
+    ctx.font = FONT(700, 28);
+    ctx.fillText(`MINI-LEAGUE SUMMARY • ${gwLabel}`, P, 56);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = FONT(800, 46);
+    ctx.fillText(String(data.league_name || `League #${data.league_id}`).slice(0, 36), P, 98);
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = FONT(600, 24);
+    ctx.fillText("🥇 60฿  ·  🥈 40฿  ·  🥉 20฿  (คะแนนประจำวีค ไม่หัก Hit)", P, 160);
+
+    // Top 3 Podium Cards
+    const cardGap = 20;
+    const cardW = (W - P * 2 - cardGap * 2) / 3;
+    const cardY = 216;
+    const cardH = 260;
+    const medals = ["🥇 อันดับ 1", "🥈 อันดับ 2", "🥉 อันดับ 3"];
+    const borders = ["#facc15", "#cbd5e1", "#f97316"];
+    const bgColors = ["#b45309", "#475569", "#9a3412"];
+
+    for (let i = 0; i < 3; i += 1) {
+      const x = P + i * (cardW + cardGap);
+      roundRectFill(ctx, x, cardY, cardW, cardH, 20, "rgba(15,23,42,0.78)", borders[i]);
+      const p = podium[i];
+      ctx.fillStyle = borders[i];
+      ctx.font = FONT(800, 24);
+      ctx.textAlign = "center";
+      ctx.fillText(medals[i], x + cardW / 2, cardY + 18);
+      if (p) {
+        drawBadgeOrInitials(ctx, loadedBadges.get(Number(p.entry)), x + cardW / 2, cardY + 96, 38, p.entry_name, bgColors[i]);
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#ffffff";
+        ctx.font = FONT(800, 24);
+        ctx.fillText(String(p.entry_name || "").slice(0, 16), x + cardW / 2, cardY + 148);
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = FONT(500, 19);
+        ctx.fillText(String(p.player_name || "").slice(0, 18), x + cardW / 2, cardY + 180);
+        ctx.fillStyle = "#34d399";
+        ctx.font = FONT(900, 28);
+        ctx.fillText(`${Number(p.net_points || 0)} แต้ม · ${fmtBaht(p.prize)}`, x + cardW / 2, cardY + 212);
+      } else {
+        ctx.fillStyle = "#64748b";
+        ctx.font = FONT(600, 24);
+        ctx.fillText("ยังไม่มีข้อมูล", x + cardW / 2, cardY + 120);
+      }
+      ctx.textAlign = "left";
+    }
+
+    // Overall standings table
+    const tblY = 516;
+    roundRectFill(ctx, P, tblY, W - P * 2, 720, 22, "rgba(15,23,42,0.72)", "rgba(148,163,184,0.28)");
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = FONT(800, 28);
+    ctx.fillText("🏆 ตารางรวม & เงินรางวัลสะสม (Top 10)", P + 28, tblY + 22);
+
+    const colRank = P + 30;
+    const colTeam = P + 100;
+    const colGw = W - P - 330;
+    const colTot = W - P - 205;
+    const colPrize = W - P - 34;
+
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = FONT(700, 21);
+    ctx.fillText("#", colRank, tblY + 74);
+    ctx.fillText("ทีม / ผู้จัดการ", colTeam, tblY + 74);
+    ctx.textAlign = "right";
+    ctx.fillText("GW", colGw, tblY + 74);
+    ctx.fillText("รวม", colTot, tblY + 74);
+    ctx.fillText("รางวัลสะสม", colPrize, tblY + 74);
+    ctx.textAlign = "left";
+
+    const gwPtsMap = new Map((chosenGw?.all_scores || []).map((r) => [Number(r.entry), Number(r.net_points || 0)]));
+    standings.forEach((r, idx) => {
+      const ry = tblY + 114 + idx * 58;
+      if (idx % 2 === 0) {
+        roundRectFill(ctx, P + 16, ry - 6, W - P * 2 - 32, 50, 10, "rgba(255,255,255,0.04)");
+      }
+      const isMine = Number(r.entry) === Number(state.teamId);
+      if (isMine) {
+        roundRectFill(ctx, P + 16, ry - 6, W - P * 2 - 32, 50, 10, "rgba(16,185,129,0.18)", "rgba(16,185,129,0.5)");
+      }
+      ctx.fillStyle = idx < 3 ? "#facc15" : "#e2e8f0";
+      ctx.font = FONT(800, 24);
+      ctx.fillText(`#${r.rank || idx + 1}`, colRank, ry + 6);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = FONT(700, 23);
+      ctx.fillText(`${String(r.entry_name || "").slice(0, 24)}${isMine ? " ⭐" : ""}`, colTeam, ry + 6);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = FONT(600, 23);
+      const gvp = gwPtsMap.has(Number(r.entry)) ? gwPtsMap.get(Number(r.entry)) : Number(r.event_total || 0);
+      ctx.fillText(String(gvp), colGw, ry + 6);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = FONT(800, 24);
+      ctx.fillText(Number(r.total || 0).toLocaleString("th-TH"), colTot, ry + 6);
+      ctx.fillStyle = "#34d399";
+      ctx.font = FONT(800, 23);
+      ctx.fillText(fmtBaht(prizeByEntry.get(Number(r.entry)) || 0), colPrize, ry + 6);
+      ctx.textAlign = "left";
+    });
+
+    // Footer
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = FONT(600, 24);
+    ctx.fillText("FPL ไร้อคติ (NO BIAS) • fplnba.web.app", P, H - 68);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#64748b";
+    ctx.font = FONT(500, 22);
+    ctx.fillText(new Date().toLocaleDateString("th-TH"), W - P, H - 68);
+
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (!blob) return showError("สร้างรูปสรุปไม่สำเร็จ กรุณาลองใหม่ครับ");
+    const filename = `league-${data.league_id}-gw${chosenGw?.gw || "summary"}.png`;
+    try {
+      const shareMod = await loadTabModule("sharecard");
+      if (shareMod && typeof shareMod.deliverShareImage === "function") {
+        return await shareMod.deliverShareImage(blob, filename);
+      }
+    } catch {
+      // fallback to direct download
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+  }
+
+  /* ==================== MAIN LOADERS ==================== */
+  function renderAllNbccSections(data) {
+    renderKpis(data);
+    renderLiveGw(data);
+    renderGwScoreCard(data);
+    renderBumpChart($("#nbccBumpChartCard"), data);
+    renderMonteCarlo($("#nbccMonteCarloCard"), data);
+    renderAwardsAndMetrics($("#nbccAwardsCard"), data);
+    populateFilters(data);
+    renderLeaderboard();
+    renderHistory();
   }
 
   async function loadNbccLeague(force = false) {
     wireControls();
+    if (force) whatIfEvents = [];
     if (nbccCache && !force) {
-      renderKpis(nbccCache);
-      renderLiveGw(nbccCache);
-      renderGwScoreCard(nbccCache);
-      populateFilters(nbccCache);
-      renderLeaderboard();
-      renderHistory();
+      renderAllNbccSections(nbccCache);
       return;
     }
     try {
@@ -490,12 +1261,7 @@
       const qs = force ? "?force_refresh=1" : "";
       const data = await apiGet(`/api/league/${NBCC_LEAGUE_ID}/history${qs}`);
       nbccCache = data;
-      renderKpis(data);
-      renderLiveGw(data);
-      renderGwScoreCard(data);
-      populateFilters(data);
-      renderLeaderboard();
-      renderHistory();
+      renderAllNbccSections(data);
     } catch (err) {
       showError(err.message || "โหลดข้อมูลลีก NBCC ไม่สำเร็จ");
     } finally {
@@ -503,6 +1269,47 @@
     }
   }
 
+  async function loadIntelForLeague(leagueId, containerEl) {
+    if (!containerEl) return;
+    const lid = Number(leagueId);
+    if (!lid) return;
+    const seq = ++intelReqSeq;
+    containerEl.classList.remove("hidden");
+    containerEl.innerHTML = `<div class="card"><span class="muted">⏳ กำลังวิเคราะห์ข้อมูลเชิงลึกทั้งฤดูกาลและจำลอง Monte Carlo 5,000 รอบ สำหรับลีก #${lid}...</span></div>`;
+    try {
+      const data = await apiGet(`/api/league/${lid}/history`);
+      if (seq !== intelReqSeq) return;
+      containerEl.innerHTML = `
+        <div class="card">
+          <div class="nbcc-intel-header">
+            <div>
+              <h3 style="margin:0;">🧠 วิเคราะห์ลีกเชิงลึก: ${esc(data.league_name || `League #${lid}`)}</h3>
+              <p class="muted" style="font-size:12px;margin:2px 0 0;">Bump Chart • Monte Carlo 5,000 รอบ • Manager Awards &amp; Hall of Shame</p>
+            </div>
+            <div class="filter-row">
+              <button type="button" class="btn btn-primary btn-sm" data-intel-share>📸 แชร์สรุปผล GW ลงกลุ่มไลน์</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-intel-close>✕ ปิด</button>
+            </div>
+          </div>
+          <div data-intel-bump class="mt-12"></div>
+          <div data-intel-mc class="mt-16"></div>
+          <div data-intel-awards class="mt-16"></div>
+        </div>`;
+      containerEl.querySelector("[data-intel-close]")?.addEventListener("click", () => {
+        containerEl.classList.add("hidden");
+      });
+      containerEl.querySelector("[data-intel-share]")?.addEventListener("click", () => {
+        shareLeagueGwPng(data);
+      });
+      renderBumpChart(containerEl.querySelector("[data-intel-bump]"), data);
+      renderMonteCarlo(containerEl.querySelector("[data-intel-mc]"), data);
+      renderAwardsAndMetrics(containerEl.querySelector("[data-intel-awards]"), data);
+    } catch (err) {
+      if (seq !== intelReqSeq) return;
+      containerEl.innerHTML = `<div class="card"><span class="gain-neg">❌ วิเคราะห์ลีกเชิงลึกไม่สำเร็จ: ${esc(err.message)}</span></div>`;
+    }
+  }
+
   window.FPLTabs = window.FPLTabs || {};
-  window.FPLTabs.nbcc = { load: loadNbccLeague };
+  window.FPLTabs.nbcc = { load: loadNbccLeague, loadIntelForLeague };
 })();

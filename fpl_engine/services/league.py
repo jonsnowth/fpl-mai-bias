@@ -4,12 +4,540 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+import math
+import random
 from typing import Any
 
 from fpl_engine.client import FPLAPIError, get_gw_context
 from fpl_engine.model import get_fixture_matrix
 from fpl_engine.rivals import analyze_rivals
 from fpl_engine.valuation import get_available_chips
+
+
+def compute_season_trajectory(
+    members: list[dict[str, Any]],
+    gw_scores_by_entry: dict[int, dict[int, dict[str, Any]]],
+    finished_gws: list[int],
+) -> dict[str, Any]:
+    """Compute GW-by-GW cumulative points and mini-league ranks for Bump Chart."""
+    gws_sorted = sorted(int(g) for g in (finished_gws or []) if int(g) > 0)
+    valid_members = [m for m in (members or []) if int(m.get("entry", 0) or 0)]
+    if not valid_members or not gws_sorted:
+        return {
+            "gws": gws_sorted,
+            "series": [
+                {
+                    "entry": int(m["entry"]),
+                    "entry_name": str(m.get("entry_name") or ""),
+                    "player_name": str(m.get("player_name") or ""),
+                    "club_badge_src": m.get("club_badge_src") or None,
+                    "points": [],
+                    "gw_points": [],
+                    "ranks": [],
+                    "current_rank": None,
+                    "best_rank": None,
+                    "worst_rank": None,
+                }
+                for m in valid_members
+            ],
+        }
+
+    running_pts: dict[int, int] = {int(m["entry"]): 0 for m in valid_members}
+    series_map: dict[int, dict[str, Any]] = {
+        int(m["entry"]): {
+            "entry": int(m["entry"]),
+            "entry_name": str(m.get("entry_name") or ""),
+            "player_name": str(m.get("player_name") or ""),
+            "club_badge_src": m.get("club_badge_src") or None,
+            "points": [],
+            "gw_points": [],
+            "ranks": [],
+            "current_rank": None,
+            "best_rank": None,
+            "worst_rank": None,
+        }
+        for m in valid_members
+    }
+
+    for gw in gws_sorted:
+        gw_snapshot: list[tuple[int, int, int, str]] = []
+        for m in valid_members:
+            eid = int(m["entry"])
+            sc = (gw_scores_by_entry.get(eid) or {}).get(gw)
+            if sc:
+                gross = int(sc.get("gross_points", 0) or 0)
+                hit = int(sc.get("hit", 0) or 0)
+                gw_net = int(sc.get("net_points", gross) or 0)
+                total_pts_ev = sc.get("total_points")
+                if total_pts_ev is not None and int(total_pts_ev) > 0:
+                    running_pts[eid] = int(total_pts_ev)
+                else:
+                    running_pts[eid] += gross - hit
+                gw_display = gw_net
+            else:
+                gw_display = 0
+            s = series_map[eid]
+            s["points"].append(running_pts[eid])
+            s["gw_points"].append(gw_display)
+            gw_snapshot.append((eid, running_pts[eid], gw_display, s["entry_name"].lower()))
+
+        gw_snapshot.sort(key=lambda x: (-x[1], -x[2], x[3]))
+        prev_cum: int | None = None
+        current_rank = 1
+        for idx, (eid, cum_pts, _, _) in enumerate(gw_snapshot):
+            if prev_cum is None or cum_pts < prev_cum:
+                current_rank = idx + 1
+                prev_cum = cum_pts
+            series_map[eid]["ranks"].append(current_rank)
+
+    series_out: list[dict[str, Any]] = []
+    for s in series_map.values():
+        if s["ranks"]:
+            s["current_rank"] = s["ranks"][-1]
+            s["best_rank"] = min(s["ranks"])
+            s["worst_rank"] = max(s["ranks"])
+        series_out.append(s)
+    series_out.sort(key=lambda s: (s["current_rank"] or 9999, s["entry_name"].lower()))
+    return {"gws": gws_sorted, "series": series_out}
+
+
+def _normal_cdf(z: float) -> float:
+    return 0.5 * (1.0 + math.erf(z / math.sqrt(2.0)))
+
+
+def compute_manager_skill_metrics(
+    member_meta: dict[int, dict[str, Any]],
+    gw_scores_by_entry: dict[int, dict[int, dict[str, Any]]],
+    gw_history: list[dict[str, Any]],
+    finished_gws: list[int],
+    live_cap_stats: dict[int, dict[str, int]] | None = None,
+) -> dict[str, Any]:
+    """Compute season skill metrics and Manager Awards / Hall of Shame."""
+    if not member_meta:
+        return {
+            "metrics": [],
+            "awards": {
+                "best_captain": None,
+                "bench_warmer": None,
+                "hit_maniac": None,
+                "luckiest": None,
+                "most_consistent": None,
+                "best_hit_roi": None,
+            },
+        }
+
+    gws_sorted = sorted(int(g) for g in (finished_gws or []) if int(g) > 0)
+    league_avg_gw: dict[int, float] = {}
+    for gw in gws_sorted:
+        vals = [
+            int(gw_scores_by_entry[eid][gw]["net_points"])
+            for eid in member_meta
+            if gw in (gw_scores_by_entry.get(eid) or {})
+        ]
+        league_avg_gw[gw] = (sum(vals) / len(vals)) if vals else 0.0
+
+    # Podium count from gw_history (fallback to member_meta.podiums if history lacks it)
+    podium_count_from_hist: dict[int, int] = {eid: 0 for eid in member_meta}
+    if gw_history:
+        for gh in gw_history:
+            for p in gh.get("podium") or []:
+                peid = int(p.get("entry", 0) or 0)
+                if peid in podium_count_from_hist:
+                    podium_count_from_hist[peid] += 1
+
+    raw_rows: list[dict[str, Any]] = []
+    played_avgs: list[float] = []
+    for eid, m in member_meta.items():
+        ev_map = gw_scores_by_entry.get(eid) or {}
+        played_rows = [(gw, ev_map[gw]) for gw in gws_sorted if gw in ev_map]
+        gws_played = len(played_rows)
+        gw_pts_list = [int(sc.get("net_points", sc.get("gross_points", 0)) or 0) for _, sc in played_rows]
+        bench_points_left = sum(int(sc.get("points_on_bench", 0) or 0) for _, sc in played_rows)
+        total_transfers = sum(int(sc.get("event_transfers", 0) or 0) for _, sc in played_rows)
+        total_hit_cost = sum(int(sc.get("hit", 0) or 0) for _, sc in played_rows)
+        hit_gws = sum(1 for _, sc in played_rows if int(sc.get("hit", 0) or 0) > 0)
+
+        avg_gw_pts = round(sum(gw_pts_list) / gws_played, 1) if gws_played else 0.0
+        if gws_played > 1:
+            mu = sum(gw_pts_list) / gws_played
+            var = sum((x - mu) ** 2 for x in gw_pts_list) / gws_played
+            consistency_sd = round(math.sqrt(var), 2)
+        else:
+            consistency_sd = 0.0
+
+        best_gw = worst_gw = None
+        best_gw_pts = worst_gw_pts = None
+        for gw, sc in played_rows:
+            pts = int(sc.get("net_points", sc.get("gross_points", 0)) or 0)
+            if best_gw_pts is None or pts > best_gw_pts:
+                best_gw_pts = pts
+                best_gw = gw
+            if worst_gw_pts is None or pts < worst_gw_pts:
+                worst_gw_pts = pts
+                worst_gw = gw
+
+        hit_roi_sum = 0.0
+        for gw, sc in played_rows:
+            hit = int(sc.get("hit", 0) or 0)
+            if hit > 0:
+                net_after_hit = int(sc.get("net_points", sc.get("gross_points", 0)) or 0) - hit
+                hit_roi_sum += net_after_hit - league_avg_gw.get(gw, 0.0)
+        transfer_hit_roi = round(hit_roi_sum, 1) if total_hit_cost > 0 else 0.0
+        if total_hit_cost == 0:
+            transfer_hit_verdict = "ไม่เคยติดลบ"
+        elif transfer_hit_roi >= 0:
+            transfer_hit_verdict = "คุ้ม"
+        else:
+            transfer_hit_verdict = "ไม่คุ้ม"
+
+        # Captaincy efficiency: exact picks-based if available, else history proxy
+        cap_pairs = [
+            (float(sc["captain_points"]), float(sc["max_starter_points"]))
+            for _, sc in played_rows
+            if sc.get("captain_points") is not None and sc.get("max_starter_points") is not None
+        ]
+        lc = (live_cap_stats or {}).get(eid)
+        if cap_pairs:
+            sum_cap = sum(c for c, _ in cap_pairs)
+            sum_best = sum(b for _, b in cap_pairs)
+            if lc and lc.get("cap_pts") is not None and lc.get("max_starter_pts") is not None:
+                sum_cap += float(lc["cap_pts"])
+                sum_best += float(lc["max_starter_pts"])
+            captaincy_efficiency_pct = round(max(0.0, min(100.0, 100.0 * sum_cap / max(1.0, sum_best))), 1)
+            captaincy_source = "picks"
+        elif lc and lc.get("cap_pts") is not None and lc.get("max_starter_pts") is not None and float(lc["max_starter_pts"]) > 0:
+            captaincy_efficiency_pct = round(
+                max(0.0, min(100.0, 100.0 * float(lc["cap_pts"]) / max(1.0, float(lc["max_starter_pts"])))),
+                1,
+            )
+            captaincy_source = "picks"
+        else:
+            total_gw_pts = sum(gw_pts_list)
+            denom = max(1, total_gw_pts + bench_points_left)
+            captaincy_efficiency_pct = (
+                round(max(0.0, min(100.0, 100.0 * total_gw_pts / denom)), 1) if gws_played else 0.0
+            )
+            captaincy_source = "history_proxy"
+
+        podiums = int(m.get("podiums", podium_count_from_hist.get(eid, 0)) or 0)
+        if gws_played:
+            played_avgs.append(avg_gw_pts)
+
+        raw_rows.append(
+            {
+                "entry": eid,
+                "entry_name": str(m.get("entry_name") or ""),
+                "player_name": str(m.get("player_name") or ""),
+                "club_badge_src": m.get("club_badge_src") or None,
+                "rank": int(m.get("rank") or 0),
+                "total": int(m.get("total") or 0),
+                "gws_played": gws_played,
+                "podiums": podiums,
+                "avg_gw_pts": avg_gw_pts,
+                "captaincy_efficiency_pct": captaincy_efficiency_pct,
+                "captaincy_source": captaincy_source,
+                "bench_points_left": bench_points_left,
+                "total_transfers": total_transfers,
+                "total_hit_cost": total_hit_cost,
+                "hit_gws": hit_gws,
+                "transfer_hit_roi": transfer_hit_roi,
+                "transfer_hit_verdict": transfer_hit_verdict,
+                "consistency_sd": consistency_sd,
+                "best_gw": best_gw,
+                "best_gw_pts": best_gw_pts,
+                "worst_gw": worst_gw,
+                "worst_gw_pts": worst_gw_pts,
+                "luck_index": 0.0,
+            }
+        )
+
+    n_members = len(member_meta)
+    podium_share = min(3, n_members) / max(1, n_members)
+    if played_avgs:
+        league_mean_avg = sum(played_avgs) / len(played_avgs)
+        league_sd_avg = math.sqrt(sum((a - league_mean_avg) ** 2 for a in played_avgs) / len(played_avgs))
+    else:
+        league_mean_avg = 0.0
+        league_sd_avg = 0.0
+
+    for row in raw_rows:
+        if row["gws_played"] > 0:
+            z = (row["avg_gw_pts"] - league_mean_avg) / league_sd_avg if league_sd_avg >= 1e-6 else 0.0
+            expected_podium_rate = max(0.0, min(1.0, podium_share * (0.4 + 1.2 * _normal_cdf(z))))
+            actual_podium_rate = row["podiums"] / row["gws_played"]
+            row["luck_index"] = round((actual_podium_rate - expected_podium_rate) * 100.0, 1)
+
+    raw_rows.sort(key=lambda r: (r["rank"] or 9999, -r["total"]))
+
+    def _award(row: dict[str, Any] | None, value: Any, label: str, detail: str) -> dict[str, Any] | None:
+        if not row:
+            return None
+        return {
+            "entry": row["entry"],
+            "entry_name": row["entry_name"],
+            "player_name": row["player_name"],
+            "value": value,
+            "label": label,
+            "detail": detail,
+        }
+
+    best_cap_row = max(raw_rows, key=lambda r: (r["captaincy_efficiency_pct"], r["total"]))
+    bench_row = max(raw_rows, key=lambda r: (r["bench_points_left"], -r["total"]))
+    hit_candidates = [r for r in raw_rows if r["total_hit_cost"] > 0]
+    hit_maniac_row = max(hit_candidates, key=lambda r: (r["total_hit_cost"], r["hit_gws"])) if hit_candidates else None
+    best_roi_row = max(hit_candidates, key=lambda r: (r["transfer_hit_roi"], -r["total_hit_cost"])) if hit_candidates else None
+    luckiest_row = max(raw_rows, key=lambda r: (r["luck_index"], r["podiums"], r["total"]))
+    cons_candidates = [r for r in raw_rows if r["gws_played"] >= 2] or raw_rows
+    most_cons_row = min(cons_candidates, key=lambda r: (r["consistency_sd"], -r["avg_gw_pts"]))
+
+    awards = {
+        "best_captain": _award(
+            best_cap_row,
+            best_cap_row["captaincy_efficiency_pct"],
+            "กัปตันแม่นสุด",
+            f"{best_cap_row['captaincy_efficiency_pct']:.1f}%"
+            + (" (ประมาณ)" if best_cap_row["captaincy_source"] == "history_proxy" else ""),
+        ),
+        "bench_warmer": _award(
+            bench_row,
+            bench_row["bench_points_left"],
+            "ดองแต้มสำรองเยอะสุด",
+            f"{bench_row['bench_points_left']} แต้มบนม้านั่ง",
+        ),
+        "hit_maniac": _award(
+            hit_maniac_row,
+            hit_maniac_row["total_hit_cost"],
+            "ติดลบโหดสุด",
+            f"-{hit_maniac_row['total_hit_cost']} แต้ม ({hit_maniac_row['hit_gws']} GW)",
+        ) if hit_maniac_row else None,
+        "luckiest": _award(
+            luckiest_row,
+            luckiest_row["luck_index"],
+            "ดวงดีสุด",
+            f"{luckiest_row['luck_index']:+.1f}% ({luckiest_row['podiums']} โพเดียม)",
+        ),
+        "most_consistent": _award(
+            most_cons_row,
+            most_cons_row["consistency_sd"],
+            "สม่ำเสมอสุด",
+            f"SD {most_cons_row['consistency_sd']:.2f} (เฉลี่ย {most_cons_row['avg_gw_pts']:.1f})",
+        ),
+        "best_hit_roi": _award(
+            best_roi_row,
+            best_roi_row["transfer_hit_roi"],
+            "ย้ายติดลบคุ้มสุด",
+            f"{best_roi_row['transfer_hit_roi']:+.1f} แต้ม ({best_roi_row['transfer_hit_verdict']})",
+        ) if best_roi_row else None,
+    }
+
+    return {"metrics": raw_rows, "awards": awards}
+
+
+def run_monte_carlo_simulation(
+    standings: list[dict[str, Any]],
+    skill_metrics: list[dict[str, Any]] | None,
+    gws_left: int,
+    next_gw_proj: dict[int, dict[str, Any]] | None = None,
+    n_sims: int = 5000,
+    seed: int = 42,
+    prizes: tuple[int, int, int] = (60, 40, 20),
+) -> dict[str, Any]:
+    """Monte Carlo season & next-GW Top 3 win probability simulator."""
+    gws_left_i = max(0, int(gws_left or 0))
+    n_sims_i = max(1, int(n_sims or 5000))
+    if not standings:
+        return {"simulations": n_sims_i, "gws_left": gws_left_i, "rows": []}
+
+    skill_by_entry = {int(m["entry"]): m for m in (skill_metrics or []) if m.get("entry") is not None}
+    nonzero_avgs = [float(m["avg_gw_pts"]) for m in (skill_metrics or []) if float(m.get("avg_gw_pts") or 0) > 0]
+    league_avg = (sum(nonzero_avgs) / len(nonzero_avgs)) if nonzero_avgs else 50.0
+
+    n = len(standings)
+    params: list[dict[str, Any]] = []
+    for m in standings:
+        eid = int(m.get("entry", 0) or 0)
+        sk = skill_by_entry.get(eid) or {}
+        proj = (next_gw_proj or {}).get(eid)
+        if proj and proj.get("xpts") is not None:
+            next_mu = float(proj["xpts"])
+            if proj.get("p10") is not None and proj.get("p90") is not None:
+                spread = max(0.0, float(proj["p90"]) - float(proj["p10"]))
+                next_sigma = max(6.0, min(28.0, spread / 2.5631))
+                next_p10 = round(float(proj["p10"]), 1)
+                next_p90 = round(float(proj["p90"]), 1)
+            else:
+                next_sigma = max(8.0, min(24.0, float(sk.get("consistency_sd") or 12.0)))
+                next_p10 = round(max(0.0, next_mu - 1.28155 * next_sigma), 1)
+                next_p90 = round(next_mu + 1.28155 * next_sigma, 1)
+        else:
+            next_mu = float(sk.get("avg_gw_pts") or league_avg)
+            next_sigma = max(8.0, min(24.0, float(sk.get("consistency_sd") or 12.0)))
+            next_p10 = round(max(0.0, next_mu - 1.28155 * next_sigma), 1)
+            next_p90 = round(next_mu + 1.28155 * next_sigma, 1)
+
+        season_mu = float(sk.get("avg_gw_pts") or next_mu)
+        season_sigma = max(8.0, min(24.0, float(sk.get("consistency_sd") or 12.0)))
+        params.append(
+            {
+                "entry": eid,
+                "entry_name": str(m.get("entry_name") or ""),
+                "player_name": str(m.get("player_name") or ""),
+                "club_badge_src": m.get("club_badge_src") or None,
+                "current_rank": int(m.get("rank") or 0),
+                "current_total": int(m.get("total") or 0),
+                "next_mu": next_mu,
+                "next_sigma": next_sigma,
+                "next_p10": next_p10,
+                "next_p90": next_p90,
+                "season_mu": season_mu,
+                "season_sigma": season_sigma,
+            }
+        )
+
+    if gws_left_i <= 0:
+        order = sorted(range(n), key=lambda i: (-params[i]["current_total"], params[i]["current_rank"] or 9999))
+        season_win = [0.0] * n
+        season_top3 = [0.0] * n
+        avg_rank = [0.0] * n
+        idx = 0
+        while idx < n:
+            val = params[order[idx]]["current_total"]
+            end = idx + 1
+            while end < n and params[order[end]]["current_total"] == val:
+                end += 1
+            k = end - idx
+            r_avg = (idx + 1 + end) / 2.0
+            win_share = (100.0 / k) if idx == 0 else 0.0
+            t3_share = (100.0 * min(3 - idx, k) / k) if idx < 3 else 0.0
+            for j in range(idx, end):
+                mi = order[j]
+                season_win[mi] = win_share
+                season_top3[mi] = t3_share
+                avg_rank[mi] = r_avg
+            idx = end
+        rows = [
+            {
+                "entry": p["entry"],
+                "entry_name": p["entry_name"],
+                "player_name": p["player_name"],
+                "club_badge_src": p["club_badge_src"],
+                "current_rank": p["current_rank"],
+                "current_total": p["current_total"],
+                "next_gw_xpts": round(p["next_mu"], 1),
+                "next_gw_p10": p["next_p10"],
+                "next_gw_p90": p["next_p90"],
+                "season_win_pct": round(season_win[i], 1),
+                "season_top3_pct": round(season_top3[i], 1),
+                "next_gw_win_pct": 0.0,
+                "next_gw_top3_pct": 0.0,
+                "expected_final_pts": float(p["current_total"]),
+                "expected_final_rank": round(avg_rank[i], 2),
+            }
+            for i, p in enumerate(params)
+        ]
+        rows.sort(key=lambda r: (-r["season_win_pct"], -r["expected_final_pts"]))
+        return {"simulations": n_sims_i, "gws_left": 0, "rows": rows}
+
+    rng = random.Random(seed)
+    gauss = rng.gauss
+    rest_gws = gws_left_i - 1
+    sqrt_rest = math.sqrt(rest_gws) if rest_gws > 0 else 0.0
+
+    cur_totals = [float(p["current_total"]) for p in params]
+    next_mus = [p["next_mu"] for p in params]
+    next_sigmas = [p["next_sigma"] for p in params]
+    rest_means = [rest_gws * p["season_mu"] for p in params]
+    rest_sds = [sqrt_rest * p["season_sigma"] for p in params]
+
+    season_win = [0.0] * n
+    season_top3 = [0.0] * n
+    next_win = [0.0] * n
+    next_top3 = [0.0] * n
+    final_pts_sum = [0.0] * n
+    final_rank_sum = [0.0] * n
+    indices = list(range(n))
+
+    for _ in range(n_sims_i):
+        week_scores = [0.0] * n
+        finals = [0.0] * n
+        for i in indices:
+            w = gauss(next_mus[i], next_sigmas[i])
+            if w < 0.0:
+                w = 0.0
+            week_scores[i] = w
+            if rest_gws > 0:
+                rem = gauss(rest_means[i], rest_sds[i])
+                if rem < 0.0:
+                    rem = 0.0
+            else:
+                rem = 0.0
+            f = cur_totals[i] + w + rem
+            finals[i] = f
+            final_pts_sum[i] += f
+
+        # Rank next GW
+        w_order = sorted(indices, key=week_scores.__getitem__, reverse=True)
+        idx = 0
+        while idx < 3 and idx < n:
+            val = week_scores[w_order[idx]]
+            end = idx + 1
+            while end < n and week_scores[w_order[end]] == val:
+                end += 1
+            k = end - idx
+            if idx == 0:
+                ws = 1.0 / k
+                for j in range(idx, end):
+                    next_win[w_order[j]] += ws
+            ts = min(3 - idx, k) / k
+            for j in range(idx, end):
+                next_top3[w_order[j]] += ts
+            idx = end
+
+        # Rank final season
+        f_order = sorted(indices, key=finals.__getitem__, reverse=True)
+        idx = 0
+        while idx < n:
+            val = finals[f_order[idx]]
+            end = idx + 1
+            while end < n and finals[f_order[end]] == val:
+                end += 1
+            k = end - idx
+            r_avg = (idx + 1 + end) / 2.0
+            if idx == 0:
+                ws = 1.0 / k
+                for j in range(idx, end):
+                    season_win[f_order[j]] += ws
+            if idx < 3:
+                ts = min(3 - idx, k) / k
+                for j in range(idx, end):
+                    season_top3[f_order[j]] += ts
+            for j in range(idx, end):
+                final_rank_sum[f_order[j]] += r_avg
+            idx = end
+
+    rows = []
+    for i, p in enumerate(params):
+        rows.append(
+            {
+                "entry": p["entry"],
+                "entry_name": p["entry_name"],
+                "player_name": p["player_name"],
+                "club_badge_src": p["club_badge_src"],
+                "current_rank": p["current_rank"],
+                "current_total": p["current_total"],
+                "next_gw_xpts": round(p["next_mu"], 1),
+                "next_gw_p10": p["next_p10"],
+                "next_gw_p90": p["next_p90"],
+                "season_win_pct": round(100.0 * season_win[i] / n_sims_i, 1),
+                "season_top3_pct": round(100.0 * season_top3[i] / n_sims_i, 1),
+                "next_gw_win_pct": round(100.0 * next_win[i] / n_sims_i, 1),
+                "next_gw_top3_pct": round(100.0 * next_top3[i] / n_sims_i, 1),
+                "expected_final_pts": round(final_pts_sum[i] / n_sims_i, 1),
+                "expected_final_rank": round(final_rank_sum[i] / n_sims_i, 2),
+            }
+        )
+    rows.sort(key=lambda r: (-r["season_win_pct"], -r["expected_final_pts"]))
+    return {"simulations": n_sims_i, "gws_left": gws_left_i, "rows": rows}
 
 
 class LeagueMixin:
@@ -375,6 +903,11 @@ class LeagueMixin:
                     "hit": hit,
                     "net_points": gross,
                     "chip": chip_map.get(gw),
+                    "total_points": int(ev.get("total_points", 0) or 0) if ev.get("total_points") is not None else None,
+                    "points_on_bench": int(ev.get("points_on_bench", 0) or 0),
+                    "event_transfers": int(ev.get("event_transfers", 0) or 0),
+                    "captain_points": ev.get("captain_points"),
+                    "max_starter_points": ev.get("max_starter_points"),
                 }
             gw_scores_by_entry[eid] = ev_map
             current_rows = hist.get("current", []) or []
@@ -502,6 +1035,9 @@ class LeagueMixin:
         leader = standings[0] if standings else None
 
         live_gw: dict[str, Any] | None = None
+        picks_by_entry: dict[int, dict[str, Any]] = {}
+        live_cap_stats: dict[int, dict[str, int]] = {}
+        what_if_map: dict[int, list[dict[str, int]]] = {}
         if in_progress_gw:
             live_pts: dict[int, int] = {}
             live_mins: dict[int, int] = {}
@@ -554,6 +1090,7 @@ class LeagueMixin:
                     starters_list: list[dict[str, Any]] = []
                     bench_list: list[dict[str, Any]] = []
                     pos_counts = {1: 0, 2: 0, 3: 0, 4: 0}
+                    effective_mult: dict[int, int] = {}
                     for p in picks:
                         pid = int(p.get("element", 0) or 0)
                         mult = int(p.get("multiplier", 0) or 0)
@@ -565,6 +1102,7 @@ class LeagueMixin:
                                 played += 1
                             pos_counts[pos] = pos_counts.get(pos, 0) + 1
                             starters_list.append(p)
+                            effective_mult[pid] = effective_mult.get(pid, 0) + mult
                         else:
                             bench_list.append(p)
                         if p.get("is_captain"):
@@ -598,6 +1136,8 @@ class LeagueMixin:
                                         b_pts = live_pts.get(b_id, 0)
                                         pts_sum += b_pts
                                         played += 1
+                                        effective_mult.pop(st_id, None)
+                                        effective_mult[b_id] = effective_mult.get(b_id, 0) + 1
                                         auto_subs.append({
                                             "out_id": st_id,
                                             "out_name": el_name.get(st_id, ""),
@@ -608,6 +1148,7 @@ class LeagueMixin:
                                         break
 
                     # Captain -> Vice-Captain switch if captain DNP after team's fixture finishes
+                    active_cap_id = int(cap_pick.get("element", 0) or 0) if cap_pick else 0
                     if cap_pick and vc_pick:
                         c_id = int(cap_pick.get("element", 0) or 0)
                         c_team = el_team.get(c_id, 0)
@@ -616,6 +1157,20 @@ class LeagueMixin:
                         if c_mult >= 2 and live_mins.get(c_id, 0) == 0 and c_team and c_team not in unfinished_teams and live_mins.get(v_id, 0) > 0:
                             pts_sum += live_pts.get(v_id, 0) * (c_mult - 1)
                             cap_name = el_name.get(v_id, cap_name)
+                            active_cap_id = v_id
+                            if c_id in effective_mult:
+                                effective_mult[c_id] = 1
+                            effective_mult[v_id] = effective_mult.get(v_id, 1) + (c_mult - 1)
+
+                    for pid_eff, mult_eff in effective_mult.items():
+                        if mult_eff > 0:
+                            what_if_map.setdefault(pid_eff, []).append({"entry": eid, "mult": mult_eff})
+
+                    if active_cap_id and effective_mult:
+                        live_cap_stats[eid] = {
+                            "cap_pts": live_pts.get(active_cap_id, 0),
+                            "max_starter_pts": max((live_pts.get(pid_eff, 0) for pid_eff in effective_mult), default=0),
+                        }
 
                     live_rows.append({
                         "entry": eid,
@@ -662,11 +1217,87 @@ class LeagueMixin:
                     live_rows[j]["projected_prize"] = share
                 idx = end
 
+            what_if_players = sorted(
+                (
+                    {
+                        "id": pid_w,
+                        "name": el_name.get(pid_w, ""),
+                        "pos": el_pos.get(pid_w, 0),
+                        "team_id": el_team.get(pid_w, 0),
+                        "live_pts": live_pts.get(pid_w, 0),
+                        "owners": owners,
+                    }
+                    for pid_w, owners in what_if_map.items()
+                ),
+                key=lambda x: (-len(x["owners"]), -sum(o["mult"] for o in x["owners"]), x["name"].lower()),
+            )[:30]
+
             live_gw = {
                 "gw": in_progress_gw,
                 "updated_at_utc": datetime.now(timezone.utc).isoformat(),
                 "rows": live_rows,
+                "what_if_players": what_if_players,
             }
+
+        season_trajectory = compute_season_trajectory(members, gw_scores_by_entry, finished_gws)
+        skill_res = compute_manager_skill_metrics(
+            member_meta,
+            gw_scores_by_entry,
+            gw_history,
+            finished_gws,
+            live_cap_stats=live_cap_stats or None,
+        )
+
+        # Optional projection-based next GW xPts + P10/P90 for Monte Carlo (no extra picks calls)
+        next_gw_proj: dict[int, dict[str, Any]] | None = None
+        if picks_by_entry and hasattr(self, "_load_projections") and current_gw < 38:
+            try:
+                _bs_p, _fx_p, gw_ctx_p, proj = self._load_projections()
+                target_gw = int(gw_ctx_p.get("next_gw") or (current_gw + 1))
+                proj_players = proj.get("players") or {}
+                computed_proj: dict[int, dict[str, Any]] = {}
+                for eid in entry_ids:
+                    picks = (picks_by_entry.get(eid) or {}).get("picks") or []
+                    xpts_sum = 0.0
+                    var_sum = 0.0
+                    has_any = False
+                    for p in picks:
+                        mult = int(p.get("multiplier", 0) or 0)
+                        if mult <= 0:
+                            continue
+                        pid = int(p.get("element", 0) or 0)
+                        pl = proj_players.get(pid)
+                        if not pl:
+                            continue
+                        has_any = True
+                        xpts_sum += float((pl.get("gw_xpts") or {}).get(target_gw, 0.0)) * mult
+                        rng = pl.get("next_gw_range")
+                        if isinstance(rng, dict) and rng.get("p10") is not None and rng.get("p90") is not None:
+                            sd_p = max(0.5, (float(rng["p90"]) - float(rng["p10"])) / 2.5631)
+                            var_sum += (sd_p * mult) ** 2
+                    if has_any:
+                        sigma_e = max(6.0, min(28.0, math.sqrt(var_sum))) if var_sum > 0 else None
+                        computed_proj[eid] = {
+                            "xpts": round(xpts_sum, 1),
+                            "p10": round(max(0.0, xpts_sum - 1.28155 * sigma_e), 1) if sigma_e is not None else None,
+                            "p90": round(xpts_sum + 1.28155 * sigma_e, 1) if sigma_e is not None else None,
+                        }
+                if computed_proj:
+                    next_gw_proj = computed_proj
+            except Exception:
+                next_gw_proj = None
+
+        gws_left = max(0, 38 - (finished_gws[-1] if finished_gws else 0))
+        mc_seed = (int(league_id) * 100 + int(current_gw or 0)) & 0xFFFFFFFF
+        monte_carlo = run_monte_carlo_simulation(
+            standings,
+            skill_res["metrics"],
+            gws_left=gws_left,
+            next_gw_proj=next_gw_proj,
+            n_sims=5000,
+            seed=mc_seed,
+            prizes=prizes,
+        )
 
         return {
             "league_id": league_id,
@@ -686,4 +1317,8 @@ class LeagueMixin:
             "prize_leaderboard": prize_leaderboard,
             "gw_history": gw_history,
             "live_gw": live_gw,
+            "season_trajectory": season_trajectory,
+            "skill_metrics": skill_res["metrics"],
+            "awards": skill_res["awards"],
+            "monte_carlo": monte_carlo,
         }

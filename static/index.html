@@ -51,8 +51,8 @@
     })();
   </script>
   <link rel="stylesheet" href="/styles.css?v=0a834d54" />
-  <link rel="stylesheet" href="/styles-extra.css?v=cb1ba2fd" media="print" onload="this.media='all'" />
-  <noscript><link rel="stylesheet" href="/styles-extra.css?v=cb1ba2fd" /></noscript>
+  <link rel="stylesheet" href="/styles-extra.css?v=094b1973" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="/styles-extra.css?v=094b1973" /></noscript>
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -1072,6 +1072,7 @@
             <input id="leagueIdInput" type="number" placeholder="League ID เช่น 314..." aria-label="Classic League ID" style="width:150px;" />
             <button id="loadLeagueBtn" class="btn btn-primary btn-sm" type="button">โหลดลีก</button>
             <button id="liveLeagueBtn" class="btn btn-secondary btn-sm" type="button">🔴 แต้มสด Top 5</button>
+            <button id="leagueIntelBtn" class="btn btn-secondary btn-sm" type="button">🧠 วิเคราะห์ลีกเชิงลึก</button>
           </div>
         </div>
         <div class="rv-bar mt-12">
@@ -1088,6 +1089,7 @@
         </div>
         <div id="rivalsBox" class="card mt-12 hidden rv-box"></div>
         <div id="leagueDiffBox" class="card mt-12 hidden" style="padding:12px 14px;font-size:12.5px;"></div>
+        <div id="leagueIntelBox" class="mt-12 hidden"></div>
         <div class="row-between mt-12" style="gap:8px;align-items:center;">
           <span class="muted" style="font-size:12px;">แสดงอันดับของคุณ ±10 อันดับ (ถ้าอยู่ในรายการ)</span>
           <button type="button" id="leagueShowAll" class="btn btn-secondary btn-sm" data-all="0">แสดงทั้งหมด</button>
@@ -1253,6 +1255,7 @@
           <div class="filter-row">
             <span class="badge-pill" title="กติกาเงินรางวัลรายสัปดาห์">🥇 60฿ · 🥈 40฿ · 🥉 20฿</span>
             <button id="nbccRefreshBtn" class="btn btn-secondary btn-sm" type="button">🔄 รีเฟรช</button>
+            <button id="nbccShareLineBtn" class="btn btn-primary btn-sm" type="button">📸 แชร์สรุปผล GW ลงกลุ่มไลน์</button>
           </div>
         </div>
         <div id="nbccKpiGrid" class="nbcc-kpi-grid"></div>
@@ -1260,6 +1263,9 @@
 
       <section id="nbccLiveCard" class="card mt-12 hidden"></section>
       <section id="nbccGwScoreCard" class="card mt-12 hidden"></section>
+      <section id="nbccBumpChartCard" class="card mt-16 hidden"></section>
+      <section id="nbccMonteCarloCard" class="card mt-16 hidden"></section>
+      <section id="nbccAwardsCard" class="card mt-16 hidden"></section>
 
       <div class="card mt-16">
         <div class="section-toolbar">
@@ -1610,11 +1616,11 @@
   </div>
 
   <script src="/core/ui-helpers.js?v=93064953" defer></script>
-  <script src="/core/api-swr.js?v=dd54637f" defer></script>
+  <script src="/core/api-swr.js?v=813d6bb5" defer></script>
   <script src="/core/auth-sync.js?v=1af290d1" defer></script>
   <script src="/core/modals.js?v=3a6a2f29" defer></script>
   <script src="/tabs/pitch.js?v=8c7b3ea1" defer></script>
-  <script src="/app.js?v=1da61880" defer></script>
+  <script src="/app.js?v=dda44fd4" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.

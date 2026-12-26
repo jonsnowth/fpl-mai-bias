@@ -627,6 +627,235 @@ td.chip-pick { font-weight: 700; background: var(--emerald-dim); }
   }
 }
 
+/* ==================== MINI-LEAGUE INTELLIGENCE SUITE ==================== */
+.nbcc-bump-wrap {
+  position: relative;
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 8px;
+}
+.nbcc-bump-svg {
+  width: 100%;
+  min-width: 560px;
+  height: auto;
+  display: block;
+}
+.nbcc-bump-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  cursor: pointer;
+  transition: opacity 0.15s ease, stroke-width 0.15s ease;
+}
+.nbcc-bump-dot {
+  cursor: pointer;
+  transition: r 0.12s ease, opacity 0.15s ease;
+}
+.nbcc-bump-tooltip {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  min-height: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.nbcc-bump-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.nbcc-bump-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-soft);
+  color: var(--text);
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: opacity 0.15s ease, border-color 0.15s ease;
+}
+.nbcc-bump-pill.is-active {
+  border-color: var(--brand);
+  font-weight: 700;
+}
+.nbcc-bump-pill.is-dim {
+  opacity: 0.42;
+}
+.nbcc-bump-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: 0 0 9px;
+}
+
+.nbcc-awards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.nbcc-award-card {
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.nbcc-award-card.nbcc-award-shame {
+  border-color: rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.08);
+}
+.nbcc-award-card.nbcc-award-best {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.08);
+}
+.nbcc-award-title {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.nbcc-award-val {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.nbcc-award-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.nbcc-mc-bar-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-end;
+  min-width: 115px;
+}
+.nbcc-mc-bar {
+  width: 64px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+  flex: 0 0 64px;
+}
+.nbcc-mc-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+.nbcc-mc-bar-win > i {
+  background: var(--brand);
+}
+.nbcc-mc-bar-top3 > i {
+  background: var(--cyan);
+}
+
+.nbcc-whatif-bar {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-soft);
+  border: 1px dashed var(--border);
+}
+.nbcc-whatif-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.nbcc-whatif-select {
+  max-width: 240px;
+  min-width: 160px;
+}
+.nbcc-whatif-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.nbcc-whatif-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  font-size: 11.5px;
+}
+.nbcc-whatif-chip button {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 0 2px;
+  font-weight: 700;
+}
+
+.nbcc-roi-pos {
+  color: var(--brand);
+  font-weight: 700;
+}
+.nbcc-roi-neg {
+  color: var(--red);
+  font-weight: 700;
+}
+.nbcc-delta-up {
+  color: var(--brand);
+  font-size: 11px;
+  font-weight: 700;
+  margin-left: 3px;
+}
+.nbcc-delta-down {
+  color: var(--red);
+  font-size: 11px;
+  font-weight: 700;
+  margin-left: 3px;
+}
+.nbcc-intel-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+@media (max-width: 768px) {
+  .nbcc-awards-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .nbcc-awards-grid {
+    grid-template-columns: 1fr;
+  }
+  .nbcc-mc-bar {
+    width: 44px;
+    flex: 0 0 44px;
+  }
+  .nbcc-mc-bar-wrap {
+    min-width: 88px;
+  }
+  .nbcc-whatif-select {
+    max-width: 100%;
+    flex: 1 1 100%;
+  }
+}
+
 
 
 
