@@ -4,6 +4,19 @@ import unittest
 from app import SERVICE
 
 
+def _frontend_core_source() -> str:
+    from pathlib import Path
+
+    files = [
+        Path("static/app.js"),
+        *sorted(Path("static/core").glob("*.js")),
+        Path("static/tabs/pitch.js"),
+        Path("static/tabs/league.js"),
+        Path("static/tabs/live.js"),
+    ]
+    return "\n".join(p.read_text(encoding="utf-8") for p in files if p.exists())
+
+
 class TestSmoke(unittest.TestCase):
     def test_backend_endpoints_smoke(self) -> None:
         st = SERVICE.get_standings_data()
@@ -16,7 +29,12 @@ class TestSmoke(unittest.TestCase):
     def test_frontend_js_syntax(self) -> None:
         from pathlib import Path
 
-        files = ["static/app.js", "static/lazy-extras.js", *sorted(str(p) for p in Path("static/tabs").glob("*.js"))]
+        files = [
+            "static/app.js",
+            "static/lazy-extras.js",
+            *sorted(str(p) for p in Path("static/core").glob("*.js")),
+            *sorted(str(p) for p in Path("static/tabs").glob("*.js")),
+        ]
         for f in files:
             res = subprocess.run(["node", "--check", f], capture_output=True, text=True)
             self.assertEqual(res.returncode, 0, f"{f}: {res.stderr}")
@@ -28,9 +46,7 @@ class TestSmoke(unittest.TestCase):
 
 class TestUrlRoutingHelpers(unittest.TestCase):
     def test_app_js_url_routing_helpers_present(self) -> None:
-        from pathlib import Path
-
-        src = Path("static/app.js").read_text(encoding="utf-8")
+        src = _frontend_core_source()
         self.assertIn("function parseHashRoute(", src)
         self.assertIn("function urlTabParam(", src)
         self.assertIn("function stripUtmParams(", src)
@@ -64,9 +80,7 @@ class TestUrlRoutingHelpers(unittest.TestCase):
 
 
     def test_strip_utm_also_removes_tab_param(self) -> None:
-        from pathlib import Path
-
-        src = Path("static/app.js").read_text(encoding="utf-8")
+        src = _frontend_core_source()
         self.assertIn('key.toLowerCase() === "tab"', src)
         self.assertIn("stripUtmParams(initialTab)", src)
 
@@ -94,9 +108,7 @@ class TestUrlRoutingHelpers(unittest.TestCase):
         self.assertIn('typeof loadPriceWatch === "function"', src)
 
     def test_compare_autocomplete_uses_defined_escaper(self) -> None:
-        from pathlib import Path
-
-        src = Path("static/app.js").read_text(encoding="utf-8")
+        src = _frontend_core_source()
         self.assertIn("function wirePlayerAutocomplete(", src)
         self.assertNotIn("escapeHtml(", src)
         self.assertIn("escAc(", src)
@@ -104,7 +116,7 @@ class TestUrlRoutingHelpers(unittest.TestCase):
     def test_pwa_and_swr_upgrades_present(self) -> None:
         from pathlib import Path
 
-        app_js = Path("static/app.js").read_text(encoding="utf-8")
+        app_js = _frontend_core_source()
         css = Path("static/styles.css").read_text(encoding="utf-8")
         html = Path("static/index.html").read_text(encoding="utf-8")
         manifest = Path("static/manifest.json").read_text(encoding="utf-8")
@@ -126,7 +138,7 @@ class TestSecurityHardening(unittest.TestCase):
         self.assertIn("_escHtml(n.summary", inj)
         self.assertIn("const safeLink = /^https?:\\/\\//i.test", inj)
 
-        app_js = Path("static/app.js").read_text(encoding="utf-8")
+        app_js = _frontend_core_source()
         self.assertIn("escapeHtmlAttr(r.entry_name", app_js)
         self.assertIn("escapeHtmlAttr(r.player_name", app_js)
 
@@ -154,7 +166,7 @@ class TestSecurityHardening(unittest.TestCase):
         from pathlib import Path
 
         html = Path("static/index.html").read_text(encoding="utf-8")
-        app_js = Path("static/app.js").read_text(encoding="utf-8")
+        app_js = _frontend_core_source()
         scout_js = Path("static/tabs/scout.js").read_text(encoding="utf-8")
         ci = Path(".github/workflows/ci-tests.yml").read_text(encoding="utf-8")
         self.assertIn('id="pwaInstallBtn"', html)
@@ -184,6 +196,47 @@ class TestSecurityHardening(unittest.TestCase):
         )
         res = subprocess.run(["node", "-e", script], capture_output=True, text=True)
         self.assertEqual(res.returncode, 0, res.stderr or res.stdout)
+
+
+class TestFrontendModularization(unittest.TestCase):
+    def test_core_and_split_tab_modules_exist_and_parse(self) -> None:
+        from pathlib import Path
+
+        expected = [
+            Path("static/core/ui-helpers.js"),
+            Path("static/core/api-swr.js"),
+            Path("static/core/auth-sync.js"),
+            Path("static/core/modals.js"),
+            Path("static/tabs/pitch.js"),
+            Path("static/tabs/league.js"),
+            Path("static/tabs/live.js"),
+        ]
+        for path in expected:
+            self.assertTrue(path.is_file(), f"missing module: {path}")
+            res = subprocess.run(["node", "--check", str(path)], capture_output=True, text=True)
+            self.assertEqual(res.returncode, 0, f"{path}: {res.stderr}")
+
+    def test_app_js_size_reduced(self) -> None:
+        from pathlib import Path
+
+        line_count = len(Path("static/app.js").read_text(encoding="utf-8").splitlines())
+        self.assertLess(line_count, 2600, f"static/app.js should stay modular (<2600 lines), got {line_count}")
+
+    def test_bump_versions_is_idempotent(self) -> None:
+        import sys
+
+        first = subprocess.run([sys.executable, "scripts/bump_versions.py"], capture_output=True, text=True)
+        self.assertEqual(first.returncode, 0, first.stderr or first.stdout)
+        second = subprocess.run([sys.executable, "scripts/bump_versions.py"], capture_output=True, text=True)
+        self.assertEqual(second.returncode, 0, second.stderr or second.stdout)
+        self.assertIn("up to date", second.stdout)
+
+    def test_single_beforeinstallprompt_listener(self) -> None:
+        from pathlib import Path
+
+        files = [Path("static/app.js"), *sorted(Path("static/core").glob("*.js"))]
+        combined = "\n".join(p.read_text(encoding="utf-8") for p in files)
+        self.assertEqual(combined.count('addEventListener("beforeinstallprompt"'), 1)
 
 
 if __name__ == "__main__":
