@@ -74,6 +74,7 @@ class TeamMixin:
                 "team_short": p["team_short"],
                 "team_form_tier": p.get("team_form_tier", "mid"),
                 "team_form_wdl": p.get("team_form_wdl", ""),
+                "form": round(float(p.get("form", 0.0) or 0.0), 1),
                 "selected_by_percent": p.get("selected_by_percent", 0.0),
                 "penalties_order": p.get("penalties_order"),
                 "direct_freekicks_order": p.get("direct_freekicks_order"),

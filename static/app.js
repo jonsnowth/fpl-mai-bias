@@ -3562,6 +3562,7 @@ function renderPitchNodes(lu, prefix) {
   }
 
   const statMode = $("#pitchStatSelect")?.value || "xpts";
+  const formById = new Map((state.overview?.search_index || []).map((x) => [Number(x.id), Number(x.form ?? 0)]));
   const getGwXpts = (p) => (gwOffset === 0 ? Number(p.xpts || 0) : estGwXpts(p, gwOffset));
   if ($("#totalXiXpts") && gwOffset > 0) {
     const xiSum = (lu.starters || []).reduce((s, p) => s + getGwXpts(p) * (p.is_captain ? 2 : 1), 0);
@@ -3599,6 +3600,7 @@ function renderPitchNodes(lu, prefix) {
       : "";
     const last3Xg = Number(p.last3_xg ?? p.rolling?.last3_xg ?? 0).toFixed(2);
     const last3Xgi = Number(p.last3_xgi ?? p.rolling?.last3_xgi ?? 0).toFixed(2);
+    const formVal = Number(p.form ?? formById.get(Number(p.id)) ?? 0);
 
     const formTier = p.team_form_tier || "mid";
     const isHome = fx.is_home ?? String(fx.label || "").includes("(H)");
@@ -3617,13 +3619,11 @@ function renderPitchNodes(lu, prefix) {
     const csBadge = p.pos <= 2 && csVal > 0 ? `<span class="muted" style="font-size:9px;font-weight:700;color:#059669;" title="โอกาสคลีนชีต">CS ${Math.round(csVal)}%</span>` : "";
     if (prefix === "pitch") {
       const statHtml =
-        statMode === "xpts"
-          ? `<span class="fplr-stat ${cardXpts >= 7 ? "xp-high" : cardXpts >= 5 ? "xp-mid" : "xp-low"}">${(p.is_captain && !benchRole ? cardXpts * capMult : cardXpts).toFixed(1)}${p.is_captain && !benchRole ? `<small>×${capMult}</small>` : ""}</span>`
-          : statMode === "xg"
+        statMode === "xg"
           ? `<span class="fplr-stat xg">${last3Xg}/${last3Xgi}</span>`
-          : statMode === "xmin"
-          ? `<span class="fplr-stat xmin ${xmCls}">${xm}'</span>`
-          : `<span class="fplr-stat form">${wdlHtml}</span>`;
+          : statMode === "form"
+          ? `<span class="fplr-stat form ${formVal >= 6 ? "xp-high" : formVal >= 4 ? "xp-mid" : "xp-low"}" title="ฟอร์มจาก FPL API: ${formVal.toFixed(1)}">${formVal.toFixed(1)}</span>`
+          : `<span class="fplr-stat ${cardXpts >= 7 ? "xp-high" : cardXpts >= 5 ? "xp-mid" : "xp-low"}">${(p.is_captain && !benchRole ? cardXpts * capMult : cardXpts).toFixed(1)}${p.is_captain && !benchRole ? `<small>×${capMult}</small>` : ""}</span>`;
       const priceBadge =
         p.price_alert === "falling"
           ? '<span class="fplr-badge fplr-price" title="ราคาอาจลงคืนนี้">📉</span>'
@@ -3665,7 +3665,7 @@ function renderPitchNodes(lu, prefix) {
         ${subFor ? `<div class="autosub-badge" title="ประมาณการก่อนแมตช์: ${subFor} มีโอกาสไม่ได้ลงเล่น">🔄 Auto-Sub ลงแทน ${subFor}</div>` : ""}
         <div class="node-footer" style="flex-direction:column;align-items:center;gap:3px;">
           <span class="node-fx ${fdrCls}">${venueIcon}${fx.label || "-"}</span>
-          ${statMode === "xpts" ? (p.is_captain && !benchRole ? `<span class="node-xpts node-xpts-cap" title="กัปตัน: ${cardXpts.toFixed(1)} × ${capMult}">${(cardXpts * capMult).toFixed(1)} <small>(×${capMult})</small></span>` : `<span class="node-xpts">${cardXpts.toFixed(1)}</span>`) : statMode === "xg" ? `<span class="node-xpts" style="font-size:11px;">${last3Xg}/${last3Xgi}</span>` : statMode === "xmin" ? `<span class="node-xpts ${xmCls}" style="font-size:11px;">${xm}'</span>` : `<span class="wdl-row" style="gap:2px;">${wdlHtml}</span>`}
+          ${statMode === "xg" ? `<span class="node-xpts" style="font-size:11px;">${last3Xg}/${last3Xgi}</span>` : statMode === "form" ? `<span class="node-xpts" title="ฟอร์มจาก FPL API">${formVal.toFixed(1)}</span>` : (p.is_captain && !benchRole ? `<span class="node-xpts node-xpts-cap" title="กัปตัน: ${cardXpts.toFixed(1)} × ${capMult}">${(cardXpts * capMult).toFixed(1)} <small>(×${capMult})</small></span>` : `<span class="node-xpts">${cardXpts.toFixed(1)}</span>`)}
         </div>
       </div>`;
   };

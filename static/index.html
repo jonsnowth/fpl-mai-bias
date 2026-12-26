@@ -282,12 +282,11 @@
             </div>
             <div class="ptb-right">
               <div class="stat-seg" id="pitchStatSeg" role="tablist" aria-label="เลือกค่าที่แสดงบนการ์ด">
-                <button type="button" data-v="xpts" class="active">xPts</button><button type="button" data-v="xg">xG / xGI</button><button type="button" data-v="xmin">xMin</button><button type="button" data-v="form">ฟอร์ม</button>
+                <button type="button" data-v="xpts" class="active">xPts</button><button type="button" data-v="xg">xG / xGI</button><button type="button" data-v="form">ฟอร์ม</button>
               </div>
               <select id="pitchStatSelect" class="tip-hidden" aria-label="เลือกค่าที่แสดงบนการ์ด">
                 <option value="xpts">แสดง: xPts</option>
                 <option value="xg">แสดง: xG / xGI</option>
-                <option value="xmin">แสดง: xMin</option>
                 <option value="form">แสดง: ฟอร์ม</option>
               </select>
               <button type="button" id="weekSummaryBtn" class="btn btn-secondary btn-sm" title="เช็กลิสต์ทุกเรื่องที่ต้องทำก่อนเดดไลน์ในหน้าเดียว">🎯 เช็กลิสต์ก่อน Deadline</button>
@@ -313,7 +312,7 @@
                 <span title="โอกาสคลีนชีต (กองหลัง/ผู้รักษาประตู)"><b>CS</b> คลีนชีต</span>
                 <span title="ผู้ยิงจุดโทษ / ฟรีคิกมือ 1">🎯⚡ ประตู</span>
                 <span title="Shield (EO ≥30%) / Differential (EO &lt;10%)">🛡️⚔️ EO</span>
-                <span title="ฟอร์มทีม 3 นัดล่าสุด (โหมดแสดง: ฟอร์ม)">🔥 ฟอร์ม</span>
+                <span title="ฟอร์มนักเตะจาก FPL API (โหมดแสดง: ฟอร์ม)">🔥 ฟอร์ม</span>
                 <span title="เสี่ยงโดนพัก/ลงเล่นไม่ครบ">⚠️ โรเตชั่น</span>
               </span>
               <span class="plb-sub"><span id="pitchSavedTag" class="hidden">💾 ทีมที่เซฟไว้ •</span> <span id="pitchSub"></span></span>
@@ -1577,7 +1576,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=f12ef4e2" defer></script>
+  <script src="/app.js?v=91fed26c" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.
