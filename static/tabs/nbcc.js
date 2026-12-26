@@ -135,6 +135,9 @@
         const displayRank = sortMode === "pts" ? r.rank || idx + 1 : idx + 1;
         const leagueRankHint =
           sortMode === "prize" && r.rank ? ` <span class="muted" style="font-size:11px;">(ลีก #${r.rank})</span>` : "";
+        const orHtml = r.overall_rank
+          ? `<div class="muted" style="font-size:11px;font-weight:400;">OR #${Number(r.overall_rank).toLocaleString("th-TH")}</div>`
+          : "";
         return `
           <tr${isMine ? ' class="league-my-row"' : ""}>
             <td class="num"><strong>#${displayRank}</strong>${isMine ? ' <span title="ทีมของคุณ">⭐</span>' : ""}</td>
@@ -142,7 +145,7 @@
               <button type="button" class="nbcc-team-link" data-entry="${r.entry}" title="คลิกเพื่อส่องทีม">
                 <strong>${esc(r.entry_name)}</strong>
               </button>
-              <span class="muted">(${esc(r.player_name)})</span>${leagueRankHint}
+              <span class="muted">(${esc(r.player_name)})</span>${leagueRankHint}${orHtml}
             </td>
             <td class="num"><strong>${Number(r.total || 0).toLocaleString("th-TH")}</strong></td>
             <td class="num">${r.wins_1st || 0}</td>

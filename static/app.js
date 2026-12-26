@@ -5563,7 +5563,7 @@ function qrDataUrl(text, cellSize = 6) {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = "84a35992";
+  const TAB_MODULE_V = "2f26f367";
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);
@@ -6415,10 +6415,11 @@ function bindEvents() {
               const safeCapName = escapeHtmlAttr(r.captain?.name || "");
               const safeViceName = escapeHtmlAttr(r.captain?.vice || "");
               const isMine = Number(r.entry) === Number(state.teamId);
+              const orHtml = r.overall_rank ? `<div class="muted" style="font-size:11px;font-weight:400;">OR #${Number(r.overall_rank).toLocaleString("th-TH")}</div>` : "";
               return `
           <tr${isMine ? ' class="league-my-row" style="background:rgba(16,185,129,0.14);font-weight:700;"' : ""}>
             <td><strong>#${r.rank}</strong>${isMine ? ' <span title="ทีมของคุณ">⭐</span>' : ""}</td>
-            <td><strong class="rival-name-link" data-entry="${r.entry}" data-name="${nameAttr}" title="คลิกเพื่อเทียบ Diff" style="cursor:pointer;">${safeEntryName}</strong> <span class="muted">(${safePlayerName})</span></td>
+            <td><strong class="rival-name-link" data-entry="${r.entry}" data-name="${nameAttr}" title="คลิกเพื่อเทียบ Diff" style="cursor:pointer;">${safeEntryName}</strong> <span class="muted">(${safePlayerName})</span>${orHtml}</td>
             <td>${r.event_total}</td>
             <td><strong>${r.total}</strong>${gapHtml}</td>
             <td class="league-cap-cell">${r.captain?.name ? `<strong>${safeCapName}</strong>${r.captain.mult >= 3 ? ' <span class="cap-mini">TC</span>' : ""}${r.captain.vice ? `<div class="muted league-vc">VC ${safeViceName}</div>` : ""}` : '<span class="muted">–</span>'}</td>

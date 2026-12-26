@@ -148,15 +148,22 @@ class LeagueMixin:
     def get_league_standings(self, league_id: int) -> dict[str, Any]:
         league, results = self._fetch_league_page(league_id)
 
-        def fetch_chips(entry_id: int) -> list[dict[str, Any]]:
+        def fetch_hist_info(entry_id: int) -> tuple[list[dict[str, Any]], int | None]:
             try:
                 hist = self.client.get_entry_history(entry_id)
             except Exception:
-                return []
-            return [
+                return [], None
+            chips = [
                 {"name": c.get("name", ""), "event": int(c.get("event", 0) or 0)}
                 for c in (hist or {}).get("chips", []) or []
             ]
+            current_rows = (hist or {}).get("current", []) or []
+            or_val = None
+            for ev in reversed(current_rows):
+                if ev.get("overall_rank"):
+                    or_val = int(ev["overall_rank"])
+                    break
+            return chips, or_val
 
         # Captain for the current GW (one picks call per entry, run alongside the chip history calls)
         try:
@@ -189,7 +196,7 @@ class LeagueMixin:
 
         entry_ids = [int(r.get("entry", 0) or 0) for r in results]
         with ThreadPoolExecutor(max_workers=8) as pool:
-            chips_by_entry = dict(zip(entry_ids, pool.map(fetch_chips, entry_ids)))
+            hist_info_by_entry = dict(zip(entry_ids, pool.map(fetch_hist_info, entry_ids)))
             captain_by_entry = dict(zip(entry_ids, pool.map(fetch_captain, entry_ids)))
 
         return {
@@ -202,10 +209,11 @@ class LeagueMixin:
                     "entry": r.get("entry"),
                     "entry_name": r.get("entry_name", ""),
                     "player_name": r.get("player_name", ""),
-                "club_badge_src": r.get("club_badge_src") or None,
+                    "club_badge_src": r.get("club_badge_src") or None,
+                    "overall_rank": hist_info_by_entry.get(int(r.get("entry", 0) or 0), ([], None))[1],
                     "event_total": r.get("event_total", 0),
                     "total": r.get("total", 0),
-                    "chips_history": chips_by_entry.get(int(r.get("entry", 0) or 0), []),
+                    "chips_history": hist_info_by_entry.get(int(r.get("entry", 0) or 0), ([], None))[0],
                     "captain": captain_by_entry.get(int(r.get("entry", 0) or 0)),
                 }
                 for r in results
@@ -369,11 +377,18 @@ class LeagueMixin:
                     "chip": chip_map.get(gw),
                 }
             gw_scores_by_entry[eid] = ev_map
+            current_rows = hist.get("current", []) or []
+            or_val = None
+            for ev in reversed(current_rows):
+                if ev.get("overall_rank"):
+                    or_val = int(ev["overall_rank"])
+                    break
             member_meta[eid] = {
                 "entry": eid,
                 "entry_name": r.get("entry_name", ""),
                 "player_name": r.get("player_name", ""),
                 "club_badge_src": r.get("club_badge_src") or None,
+                "overall_rank": or_val,
                 "rank": int(r.get("rank") or 0),
                 "last_rank": int(r.get("last_rank") or 0),
                 "event_total": int(r.get("event_total") or 0),
