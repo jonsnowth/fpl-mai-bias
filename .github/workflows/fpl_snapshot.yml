@@ -54,6 +54,31 @@ jobs:
           fi
           python scripts/capture_snapshot.py $ARGS
 
+      - name: Evaluate newly captured GW actuals
+        if: ${{ !inputs.dry_run }}
+        run: |
+          ACTUAL_GWS=$(git status --porcelain .bt_cache/snapshots | sed -n 's|.*gw\([0-9]\+\)_actuals\.json\.gz|\1|p' | sort -nu)
+          if [ -z "$ACTUAL_GWS" ]; then
+            echo "No new/updated actuals snapshots to evaluate."
+            exit 0
+          fi
+          for GW in $ACTUAL_GWS; do
+            if [ -f ".bt_cache/snapshots/gw${GW}_pre.json.gz" ]; then
+              echo "Evaluating GW${GW}..."
+              REPORT=$(python scripts/evaluate_gw.py --gw "$GW")
+              echo "$REPORT"
+              {
+                echo "### GW${GW} Post-GW Evaluation"
+                echo '```text'
+                echo "$REPORT"
+                echo '```'
+                echo ""
+              } >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "Skipping GW${GW} evaluation (missing gw${GW}_pre.json.gz)."
+            fi
+          done
+
       - name: Commit and push snapshots if changed
         run: |
           git add .bt_cache/snapshots
