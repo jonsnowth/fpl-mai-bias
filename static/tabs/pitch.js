@@ -1642,6 +1642,7 @@ function renderPitchTab(data) {
     })
     .join("");
   $("#captainCards").insertAdjacentHTML("beforeend", captainRiskChartHtml(lu));
+  renderCaptainH2hMatrix(lu);
 
   const cmBox = $("#captainMatrixBox");
   if (cmBox) {
@@ -2020,6 +2021,62 @@ function autoPickLineup() {
 
 // Points spread from the model (P10-P90 = 8 in 10 GWs land in this range), next GW only
 // Feature 3: captain risk chart - each option's captained (x2) points range P10-P90 on one scale
+function renderCaptainH2hMatrix(lu) {
+  const box = $("#captainH2hBox");
+  if (!box) return;
+  const h2h = lu?.captain_h2h;
+  const cands = Array.isArray(h2h?.candidates) ? h2h.candidates : [];
+  const matrix = Array.isArray(h2h?.matrix) ? h2h.matrix : [];
+  if (cands.length < 2 || !matrix.length) {
+    box.classList.add("hidden");
+    box.innerHTML = "";
+    return;
+  }
+  const primaryId = Number(h2h.template_id || cands[0].id);
+  const rows = cands
+    .filter((c) => c.id !== primaryId)
+    .map((c) => {
+      const m = matrix.find((x) => x.a_id === c.id && x.b_id === primaryId);
+      if (!m) return "";
+      const evSign = m.ev_diff >= 0 ? "+" : "";
+      const evCls = m.ev_diff >= 0 ? "gain-pos" : "gain-neg";
+      return `
+        <div class="cap-h2h-row">
+          <div class="cap-h2h-head">
+            <span><strong>${c.web_name}</strong> <span class="muted">vs ${m.b_name} (EO ${m.b_eo}%)</span></span>
+            <span class="cap-h2h-ev ${evCls}">${evSign}${Number(m.ev_diff).toFixed(2)} pts</span>
+          </div>
+          <div class="cap-h2h-bar" role="img" aria-label="โอกาสชนะ ${m.p_win}% เสมอ ${m.p_draw}% แพ้ ${m.p_loss}%">
+            <span class="seg-win" style="width:${m.p_win}%"></span>
+            <span class="seg-draw" style="width:${m.p_draw}%"></span>
+            <span class="seg-loss" style="width:${m.p_loss}%"></span>
+          </div>
+          <div class="cap-h2h-meta">
+            <span class="gain-pos">ชนะ ${m.p_win}%</span>
+            <span class="muted">เสมอ ${m.p_draw}%</span>
+            <span class="gain-neg">แพ้ ${m.p_loss}%</span>
+            <span class="muted">• ฉีก +10: ${m.p_big_win}%</span>
+            <span class="gain-neg">• เสี่ยง -10: ${m.p_big_loss}%</span>
+          </div>
+          <div class="cap-h2h-note">${m.eo_risk_note || ""}</div>
+        </div>`;
+    })
+    .filter(Boolean)
+    .join("");
+  if (!rows) {
+    box.classList.add("hidden");
+    return;
+  }
+  const tpl = cands.find((c) => c.id === primaryId) || cands[0];
+  box.classList.remove("hidden");
+  box.innerHTML = `
+    <div class="cap-h2h-title">
+      <strong>⚔️ Head-to-Head Captaincy (PMF ×2)</strong>
+      <span class="muted">เทียบกัปตัน EO สูงสุดในทีม: ${tpl.web_name} (${tpl.selected_by_percent}%)</span>
+    </div>
+    <div class="cap-h2h-list">${rows}</div>`;
+}
+
 function captainRiskChartHtml(lu) {
   const opts = (lu?.starters || [])
     .filter((p) => p.range && !OUT_STATUSES.has(String(p.status)))

@@ -9,6 +9,7 @@ import random
 from typing import Any
 
 from fpl_engine.client import FPLAPIError, get_gw_context
+from fpl_engine.fixture_swing import compute_fixture_swing_radar
 from fpl_engine.model import build_dgw_bgw_radar, get_fixture_matrix
 from fpl_engine.rivals import analyze_rivals
 from fpl_engine.valuation import get_available_chips
@@ -793,7 +794,20 @@ class LeagueMixin:
         matrix["dgw_bgw_radar"] = build_dgw_bgw_radar(
             bootstrap, fixtures, gw_ctx["next_gw"], horizon=max(12, int(horizon or 6))
         )
+        elements_map = {int(e["id"]): e for e in bootstrap.get("elements", [])}
+        matrix["swing_radar"] = compute_fixture_swing_radar(matrix, players_map=elements_map, window=4)
         return matrix
+
+    def get_fixture_swing_data(self, horizon: int = 10, window: int = 4) -> dict[str, Any]:
+        bootstrap = self.client.get_bootstrap()
+        fixtures = self.client.get_fixtures()
+        gw_ctx = get_gw_context(bootstrap)
+        market_odds = self.client.get_market_odds_epl()
+        matrix = get_fixture_matrix(bootstrap, fixtures, gw_ctx["next_gw"], horizon=horizon, market_odds=market_odds)
+        elements_map = {int(e["id"]): e for e in bootstrap.get("elements", [])}
+        radar = compute_fixture_swing_radar(matrix, players_map=elements_map, window=window)
+        radar["gw_ctx"] = gw_ctx
+        return radar
 
     def get_standings_data(
         self,

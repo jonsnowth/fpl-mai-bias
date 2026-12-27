@@ -224,6 +224,9 @@ class TransfersMixin:
         ft_override: int | None = None,
         bank_override: int | None = None,
         model_weights: dict[str, float] | None = None,
+        locked_ids: list[int] | None = None,
+        banned_ids: list[int] | None = None,
+        pinned_chips: dict[str, int] | None = None,
     ) -> dict[str, Any]:
         """Jointly optimize transfers and chips over 6-8 GW comparing 3 strategies."""
         hz = max(2, min(8, int(horizon)))
@@ -244,9 +247,22 @@ class TransfersMixin:
             if chips is None
             else list(chips)
         )
+        locked_clean = list(dict.fromkeys(int(x) for x in (locked_ids or [])))
+        banned_clean = list(dict.fromkeys(int(x) for x in (banned_ids or [])))
+        has_constraints = bool(locked_clean or banned_clean)
 
         def chip_solver(sub_gws: list[int], mode: str, budget: int) -> list[int] | None:
             bucket = int(budget) - (int(budget) % 5)
+            if has_constraints:
+                res = optimize_squad_from_scratch(
+                    players_map,
+                    sub_gws,
+                    mode=mode,
+                    budget=bucket,
+                    locked_ids=locked_clean if mode == "wildcard" else None,
+                    excluded_ids=banned_clean or None,
+                )
+                return res.get("squad_ids") if res.get("valid") else None
             return self._chip_squad(players_map, sub_gws, mode, bucket, mw_key)
 
         t0 = time.time()
@@ -260,9 +276,12 @@ class TransfersMixin:
             allowed_chips=allowed_chips,
             chip_solver=chip_solver,
             max_ft=ctx["gw_ctx"]["max_ft"],
+            locked_ids=locked_clean or None,
+            banned_ids=banned_clean or None,
+            pinned_chips=pinned_chips,
         )
         print(
-            f"[multi-gw-plan] team={team_id} hz={hz} chips={allowed_chips} {time.time() - t0:.2f}s",
+            f"[multi-gw-plan] team={team_id} hz={hz} chips={allowed_chips} pins={pinned_chips} {time.time() - t0:.2f}s",
             flush=True,
         )
         res["team_id"] = int(team_id)

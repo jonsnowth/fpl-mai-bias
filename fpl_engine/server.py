@@ -299,6 +299,56 @@ def _multi_gw_plan(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     if bank_ov is not None and bank_ov < 0:
         raise HTTPError("bank ต้องไม่ติดลบ", 400)
 
+    def _parse_id_list(param_name: str, max_items: int) -> list[int]:
+        raw = q.get_str(param_name, "").strip()
+        if not raw:
+            return []
+        out_ids: list[int] = []
+        for tok in raw.split(","):
+            tok = tok.strip()
+            if not tok:
+                continue
+            try:
+                val = int(tok)
+            except ValueError as exc:
+                raise HTTPError(f"{param_name} ต้องเป็นรหัสนักเตะจำนวนเต็มบวก", 400) from exc
+            if val <= 0:
+                raise HTTPError(f"{param_name} ต้องเป็นรหัสนักเตะจำนวนเต็มบวก", 400)
+            out_ids.append(val)
+        return list(dict.fromkeys(out_ids))[:max_items]
+
+    locked_ids = _parse_id_list("locked", 15)
+    banned_ids = _parse_id_list("banned", 50)
+
+    pin_raw = q.get_str("pin", "").strip().lower()
+    pinned_chips: dict[str, int] = {}
+    if pin_raw:
+        used_gws: set[int] = set()
+        for pair in pin_raw.split(","):
+            pair = pair.strip()
+            if not pair:
+                continue
+            if ":" not in pair:
+                raise HTTPError("pin ต้องอยู่ในรูปแบบ chip:gw เช่น wildcard:24", 400)
+            chip_tok, gw_tok = pair.split(":", 1)
+            chip_tok = chip_tok.strip()
+            if chip_tok not in _VALID_MULTI_GW_CHIPS:
+                raise HTTPError("ชื่อชิปใน pin ไม่ถูกต้อง (รองรับ wildcard, freehit, bboost, 3xc)", 400)
+            try:
+                gw_num = int(gw_tok.strip())
+            except ValueError as exc:
+                raise HTTPError("gw ใน pin ต้องอยู่ระหว่าง 1–38", 400) from exc
+            if not (1 <= gw_num <= 38):
+                raise HTTPError("gw ใน pin ต้องอยู่ระหว่าง 1–38", 400)
+            if gw_num in used_gws:
+                raise HTTPError("ห้ามปักหมุดหลายชิปใน GW เดียวกัน", 400)
+            pinned_chips[chip_tok] = gw_num
+            used_gws.add(gw_num)
+
+    locked_key = ",".join(str(x) for x in sorted(locked_ids))
+    banned_key = ",".join(str(x) for x in sorted(banned_ids))
+    pin_key = ",".join(f"{k}:{v}" for k, v in sorted(pinned_chips.items()))
+
     mw = q.mw()
     if q.force_refresh:
         SERVICE._invalidate_prefix("base_proj:")
@@ -309,9 +359,15 @@ def _multi_gw_plan(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
             ft_override=ft_ov,
             bank_override=bank_ov,
             model_weights=mw,
+            locked_ids=locked_ids or None,
+            banned_ids=banned_ids or None,
+            pinned_chips=pinned_chips or None,
         )
 
-    cache_key = f"multi_gw_plan:{team_id}:{horizon}:{chips_key}:{ft_ov}:{bank_ov}:{_mw_key(mw)}"
+    cache_key = (
+        f"multi_gw_plan:{team_id}:{horizon}:{chips_key}:{ft_ov}:{bank_ov}:"
+        f"{locked_key}:{banned_key}:{pin_key}:{_mw_key(mw)}"
+    )
     return SERVICE._cached(
         cache_key,
         600,
@@ -322,6 +378,9 @@ def _multi_gw_plan(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
             ft_override=ft_ov,
             bank_override=bank_ov,
             model_weights=mw,
+            locked_ids=locked_ids or None,
+            banned_ids=banned_ids or None,
+            pinned_chips=pinned_chips or None,
         ),
     )
 
@@ -335,6 +394,22 @@ def _creator(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
 def _fixtures(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     horizon = q.get_int("horizon", 6) or 6
     return SERVICE._cached(f"fixtures:{horizon}", 300, lambda: SERVICE.get_fixtures_data(horizon=horizon))
+
+
+def _fixture_swing(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
+    hz_raw = q.get_str("horizon", "").strip()
+    horizon = 10 if hz_raw == "" else int(hz_raw)
+    if not (4 <= horizon <= 15):
+        raise HTTPError("horizon ต้องอยู่ระหว่าง 4–15 GW", 400)
+    win_raw = q.get_str("window", "").strip()
+    window = 4 if win_raw == "" else int(win_raw)
+    if not (2 <= window <= 6):
+        raise HTTPError("window ต้องอยู่ระหว่าง 2–6 GW", 400)
+    return SERVICE._cached(
+        f"fixture_swing:{horizon}:{window}",
+        300,
+        lambda: SERVICE.get_fixture_swing_data(horizon=horizon, window=window),
+    )
 
 
 def _player_history(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
@@ -534,6 +609,7 @@ GET_ROUTES: list[tuple[re.Pattern[str], Any]] = [
         (r"/api/multi-gw-plan/(\d+)", _multi_gw_plan),
         (r"/api/creator/(\d+)", _creator),
         (r"/api/fixtures", _fixtures),
+        (r"/api/fixture-swing", _fixture_swing),
         (
             r"/api/standings",
             lambda h, m, q: SERVICE._cached(

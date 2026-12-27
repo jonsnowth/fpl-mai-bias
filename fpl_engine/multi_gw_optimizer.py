@@ -24,6 +24,7 @@ from .optimizer import (
     optimize_squad_from_scratch,
     validate_squad,
 )
+from .valuation import get_price_alert
 
 VALID_CHIPS = ("wildcard", "freehit", "bboost", "3xc")
 ChipSolver = Callable[[list[int], str, int], "list[int] | None"]
@@ -216,6 +217,61 @@ def _evaluate_lineup_metrics(
     return res
 
 
+def _player_price_alert(p: dict[str, Any]) -> str:
+    """Resolve price alert from precomputed field or net event transfer pressure."""
+    alert = str(p.get("price_alert") or "").strip().lower()
+    if alert in ("rising", "falling", "stable"):
+        return alert
+    if "transfers_in_event" in p or "transfers_out_event" in p:
+        return get_price_alert(p)
+    if "net_transfers_event" in p:
+        return get_price_alert(
+            {
+                "transfers_in_event": p.get("net_transfers_event", 0),
+                "transfers_out_event": 0,
+                "selected_by_percent": p.get("selected_by_percent", 0),
+            }
+        )
+    return "stable"
+
+
+def _swap_price_urgency(out_p: dict[str, Any], in_p: dict[str, Any], bank_after: int) -> list[dict[str, Any]]:
+    """Flag price-rise/fall urgency warnings for a transfer swap."""
+    warnings: list[dict[str, Any]] = []
+    in_alert = _player_price_alert(in_p)
+    out_alert = _player_price_alert(out_p)
+    tight_budget = int(bank_after) <= 0
+    if in_alert == "rising":
+        warnings.append(
+            {
+                "kind": "buy_soon",
+                "player_id": int(in_p["id"]),
+                "web_name": str(in_p["web_name"]),
+                "urgent": tight_budget,
+                "message": (
+                    f"🔥 เสี่ยงงบไม่พอถ้าราคา {in_p['web_name']} ขึ้นคืนนี้ (ITB เหลือ 0.0m)"
+                    if tight_budget
+                    else f"📈 {in_p['web_name']} เสี่ยงราคาขึ้น — พิจารณาซื้อเร็วขึ้น"
+                ),
+            }
+        )
+    if out_alert == "falling":
+        warnings.append(
+            {
+                "kind": "sell_soon",
+                "player_id": int(out_p["id"]),
+                "web_name": str(out_p["web_name"]),
+                "urgent": tight_budget,
+                "message": (
+                    f"🔥 เสี่ยงงบไม่พอถ้าราคาขาย {out_p['web_name']} ลงคืนนี้ (ITB เหลือ 0.0m)"
+                    if tight_budget
+                    else f"📉 {out_p['web_name']} เสี่ยงราคาลง — พิจารณาขายก่อนราคาตก"
+                ),
+            }
+        )
+    return warnings
+
+
 def _serialize_swap(out_p: dict[str, Any], in_p: dict[str, Any], sell_cost: int) -> dict[str, Any]:
     """Compact swap payload for API and frontend Timeline / Sandbox."""
     return {
@@ -227,6 +283,7 @@ def _serialize_swap(out_p: dict[str, Any], in_p: dict[str, Any], sell_cost: int)
             "pos_name": out_p["pos_name"],
             "selling_cost": int(sell_cost),
             "now_cost": int(out_p["now_cost"]),
+            "price_alert": _player_price_alert(out_p),
         },
         "in": {
             "id": in_p["id"],
@@ -235,6 +292,7 @@ def _serialize_swap(out_p: dict[str, Any], in_p: dict[str, Any], sell_cost: int)
             "pos": in_p["pos"],
             "pos_name": in_p["pos_name"],
             "now_cost": int(in_p["now_cost"]),
+            "price_alert": _player_price_alert(in_p),
         },
     }
 
@@ -352,6 +410,7 @@ def _build_step_record(
     prev_cum_net: float,
     prev_cum_p90: float,
     fx_tags: dict[str, Any],
+    price_warnings: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     gw_xpts = round(float(metrics["gw_xpts"]), 2)
     gw_net_xpts = round(gw_xpts - hit_cost, 2)
@@ -377,6 +436,7 @@ def _build_step_record(
         "bench_xpts": round(float(metrics["bench_xpts"]), 2),
         "dgw_count": int(fx_tags["dgw_players"]),
         "bgw_count": int(fx_tags["bgw_players"]),
+        "price_warnings": list(price_warnings or []),
     }
 
 
@@ -396,6 +456,9 @@ def _run_beam_search(
     metrics_memo: dict[tuple[tuple[int, ...], int, str | None], dict[str, Any]],
     max_ft: int = 5,
     beam_width: int = 10,
+    locked_set: frozenset[int] = frozenset(),
+    banned_set: frozenset[int] = frozenset(),
+    pinned_chips: dict[str, int] | None = None,
 ) -> _BeamState:
     first_gw = gws[0]
     start_ft = max(1, min(max_ft, int(available_ft)))
@@ -404,6 +467,7 @@ def _run_beam_search(
         eid: int((valuations_by_id.get(eid) or {}).get("selling_cost", players_map[eid]["now_cost"]))
         for eid in init_squad
     }
+    pins = dict(pinned_chips or {})
     beam = [
         _BeamState(
             squad=init_squad,
@@ -423,6 +487,7 @@ def _run_beam_search(
     for idx, gw in enumerate(gws):
         rem_gws = gws[idx:]
         next_map: dict[tuple[tuple[int, ...], int, frozenset[str]], _BeamState] = {}
+        forced_chip = next((c for c, pgw in pins.items() if int(pgw) == int(gw)), None)
 
         def _offer(cand: _BeamState) -> None:
             dp_key = (cand.squad, cand.ft, cand.used_chips)
@@ -448,6 +513,13 @@ def _run_beam_search(
             metrics = _evaluate_lineup_metrics(eval_squad, players_map, gw, first_gw, chip=chip, memo=metrics_memo)
             step_obj = _step_objective(metrics, hit_cost, mode, num_transfers, st.ft, max_ft)
             fx_tags = _gw_fixture_tags(players_map, eval_squad, gw)
+            price_warnings: list[dict[str, Any]] = []
+            if swaps and chip != "wildcard":
+                for sw in swaps:
+                    op = players_map.get(int(sw["out"]["id"]))
+                    ip = players_map.get(int(sw["in"]["id"]))
+                    if op and ip:
+                        price_warnings.extend(_swap_price_urgency(op, ip, next_bank))
             step_rec = _build_step_record(
                 gw=gw,
                 chip=chip,
@@ -462,6 +534,7 @@ def _run_beam_search(
                 prev_cum_net=st.cum_net_xpts,
                 prev_cum_p90=st.cum_p90,
                 fx_tags=fx_tags,
+                price_warnings=price_warnings,
             )
             return _BeamState(
                 squad=next_squad,
@@ -484,9 +557,9 @@ def _run_beam_search(
                 eid: _player_rem_score(players_map[eid], rem_gws, first_gw, mode)
                 for eid in st.squad
             }
-            # Prioritize weak / blanking / injured players, ensuring every position is represented
+            # Prioritize weak / blanking / injured players, excluding locked_set from OUT candidates
             out_ranked = sorted(
-                st.squad,
+                [eid for eid in st.squad if eid not in locked_set],
                 key=lambda eid: (
                     float((players_map[eid].get("gw_xpts") or {}).get(gw, 0.0)),
                     rem_scores[eid],
@@ -501,8 +574,11 @@ def _run_beam_search(
             out_single_ids = list(dict.fromkeys(out_ranked[:4] + pos_weakest + out_ranked[:8]))[:8]
             out_double_ids = list(dict.fromkeys(out_ranked[:2] + pos_weakest))[:5]
 
-            # Action 0: Roll (0 transfers)
-            _offer(_make_transition(st, st.squad, st.squad, st.sell_prices, st.bank, [], 0, None))
+            must_play_chip = forced_chip if (forced_chip and forced_chip not in st.used_chips) else None
+
+            # Action 0: Roll (0 transfers) — skipped if a chip is forced on this GW (unless chip fallback below)
+            if not must_play_chip:
+                _offer(_make_transition(st, st.squad, st.squad, st.sell_prices, st.bank, [], 0, None))
 
             # Action 1: 1-for-1 transfers
             single_moves: list[tuple[float, tuple[int, ...], dict[int, int], int, list[dict[str, Any]]]] = []
@@ -515,7 +591,7 @@ def _run_beam_search(
                     out_rem = rem_scores[out_id]
                     for in_p in pool.get(out_p["pos"], ()):
                         in_id = in_p["id"]
-                        if in_id in sq_set or int(in_p["now_cost"]) > max_buy:
+                        if in_id in sq_set or in_id in banned_set or int(in_p["now_cost"]) > max_buy:
                             continue
                         if not _club_check(clubs, [out_p], [in_p]):
                             continue
@@ -533,21 +609,21 @@ def _run_beam_search(
 
                 single_moves.sort(key=lambda x: x[0], reverse=True)
                 single_moves = single_moves[:6]
-                for _, new_sq, new_sell, new_bank, swaps in single_moves:
-                    _offer(_make_transition(st, new_sq, new_sq, new_sell, new_bank, swaps, 1, None))
+                if not must_play_chip:
+                    for _, new_sq, new_sell, new_bank, swaps in single_moves:
+                        _offer(_make_transition(st, new_sq, new_sq, new_sell, new_bank, swaps, 1, None))
 
             # Action 2: 2-for-2 transfers (max hit per GW is -8; conservative forbids any hit)
             hit2 = max(0, 2 - st.ft) * 4
-            can_double = (mode != "conservative" and (2 - st.ft) <= 2) or (st.ft >= 2)
+            can_double = (not must_play_chip) and ((mode != "conservative" and (2 - st.ft) <= 2) or (st.ft >= 2))
             if can_double and len(out_double_ids) >= 2:
                 double_moves: list[tuple[float, tuple[int, ...], dict[int, int], int, list[dict[str, Any]]]] = []
-                # Pre-rank top incoming candidates per position for fast 2-for-2 expansion
                 top_in_by_pos: dict[int, list[tuple[float, dict[str, Any]]]] = {}
                 for pos in (1, 2, 3, 4):
                     cands_p = [
                         (_player_rem_score(p, rem_gws, first_gw, mode), p)
                         for p in pool.get(pos, ())
-                        if p["id"] not in sq_set
+                        if p["id"] not in sq_set and p["id"] not in banned_set
                     ]
                     cands_p.sort(key=lambda x: x[0], reverse=True)
                     top_in_by_pos[pos] = cands_p[:6]
@@ -589,27 +665,38 @@ def _run_beam_search(
                 for _, new_sq, new_sell, new_bank, swaps in double_moves[:4]:
                     _offer(_make_transition(st, new_sq, new_sq, new_sell, new_bank, swaps, 2, None))
 
-            # Chip actions (max 1 chip per GW, each chip used at most once)
-            rem_chips = [c for c in allowed_chips if c not in st.used_chips]
+            # Chip actions (max 1 chip per GW, each chip used at most once, honoring pinned_chips)
+            if must_play_chip:
+                rem_chips = [must_play_chip]
+            else:
+                rem_chips = [
+                    c
+                    for c in allowed_chips
+                    if c not in st.used_chips and c not in pins
+                ]
             if rem_chips:
                 sellable_value = int(st.bank) + sum(int(st.sell_prices.get(eid, players_map[eid]["now_cost"])) for eid in st.squad)
                 top_single = single_moves[0] if single_moves else None
+                produced_forced = False
                 for chip in rem_chips:
                     if chip in ("3xc", "bboost"):
                         _offer(_make_transition(st, st.squad, st.squad, st.sell_prices, st.bank, [], 0, chip))
                         if top_single is not None:
                             _, new_sq, new_sell, new_bank, swaps = top_single
                             _offer(_make_transition(st, new_sq, new_sq, new_sell, new_bank, swaps, 1, chip))
+                        if chip == must_play_chip:
+                            produced_forced = True
                     elif chip == "freehit":
                         fh_sq, _ = _get_cached_chip_squad("freehit", [gw], sellable_value, players_map, chip_solver, fh_cache)
-                        if fh_sq:
-                            # Free Hit applies only for this GW; squad, sell_prices, and bank revert next GW
+                        if fh_sq and not (banned_set & set(fh_sq)):
                             _offer(_make_transition(st, fh_sq, st.squad, st.sell_prices, st.bank, [], 0, "freehit"))
+                            if chip == must_play_chip:
+                                produced_forced = True
                     elif chip == "wildcard":
                         wc_sq, wc_cost = _get_cached_chip_squad(
                             "wildcard", rem_gws[:5], sellable_value, players_map, chip_solver, wc_cache
                         )
-                        if wc_sq:
+                        if wc_sq and (locked_set <= set(wc_sq)) and not (banned_set & set(wc_sq)):
                             new_bank = sellable_value - wc_cost
                             new_sell = {
                                 eid: int(st.sell_prices[eid]) if eid in st.sell_prices else int(players_map[eid]["now_cost"])
@@ -617,6 +704,11 @@ def _run_beam_search(
                             }
                             swaps = _pair_wildcard_swaps(st.squad, wc_sq, players_map, st.sell_prices)
                             _offer(_make_transition(st, wc_sq, wc_sq, new_sell, new_bank, swaps, 0, "wildcard"))
+                            if chip == must_play_chip:
+                                produced_forced = True
+                # Safe fallback if a pinned WC/FH squad could not be built under lock/ban/budget
+                if must_play_chip and not produced_forced:
+                    _offer(_make_transition(st, st.squad, st.squad, st.sell_prices, st.bank, [], 0, None))
 
         if not next_map:
             break
@@ -648,6 +740,9 @@ def optimize_multi_gw_joint(
     chip_solver: ChipSolver | None = None,
     max_ft: int = 5,
     beam_width: int = 10,
+    locked_ids: list[int] | None = None,
+    banned_ids: list[int] | None = None,
+    pinned_chips: dict[str, int] | None = None,
 ) -> dict[str, Any]:
     """Optimize transfers and chips jointly over gws (6-8 GW) comparing 3 strategies."""
     ok, errors, _ = validate_squad(squad_ids, players_map)
@@ -657,15 +752,42 @@ def optimize_multi_gw_joint(
         return {"valid": False, "errors": ["ไม่พบ Gameweek สำหรับคำนวณ"]}
 
     use_gws = [int(g) for g in gws]
+    gw_set = set(use_gws)
     first_gw = use_gws[0]
     start_ft = max(1, min(max_ft, int(available_ft)))
+
+    locked_clean = list(dict.fromkeys(int(x) for x in (locked_ids or [])))
+    banned_clean = list(dict.fromkeys(int(x) for x in (banned_ids or [])))
+    locked_set = frozenset(locked_clean)
+    banned_set = frozenset(banned_clean)
+
+    pins_clean: dict[str, int] = {}
+    used_pin_gws: set[int] = set()
+    for c_raw, gw_raw in (pinned_chips or {}).items():
+        ck = str(c_raw).strip().lower()
+        pgw = int(gw_raw)
+        if ck in VALID_CHIPS and pgw in gw_set and pgw not in used_pin_gws:
+            pins_clean[ck] = pgw
+            used_pin_gws.add(pgw)
+
     chips_clean = list(
-        dict.fromkeys(c for c in (allowed_chips or []) if c in VALID_CHIPS)
+        dict.fromkeys(
+            [c for c in (allowed_chips or []) if c in VALID_CHIPS]
+            + list(pins_clean.keys())
+        )
     )
 
     if chip_solver is None:
         def _default_solver(sub_gws: list[int], chip_mode: str, budget: int) -> list[int] | None:
-            res = optimize_squad_from_scratch(players_map, sub_gws, mode=chip_mode, budget=budget)
+            l_ids = locked_clean if chip_mode == "wildcard" else None
+            res = optimize_squad_from_scratch(
+                players_map,
+                sub_gws,
+                mode=chip_mode,
+                budget=budget,
+                locked_ids=l_ids,
+                excluded_ids=banned_clean or None,
+            )
             return res.get("squad_ids") if res.get("valid") else None
 
         solver: ChipSolver = _default_solver
@@ -713,6 +835,9 @@ def optimize_multi_gw_joint(
             metrics_memo=metrics_memo,
             max_ft=max_ft,
             beam_width=beam_width,
+            locked_set=locked_set,
+            banned_set=banned_set,
+            pinned_chips=pins_clean,
         )
         chips_used = [
             {"chip": s["chip"], "gw": s["gw"]}
@@ -748,6 +873,9 @@ def optimize_multi_gw_joint(
         "starting_ft": start_ft,
         "starting_bank": int(bank),
         "allowed_chips": chips_clean,
+        "locked_ids": locked_clean,
+        "banned_ids": banned_clean,
+        "pinned_chips": pins_clean,
         "baseline": baseline,
         "paths": paths,
     }

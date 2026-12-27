@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 import time
 from typing import Any
 
+from fpl_engine.captaincy_h2h import compute_captain_h2h_matrix
 from fpl_engine.chips import _player_gw_pmf
 from fpl_engine.client import get_gw_context
 from fpl_engine.lru import LRUDict
@@ -298,6 +299,8 @@ class TeamMixin:
             for p in lineup["starters"]
         ]
         score_forecast = compute_team_score_forecast(starter_pmfs, lineup["captain_id"], cap_mult=2)
+        pmfs_by_id = {pid: pmf for pid, pmf in starter_pmfs}
+        captain_h2h = compute_captain_h2h_matrix(starters_enriched, pmfs_by_id, cap_mult=2)
 
         # Compute readiness score (/10) and actionable Thai alerts
         alerts: list[dict[str, str]] = []
@@ -437,6 +440,7 @@ class TeamMixin:
                 "vice_captain_id": lineup["vice_captain_id"],
                 "captain_picks": lineup["captain_picks"],
                 "captain_outsiders": self._captain_outsiders(players_map, ctx["squad_ids"], next_gw),
+                "captain_h2h": captain_h2h,
                 "score_forecast": score_forecast,
                 "starters": starters_enriched,
                 "bench": bench_enriched,

@@ -955,12 +955,26 @@ const mgwJoint = {
   teamId: null,
   horizon: 6,
   chips: null, // null = auto from team's remaining chips
+  pins: {}, // { chipKey: gwNumber }
+  useLocks: true,
   selected: "optimal",
   loading: false,
   error: "",
   data: null,
   lastKey: "",
 };
+
+function mgwJointPinsParam() {
+  const entries = Object.entries(mgwJoint.pins || {}).filter(([, g]) => Number(g) >= 1 && Number(g) <= 38);
+  return entries.sort((a, b) => a[0].localeCompare(b[0])).map(([c, g]) => `${c}:${g}`).join(",");
+}
+
+function mgwJointLocksParams() {
+  if (!mgwJoint.useLocks) return { locked: "", banned: "" };
+  const locked = (state.trLocked || []).slice(0, 15).join(",");
+  const banned = (state.trBanned || []).slice(0, 50).join(",");
+  return { locked, banned };
+}
 
 function mgwJointChipsParam() {
   if (mgwJoint.chips === null) return "auto";
@@ -977,7 +991,8 @@ function mgwJointQueryKey(teamId) {
   const ftVal = $("#ftOverrideInput")?.value ?? "";
   const bankVal = $("#bankOverrideInput")?.value ?? "";
   const mw = typeof getModelWeightsParam === "function" ? getModelWeightsParam() : "";
-  return `${teamId}|${mgwJoint.horizon}|${mgwJointChipsParam()}|${ftVal}|${bankVal}|${mw}`;
+  const { locked, banned } = mgwJointLocksParams();
+  return `${teamId}|${mgwJoint.horizon}|${mgwJointChipsParam()}|${mgwJointPinsParam()}|${locked}|${banned}|${ftVal}|${bankVal}|${mw}`;
 }
 
 async function fetchMultiGwJointPlan(teamId = state.teamId, { forceRefresh = false } = {}) {
@@ -987,6 +1002,11 @@ async function fetchMultiGwJointPlan(teamId = state.teamId, { forceRefresh = fal
   const params = new URLSearchParams();
   params.set("horizon", String(mgwJoint.horizon));
   params.set("chips", mgwJointChipsParam());
+  const pinStr = mgwJointPinsParam();
+  if (pinStr) params.set("pin", pinStr);
+  const { locked, banned } = mgwJointLocksParams();
+  if (locked) params.set("locked", locked);
+  if (banned) params.set("banned", banned);
   if (ftVal !== "") params.set("ft", String(parseInt(ftVal, 10)));
   if (bankVal !== "") params.set("bank", String(Math.round(parseFloat(bankVal) * 10)));
   const mw = typeof getModelWeightsParam === "function" ? getModelWeightsParam() : "";
@@ -1152,6 +1172,9 @@ function renderMultiGwJointOptimizer() {
   }
 
   const activeChipsSet = new Set(mgwJoint.chips ?? (mgwJoint.data?.allowed_chips || []));
+  const availGws = Array.isArray(mgwJoint.data?.gws) && mgwJoint.data.gws.length
+    ? mgwJoint.data.gws
+    : Array.from({ length: mgwJoint.horizon }, (_, i) => Number(state.overview?.gw_ctx?.next_gw || 1) + i);
   const hzButtons = [6, 7, 8]
     .map(
       (h) =>
@@ -1162,12 +1185,23 @@ function renderMultiGwJointOptimizer() {
     (c) =>
       `<button type="button" class="mgw-pill-btn mgw-chip-toggle${activeChipsSet.has(c.key) ? " is-active" : ""}" data-mgw-chip="${c.key}" title="เปิด/ปิด ${c.label}">${c.icon} ${c.short}</button>`
   ).join("");
+  const pinSelects = MGW_JOINT_CHIPS.filter((c) => activeChipsSet.has(c.key))
+    .map((c) => {
+      const curPin = mgwJoint.pins?.[c.key] ? Number(mgwJoint.pins[c.key]) : 0;
+      const opts = [
+        `<option value="">อัตโนมัติ</option>`,
+        ...availGws.map((g) => `<option value="${g}"${curPin === Number(g) ? " selected" : ""}>GW${g}</option>`),
+      ].join("");
+      return `<label class="mgw-pin-item"><span>${c.icon} ${c.short}:</span><select class="mgw-pin-select" data-mgw-pin-chip="${c.key}" aria-label="ปักหมุด ${c.label}">${opts}</select></label>`;
+    })
+    .join("");
+  const lockCount = (state.trLocked || []).length + (state.trBanned || []).length;
 
   const headerHtml = `
     <div class="mgw-joint-head">
       <div>
         <h3 class="mgw-joint-title">🧠 Multi-GW Transfer &amp; Chip Joint Optimizer (${mgwJoint.horizon} GW)</h3>
-        <p class="mgw-joint-sub">จำลอง FT (1–5) • ราคาขายจริง • ค่า Hit (-4/-8) • Club ≤ 3 • ฟอร์เมชันถูกกฎ • Blank/Double GW • จังหวะชิป</p>
+        <p class="mgw-joint-sub">จำลอง FT (1–5) • ราคาขายจริง • ค่า Hit (-4/-8) • Club ≤ 3 • Pin ชิป • Lock/Ban • เตือนราคาเปลี่ยน</p>
       </div>
     </div>
     <div class="mgw-joint-controls">
@@ -1179,7 +1213,12 @@ function renderMultiGwJointOptimizer() {
         <span class="mgw-joint-ctrl-label">ชิป:</span>
         ${chipButtons}
       </div>
+      <label class="mgw-lock-check" title="บังคับไม่ขายผู้เล่นที่กดล็อก และไม่ซื้อผู้เล่นที่กดแบนในหน้า Transfers">
+        <input type="checkbox" id="mgwUseLocksCheck" ${mgwJoint.useLocks ? "checked" : ""} />
+        <span>🔒 ใช้ Lock/Ban${lockCount ? ` (${lockCount})` : ""}</span>
+      </label>
       <button type="button" id="mgwJointRunBtn" class="btn btn-primary btn-sm mgw-joint-run" ${mgwJoint.loading ? "disabled" : ""}>${mgwJoint.loading ? "กำลังคำนวณ..." : "⚡ คำนวณแผน"}</button>
+      ${pinSelects ? `<div class="mgw-pin-row"><span class="mgw-joint-ctrl-label">📌 ปักหมุดชิป:</span>${pinSelects}</div>` : ""}
     </div>`;
 
   if (mgwJoint.loading) {
@@ -1246,15 +1285,23 @@ function renderMultiGwJointOptimizer() {
         bodyHtml = `<div class="mgw-tl-note">🎯 จัดทีม Free Hit เฉพาะ GW${s.gw} • กลับทีมเดิมและคง ${s.ft_after} FT ใน GW ถัดไป</div>`;
       } else if (s.swaps && s.swaps.length) {
         const wcPrefix = s.chip === "wildcard" ? `<div class="mgw-tl-note">🃏 Wildcard: ปรับทีม ${s.swaps.length} ตำแหน่ง (คง ${s.ft_after} FT)</div>` : "";
+        const urgHtml = (s.price_warnings || [])
+          .slice(0, 3)
+          .map(
+            (w) =>
+              `<div class="mgw-price-warn${w.urgent ? " is-urgent" : ""}">${w.message}</div>`
+          )
+          .join("");
         bodyHtml =
           wcPrefix +
           s.swaps
             .slice(0, s.chip === "wildcard" ? 6 : s.swaps.length)
             .map(
               (sw) =>
-                `<div class="mgw-tl-swap"><span>❌ <strong>${sw.out.web_name}</strong> <span class="muted">(${fmtCost(sw.out.selling_cost)})</span></span><span class="mgw-tl-swap-arrow">➔</span><span>✅ <strong>${sw.in.web_name}</strong> <span class="muted">(${fmtCost(sw.in.now_cost)})</span></span></div>`
+                `<div class="mgw-tl-swap"><span>❌ <strong>${sw.out.web_name}</strong> <span class="muted">(${fmtCost(sw.out.selling_cost)})</span> ${priceRiskBadge(sw.out.id, "out")}</span><span class="mgw-tl-swap-arrow">➔</span><span>✅ <strong>${sw.in.web_name}</strong> <span class="muted">(${fmtCost(sw.in.now_cost)})</span> ${priceRiskBadge(sw.in.id, "in")}</span></div>`
             )
             .join("") +
+          urgHtml +
           (s.chip === "wildcard" && s.swaps.length > 6
             ? `<div class="muted" style="font-size:11px;">+ อีก ${s.swaps.length - 6} ดีลใน Wildcard</div>`
             : "");
@@ -1815,6 +1862,25 @@ function bindTransfersEvents() {
     rerenderTransfers();
   });
   $("#tab-transfers")?.addEventListener("change", (e) => {
+    if (e.target.id === "mgwUseLocksCheck") {
+      mgwJoint.useLocks = e.target.checked;
+      return;
+    }
+    const pinChip = e.target.dataset?.mgwPinChip;
+    if (pinChip) {
+      const val = e.target.value ? Number(e.target.value) : 0;
+      if (!val) {
+        delete mgwJoint.pins[pinChip];
+      } else {
+        // Avoid pinning two chips to the same GW
+        Object.keys(mgwJoint.pins).forEach((k) => {
+          if (k !== pinChip && Number(mgwJoint.pins[k]) === val) delete mgwJoint.pins[k];
+        });
+        mgwJoint.pins[pinChip] = val;
+      }
+      renderMultiGwJointOptimizer();
+      return;
+    }
     if (e.target.id === "replOutSelect") state.replOutId = Number(e.target.value);
     else if (e.target.id === "replAffordable") state.replAffordable = e.target.checked;
     else return;

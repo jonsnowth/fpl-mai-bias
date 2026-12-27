@@ -76,6 +76,68 @@ function renderMarketOddsBoard(data) {
   card.classList.remove("hidden");
 }
 
+function renderFixturePivotRadar(radar) {
+  const box = $("#fixturePivotRadar");
+  if (!box) return;
+  const buys = Array.isArray(radar?.buy_windows) ? radar.buy_windows : [];
+  const sells = Array.isArray(radar?.sell_windows) ? radar.sell_windows : [];
+  const pivots = Array.isArray(radar?.pivot_pairs) ? radar.pivot_pairs : [];
+  if (!buys.length && !sells.length && !pivots.length) {
+    box.classList.add("hidden");
+    box.innerHTML = "";
+    return;
+  }
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const buyHtml = buys.slice(0, 4).map((b) => {
+    const names = (b.top_players || []).map((p) => `${esc(p.web_name)} (£${(Number(p.now_cost || 0) / 10).toFixed(1)})`).join(", ");
+    return `<div class="fx-pr-item">
+      <span><strong>${esc(b.short_name)}</strong> <span class="muted">GW${b.entry_gw}–${b.run_end_gw}</span></span>
+      <span class="gain-pos">${Number(b.before_fdr).toFixed(1)} ➔ ${Number(b.after_fdr).toFixed(1)}</span>
+      ${names ? `<div class="fx-pr-players">🎯 เป้าหมาย: ${names}</div>` : ""}
+    </div>`;
+  }).join("") || `<div class="muted" style="font-size:11.5px;">ยังไม่พบทีมเปลี่ยนจากแดงเป็นเขียว</div>`;
+
+  const sellHtml = sells.slice(0, 4).map((s) => {
+    const names = (s.top_players || []).map((p) => `${esc(p.web_name)}`).join(", ");
+    return `<div class="fx-pr-item">
+      <span><strong>${esc(s.short_name)}</strong> <span class="muted">GW${s.exit_gw}–${s.run_end_gw}</span></span>
+      <span class="gain-neg">${Number(s.before_fdr).toFixed(1)} ➔ ${Number(s.after_fdr).toFixed(1)}</span>
+      ${names ? `<div class="fx-pr-players">⚠️ จับตา/ปล่อย: ${names}</div>` : ""}
+    </div>`;
+  }).join("") || `<div class="muted" style="font-size:11.5px;">ยังไม่พบทีมเปลี่ยนจากเขียวเป็นแดง</div>`;
+
+  const pivotHtml = pivots.length
+    ? `<div class="fx-pr-pivots">
+        <strong style="font-size:12px;">🔀 Auto Pivot Pairs (สลับตำแหน่งเดียวกัน ราคาใกล้เคียง)</strong>
+        <div class="fx-pr-pivot-list">
+          ${pivots.slice(0, 4).map((pv) => {
+            const diffM = Number(pv.cost_diff || 0) / 10;
+            const diffTxt = diffM === 0 ? "เท่ากัน" : `${diffM > 0 ? "+" : ""}£${diffM.toFixed(1)}m`;
+            const label = pv.out_player && pv.in_player
+              ? `<strong>${esc(pv.out_player.web_name)}</strong> (${esc(pv.out_team)}) ➔ <strong>${esc(pv.in_player.web_name)}</strong> (${esc(pv.in_team)})`
+              : `<strong>${esc(pv.out_team)}</strong> ➔ <strong>${esc(pv.in_team)}</strong>`;
+            return `<div class="fx-pr-pivot-card">
+              <span>${pv.pos_name ? `<span class="pos-pill pos-${pv.out_player?.pos || 3}">${esc(pv.pos_name)}</span> ` : ""}${label}</span>
+              <span class="muted">GW${pv.pivot_gw} • ${diffTxt} • ΔFDR ${Number(pv.fdr_swing).toFixed(1)}</span>
+            </div>`;
+          }).join("")}
+        </div>
+      </div>`
+    : "";
+
+  box.classList.remove("hidden");
+  box.innerHTML = `
+    <div class="fx-pr-head">
+      <strong>📡 Fixture Swing &amp; Pivot Radar</strong>
+      <span class="muted" style="font-size:11px;">สแกนหน้าต่าง Buy / Sell และคู่สลับอัตโนมัติ (window ${radar.window || 4} GW)</span>
+    </div>
+    <div class="fx-pr-grid">
+      <div class="fx-pr-col"><div class="fx-pr-col-title is-buy">🟢 Buy Window (แดง ➔ เขียว)</div>${buyHtml}</div>
+      <div class="fx-pr-col"><div class="fx-pr-col-title is-sell">🔴 Exit Window (เขียว ➔ แดง)</div>${sellHtml}</div>
+    </div>
+    ${pivotHtml}`;
+}
+
 function renderDgwBgwRadar(data) {
   const card = $("#dgwBgwRadarCard");
   if (!card) return;
@@ -232,6 +294,7 @@ function renderFdrTable() {
       bdgwHtml;
   }
 
+  renderFixturePivotRadar(data?.swing_radar);
   syncFdrRangeSlider(lo, hi, data.gws[0], data.gws[data.gws.length - 1]);
 
   $("#fdrTable tbody").innerHTML = sortedTeams
