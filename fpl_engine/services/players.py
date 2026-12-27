@@ -9,7 +9,11 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from fpl_engine.client import FPLAPIError, get_gw_context
-from fpl_engine.backtest import evaluate as evaluate_backtest, merged_snapshots
+from fpl_engine.backtest import (
+    calibrate_model_weights,
+    evaluate as evaluate_backtest,
+    merged_snapshots,
+)
 from fpl_engine.model import minutes_scenarios
 from fpl_engine.services.core import THAI_NAME_ALIASES
 
@@ -183,6 +187,13 @@ class PlayersMixin:
             })
         # Real backtest of this site's model, once pre-deadline snapshots exist (data/predictions/)
         model_bt = None
+        calibration = {
+            "available": False,
+            "gws_used": [],
+            "sample_size": 0,
+            "summary_th": "ยังไม่มี snapshot ที่จบ GW แล้วเพียงพอสำหรับการปรับน้ำหนักอัตโนมัติ",
+            "recommended_weights": None,
+        }
         snapshots = merged_snapshots()
         finished = {int(e["id"]) for e in bootstrap.get("events", []) if e.get("finished")}
         done = sorted(g for g in snapshots if g in finished)
@@ -197,7 +208,9 @@ class PlayersMixin:
                     }
                     for el in live.get("elements", [])
                 }
-            model_bt = evaluate_backtest({g: snapshots[g] for g in done}, actual)
+            done_snaps = {g: snapshots[g] for g in done}
+            model_bt = evaluate_backtest(done_snaps, actual)
+            calibration = calibrate_model_weights(done_snaps, actual)
 
         return {
             # Reference only: FPL's own ep_next vs season points-per-game (not this site's model)
@@ -207,6 +220,7 @@ class PlayersMixin:
             "within_2pts_pct": within2,
             "by_position": by_pos,
             "model_backtest": model_bt,
+            "calibration": calibration,
             "snapshots_pending": sorted(g for g in snapshots if g not in finished),
             # Weekly walk-forward backtests written by CI (scripts/backtest_players.py, backtest_goal_model.py)
             "walkforward": _read_backtest_file("player_model.json"),

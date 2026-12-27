@@ -110,6 +110,13 @@ if (deferOrder.length) {
 const bipMatches = [...["app.js", ...coreScripts].map((f) => read(f)).join("\n").matchAll(/addEventListener\("beforeinstallprompt"/g)];
 if (bipMatches.length > 1) fail(`expected at most 1 beforeinstallprompt listener across core/app.js, found ${bipMatches.length}`);
 
+// 7. Zero inline onclick= handlers across HTML, app.js, core/*.js, and tabs/*.js
+const onclickFiles = ["index.html", "app.js", ...coreScripts, ...tabScripts];
+for (const f of onclickFiles) {
+  const hits = [...read(f).matchAll(/\bonclick\s*=\s*["']/gi)];
+  if (hits.length) fail(`${f} contains ${hits.length} inline onclick="..." handler(s); use data-close-el / data-switch-tab / addEventListener`);
+}
+
 if (problems.length) {
   console.error(`frontend check: ${problems.length} problem(s)`);
   for (const p of problems) console.error(" - " + p);

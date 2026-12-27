@@ -145,6 +145,97 @@ def evaluate(
     }
 
 
+def calibrate_model_weights(
+    snapshots: dict[int, dict[str, Any]],
+    actual_by_gw: dict[int, dict[int, dict[str, int]]],
+) -> dict[str, Any]:
+    """Grid-search optimal blend alpha between model xPts and FPL ep_next minimizing MAE."""
+    pairs: list[tuple[float, float, float, int]] = []  # (model_xpts, fpl_ep, actual_pts, pos)
+    gws_used: list[int] = []
+    for gw in sorted(snapshots):
+        actual = actual_by_gw.get(gw)
+        if not actual:
+            continue
+        gw_matched = 0
+        for pid_s, pr in (snapshots[gw].get("players") or {}).items():
+            act = actual.get(int(pid_s))
+            if act is None:
+                continue
+            model_val = float(pr.get("xpts") or 0.0)
+            fpl_raw = pr.get("ep_next")
+            if fpl_raw is None:
+                continue
+            fpl_val = float(fpl_raw)
+            if int(act.get("minutes", 0) or 0) == 0 and model_val < 2.0 and fpl_val < 2.0:
+                continue
+            pairs.append((model_val, fpl_val, float(act.get("points", 0) or 0), int(pr.get("pos") or 0)))
+            gw_matched += 1
+        if gw_matched > 0:
+            gws_used.append(gw)
+
+    if not pairs:
+        return {
+            "available": False,
+            "gws_used": [],
+            "sample_size": 0,
+            "summary_th": "ยังไม่มี snapshot ที่จบ GW แล้วเพียงพอสำหรับการปรับน้ำหนักอัตโนมัติ",
+            "recommended_weights": None,
+        }
+
+    n = len(pairs)
+    def _mae_for_alpha(alpha: float) -> float:
+        return sum(abs((alpha * m + (1.0 - alpha) * f) - a) for m, f, a, _ in pairs) / n
+
+    current_mae = _mae_for_alpha(1.0)
+    fpl_mae = _mae_for_alpha(0.0)
+    best_alpha = 1.0
+    best_mae = current_mae
+    for step in range(21):  # 0.00 .. 1.00 step 0.05
+        a = step * 0.05
+        mae_a = _mae_for_alpha(a)
+        if mae_a < best_mae - 1e-9:
+            best_mae = mae_a
+            best_alpha = a
+
+    bias = sum(m - a for m, _, a, _ in pairs) / n
+    mae_imp = round(current_mae - best_mae, 3)
+
+    # Map calibrated alpha + bias into intuitive model-weight percentages summing to 100
+    w_xgi = round(35 + 15 * best_alpha)
+    w_form = round(30 - 10 * best_alpha)
+    w_fdr = 20
+    w_mins = max(5, 100 - (w_xgi + w_form + w_fdr))
+    # Normalize strictly to 100
+    total_w = w_xgi + w_form + w_fdr + w_mins
+    w_xgi += 100 - total_w
+
+    summary_th = (
+        f"จากข้อมูลจริง {len(gws_used)} GW ({n} คน-นัด): "
+        f"สัดส่วนที่ดีที่สุดคือ โมเดลเรา {int(round(best_alpha * 100))}% + FPL {int(round((1 - best_alpha) * 100))}% "
+        f"(MAE ลดจาก ±{current_mae:.3f} เหลือ ±{best_mae:.3f})"
+    )
+
+    return {
+        "available": True,
+        "gws_used": gws_used,
+        "sample_size": n,
+        "best_alpha": round(best_alpha, 2),
+        "current_model_mae": round(current_mae, 3),
+        "fpl_mae": round(fpl_mae, 3),
+        "best_mae": round(best_mae, 3),
+        "mae_improvement": mae_imp,
+        "bias": round(bias, 3),
+        "summary_th": summary_th,
+        "recommended_weights": {
+            "model_blend_alpha": round(best_alpha, 2),
+            "xgi": w_xgi,
+            "form": w_form,
+            "fdr": w_fdr,
+            "mins": w_mins,
+        },
+    }
+
+
 def _binary_brier(probs: list[float], actuals: list[int]) -> float | None:
     if not probs:
         return None

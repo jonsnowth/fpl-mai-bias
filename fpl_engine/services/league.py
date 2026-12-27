@@ -9,7 +9,7 @@ import random
 from typing import Any
 
 from fpl_engine.client import FPLAPIError, get_gw_context
-from fpl_engine.model import get_fixture_matrix
+from fpl_engine.model import build_dgw_bgw_radar, get_fixture_matrix
 from fpl_engine.rivals import analyze_rivals
 from fpl_engine.valuation import get_available_chips
 
@@ -540,6 +540,124 @@ def run_monte_carlo_simulation(
     return {"simulations": n_sims_i, "gws_left": gws_left_i, "rows": rows}
 
 
+def compute_h2h_matrix(
+    members: list[dict[str, Any]],
+    gw_scores_by_entry: dict[int, dict[int, dict[str, Any]]],
+    finished_gws: list[int],
+) -> dict[str, Any]:
+    """All-play-all GW head-to-head standings computed from already-fetched histories."""
+    gws_sorted = sorted(int(g) for g in (finished_gws or []) if int(g) > 0)
+    valid = [m for m in (members or []) if int(m.get("entry", 0) or 0)]
+    if not valid or not gws_sorted:
+        return {"gws_count": len(gws_sorted), "table": []}
+
+    eids = [int(m["entry"]) for m in valid]
+    meta = {int(m["entry"]): m for m in valid}
+    stats = {
+        eid: {
+            "wins": 0,
+            "draws": 0,
+            "losses": 0,
+            "vs": {str(o): {"w": 0, "d": 0, "l": 0} for o in eids if o != eid},
+        }
+        for eid in eids
+    }
+
+    for gw in gws_sorted:
+        present = [
+            (eid, int(gw_scores_by_entry[eid][gw]["net_points"]))
+            for eid in eids
+            if gw in (gw_scores_by_entry.get(eid) or {})
+        ]
+        n_p = len(present)
+        for i in range(n_p):
+            ei, pi = present[i]
+            si = stats[ei]
+            for j in range(i + 1, n_p):
+                ej, pj = present[j]
+                sj = stats[ej]
+                if pi > pj:
+                    si["wins"] += 1
+                    sj["losses"] += 1
+                    si["vs"][str(ej)]["w"] += 1
+                    sj["vs"][str(ei)]["l"] += 1
+                elif pi < pj:
+                    si["losses"] += 1
+                    sj["wins"] += 1
+                    si["vs"][str(ej)]["l"] += 1
+                    sj["vs"][str(ei)]["w"] += 1
+                else:
+                    si["draws"] += 1
+                    sj["draws"] += 1
+                    si["vs"][str(ej)]["d"] += 1
+                    sj["vs"][str(ei)]["d"] += 1
+
+    table = []
+    for eid in eids:
+        s = stats[eid]
+        total_games = s["wins"] + s["draws"] + s["losses"]
+        h2h_pts = s["wins"] * 3 + s["draws"]
+        win_pct = round(100.0 * s["wins"] / max(1, total_games), 1) if total_games else 0.0
+        m = meta[eid]
+        table.append({
+            "entry": eid,
+            "entry_name": str(m.get("entry_name") or ""),
+            "player_name": str(m.get("player_name") or ""),
+            "wins": s["wins"],
+            "draws": s["draws"],
+            "losses": s["losses"],
+            "h2h_pts": h2h_pts,
+            "win_pct": win_pct,
+            "vs": s["vs"],
+        })
+    table.sort(key=lambda r: (-r["h2h_pts"], -r["wins"], r["entry_name"].lower()))
+    return {"gws_count": len(gws_sorted), "table": table}
+
+
+def compute_provisional_bonus_map(
+    fixtures: list[dict[str, Any]],
+    live_elements: list[dict[str, Any]],
+    elements_by_id: dict[int, dict[str, Any]],
+    current_gw: int,
+) -> dict[int, int]:
+    """Compute provisional 3/2/1 bonus per started fixture from BPS when official bonus is 0."""
+    live_map: dict[int, dict[str, Any]] = {}
+    for el in (live_elements or []):
+        eid = int(el.get("id", 0) or 0)
+        if eid:
+            live_map[eid] = el.get("stats") or {}
+
+    est_bonus_map: dict[int, int] = {}
+    for fx in (fixtures or []):
+        if fx.get("event") != current_gw or not fx.get("started"):
+            continue
+        fx_teams = {int(fx.get("team_h", 0) or 0), int(fx.get("team_a", 0) or 0)}
+        fx_bps = []
+        for eid, st in live_map.items():
+            el_info = elements_by_id.get(eid)
+            if el_info and int(el_info.get("team", 0) or 0) in fx_teams and int(st.get("minutes", 0) or 0) > 0:
+                fx_bps.append((int(st.get("bps", 0) or 0), eid, int(st.get("bonus", 0) or 0)))
+        if not fx_bps or any(b > 0 for _, _, b in fx_bps):
+            continue
+        fx_bps.sort(key=lambda x: x[0], reverse=True)
+        bonus_pts = [3, 2, 1]
+        idx = 0
+        rank_idx = 0
+        while idx < len(fx_bps) and rank_idx < 3:
+            top_score = fx_bps[idx][0]
+            if top_score <= 0:
+                break
+            tied = []
+            while idx < len(fx_bps) and fx_bps[idx][0] == top_score:
+                tied.append(fx_bps[idx][1])
+                idx += 1
+            b_val = bonus_pts[rank_idx]
+            for eid in tied:
+                est_bonus_map[eid] = b_val
+            rank_idx += len(tied)
+    return est_bonus_map
+
+
 class LeagueMixin:
     def get_fixtures_data(self, horizon: int = 6) -> dict[str, Any]:
         bootstrap = self.client.get_bootstrap()
@@ -549,6 +667,9 @@ class LeagueMixin:
         market_odds = self.client.get_market_odds_epl()
         matrix = get_fixture_matrix(bootstrap, fixtures, gw_ctx["next_gw"], horizon=horizon, market_odds=market_odds)
         matrix["gw_ctx"] = gw_ctx
+        matrix["dgw_bgw_radar"] = build_dgw_bgw_radar(
+            bootstrap, fixtures, gw_ctx["next_gw"], horizon=max(12, int(horizon or 6))
+        )
         return matrix
 
     def get_standings_data(
@@ -1041,22 +1162,31 @@ class LeagueMixin:
         if in_progress_gw:
             live_pts: dict[int, int] = {}
             live_mins: dict[int, int] = {}
+            live_dc_map: dict[int, int] = {}
+            live_official_bonus: dict[int, int] = {}
+            live_elements_list: list[dict[str, Any]] = []
             try:
                 ev_live = self.client.get_event_live(in_progress_gw) or {}
-                for el in ev_live.get("elements", []) or []:
+                live_elements_list = ev_live.get("elements", []) or []
+                for el in live_elements_list:
                     eid_el = int(el.get("id", 0) or 0)
                     st = el.get("stats") or {}
                     live_pts[eid_el] = int(st.get("total_points", 0) or 0)
                     live_mins[eid_el] = int(st.get("minutes", 0) or 0)
+                    live_dc_map[eid_el] = int(st.get("defensive_contribution", 0) or 0)
+                    live_official_bonus[eid_el] = int(st.get("bonus", 0) or 0)
             except Exception:
                 pass
 
-            el_name = {int(el["id"]): str(el.get("web_name") or "") for el in (bootstrap.get("elements") or []) if el.get("id")}
-            el_pos = {int(el["id"]): int(el.get("element_type") or 0) for el in (bootstrap.get("elements") or []) if el.get("id")}
-            el_team = {int(el["id"]): int(el.get("team") or 0) for el in (bootstrap.get("elements") or []) if el.get("id")}
+            elements_by_id = {int(el["id"]): el for el in (bootstrap.get("elements") or []) if el.get("id")}
+            el_name = {eid: str(el.get("web_name") or "") for eid, el in elements_by_id.items()}
+            el_pos = {eid: int(el.get("element_type") or 0) for eid, el in elements_by_id.items()}
+            el_team = {eid: int(el.get("team") or 0) for eid, el in elements_by_id.items()}
+            fixtures_list: list[dict[str, Any]] = []
             unfinished_teams: set[int] = set()
             try:
-                for fx in (self.client.get_fixtures() or []):
+                fixtures_list = self.client.get_fixtures() or []
+                for fx in fixtures_list:
                     if fx.get("event") == in_progress_gw and not (fx.get("finished") or fx.get("finished_provisional")):
                         if fx.get("team_h"):
                             unfinished_teams.add(int(fx["team_h"]))
@@ -1064,6 +1194,7 @@ class LeagueMixin:
                             unfinished_teams.add(int(fx["team_a"]))
             except Exception:
                 pass
+            est_bonus_map = compute_provisional_bonus_map(fixtures_list, live_elements_list, elements_by_id, in_progress_gw)
 
             def fetch_picks(entry_id: int) -> dict[str, Any]:
                 try:
@@ -1172,12 +1303,19 @@ class LeagueMixin:
                             "max_starter_pts": max((live_pts.get(pid_eff, 0) for pid_eff in effective_mult), default=0),
                         }
 
+                    provisional_bonus = sum(
+                        (est_bonus_map.get(pid_eff, 0) if live_official_bonus.get(pid_eff, 0) == 0 else 0) * mult_eff
+                        for pid_eff, mult_eff in effective_mult.items()
+                        if mult_eff > 0
+                    )
                     live_rows.append({
                         "entry": eid,
                         "entry_name": m["entry_name"],
                         "player_name": m["player_name"],
                         "club_badge_src": m.get("club_badge_src"),
                         "live_points": pts_sum,
+                        "provisional_bonus": provisional_bonus,
+                        "live_points_with_bonus": pts_sum + provisional_bonus,
                         "played": played,
                         "starters": starters,
                         "captain": cap_name,
@@ -1232,11 +1370,31 @@ class LeagueMixin:
                 key=lambda x: (-len(x["owners"]), -sum(o["mult"] for o in x["owners"]), x["name"].lower()),
             )[:30]
 
+            defcon_alerts: list[dict[str, Any]] = []
+            for pid_w, owners in what_if_map.items():
+                pos_w = el_pos.get(pid_w, 0)
+                if pos_w not in (2, 3, 4):
+                    continue
+                need = 10 if pos_w == 2 else 12
+                dc = live_dc_map.get(pid_w, 0)
+                if dc >= need - 3:
+                    defcon_alerts.append({
+                        "id": pid_w,
+                        "name": el_name.get(pid_w, ""),
+                        "pos": pos_w,
+                        "dc": dc,
+                        "need": need,
+                        "done": dc >= need,
+                        "owners_count": len(owners),
+                    })
+            defcon_alerts.sort(key=lambda x: (not x["done"], x["need"] - x["dc"], -x["owners_count"]))
+
             live_gw = {
                 "gw": in_progress_gw,
                 "updated_at_utc": datetime.now(timezone.utc).isoformat(),
                 "rows": live_rows,
                 "what_if_players": what_if_players,
+                "defcon_alerts": defcon_alerts[:12],
             }
 
         season_trajectory = compute_season_trajectory(members, gw_scores_by_entry, finished_gws)
@@ -1299,6 +1457,8 @@ class LeagueMixin:
             prizes=prizes,
         )
 
+        h2h_matrix = compute_h2h_matrix(members, gw_scores_by_entry, finished_gws)
+
         return {
             "league_id": league_id,
             "league_name": league.get("name", f"League #{league_id}"),
@@ -1321,4 +1481,122 @@ class LeagueMixin:
             "skill_metrics": skill_res["metrics"],
             "awards": skill_res["awards"],
             "monte_carlo": monte_carlo,
+            "h2h_matrix": h2h_matrix,
+        }
+
+    def get_league_deep_scan(self, league_id: int, max_gws: int = 12) -> dict[str, Any]:
+        """Exact historical picks scan (last max_gws finished GWs) for true captaincy & lineup efficiency."""
+        league, results = self._fetch_league_page(league_id)
+        bootstrap = self.client.get_bootstrap()
+        events = bootstrap.get("events", []) or []
+        finished_gws = sorted(
+            int(e["id"]) for e in events if e.get("id") and (e.get("finished") or e.get("data_checked"))
+        )
+        target_gws = finished_gws[-max(1, int(max_gws or 12)):] if finished_gws else []
+        members = [r for r in results if int(r.get("entry", 0) or 0)]
+        el_pos = {int(el["id"]): int(el.get("element_type") or 0) for el in (bootstrap.get("elements") or []) if el.get("id")}
+
+        if not members or not target_gws:
+            return {
+                "league_id": league_id,
+                "league_name": league.get("name", f"League #{league_id}"),
+                "gws_scanned": [],
+                "rows": [],
+            }
+
+        def fetch_live_gw(gw: int) -> dict[int, int]:
+            try:
+                raw = self.client.get_event_live(gw, finished=True) or {}
+                return {
+                    int(el["id"]): int((el.get("stats") or {}).get("total_points", 0) or 0)
+                    for el in (raw.get("elements") or [])
+                    if el.get("id")
+                }
+            except Exception:
+                return {}
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            live_by_gw = dict(zip(target_gws, pool.map(fetch_live_gw, target_gws)))
+
+        tasks = [(int(m["entry"]), gw) for m in members for gw in target_gws]
+
+        def fetch_pick_pair(pair: tuple[int, int]) -> tuple[tuple[int, int], dict[str, Any]]:
+            eid, gw = pair
+            try:
+                return pair, self.client.get_entry_picks(eid, gw) or {}
+            except Exception:
+                return pair, {}
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            picks_map = dict(pool.map(fetch_pick_pair, tasks))
+
+        rows: list[dict[str, Any]] = []
+        for m in members:
+            eid = int(m["entry"])
+            cap_base_sum = 0
+            best_starter_sum = 0
+            lineup_pts_left = 0
+            best_bench_gw: int | None = None
+            best_bench_pts = 0
+            gws_ok = 0
+
+            for gw in target_gws:
+                pdata = picks_map.get((eid, gw)) or {}
+                picks = pdata.get("picks") or []
+                pts_map = live_by_gw.get(gw) or {}
+                if not picks or not pts_map:
+                    continue
+                gws_ok += 1
+                chip = pdata.get("active_chip")
+                starters = [p for p in picks if int(p.get("multiplier", 0) or 0) > 0]
+                bench = [p for p in picks if int(p.get("multiplier", 0) or 0) == 0]
+
+                cap = next((p for p in starters if p.get("is_captain")), None)
+                if starters:
+                    best_st = max(pts_map.get(int(p.get("element", 0) or 0), 0) for p in starters)
+                    best_starter_sum += max(0, best_st)
+                    cap_id = int(cap.get("element", 0) or 0) if cap else 0
+                    cap_base_sum += max(0, pts_map.get(cap_id, 0)) if cap_id else 0
+
+                if chip != "bboost" and bench:
+                    b_sum = sum(pts_map.get(int(p.get("element", 0) or 0), 0) for p in bench)
+                    if b_sum > best_bench_pts:
+                        best_bench_pts = b_sum
+                        best_bench_gw = gw
+                    min_starter_by_pos: dict[int, int] = {}
+                    for sp in starters:
+                        sid = int(sp.get("element", 0) or 0)
+                        spos = el_pos.get(sid, 0)
+                        spts = pts_map.get(sid, 0)
+                        if spos and (spos not in min_starter_by_pos or spts < min_starter_by_pos[spos]):
+                            min_starter_by_pos[spos] = spts
+                    for bp in bench:
+                        bid = int(bp.get("element", 0) or 0)
+                        bpos = el_pos.get(bid, 0)
+                        bpts = pts_map.get(bid, 0)
+                        if bpos in min_starter_by_pos and bpts > min_starter_by_pos[bpos]:
+                            lineup_pts_left += bpts - min_starter_by_pos[bpos]
+
+            eff = round(max(0.0, min(100.0, 100.0 * cap_base_sum / max(1, best_starter_sum))), 1) if best_starter_sum > 0 else 0.0
+            rows.append({
+                "entry": eid,
+                "entry_name": str(m.get("entry_name") or ""),
+                "player_name": str(m.get("player_name") or ""),
+                "rank": int(m.get("rank") or 0),
+                "gws_scanned": gws_ok,
+                "exact_captaincy_efficiency_pct": eff,
+                "cap_pts_total": cap_base_sum,
+                "best_possible_cap_pts": best_starter_sum,
+                "cap_pts_left": max(0, best_starter_sum - cap_base_sum),
+                "lineup_pts_left": lineup_pts_left,
+                "best_bench_gw": best_bench_gw,
+                "best_bench_pts": best_bench_pts,
+            })
+
+        rows.sort(key=lambda r: (-r["exact_captaincy_efficiency_pct"], r["cap_pts_left"], r["entry_name"].lower()))
+        return {
+            "league_id": league_id,
+            "league_name": league.get("name", f"League #{league_id}"),
+            "gws_scanned": target_gws,
+            "rows": rows,
         }

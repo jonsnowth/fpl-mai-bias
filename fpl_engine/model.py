@@ -778,6 +778,95 @@ def get_fixture_matrix(
     }
 
 
+def build_dgw_bgw_radar(
+    bootstrap: dict[str, Any],
+    fixtures: list[dict[str, Any]],
+    start_gw: int,
+    horizon: int = 12,
+) -> dict[str, Any]:
+    """Detect upcoming Double GWs, Blank GWs, postponed TBD matches, and chip windows."""
+    start = max(1, min(38, int(start_gw or 1)))
+    end = min(39, start + max(1, int(horizon or 12)))
+    teams_by_id = {
+        int(t["id"]): {
+            "id": int(t["id"]),
+            "short": str(t.get("short_name") or ""),
+            "name": str(t.get("name") or ""),
+        }
+        for t in (bootstrap.get("teams") or [])
+        if t.get("id")
+    }
+    team_ids = sorted(teams_by_id.keys())
+
+    gw_team_counts: dict[int, dict[int, int]] = {gw: {tid: 0 for tid in team_ids} for gw in range(start, end)}
+    unscheduled: list[dict[str, Any]] = []
+    tbd_counts: dict[int, int] = {}
+
+    for fx in (fixtures or []):
+        ev = fx.get("event")
+        th = int(fx.get("team_h", 0) or 0)
+        ta = int(fx.get("team_a", 0) or 0)
+        if ev is None:
+            if not fx.get("finished"):
+                unscheduled.append({
+                    "home_id": th,
+                    "away_id": ta,
+                    "home_short": (teams_by_id.get(th) or {}).get("short", str(th)),
+                    "away_short": (teams_by_id.get(ta) or {}).get("short", str(ta)),
+                })
+                if th:
+                    tbd_counts[th] = tbd_counts.get(th, 0) + 1
+                if ta:
+                    tbd_counts[ta] = tbd_counts.get(ta, 0) + 1
+            continue
+        gw_i = int(ev)
+        if gw_i in gw_team_counts:
+            if th in gw_team_counts[gw_i]:
+                gw_team_counts[gw_i][th] += 1
+            if ta in gw_team_counts[gw_i]:
+                gw_team_counts[gw_i][ta] += 1
+
+    gw_cards: list[dict[str, Any]] = []
+    chip_map: dict[int, list[str]] = {gw: [] for gw in range(start, end)}
+    for gw in range(start, end):
+        counts = gw_team_counts[gw]
+        double_teams = [
+            {**teams_by_id[tid], "count": c}
+            for tid, c in sorted(counts.items(), key=lambda x: (-x[1], teams_by_id[x[0]]["short"]))
+            if c >= 2
+        ]
+        blank_teams = [
+            dict(teams_by_id[tid])
+            for tid, c in sorted(counts.items(), key=lambda x: teams_by_id[x[0]]["short"])
+            if c == 0
+        ]
+        if len(double_teams) >= 2:
+            for ch in ("BB", "TC"):
+                if ch not in chip_map[gw]:
+                    chip_map[gw].append(ch)
+            if gw - 1 >= start and "WC" not in chip_map[gw - 1]:
+                chip_map[gw - 1].append("WC")
+        if len(blank_teams) >= 4 and "FH" not in chip_map[gw]:
+            chip_map[gw].append("FH")
+        gw_cards.append({
+            "gw": gw,
+            "double_teams": double_teams,
+            "blank_teams": blank_teams,
+            "double_count": len(double_teams),
+            "blank_count": len(blank_teams),
+            "recommended_chips": chip_map[gw],
+        })
+
+    return {
+        "start_gw": start,
+        "horizon": end - start,
+        "gws": gw_cards,
+        "unscheduled_count": len(unscheduled),
+        "unscheduled_fixtures": unscheduled[:15],
+        "tbd_team_counts": {str(k): v for k, v in tbd_counts.items()},
+    }
+
+
 def _form_window_index(
     el: dict[str, Any],
     completed: list[dict[str, Any]],

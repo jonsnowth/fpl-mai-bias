@@ -1,0 +1,295 @@
+// Automated runtime unit tests for the modularized FPL frontend (zero npm dependencies).
+// Runs in Node via built-in node:test + node:vm, executed by deploy.bat and tests/test_smoke.py.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import vm from "node:vm";
+
+const staticDir = join(dirname(fileURLToPath(import.meta.url)), "..", "static");
+
+function makeEl() {
+  const attrs = new Map();
+  const classes = new Set();
+  return {
+    classList: {
+      add: (...c) => c.forEach((x) => classes.add(x)),
+      remove: (...c) => c.forEach((x) => classes.delete(x)),
+      toggle: (c, force) => {
+        if (force === undefined) return classes.has(c) ? (classes.delete(c), false) : (classes.add(c), true);
+        if (force) classes.add(c);
+        else classes.delete(c);
+        return Boolean(force);
+      },
+      contains: (c) => classes.has(c),
+    },
+    style: { setProperty() {} },
+    dataset: {},
+    options: [],
+    children: [],
+    value: "",
+    textContent: "",
+    innerHTML: "",
+    open: false,
+    hidden: false,
+    addEventListener() {},
+    removeEventListener() {},
+    dispatchEvent() {},
+    appendChild() {},
+    prepend() {},
+    remove() {},
+    removeAttribute: (k) => attrs.delete(k),
+    setAttribute: (k, v) => attrs.set(k, String(v)),
+    getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
+    querySelector: () => makeEl(),
+    querySelectorAll: () => [],
+    closest: () => null,
+    focus() {},
+    blur() {},
+    click() {},
+    scrollIntoView() {},
+  };
+}
+
+function makeStorage() {
+  const m = new Map();
+  return {
+    get length() { return m.size; },
+    key: (i) => [...m.keys()][i] ?? null,
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => m.set(k, String(v)),
+    removeItem: (k) => m.delete(k),
+  };
+}
+
+function bootFrontend({ fetchImpl } = {}) {
+  let fetchCalls = 0;
+  const ctx = {
+    console,
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    setInterval: () => 0,
+    clearInterval: () => {},
+    requestAnimationFrame: () => 0,
+    requestIdleCallback: () => 0,
+    Promise,
+    Map,
+    Set,
+    WeakMap,
+    URL,
+    URLSearchParams,
+    Date,
+    Math,
+    JSON,
+    Number,
+    String,
+    Boolean,
+    Array,
+    Object,
+    RegExp,
+    Error,
+    Event: class Event { constructor(t) { this.type = t; } },
+    MutationObserver: class { observe() {} disconnect() {} },
+    IntersectionObserver: class { observe() {} disconnect() {} },
+    navigator: { onLine: true, userAgent: "node-test", serviceWorker: null },
+    localStorage: makeStorage(),
+    sessionStorage: makeStorage(),
+    history: { pushState() {}, replaceState() {} },
+    location: { hostname: "fplnba.web.app", origin: "https://fplnba.web.app", pathname: "/", search: "", hash: "", href: "https://fplnba.web.app/" },
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
+    fetch: async (url, opts) => {
+      fetchCalls++;
+      if (fetchImpl) return fetchImpl(url, opts, fetchCalls);
+      return { ok: true, status: 200, json: async () => ({ call: fetchCalls, url: String(url) }), text: async () => "" };
+    },
+    addEventListener() {},
+    removeEventListener() {},
+    dispatchEvent() {},
+    document: {
+      documentElement: makeEl(),
+      body: makeEl(),
+      head: makeEl(),
+      visibilityState: "visible",
+      activeElement: null,
+      getElementById: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: () => makeEl(),
+      addEventListener() {},
+      removeEventListener() {},
+    },
+  };
+  ctx.window = ctx;
+  ctx.globalThis = ctx;
+  vm.createContext(ctx);
+
+  const loadOrder = [
+    "core/ui-helpers.js",
+    "core/api-swr.js",
+    "core/auth-sync.js",
+    "core/modals.js",
+    "core/team-loader.js",
+    "core/router.js",
+    "tabs/pitch.js",
+    "app.js",
+    "tabs/live.js",
+    "tabs/league.js",
+    "tabs/model.js",
+    "tabs/fixtures.js",
+  ];
+  for (const rel of loadOrder) {
+    const code = readFileSync(join(staticDir, rel), "utf8");
+    vm.runInContext(code, ctx, { filename: rel });
+  }
+  return { ctx, getFetchCalls: () => fetchCalls };
+}
+
+function makeSquad15() {
+  const mk = (id, pos, xpts, extra = {}) => ({
+    id,
+    pos,
+    pos_name: ["", "GK", "DEF", "MID", "FWD"][pos],
+    web_name: `P${id}`,
+    team_short: "ARS",
+    xpts,
+    is_captain: false,
+    is_vice_captain: false,
+    ...extra,
+  });
+  return {
+    starters: [
+      mk(1, 1, 4.5),
+      mk(3, 2, 5.0),
+      mk(4, 2, 4.2),
+      mk(5, 2, 3.8),
+      mk(6, 2, 3.5),
+      mk(8, 3, 7.2),
+      mk(9, 3, 6.1),
+      mk(10, 3, 5.4),
+      mk(11, 3, 4.9),
+      mk(13, 4, 8.5, { is_captain: true }),
+      mk(14, 4, 5.9, { is_vice_captain: true }),
+    ],
+    bench: [
+      mk(2, 1, 2.1),
+      mk(7, 2, 2.4),
+      mk(12, 3, 6.8), // higher than starter #6 (DEF 3.5) -> should be swapped in by autoPickLineup
+      mk(15, 4, 3.1),
+    ],
+  };
+}
+
+test("all core, eager tab, and split lazy modules load and expose expected APIs", () => {
+  const { ctx } = bootFrontend();
+  for (const fn of ["escHtml", "escapeHtmlAttr", "fmtCost", "fmtGain", "fdrClass", "parseTeamIdInput", "renderSkeletonHtml"]) {
+    assert.equal(vm.runInContext(`typeof ${fn}`, ctx), "function", `missing ${fn}`);
+  }
+  for (const fn of ["apiGet", "cachedApiGet", "clearApiCache", "parseHashRoute", "loadTabModule", "loadLazyExtras"]) {
+    assert.equal(vm.runInContext(`typeof ${fn}`, ctx), "function", `missing ${fn}`);
+  }
+  for (const fn of ["loadTeam", "renderManagerMeta", "fetchTransfers", "switchToTab", "activateSubTab", "setupAccessibleDialog", "bindModalEvents"]) {
+    assert.equal(vm.runInContext(`typeof ${fn}`, ctx), "function", `missing ${fn}`);
+  }
+  for (const ns of ["live", "league", "model", "fixtures"]) {
+    assert.equal(vm.runInContext(`typeof FPLTabs.${ns}`, ctx), "object", `missing FPLTabs.${ns}`);
+  }
+  assert.equal(vm.runInContext("typeof FPLTabs.fixtures.renderTeamStrength", ctx), "function");
+  assert.equal(vm.runInContext("typeof FPLTabs.league.loadLeague", ctx), "function");
+  assert.equal(vm.runInContext("typeof FPLTabs.live.loadLivePoints", ctx), "function");
+});
+
+test("parseHashRoute strips query strings and parses sub-tabs", () => {
+  const { ctx } = bootFrontend();
+  const cases = [
+    ["#postreview", { tab: "postreview", sub: "" }],
+    ["#postreview?utm_source=openbot", { tab: "postreview", sub: "" }],
+    ["#transfers/plan?utm_source=openbot&x=1", { tab: "transfers", sub: "plan" }],
+    ["", { tab: "", sub: "" }],
+  ];
+  for (const [input, expected] of cases) {
+    const got = JSON.parse(vm.runInContext(`JSON.stringify(parseHashRoute(${JSON.stringify(input)}))`, ctx));
+    assert.deepEqual(got, expected, `input=${input}`);
+  }
+});
+
+test("escHtml and escapeHtmlAttr neutralize HTML/attribute XSS payloads", () => {
+  const { ctx } = bootFrontend();
+  assert.equal(vm.runInContext(`escHtml('<img src=x onerror="alert(1)">')`, ctx), "&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
+  assert.equal(vm.runInContext(`escapeHtmlAttr("O'Brien & Co")`, ctx), "O&#39;Brien &amp; Co");
+  assert.equal(vm.runInContext(`escHtml(null)`, ctx), "");
+  assert.equal(vm.runInContext(`escHtml(42)`, ctx), "42");
+});
+
+test("formatting and parseTeamIdInput helpers handle valid and invalid inputs", () => {
+  const { ctx } = bootFrontend();
+  assert.equal(vm.runInContext("fmtCost(105)", ctx), "£10.5m");
+  assert.equal(vm.runInContext("fmtCost(0)", ctx), "£0.0m");
+  assert.match(vm.runInContext("fmtGain(2.34)", ctx), /gain-pos.*\+2\.3/);
+  assert.match(vm.runInContext("fmtGain(-1.2)", ctx), /gain-neg.*-1\.2/);
+  assert.equal(vm.runInContext("fdrClass(2, false)", ctx), "fdr-2 fdr-s20");
+  assert.equal(vm.runInContext("fdrClass(5, true)", ctx), "fdr-blank");
+  assert.equal(vm.runInContext('parseTeamIdInput("123456")', ctx), 123456);
+  assert.equal(vm.runInContext('parseTeamIdInput("https://fantasy.premierleague.com/entry/987654/event/15")', ctx), 987654);
+  assert.equal(vm.runInContext('parseTeamIdInput("not-a-team")', ctx), null);
+});
+
+test("autoPickLineup, legalSwapPartners, applyLineupSwap, and formationOf obey FPL constraints", () => {
+  const { ctx } = bootFrontend();
+  ctx.__squad = makeSquad15();
+  vm.runInContext("state.teamData = { lineup: __squad };", ctx);
+
+  const ok = vm.runInContext("autoPickLineup()", ctx);
+  assert.equal(ok, true);
+  assert.equal(vm.runInContext("state.teamData.lineup.starters.length", ctx), 11);
+  assert.equal(vm.runInContext("state.teamData.lineup.bench.length", ctx), 4);
+  assert.equal(vm.runInContext("state.teamData.lineup.starters.some((p) => p.id === 12)", ctx), true, "bench MID with 6.8 xPts should start");
+  assert.equal(vm.runInContext("state.teamData.lineup.bench[0].pos", ctx), 1, "bench slot 0 must be GK");
+  assert.equal(vm.runInContext("state.teamData.lineup.starters.find((p) => p.is_captain).id", ctx), 13, "top xPts player should be captain");
+  assert.equal(vm.runInContext("state.teamData.lineup.starters.find((p) => p.is_vice_captain).id", ctx), 8, "2nd xPts player should be vice");
+  assert.equal(vm.runInContext("formationOf(state.teamData.lineup)", ctx), "3-5-2");
+
+  // Legal swaps for captain #13 (FWD): swapping with bench #6 (DEF 3.5) yields valid 4-5-1 and transfers armband
+  const partners = JSON.parse(vm.runInContext("JSON.stringify(legalSwapPartners(13).map((p) => p.id))", ctx));
+  assert.ok(partners.includes(6), "DEF on bench should be legal swap partner for FWD in 3-5-2");
+  vm.runInContext("applyLineupSwap(13, 6);", ctx);
+  assert.equal(vm.runInContext("formationOf(state.teamData.lineup)", ctx), "4-5-1");
+  assert.equal(vm.runInContext("state.teamData.lineup.starters.find((p) => p.is_captain).id", ctx), 6, "armband should follow the slot");
+});
+
+test("cachedApiGet hits cache within TTL and clearApiCache invalidates matching prefix", async () => {
+  const { ctx, getFetchCalls } = bootFrontend();
+  const before = getFetchCalls();
+  const r1 = await vm.runInContext('cachedApiGet("/api/test-item?a=1", 60000)', ctx);
+  const r2 = await vm.runInContext('cachedApiGet("/api/test-item?a=1", 60000)', ctx);
+  assert.equal(r1.call, before + 1);
+  assert.equal(r2.call, r1.call);
+  assert.equal(getFetchCalls(), before + 1);
+
+  vm.runInContext('clearApiCache("/api/test-item");', ctx);
+  const r3 = await vm.runInContext('cachedApiGet("/api/test-item?a=1", 60000)', ctx);
+  assert.equal(r3.call, before + 2);
+  assert.equal(getFetchCalls(), before + 2);
+});
+
+test("FPLTabs.league.renderRivalChips respects half-season windows and unknown state", () => {
+  const { ctx } = bootFrontend();
+  const unknown = vm.runInContext("FPLTabs.league.renderRivalChips(null, 10)", ctx);
+  assert.equal((unknown.match(/rival-chip unknown/g) || []).length, 4);
+
+  const hist = JSON.stringify([{ name: "wildcard", event: 5 }, { name: "bboost", event: 24 }]);
+  const h1 = vm.runInContext(`FPLTabs.league.renderRivalChips(${hist}, 12)`, ctx);
+  assert.match(h1, /WC GW5/);
+  assert.match(h1, /BB ✓/);
+
+  const h2 = vm.runInContext(`FPLTabs.league.renderRivalChips(${hist}, 25)`, ctx);
+  assert.match(h2, /WC ✓/);
+  assert.match(h2, /BB GW24/);
+});
+
+test("renderSkeletonHtml handles pitch, cards, rows, and clamping", () => {
+  const { ctx } = bootFrontend();
+  assert.match(vm.runInContext('renderSkeletonHtml("pitch")', ctx), /sk-pitch/);
+  assert.equal((vm.runInContext('renderSkeletonHtml("cards", 3)', ctx).match(/sk-card/g) || []).length, 3);
+  assert.equal((vm.runInContext('renderSkeletonHtml("rows", 99)', ctx).match(/sk-row/g) || []).length, 12);
+});

@@ -686,3 +686,90 @@ function bindTeamSwitcher() {
   });
 }
 
+
+// ---- Scout filter presets: built-ins for everyone, custom ones saved to the signed-in user's cloud profile
+// (localStorage is reserved for theme/font, see startup cleanup)
+const SCOUT_BUILTIN_PRESETS = [
+  { name: "กองกลางไม่เกิน 7.0m EO ต่ำ", pos: "3", sort: "value", maxPrice: 7.0, maxEo: 10, qf: "all" },
+  { name: "กองหน้าคุ้มค่าที่สุด", pos: "4", sort: "value", maxPrice: null, maxEo: null, qf: "all" },
+  { name: "กองหลังเกมรับดี (DefCon)", pos: "2", sort: "defcon", maxPrice: null, maxEo: null, qf: "all" },
+  { name: "ตัวฉีก EO < 5% ฟอร์มแรง", pos: "", sort: "horizon", maxPrice: null, maxEo: 5, qf: "all" },
+  { name: "ใกล้ขึ้นราคา", pos: "", sort: "horizon", maxPrice: null, maxEo: null, qf: "rise" },
+];
+
+function customScoutPresets() {
+  return Array.isArray(state.cloudProfile?.scoutPresets) ? state.cloudProfile.scoutPresets : [];
+}
+
+function renderScoutPresetSelect(selected = "") {
+  const sel = $("#scoutPresetSelect");
+  if (!sel) return;
+  const custom = customScoutPresets();
+  sel.innerHTML =
+    `<option value="">⭐ ชุดตัวกรองสำเร็จรูป...</option>` +
+    `<optgroup label="แนะนำ">${SCOUT_BUILTIN_PRESETS.map((p, i) => `<option value="b${i}">${p.name}</option>`).join("")}</optgroup>` +
+    (custom.length
+      ? `<optgroup label="ของฉัน">${custom.map((p, i) => `<option value="c${i}">${escapeHtmlAttr(p.name)}</option>`).join("")}</optgroup>`
+      : "");
+  sel.value = selected;
+  $("#scoutPresetDeleteBtn")?.classList.toggle("hidden", !String(selected).startsWith("c"));
+}
+
+function currentScoutFilters() {
+  const num = (el) => (el && el.value !== "" ? Number(el.value) : null);
+  return {
+    q: $("#scoutQuery")?.value || "",
+    pos: $("#scoutPos")?.value || "",
+    sort: $("#scoutSort")?.value || "horizon",
+    maxPrice: num($("#scoutMaxPrice")),
+    maxEo: num($("#scoutMaxEo")),
+    qf: window.FPLTabs?.scout?.quickFilter?.() || "all",
+  };
+}
+
+function applyScoutPreset(p) {
+  if (!p) return;
+  if ($("#scoutQuery")) $("#scoutQuery").value = p.q || "";
+  if ($("#scoutPos")) $("#scoutPos").value = p.pos || "";
+  if ($("#scoutSort")) $("#scoutSort").value = p.sort || "horizon";
+  if ($("#scoutMaxPrice")) $("#scoutMaxPrice").value = p.maxPrice ?? "";
+  if ($("#scoutMaxEo")) $("#scoutMaxEo").value = p.maxEo ?? "";
+  window.FPLTabs?.scout?.applyQuickFilter?.(p.qf || "all");
+  loadScoutTable();
+}
+
+function bindScoutPresets() {
+  renderScoutPresetSelect();
+  $("#scoutPresetSelect")?.addEventListener("change", (e) => {
+    const v = e.target.value;
+    $("#scoutPresetDeleteBtn")?.classList.toggle("hidden", !v.startsWith("c"));
+    if (!v) return;
+    const list = v.startsWith("b") ? SCOUT_BUILTIN_PRESETS : customScoutPresets();
+    applyScoutPreset(list[Number(v.slice(1))]);
+  });
+  $("#scoutPresetSaveBtn")?.addEventListener("click", () => {
+    if (!window.FPLCloud?.getCurrentUser?.()) {
+      return showQuickToast("ล็อกอินด้วย Google ก่อน เพื่อบันทึกชุดตัวกรองไว้ใช้ทุกเครื่องครับ");
+    }
+    const custom = customScoutPresets();
+    if (custom.length >= 10) return showQuickToast("บันทึกได้สูงสุด 10 ชุด ลบชุดเก่าก่อนนะครับ");
+    const name = (window.prompt("ตั้งชื่อชุดตัวกรองนี้:", "") || "").trim().slice(0, 40);
+    if (!name) return;
+    const next = [...custom, { name, ...currentScoutFilters() }];
+    state.cloudProfile = { ...(state.cloudProfile || {}), scoutPresets: next };
+    window.FPLCloud.saveUserProfile({ scoutPresets: next });
+    renderScoutPresetSelect(`c${next.length - 1}`);
+    showQuickToast(`บันทึก "${name}" แล้ว`);
+  });
+  $("#scoutPresetDeleteBtn")?.addEventListener("click", () => {
+    const v = $("#scoutPresetSelect")?.value || "";
+    if (!v.startsWith("c")) return;
+    const custom = customScoutPresets();
+    const idx = Number(v.slice(1));
+    if (!custom[idx] || !window.confirm(`ลบชุด "${custom[idx].name}" ?`)) return;
+    const next = custom.filter((_, i) => i !== idx);
+    state.cloudProfile = { ...(state.cloudProfile || {}), scoutPresets: next };
+    window.FPLCloud?.saveUserProfile({ scoutPresets: next });
+    renderScoutPresetSelect();
+  });
+}

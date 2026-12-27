@@ -550,6 +550,14 @@ GET_ROUTES: list[tuple[re.Pattern[str], Any]] = [
                 )
             ),
         ),
+        (
+            r"/api/league/(\d+)/deep-scan",
+            lambda h, m, q: SERVICE._cached(
+                f"league_deep_scan:{int(m.group(1))}",
+                21600,
+                lambda: SERVICE.get_league_deep_scan(int(m.group(1))),
+            ),
+        ),
         (r"/api/league/(\d+)", lambda h, m, q: SERVICE.get_league_standings(int(m.group(1)))),
         (r"/api/player-history/(\d+)", _player_history),
         (r"/api/gw-review/(\d+)", _gw_review),

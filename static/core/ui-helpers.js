@@ -243,12 +243,27 @@ function initDisplayAndPwa() {
   const popBtn = $("#settingsToggleBtn");
   const popMenu = $("#settingsPopover");
   if (popBtn && popMenu) {
+    const syncPopAria = () => popBtn.setAttribute("aria-expanded", popMenu.classList.contains("hidden") ? "false" : "true");
+    syncPopAria();
     popBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       popMenu.classList.toggle("hidden");
+      syncPopAria();
     });
     popMenu.addEventListener("click", (e) => e.stopPropagation());
-    document.addEventListener("click", () => popMenu.classList.add("hidden"));
+    document.addEventListener("click", () => {
+      if (!popMenu.classList.contains("hidden")) {
+        popMenu.classList.add("hidden");
+        syncPopAria();
+      }
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !popMenu.classList.contains("hidden")) {
+        popMenu.classList.add("hidden");
+        syncPopAria();
+        popBtn.focus();
+      }
+    });
   }
 
   // Font selector
@@ -616,6 +631,29 @@ function escapeHtmlAttr(v) {
   return String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+// Shared HTML escaper alias (use escHtml / escapeHtmlAttr in templates)
+function escHtml(v) {
+  return escapeHtmlAttr(v);
+}
+
+// Delegated handlers for declarative close/switch/toast actions (replaces inline click attributes)
+document.addEventListener("click", (e) => {
+  const closeEl = e.target.closest?.("[data-close-el]");
+  if (closeEl) {
+    document.getElementById(closeEl.dataset.closeEl)?.classList.add("hidden");
+    return;
+  }
+  const switchEl = e.target.closest?.("[data-switch-tab]");
+  if (switchEl && typeof switchToTab === "function") {
+    switchToTab(switchEl.dataset.switchTab);
+    return;
+  }
+  const toastEl = e.target.closest?.("[data-toast-msg]");
+  if (toastEl && typeof window.showFplToast === "function") {
+    window.showFplToast(toastEl.dataset.toastMsg);
+  }
+});
+
 // Team ID from a plain number or any FPL link containing /entry/<id>/
 function parseTeamIdInput(raw) {
   const txt = String(raw || "").trim();
@@ -912,4 +950,36 @@ const GLOSSARY = {
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
   document.getElementById("googleLogoutBtn")?.addEventListener("click", close);
 })();
+
+
+function bindWelcomeCard() {
+  const input = $("#wlTeamInput");
+  const msg = $("#wlMsg");
+  const tidy = () => {
+    const id = parseTeamIdInput(input.value);
+    if (id && /\D/.test(input.value)) input.value = String(id);
+  };
+  input?.addEventListener("paste", () => setTimeout(tidy, 0));
+  input?.addEventListener("change", tidy);
+  $("#wlForm")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const id = parseTeamIdInput(input.value);
+    if (!id) {
+      if (msg) msg.textContent = "ใส่ตัวเลข Team ID หรือวางลิงก์ที่มี /entry/ตัวเลข/";
+      input.focus();
+      return;
+    }
+    if (msg) msg.textContent = "";
+    input.value = String(id);
+    if ($("#teamIdInput")) $("#teamIdInput").value = id;
+    loadTeam(id, false, true, true);
+  });
+  $("#wlDemoBtn")?.addEventListener("click", () => loadTeam(100, false));
+  $$("[data-wl-tab]").forEach((b) =>
+    b.addEventListener("click", () => {
+      switchToTab(b.dataset.wlTab);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    })
+  );
+}
 

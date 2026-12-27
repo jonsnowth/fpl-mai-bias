@@ -314,55 +314,62 @@ function matchShooting(data, p) {
 
 
 
-function bindModalEvents() {
-  $("#playerDetailModal")?.addEventListener("click", (e) => {
-    if (e.target === $("#playerDetailModal")) $("#playerDetailModal").classList.add("hidden");
-  });
-
-  // #guideModal: opened from header; closes via ✕, backdrop click, or Esc; focus returns to the opener
-  const guideModal = $("#guideModal");
-  const guideCard = guideModal?.querySelector(".card");
-  let guideReturnFocus = null;
-  const isGuideOpen = () => !!guideModal && !guideModal.classList.contains("hidden");
-  const openGuide = () => {
-    if (!guideModal || isGuideOpen()) return;
-    guideReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    guideModal.classList.remove("hidden");
-    $("#closeGuideBtn")?.focus();
+function setupAccessibleDialog(modalEl, { panelSelector = ".card, .team-sheet-panel, .bn-sheet-panel", focusTarget = null, onClose = null } = {}) {
+  if (!modalEl || modalEl.dataset.a11yDialog) return null;
+  modalEl.dataset.a11yDialog = "1";
+  const panel = () => (panelSelector ? modalEl.querySelector(panelSelector) : modalEl) || modalEl;
+  let returnFocus = null;
+  const isOpen = () => !modalEl.classList.contains("hidden");
+  const rememberOpener = () => {
+    if (document.activeElement instanceof HTMLElement && !modalEl.contains(document.activeElement)) {
+      returnFocus = document.activeElement;
+    }
   };
-  const closeGuide = () => {
-    if (!isGuideOpen()) return;
-    guideModal.classList.add("hidden");
-    const back = guideReturnFocus;
-    guideReturnFocus = null;
+  const close = () => {
+    if (!isOpen()) return;
+    modalEl.classList.add("hidden");
+    onClose?.();
+    const back = returnFocus;
+    returnFocus = null;
     if (back && document.contains(back)) back.focus();
   };
-  $("#guideBtn")?.addEventListener("click", openGuide);
-  $("#closeGuideBtn")?.addEventListener("click", closeGuide);
-  guideModal?.addEventListener("click", (e) => {
-    if (e.target === guideModal) closeGuide();
+  const open = () => {
+    if (isOpen()) return;
+    rememberOpener();
+    modalEl.classList.remove("hidden");
+    const target = typeof focusTarget === "function" ? focusTarget() : focusTarget ? modalEl.querySelector(focusTarget) : null;
+    if (target instanceof HTMLElement) target.focus();
+  };
+  if (typeof MutationObserver !== "undefined") {
+    new MutationObserver(() => {
+      if (isOpen()) rememberOpener();
+    }).observe(modalEl, { attributes: true, attributeFilter: ["class"] });
+  }
+  modalEl.addEventListener("click", (e) => {
+    if (e.target === modalEl) close();
   });
   document.addEventListener(
     "keydown",
     (e) => {
-      if (!isGuideOpen()) return;
+      if (!isOpen()) return;
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
-        closeGuide();
+        close();
         return;
       }
-      if (e.key === "Tab" && guideCard) {
+      if (e.key === "Tab") {
+        const container = panel();
         const focusable = [
-          ...guideCard.querySelectorAll('button:not([disabled]), a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])'),
-        ];
+          ...container.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+        ].filter((el) => el.offsetParent !== null);
         if (!focusable.length) return;
         const first = focusable[0];
         const last = focusable[focusable.length - 1];
-        if (e.shiftKey && (document.activeElement === first || !guideCard.contains(document.activeElement))) {
+        if (e.shiftKey && (document.activeElement === first || !container.contains(document.activeElement))) {
           e.preventDefault();
           last.focus();
-        } else if (!e.shiftKey && (document.activeElement === last || !guideCard.contains(document.activeElement))) {
+        } else if (!e.shiftKey && (document.activeElement === last || !container.contains(document.activeElement))) {
           e.preventDefault();
           first.focus();
         }
@@ -370,4 +377,16 @@ function bindModalEvents() {
     },
     true
   );
+  return { open, close, isOpen };
+}
+
+function bindModalEvents() {
+  const guide = setupAccessibleDialog($("#guideModal"), { panelSelector: ".card", focusTarget: "#closeGuideBtn" });
+  $("#guideBtn")?.addEventListener("click", () => guide?.open());
+  $("#closeGuideBtn")?.addEventListener("click", () => guide?.close());
+
+  setupAccessibleDialog($("#playerDetailModal"), { panelSelector: "#playerDetailBody" });
+  setupAccessibleDialog($("#sharePreviewModal"), { panelSelector: ".card" });
+  setupAccessibleDialog($("#teamSheet"), { panelSelector: ".team-sheet-panel" });
+  setupAccessibleDialog($("#bnSheet"), { panelSelector: ".bn-sheet-panel" });
 }

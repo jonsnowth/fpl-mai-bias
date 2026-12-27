@@ -41,7 +41,7 @@ async function openRivalDiff(entry, name) {
     return showError("กรุณาโหลดทีมของคุณก่อนเทียบ Diff ครับ");
   }
   box.classList.remove("hidden");
-  box.innerHTML = `<span class="muted">⏳ กำลังเทียบทีมกับ ${name}...</span>`;
+  box.innerHTML = `<span class="muted">⏳ กำลังเทียบทีมกับ ${escHtml(name)}...</span>`;
   try {
     const rival = await apiGet(`/api/creator/${entry}`);
     const my15 = [...(state.teamData.lineup.starters || []), ...(state.teamData.lineup.bench || [])];
@@ -57,18 +57,18 @@ async function openRivalDiff(entry, name) {
 
     const renderItem = (p) => `
       <div class="copy-diff-item">
-        <span><span class="pos-pill pos-${p.pos}">${p.pos_name}</span> <strong>${p.web_name}</strong> <span class="muted">${p.team_short}</span></span>
+        <span><span class="pos-pill pos-${p.pos}">${p.pos_name}</span> <strong>${escHtml(p.web_name)}</strong> <span class="muted">${escHtml(p.team_short)}</span></span>
         <span>${fmtCost(p.now_cost)} • <strong>${Number(p.xpts).toFixed(1)}</strong></span>
       </div>`;
 
     box.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-        <strong>⚔️ Head-to-Head: เรา vs ${name} (GW${rival.gw})</strong>
-        <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('leagueDiffBox').classList.add('hidden')">✕ ปิด</button>
+        <strong>⚔️ Head-to-Head: เรา vs ${escHtml(name)} (GW${Number(rival.gw) || ""})</strong>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-el="leagueDiffBox">✕ ปิด</button>
       </div>
       <div class="copy-summary-bar">
         <span>เหมือนกัน <strong class="gain-pos">${shared}/15 ตัว</strong> • ต่างกัน <strong>${onlyMine.length}</strong> / <strong>${onlyRival.length}</strong></span>
-        <span>🎖️ C: เรา <strong>${myCap?.web_name ?? "-"}</strong> ${capSame ? "(ตรงกัน)" : `• เขา <strong>${rivalCap?.web_name ?? "-"}</strong>`}</span>
+        <span>🎖️ C: เรา <strong>${escHtml(myCap?.web_name ?? "-")}</strong> ${capSame ? "(ตรงกัน)" : `• เขา <strong>${escHtml(rivalCap?.web_name ?? "-")}</strong>`}</span>
       </div>
       <div style="margin-bottom:8px;">${renderRivalChips(rival.chips_history ?? rival.manager?.chips_history, rival.gw)}</div>
       <div class="copy-diff-grid">
@@ -82,7 +82,7 @@ async function openRivalDiff(entry, name) {
         </div>
       </div>`;
   } catch (err) {
-    box.innerHTML = `<span class="muted">❌ ${err.message}</span>`;
+    box.innerHTML = `<span class="muted">❌ ${escHtml(err.message)}</span>`;
   }
 }
 

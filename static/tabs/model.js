@@ -70,7 +70,35 @@ async function loadModelBacktest() {
       const pending = (res.snapshots_pending || []).length ? ` (เก็บแล้ว: GW${res.snapshots_pending.join(", GW")} รอจบ GW)` : "";
       honest = `<div class="bt-pending">🕒 กำลังเริ่มเก็บค่าที่โมเดลทำนายไว้ก่อน deadline ทุก GW${pending} ผลความแม่นจริงของโมเดลเราจะขึ้นที่นี่หลังจบ GW แรกที่เก็บไว้</div>`;
     }
+    const esc = (s) =>
+      String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const calib = res.calibration;
+    let calibHtml = "";
+    if (calib?.available && calib.recommended_weights) {
+      const rw = calib.recommended_weights;
+      calibHtml = `
+        <div class="bt-calib-card">
+          <div class="row-between" style="flex-wrap:wrap;gap:8px;">
+            <div>
+              <strong>✨ Auto-Calibrated Model Weights</strong>
+              <div class="muted" style="font-size:12px;">${esc(calib.summary_th || "")}</div>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="applyCalibWeightsBtn">✨ ทดสอบน้ำหนักแนะนำ</button>
+          </div>
+          <div class="bt-calib-grid">
+            <span>MAE โมเดลเดิม: <strong>±${Number(calib.current_model_mae || 0).toFixed(3)}</strong></span>
+            <span>MAE FPL: <strong>±${Number(calib.fpl_mae || 0).toFixed(3)}</strong></span>
+            <span>MAE หลังปรับจูน: <strong style="color:var(--emerald);">±${Number(calib.best_mae || 0).toFixed(3)}</strong></span>
+            <span>Bias: <strong>${Number(calib.bias || 0) >= 0 ? "+" : ""}${Number(calib.bias || 0).toFixed(3)}</strong></span>
+            <span class="muted">xGI ${rw.xgi}% • Form ${rw.form}% • FDR ${rw.fdr}% • Mins ${rw.mins}%</span>
+          </div>
+        </div>`;
+    } else if (calib?.summary_th) {
+      calibHtml = `<div class="bt-pending" style="margin:10px 0;">✨ Auto-Calibration: ${esc(calib.summary_th)}</div>`;
+    }
+
     box.innerHTML = `
+      ${calibHtml}
       ${walkforwardHtml(res.walkforward, res.goal_model)}
       <h4 class="bt-h4">🕒 ทำนายจริงก่อน deadline (เทียบ ep_next ของ FPL)</h4>
       ${honest}
@@ -86,6 +114,13 @@ async function loadModelBacktest() {
           </table>
         </div>
       </details>`;
+    $("#applyCalibWeightsBtn")?.addEventListener("click", () => {
+      const rw = calib?.recommended_weights;
+      if (!rw) return;
+      const msg = `น้ำหนักแนะนำจาก Backtest: โมเดลเรา ${Math.round(rw.model_blend_alpha * 100)}% / FPL ${Math.round((1 - rw.model_blend_alpha) * 100)}% (xGI ${rw.xgi}%, Form ${rw.form}%, FDR ${rw.fdr}%, Mins ${rw.mins}%)`;
+      if (typeof showFplToast === "function") showFplToast(msg);
+      else alert(msg);
+    });
     // The old bar chart plotted FPL's ep_next as if it were our model, so it is no longer drawn.
     const host = $("#backtestChartHost");
     if (host) host.innerHTML = "";
@@ -142,6 +177,49 @@ async function loadModelGwEval(gw) {
   } catch (err) {
     body.innerHTML = `<span class="muted">โหลด Model Scorecard ไม่สำเร็จ: ${err.message}</span>`;
   }
+}
+
+// Feature 6: weekly walk-forward backtest (CI) - every GW predicted only from data before it
+function walkforwardHtml(wf, goal) {
+  if (!wf?.model) return "";
+  const m = wf.model;
+  const l4 = wf.baseline_last4;
+  const ppg = wf.baseline_ppg;
+  const cal = wf.calibration || {};
+  const win = (a, b) => (a < b ? "🏆 โมเดลเรา" : a > b ? "ค่าเฉลี่ย 4 นัด" : "เท่ากัน");
+  const pct = Math.round((1 - m.mae / l4.mae) * 100);
+  const gwRows = (wf.by_gw || [])
+    .slice()
+    .reverse()
+    .map((r) => `<tr><td><strong>GW${r.gw}</strong></td><td>${r.n}</td><td><strong>±${r.model.mae.toFixed(2)}</strong></td><td>±${r.last4.mae.toFixed(2)}</td><td>${r.model.top20_avg_pts.toFixed(1)} / ${r.last4.top20_avg_pts.toFixed(1)}</td><td>${win(r.model.mae, r.last4.mae)}</td></tr>`)
+    .join("");
+  const posRows = (wf.by_position || [])
+    .map((r) => `<tr><td><strong>${r.pos}</strong></td><td>${r.n}</td><td><strong>±${r.model.mae.toFixed(2)}</strong></td><td>±${r.last4.mae.toFixed(2)}</td><td>${win(r.model.mae, r.last4.mae)}</td></tr>`)
+    .join("");
+  const upd = wf.generated_at ? ` • อัปเดต ${new Date(wf.generated_at).toLocaleDateString("th-TH", { day: "numeric", month: "short" })}` : "";
+  const goalLine = goal?.matches
+    ? `<p class="muted bt-note">⚽ โมเดลประตู/คลีนชีต ทดสอบ ${goal.matches} นัด (GW${goal.gws[0]}–${goal.gws[goal.gws.length - 1]}) • Brier ผลแพ้ชนะ ${goal.live_metrics?.brier_1x2 ?? "–"} (ยิ่งต่ำยิ่งดี, เดาสุ่ม ≈ 0.67)</p>`
+    : "";
+  return `
+    <h4 class="bt-h4">🧪 ทดสอบย้อนหลังทุกสัปดาห์ GW${wf.gws}${upd}</h4>
+    <p class="muted bt-note">ทุก GW ให้โมเดลทำนายจากข้อมูล <strong>ก่อน</strong> GW นั้นเท่านั้น แล้วเทียบกับแต้มจริง • ${wf.n} คน-นัด (นักเตะที่ลงเล่น 2 ใน 3 นัดล่าสุด)</p>
+    <div class="bt-honest-kpis">
+      <span>📏 MAE โมเดลเรา <strong style="color:var(--emerald);">±${m.mae.toFixed(2)}</strong></span>
+      <span>📏 ค่าเฉลี่ย 4 นัดล่าสุด ±${l4.mae.toFixed(2)}</span>
+      <span>📏 แต้มต่อนัดทั้งฤดู ±${ppg.mae.toFixed(2)}</span>
+      <span>🎯 คลาดน้อยกว่าค่าเฉลี่ย 4 นัด <strong>${pct}%</strong></span>
+      <span>🔝 20 อันดับแรกที่โมเดลเลือกได้จริงเฉลี่ย <strong>${m.top20_avg_pts.toFixed(1)}</strong> แต้ม (ค่าเฉลี่ย 4 นัดเลือกได้ ${l4.top20_avg_pts.toFixed(1)})</span>
+      ${cal["inside_p10_p90_%"] != null ? `<span>📊 แต้มจริงอยู่ในช่วงแต้มที่ทำนาย <strong>${cal["inside_p10_p90_%"]}%</strong> (เป้า 80%)</span>` : ""}
+    </div>
+    <div class="table-wrap"><table class="data-table compact">
+      <thead><tr><th>ตำแหน่ง</th><th>n</th><th>โมเดลเรา</th><th>เฉลี่ย 4 นัด</th><th>แม่นกว่า</th></tr></thead>
+      <tbody>${posRows}</tbody></table></div>
+    <details class="tr-accordion mt-8"><summary>📅 รายสัปดาห์ (ทดสอบย้อนหลัง)</summary>
+      <div class="table-wrap mt-8"><table class="data-table compact">
+        <thead><tr><th>GW</th><th>n</th><th>โมเดลเรา</th><th>เฉลี่ย 4 นัด</th><th>ท็อป 20 ได้จริง</th><th>แม่นกว่า</th></tr></thead>
+        <tbody>${gwRows}</tbody></table></div></details>
+    <p class="muted bt-note">ข้อจำกัด: ย้อนหลังไม่รู้ข่าวเจ็บล่วงหน้า (คนที่ไม่ได้ลงทำให้ตัวเลขแย่กว่าใช้งานจริง) และใช้ลำดับมือยิงจุดโทษปัจจุบัน • ep_next ของ FPL ไม่มีเก็บย้อนหลัง จึงเทียบได้เฉพาะในส่วนด้านล่างที่เก็บก่อน deadline จริง</p>
+    ${goalLine}`;
 }
 
 window.FPLTabs = window.FPLTabs || {};

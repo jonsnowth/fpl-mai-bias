@@ -50,9 +50,9 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=0a834d54" />
-  <link rel="stylesheet" href="/styles-extra.css?v=094b1973" media="print" onload="this.media='all'" />
-  <noscript><link rel="stylesheet" href="/styles-extra.css?v=094b1973" /></noscript>
+  <link rel="stylesheet" href="/styles.css?v=d408f6b0" />
+  <link rel="stylesheet" href="/styles-extra.css?v=d0687b99" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="/styles-extra.css?v=d0687b99" /></noscript>
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -242,6 +242,7 @@
       <div id="suspensionStrip" class="susp-strip hidden"></div>
       <!-- Feature #2: My Squad Injury News Banner -->
       <div id="pitchSquadNewsBanner" class="squad-news-banner hidden"></div>
+      <section id="preDeadlineBriefCard" class="card mt-12 hidden"></section>
 
       <div id="pitchContent" class="pitch-layout pitch-fplr hidden">
         <section class="pitch-column">
@@ -965,6 +966,7 @@
     <main id="tab-fixtures" class="tab-panel">
       <!-- Feature #4: Solio-style Market Odds & CS% Board -->
       <div id="marketOddsBoardCard" class="card hidden" style="margin-bottom:12px;"></div>
+      <div id="dgwBgwRadarCard" class="card hidden" style="margin-bottom:12px;"></div>
       <!-- Sub 1: FDR Matrix -->
       <div id="fx-sub-fdr" class="card">
         <div class="section-toolbar">
@@ -1255,6 +1257,8 @@
           <div class="filter-row">
             <span class="badge-pill" title="กติกาเงินรางวัลรายสัปดาห์">🥇 60฿ · 🥈 40฿ · 🥉 20฿</span>
             <button id="nbccRefreshBtn" class="btn btn-secondary btn-sm" type="button">🔄 รีเฟรช</button>
+            <button id="nbccDeepScanBtn" class="btn btn-secondary btn-sm" type="button">🔍 สแกน Picks ลึก</button>
+            <button id="nbccCopyLineTextBtn" class="btn btn-secondary btn-sm" type="button">📋 คัดลอกสรุป LINE</button>
             <button id="nbccShareLineBtn" class="btn btn-primary btn-sm" type="button">📸 แชร์สรุปผล GW ลงกลุ่มไลน์</button>
           </div>
         </div>
@@ -1266,6 +1270,8 @@
       <section id="nbccBumpChartCard" class="card mt-16 hidden"></section>
       <section id="nbccMonteCarloCard" class="card mt-16 hidden"></section>
       <section id="nbccAwardsCard" class="card mt-16 hidden"></section>
+      <section id="nbccDeepScanCard" class="card mt-16 hidden"></section>
+      <section id="nbccH2hCard" class="card mt-16 hidden"></section>
 
       <div class="card mt-16">
         <div class="section-toolbar">
@@ -1615,12 +1621,14 @@
     </div>
   </div>
 
-  <script src="/core/ui-helpers.js?v=93064953" defer></script>
-  <script src="/core/api-swr.js?v=813d6bb5" defer></script>
-  <script src="/core/auth-sync.js?v=1af290d1" defer></script>
-  <script src="/core/modals.js?v=3a6a2f29" defer></script>
-  <script src="/tabs/pitch.js?v=8c7b3ea1" defer></script>
-  <script src="/app.js?v=dda44fd4" defer></script>
+  <script src="/core/ui-helpers.js?v=b27c6696" defer></script>
+  <script src="/core/api-swr.js?v=9524249e" defer></script>
+  <script src="/core/auth-sync.js?v=0a6cf5fb" defer></script>
+  <script src="/core/modals.js?v=aa1d073d" defer></script>
+  <script src="/core/team-loader.js?v=d02ca8ab" defer></script>
+  <script src="/core/router.js?v=e9b69720" defer></script>
+  <script src="/tabs/pitch.js?v=08e2b40b" defer></script>
+  <script src="/app.js?v=8a2a45e4" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.

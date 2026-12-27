@@ -238,6 +238,47 @@ class TestFrontendModularization(unittest.TestCase):
         combined = "\n".join(p.read_text(encoding="utf-8") for p in files)
         self.assertEqual(combined.count('addEventListener("beforeinstallprompt"'), 1)
 
+    def test_phase2_core_modules_exist_and_app_js_slim(self) -> None:
+        from pathlib import Path
+
+        for rel in ("static/core/team-loader.js", "static/core/router.js"):
+            p = Path(rel)
+            self.assertTrue(p.is_file(), f"missing module: {rel}")
+            res = subprocess.run(["node", "--check", str(p)], capture_output=True, text=True)
+            self.assertEqual(res.returncode, 0, f"{rel}: {res.stderr}")
+        line_count = len(Path("static/app.js").read_text(encoding="utf-8").splitlines())
+        self.assertLess(line_count, 1250, f"static/app.js should remain slim (<1250 lines), got {line_count}")
+
+    def test_zero_inline_onclick_handlers(self) -> None:
+        from pathlib import Path
+        import re
+
+        files = [
+            Path("static/index.html"),
+            Path("static/app.js"),
+            *sorted(Path("static/core").glob("*.js")),
+            *sorted(Path("static/tabs").glob("*.js")),
+        ]
+        hits = []
+        for p in files:
+            text = p.read_text(encoding="utf-8")
+            if re.search(r'\bonclick\s*=\s*["\']', text, re.IGNORECASE):
+                hits.append(str(p))
+        self.assertEqual(hits, [], f"inline onclick= found in: {hits}")
+
+    def test_frontend_runtime_unit_tests(self) -> None:
+        res = subprocess.run(["node", "tests/frontend_runtime.mjs"], capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, res.stderr or res.stdout)
+
+    def test_css_balanced_braces_and_split(self) -> None:
+        from pathlib import Path
+
+        for rel in ("static/styles.css", "static/styles-extra.css"):
+            text = Path(rel).read_text(encoding="utf-8")
+            self.assertEqual(text.count("{"), text.count("}"), f"unbalanced CSS braces in {rel}")
+        styles_lines = len(Path("static/styles.css").read_text(encoding="utf-8").splitlines())
+        self.assertLess(styles_lines, 5000, f"static/styles.css should be split (<5000 lines), got {styles_lines}")
+
 
 if __name__ == "__main__":
     unittest.main()

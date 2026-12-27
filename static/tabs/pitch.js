@@ -1172,7 +1172,7 @@ async function loadSquadInjuryNewsBanner(teamData) {
     const html = `
       <div class="snb-head">
         <strong>🚨 ข่าวความพร้อมนักเตะในทีมคุณ (${hits.length})</strong>
-        <button type="button" class="snb-link" onclick="switchToTab('injuries')">ดูข่าวทั้งหมด ›</button>
+        <button type="button" class="snb-link" data-switch-tab="injuries">ดูข่าวทั้งหมด ›</button>
       </div>
       <div class="snb-list">
         ${hits.map((it) => {
@@ -1343,6 +1343,7 @@ function renderPitchTab(data) {
   renderChipAdvisor(data);
   renderEoSafety({ ...data, lineup: lu });
   renderSuspensionStrip(data);
+  renderPreDeadlineBriefing(data);
 
   // Bench Boost badge + value is rendered inside renderPitchNodes (follows the GW selector)
   renderXiReadinessBar(lu);
@@ -1880,3 +1881,134 @@ document.addEventListener("click", (e) => {
   sync();
 })();
 
+
+/* ---- Pitch toolbar & squad persistence listeners ---- */
+$("#prevGwPitchBtn")?.addEventListener("click", () => {
+  state.pitchGwOffset = Math.max(0, Number(state.pitchGwOffset || 0) - 1);
+  if (state.teamData?.lineup) renderPitchNodes(state.teamData.lineup, "pitch");
+});
+$("#nextGwPitchBtn")?.addEventListener("click", () => {
+  const nextGw = Number(state.overview?.gw_ctx?.next_gw || state.teamData?.gw_ctx?.next_gw || 1);
+  const maxOff = Math.max(0, 38 - nextGw);
+  state.pitchGwOffset = Math.min(maxOff, Number(state.pitchGwOffset || 0) + 1);
+  if (state.teamData?.lineup) renderPitchNodes(state.teamData.lineup, "pitch");
+});
+$("#pitchGwSelect")?.addEventListener("change", (e) => {
+  state.pitchGwOffset = Math.max(0, Number(e.target.value || 0));
+  if (state.teamData?.lineup) renderPitchNodes(state.teamData.lineup, "pitch");
+});
+
+// FPL Review: segmented sidebar tabs (persisted per browser tab)
+// FPL Review: clear the selected-node highlight whenever the player modal closes
+{
+  const playerModal = $("#playerDetailModal");
+  if (playerModal && typeof MutationObserver !== "undefined") {
+    new MutationObserver(() => {
+      if (playerModal.classList.contains("hidden")) {
+        $$(".player-node.fplr-node.is-selected").forEach((n) => n.classList.remove("is-selected"));
+      }
+    }).observe(playerModal, { attributes: true, attributeFilter: ["class"] });
+  }
+}
+$("#autoBenchBtn")?.addEventListener("click", () => {
+  const lu = state.teamData?.lineup;
+  if (!lu?.bench) return;
+  const gks = lu.bench.filter((p) => Number(p.pos) === 1);
+  const out = lu.bench.filter((p) => Number(p.pos) !== 1).sort((a, b) => Number(b.xpts || 0) - Number(a.xpts || 0));
+  lu.bench = [...gks, ...out];
+  renderPitchNodes(lu, "pitch");
+});
+$("#saveSquadBtn")?.addEventListener("click", () => {
+  const tid = state.teamId || Number($("#teamIdInput")?.value);
+  const lu = state.teamData?.lineup;
+  if (!tid || !lu?.starters?.length) return showError("กรุณาโหลดทีมก่อนเซฟครับ");
+  try {
+    const payload = {
+      starters: lu.starters,
+      bench: lu.bench,
+      starting_xpts_with_captain: lu.starting_xpts_with_captain,
+      sandboxSwaps: (state.sandboxSwaps || []).map((x) => ({ out_id: x.out_id, in_id: x.in_id })),
+      appliedSim: (state.appliedSim || []).map((x) => ({ out_id: x.out_id, in_id: x.in_id })),
+      savedAt: Date.now(),
+    };
+    const overrides = {
+      ft: $("#ftOverrideInput")?.value ?? "",
+      bank: $("#bankOverrideInput")?.value ?? "",
+      gw: Number(state.teamData?.gw_ctx?.next_gw || lu.gw || 0) || null,
+    };
+    state.savedSquadTid = Number(tid);
+    const savedSquads = { ...(state.cloudProfile?.savedSquads || {}), [tid]: payload };
+    const savedOverrides = { ...(state.cloudProfile?.savedOverrides || {}), [tid]: overrides };
+    state.cloudProfile = { ...(state.cloudProfile || {}), savedSquads, savedOverrides };
+    syncProfileToCloud({ savedSquads, savedOverrides });
+
+    $("#resetSavedSquadBtn")?.classList.remove("hidden");
+    const btn = $("#saveSquadBtn");
+    if (btn) {
+      const orig = btn.textContent;
+      btn.textContent = "✅ เซฟทีมแล้ว!";
+      setTimeout(() => (btn.textContent = orig), 2000);
+    }
+  } catch (err) {
+    showError("เซฟทีมไม่สำเร็จ: " + err.message);
+  }
+});
+$("#resetSavedSquadBtn")?.addEventListener("click", () => {
+  const tid = state.teamId || Number($("#teamIdInput")?.value);
+  if (tid) {
+    clearLocalLineup(tid);
+    if (state.savedSquadTid === Number(tid)) state.savedSquadTid = null;
+    const savedSquads = { ...(state.cloudProfile?.savedSquads || {}) };
+    const savedOverrides = { ...(state.cloudProfile?.savedOverrides || {}) };
+    delete savedSquads[tid];
+    delete savedOverrides[tid];
+    state.cloudProfile = { ...(state.cloudProfile || {}), savedSquads, savedOverrides };
+    syncProfileToCloud({ savedSquads, savedOverrides });
+  }
+  $("#resetSavedSquadBtn")?.classList.add("hidden");
+  if (tid) loadTeam(tid, false, false, true);
+});
+$$(".fmt-switch-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const lu = state.teamData?.lineup;
+    if (!lu?.starters || !lu?.bench) return;
+    const [dCnt, mCnt, fCnt] = btn.dataset.fmt.split("-").map(Number);
+    const all = [...lu.starters, ...lu.bench].sort((a, b) => Number(b.xpts || 0) - Number(a.xpts || 0));
+    const gks = all.filter((p) => Number(p.pos) === 1);
+    const defs = all.filter((p) => Number(p.pos) === 2);
+    const mids = all.filter((p) => Number(p.pos) === 3);
+    const fwds = all.filter((p) => Number(p.pos) === 4);
+    const newStarters = [...gks.slice(0, 1), ...defs.slice(0, dCnt), ...mids.slice(0, mCnt), ...fwds.slice(0, fCnt)];
+    const stIds = new Set(newStarters.map((p) => Number(p.id)));
+    const newBench = all.filter((p) => !stIds.has(Number(p.id)));
+    lu.starters = newStarters;
+    lu.bench = newBench;
+    const base = lu.starters.reduce((sum, s) => sum + Number(s.xpts || 0), 0);
+    const cap = lu.starters.find((s) => s.is_captain);
+    lu.starting_xpts_with_captain = base + (cap ? Number(cap.xpts || 0) : 0);
+    renderPitchTab(state.teamData);
+  });
+});
+const updateHitCalc = () => {
+  const nw = Number($("#hitNewXpts")?.value || 0);
+  const od = Number($("#hitOldXpts")?.value || 0);
+  const out = $("#hitBreakEvenOut");
+  if (!out) return;
+  const diff = nw - od;
+  out.textContent = diff > 0 ? `คุ้มทุนใน ${Math.ceil(4 / diff)} นัด` : "ไม่คุ้มทุน (-4)";
+};
+$("#hitNewXpts")?.addEventListener("input", updateHitCalc);
+$("#hitOldXpts")?.addEventListener("input", updateHitCalc);
+updateHitCalc(); // populate result from default input values
+// Share dropdown on the pitch toolbar: close after picking an item or clicking outside
+{
+  const shareMenu = $("#pitchShareMenu");
+  shareMenu?.querySelector(".ptb-share-pop")?.addEventListener("click", () => shareMenu.removeAttribute("open"));
+  document.addEventListener("click", (e) => {
+    if (shareMenu?.open && !shareMenu.contains(e.target)) shareMenu.removeAttribute("open");
+  });
+}
+
+$("#pitchStatSelect")?.addEventListener("change", () => {
+  if (state.teamData?.lineup) renderPitchNodes(state.teamData.lineup, "pitch");
+});

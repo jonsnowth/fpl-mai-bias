@@ -16,6 +16,8 @@ python scripts\bump_versions.py
 if errorlevel 1 goto fail
 node tests\frontend_check.mjs
 if errorlevel 1 goto fail
+node tests\frontend_runtime.mjs
+if errorlevel 1 goto fail
 python -m unittest discover -s tests
 if errorlevel 1 goto fail
 
@@ -62,8 +64,19 @@ goto wait
 echo [5/5] Deploying Firestore rules, then Firebase Hosting...
 call npx -y firebase-tools@latest deploy --only firestore:rules --non-interactive
 if errorlevel 1 goto fail
-call npx -y firebase-tools@latest deploy --only hosting --non-interactive
-if errorlevel 1 goto fail
+set "HOSTLOG=%TEMP%\fpl_hosting_deploy.log"
+call npx -y firebase-tools@latest deploy --only hosting --non-interactive > "%HOSTLOG%" 2>&1
+set "HOSTEC=%ERRORLEVEL%"
+type "%HOSTLOG%"
+if not "%HOSTEC%"=="0" (
+    findstr /C:"is the current active version" "%HOSTLOG%" >nul
+    if errorlevel 1 (
+        del /q "%HOSTLOG%" >nul 2>&1
+        goto fail
+    )
+    echo     hosting version is already active on live - continuing
+)
+del /q "%HOSTLOG%" >nul 2>&1
 
 echo.
 echo DONE - https://fplnba.web.app
