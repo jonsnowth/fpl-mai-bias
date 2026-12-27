@@ -411,7 +411,11 @@ class TeamMixin:
                         "out_cost": int(t.get("element_out_cost", 0) or 0),
                         "in_cost": int(t.get("element_in_cost", 0) or 0),
                     }
-                    for t in reversed(ctx.get("transfers", [])[-10:])
+                    for t in sorted(
+                        ctx.get("transfers", []),
+                        key=lambda x: (int(x.get("event", 0) or 0), str(x.get("time", "") or "")),
+                        reverse=True,
+                    )[:50]
                 ],
                 "inferred_ft": ctx["inferred_ft"],
                 "pending_transfers": ctx.get("pending_transfers", []),

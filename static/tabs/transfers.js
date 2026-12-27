@@ -505,16 +505,33 @@ function renderTrStatus(tr, nextGwLabel) {
   $$(".tr-hz-seg [data-hz]").forEach((b) => b.classList.toggle("is-active", Number(b.dataset.hz) === Number(state.horizon)));
 }
 
+let trHistoryShowAll = false;
+
 function renderTrHistory() {
   const box = $("#trHistory");
   if (!box) return;
   const list = state.teamData?.manager?.transfer_history || [];
-  box.innerHTML = list.length
-    ? `<h3 style="margin:0 0 8px;">📜 เปลี่ยนตัวล่าสุด</h3><div class="tr-history">${list
-        .slice(0, 8)
-        .map((t) => `<div class="swap-line"><span class="muted">GW${t.gw}</span><span>${t.out_name} ➔ <strong>${t.in_name}</strong></span></div>`)
-        .join("")}</div>`
-    : `<span class="muted">ยังไม่มีประวัติการเปลี่ยนตัวในฤดูกาลนี้</span>`;
+  if (!list.length) {
+    box.innerHTML = `<span class="muted">ยังไม่มีประวัติการเปลี่ยนตัวในฤดูกาลนี้</span>`;
+    return;
+  }
+  const shown = trHistoryShowAll ? list : list.slice(0, 8);
+  const toggleBtn =
+    list.length > 8
+      ? `<button type="button" id="trHistoryToggleBtn" class="btn btn-ghost btn-sm" style="margin-top:8px;">${trHistoryShowAll ? "ย่อเหลือ 8 รายการล่าสุด" : `ดูทั้งหมด (${list.length} รายการ)`}</button>`
+      : "";
+  box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px;">
+      <h3 style="margin:0;">📜 เปลี่ยนตัวล่าสุด</h3>
+      <span class="muted" style="font-size:11.5px;">แสดง ${shown.length} / ${list.length} รายการ (ใหม่สุดอยู่บน)</span>
+    </div>
+    <div class="tr-history">${shown
+      .map((t) => `<div class="swap-line"><span class="muted">GW${t.gw}</span><span>${t.out_name} ➔ <strong>${t.in_name}</strong></span></div>`)
+      .join("")}</div>
+    ${toggleBtn}`;
+  $("#trHistoryToggleBtn")?.addEventListener("click", () => {
+    trHistoryShowAll = !trHistoryShowAll;
+    renderTrHistory();
+  });
 }
 
 function rerenderTransfers() {
