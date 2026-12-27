@@ -32,6 +32,185 @@ def clear_post_gw_review_cache() -> None:
         _POST_GW_REVIEW_CACHE.pop(k, None)
 
 
+def compute_team_value_guard(
+    squad_rows: list[dict[str, Any]],
+    bootstrap_elements: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Identify squad players at risk of price fall or primed to rise, with selling-price impact."""
+    el_by_id = {int(e["id"]): e for e in (bootstrap_elements or []) if e.get("id")}
+    fall_risks: list[dict[str, Any]] = []
+    rise_watches: list[dict[str, Any]] = []
+    for row in (squad_rows or []):
+        pid = int(row.get("id", 0) or 0)
+        el = el_by_id.get(pid)
+        if not el:
+            continue
+        tin = int(el.get("transfers_in_event", 0) or 0)
+        tout = int(el.get("transfers_out_event", 0) or 0)
+        net = tin - tout
+        if net == 0:
+            continue
+        try:
+            sel_pct = float(el.get("selected_by_percent", 0) or 0)
+        except (TypeError, ValueError):
+            sel_pct = 0.0
+        est_owners = sel_pct * 100000.0  # ~10M active managers baseline
+        threshold = max(15000.0, est_owners * 0.08) if est_owners > 0 else 40000.0
+        pct = round(min(150.0, abs(net) / threshold * 100.0), 0)
+        if pct < 70:
+            continue
+        now_cost = int(el.get("now_cost", 0) or 0)
+        purchase_price = int(row.get("purchase_price", now_cost) or now_cost)
+        selling_price = int(row.get("selling_price", now_cost) or now_cost)
+        info = {
+            "id": pid,
+            "web_name": str(row.get("web_name") or el.get("web_name") or ""),
+            "team_short": str(row.get("team_short") or ""),
+            "now_cost": now_cost,
+            "selling_price": selling_price,
+            "net_transfers": net,
+            "pressure_pct": int(pct),
+            "cost_change_event": int(el.get("cost_change_event", 0) or 0),
+        }
+        if net < 0:
+            # If now_cost <= purchase_price or profit is an even number of tenths, a -0.1 drop cuts selling_price
+            drop_impacts_sell = now_cost <= purchase_price or (now_cost - purchase_price) % 2 == 0
+            info["selling_price_drop_risk"] = drop_impacts_sell
+            fall_risks.append(info)
+        else:
+            rise_watches.append(info)
+
+    fall_risks.sort(key=lambda x: (-x["pressure_pct"], x["net_transfers"]))
+    rise_watches.sort(key=lambda x: (-x["pressure_pct"], -x["net_transfers"]))
+    return {
+        "fall_risks": fall_risks[:6],
+        "rise_watches": rise_watches[:6],
+        "at_risk_count": len(fall_risks),
+        "potential_loss_tenths": sum(1 for r in fall_risks if r["selling_price_drop_risk"]),
+    }
+
+
+def compute_season_wrapped(
+    entry: dict[str, Any],
+    history: dict[str, Any],
+    transfers: list[dict[str, Any]],
+    bootstrap: dict[str, Any],
+    live_by_gw: dict[int, dict[int, int]],
+) -> dict[str, Any]:
+    """Compute personal Season Wrapped: OR trajectory, Chip ROI, and 3-GW Transfer Regret."""
+    el_name = {int(e["id"]): str(e.get("web_name") or f"#{e['id']}") for e in (bootstrap.get("elements") or []) if e.get("id")}
+    chips = {int(c["event"]): str(c.get("name") or "") for c in (history.get("chips") or []) if c.get("event")}
+    current_rows = sorted((history.get("current") or []), key=lambda x: int(x.get("event", 0) or 0))
+
+    or_trajectory: list[dict[str, Any]] = []
+    pts_list: list[int] = []
+    best_or: int | None = None
+    best_gw = worst_gw = None
+    best_gw_pts = worst_gw_pts = None
+    total_hits = 0
+    total_bench = 0
+
+    for ev in current_rows:
+        gw = int(ev.get("event", 0) or 0)
+        if not gw:
+            continue
+        pts = int(ev.get("points", 0) or 0)
+        tot = int(ev.get("total_points", 0) or 0)
+        rk = int(ev.get("overall_rank", 0) or 0) or None
+        bench = int(ev.get("points_on_bench", 0) or 0)
+        hit = int(ev.get("event_transfers_cost", 0) or 0)
+        or_trajectory.append({
+            "gw": gw,
+            "rank": rk,
+            "points": pts,
+            "total_points": tot,
+            "bench_pts": bench,
+            "hit": hit,
+            "chip": chips.get(gw),
+        })
+        pts_list.append(pts)
+        total_hits += hit
+        total_bench += bench
+        if rk is not None and (best_or is None or rk < best_or):
+            best_or = rk
+        if best_gw_pts is None or pts > best_gw_pts:
+            best_gw_pts = pts
+            best_gw = gw
+        if worst_gw_pts is None or pts < worst_gw_pts:
+            worst_gw_pts = pts
+            worst_gw = gw
+
+    season_avg = (sum(pts_list) / len(pts_list)) if pts_list else 0.0
+    gw_pts_map = {r["gw"]: r["points"] for r in or_trajectory}
+    chip_roi: list[dict[str, Any]] = []
+    for c in (history.get("chips") or []):
+        gw = int(c.get("event", 0) or 0)
+        if not gw:
+            continue
+        gp = gw_pts_map.get(gw, 0)
+        chip_roi.append({
+            "name": str(c.get("name") or ""),
+            "gw": gw,
+            "gw_points": gp,
+            "season_avg": round(season_avg, 1),
+            "est_gain": round(gp - season_avg, 1),
+        })
+
+    transfer_regret: list[dict[str, Any]] = []
+    total_tr_gain = 0
+    for tr in (transfers or []):
+        gw = int(tr.get("event", 0) or 0)
+        ein = int(tr.get("element_in", 0) or 0)
+        eout = int(tr.get("element_out", 0) or 0)
+        if not gw or gw not in (live_by_gw or {}):
+            continue
+        window = [g for g in (gw, gw + 1, gw + 2) if g in live_by_gw]
+        in_pts = sum(int(live_by_gw[g].get(ein, 0) or 0) for g in window)
+        out_pts = sum(int(live_by_gw[g].get(eout, 0) or 0) for g in window)
+        net_gain = in_pts - out_pts
+        total_tr_gain += net_gain
+        verdict = "คุ้ม" if net_gain > 0 else "เจ็บ" if net_gain < 0 else "เสมอ"
+        transfer_regret.append({
+            "gw": gw,
+            "out_id": eout,
+            "out_name": el_name.get(eout, f"#{eout}"),
+            "in_id": ein,
+            "in_name": el_name.get(ein, f"#{ein}"),
+            "window_gws": len(window),
+            "in_pts_3gw": in_pts,
+            "out_pts_3gw": out_pts,
+            "net_gain": net_gain,
+            "verdict": verdict,
+        })
+
+    transfer_regret.sort(key=lambda x: (-x["gw"], -x["net_gain"]))
+    best_deal = max(transfer_regret, key=lambda x: x["net_gain"]) if transfer_regret else None
+    worst_deal = min(transfer_regret, key=lambda x: x["net_gain"]) if transfer_regret else None
+
+    return {
+        "summary": {
+            "team_name": str(entry.get("name") or ""),
+            "player_name": f"{entry.get('player_first_name', '')} {entry.get('player_last_name', '')}".strip(),
+            "gws_played": len(or_trajectory),
+            "current_or": int(entry.get("summary_overall_rank") or 0) or None,
+            "best_or": best_or,
+            "best_gw": best_gw,
+            "best_gw_pts": best_gw_pts,
+            "worst_gw": worst_gw,
+            "worst_gw_pts": worst_gw_pts,
+            "season_avg": round(season_avg, 1),
+            "total_hits": total_hits,
+            "total_bench_pts": total_bench,
+            "total_transfer_gain": total_tr_gain,
+        },
+        "or_trajectory": or_trajectory,
+        "chip_roi": chip_roi,
+        "transfer_regret": transfer_regret,
+        "best_deal": best_deal,
+        "worst_deal": worst_deal,
+    }
+
+
 class TeamMixin:
     def get_team_analysis(
         self,
@@ -204,10 +383,15 @@ class TeamMixin:
                 )
 
         entry = ctx["entry"]
+        value_guard = compute_team_value_guard(
+            starters_enriched + bench_enriched,
+            (ctx.get("bootstrap") or {}).get("elements") or [],
+        )
         return {
             "gw_ctx": gw_ctx,
             "goal_sources_note": ctx["proj"].get("goal_sources_note", ""),
             "next_gw_matches": next_gw_matches,
+            "value_guard": value_guard,
             "manager": {
                 "team_id": team_id,
                 "team_name": entry.get("name", f"Team #{team_id}"),
@@ -258,6 +442,42 @@ class TeamMixin:
                 "bench": bench_enriched,
             },
         }
+
+    def get_season_wrapped(self, team_id: int) -> dict[str, Any]:
+        """Personal Season Wrapped & 3-GW Transfer Regret Tracker."""
+        bootstrap = self.client.get_bootstrap()
+        entry = self.client.get_entry(team_id) or {}
+        history = self.client.get_entry_history(team_id) or {}
+        transfers = self.client.get_entry_transfers(team_id) or []
+        finished = {
+            int(e["id"]) for e in (bootstrap.get("events") or [])
+            if e.get("id") and (e.get("finished") or e.get("data_checked"))
+        }
+        needed_gws: set[int] = set()
+        for tr in transfers:
+            gw = int(tr.get("event", 0) or 0)
+            for g in (gw, gw + 1, gw + 2):
+                if g in finished:
+                    needed_gws.add(g)
+        target_gws = sorted(needed_gws)[-15:]
+
+        def fetch_live(gw: int) -> dict[int, int]:
+            try:
+                raw = self.client.get_event_live(gw, finished=True) or {}
+                return {
+                    int(el["id"]): int((el.get("stats") or {}).get("total_points", 0) or 0)
+                    for el in (raw.get("elements") or [])
+                    if el.get("id")
+                }
+            except Exception:
+                return {}
+
+        live_by_gw: dict[int, dict[int, int]] = {}
+        if target_gws:
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                live_by_gw = dict(zip(target_gws, pool.map(fetch_live, target_gws)))
+
+        return compute_season_wrapped(entry, history, transfers, bootstrap, live_by_gw)
 
     @staticmethod
     def _captain_outsiders(players_map: dict, squad_ids: list, next_gw: int, n_gws: int = 5, top: int = 3) -> dict:

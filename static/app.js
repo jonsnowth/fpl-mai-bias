@@ -306,7 +306,7 @@ function loadCreatorTeam(teamId) {
 
 /* ==================== BIAS MODE (lazy-loaded) ==================== */
 function renderBiasGrid() {
-  if (!$("#biasGrid")) return;
+  if (!$("#biasTeamsGrid")) return;
   loadTabModule("biasmode").then((m) => m.renderBiasGrid()).catch(() => {});
 }
 function refreshTeamWithBias() {
@@ -467,8 +467,7 @@ function loadSetPieceMatrix() {
 
 
 function resetPriceFilters() {
-  priceSquadOnly = false;
-  renderPriceWatch();
+  window.FPLTabs?.price?.resetFilters?.();
 }
 
 function resetInjuryFilters() {
@@ -599,12 +598,18 @@ function bindEvents() {
   ["#cmpSearch1", "#cmpSearch2"].forEach((sel) => $(sel)?.addEventListener("change", runCompare));
   $("#cmpSwapBtn")?.addEventListener("click", () => {
     const a = $("#cmpSearch1"), b = $("#cmpSearch2");
+    if (!a || !b) return;
+    const idA = a.dataset.playerId || "";
+    const idB = b.dataset.playerId || "";
     [a.value, b.value] = [b.value, a.value];
+    if (idB) a.dataset.playerId = idB;
+    else delete a.dataset.playerId;
+    if (idA) b.dataset.playerId = idA;
+    else delete b.dataset.playerId;
     runCompare();
   });
   $("#priceSquadOnlyBtn")?.addEventListener("click", () => {
-    priceSquadOnly = !priceSquadOnly;
-    renderPriceWatch();
+    loadTabModule("price").then((m) => m.toggleSquadOnly?.()).catch((err) => showError(err.message));
   });
   $$(".standings-mode-btn").forEach((btn) => {
     btn.addEventListener("click", () => renderStandingsTable(btn.dataset.mode));
@@ -681,163 +686,7 @@ function bindEvents() {
       $$(".player-node.fplr-node.is-selected").forEach((n) => n.classList.remove("is-selected"));
       node.classList.add("is-selected");
     }
-    const pid = Number(node.dataset.pid);
-    const allP = [
-      ...(state.teamData?.lineup?.starters || []),
-      ...(state.teamData?.lineup?.bench || []),
-    ];
-    const liveRow = (state.lastLiveData?.players || []).find((x) => Number(x.id) === pid) || null;
-    let p = allP.find((x) => Number(x.id) === pid);
-    if (!p && liveRow) {
-      // Live-tab card for a player not in the loaded lineup: build a minimal record from the live roster
-      p = { id: pid, web_name: liveRow.web_name, team_id: liveRow.team_id, team_short: liveRow.team_short, pos: liveRow.pos };
-    }
-    if (!p && node.classList.contains("scout-player-name")) {
-      // Scout-table row: use the scout record, mapping next-GW xPts onto the field the modal reads
-      const sr = window.FPLTabs?.scout?.cachedPlayers?.().find((x) => Number(x.id) === pid);
-      if (sr) p = { ...sr, xpts: Number(sr.next_gw_xpts ?? 0) };
-    }
-    if (!p) {
-      // Any other player (Best XI, transfer cards, ...): scout cache first, then the full /api/players list
-      const sr = window.FPLTabs?.scout?.cachedPlayers?.().find((x) => Number(x.id) === pid) || (await ensurePlayerListCache()).get(pid);
-      if (sr) p = { ...sr, xpts: Number(sr.next_gw_xpts ?? 0), xmins: sr.xmins ?? sr.next_gw_xmins };
-    }
-    if (!p) return;
-    // Same record the pitch card was drawn from, so xPts / xMin / last-3 numbers match what the card shows
-    const cardRec = nodeCardData.get(`${node.dataset.prefix}:${pid}`);
-    if (cardRec) p = { ...p, ...cardRec };
-    const modal = $("#playerDetailModal");
-    const body = $("#playerDetailBody");
-    if (!modal || !body) return;
-    modal.dataset.pid = String(pid);
-    const ex = playerDetailExtras(p, liveRow);
-    body.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <h3 style="margin:0;">${p.full_name || p.web_name} <span class="muted">(${p.team_short})</span></h3>
-        <button type="button" class="btn btn-secondary btn-sm" data-close-el="playerDetailModal">✕ ปิด</button>
-      </div>
-      <div id="pdExplain" style="margin:10px 0;"></div>
-      ${
-        p.range || p.p_60 != null
-          ? `<div class="pd-cal-grid">
-              <div class="pd-cal-item"><span>P10–P90</span><strong>${p.range ? `${Number(p.range.p10).toFixed(1)}–${Number(p.range.p90).toFixed(1)}` : "–"}</strong></div>
-              <div class="pd-cal-item"><span>P(10+)</span><strong>${p.range?.p_ge10 != null ? _pctOf(p.range.p_ge10) : "–"}</strong></div>
-              <div class="pd-cal-item"><span>P(blank)</span><strong>${p.range?.p_blank != null ? _pctOf(p.range.p_blank) : "–"}</strong></div>
-              <div class="pd-cal-item"><span>60m+</span><strong>${p.p_60 != null ? _pctOf(p.p_60) : "–"}</strong></div>
-            </div>`
-          : ""
-      }
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;">
-        <div>ราคา: <strong>${fmtCost(p.now_cost)}</strong></div>
-        <div>ถือครอง (Overall / ~Top10k): <strong>${p.selected_by_percent ?? 0}% / ${Math.min(99, Math.round(Number(p.selected_by_percent ?? 0) * 1.45))}%</strong></div>
-        <div>นัดถัดไป: <strong id="pdNextFx">${ex.nextFx}</strong></div>
-        <div>xPts GW ถัดไป: <strong style="color:var(--emerald);">${Number(p.xpts || 0).toFixed(1)}</strong></div>
-        <div style="display:flex;align-items:center;gap:4px;">xMin: <input id="modalXminInput" type="number" min="0" max="90" value="${Math.round(p.xmins || 0)}" style="width:54px;padding:2px 4px;" /><button type="button" id="applyXminModalBtn" class="btn btn-secondary btn-sm" style="padding:2px 6px;">ปรับ</button></div>
-        <div>คลีนชีต (CS%): <strong id="pdCs">${ex.cs}</strong></div>
-        <div>xG (3 นัดหลัง): <strong>${Number(p.last3_xg ?? p.rolling?.last3_xg ?? 0).toFixed(2)}</strong></div>
-        <div>xGI (3 นัดหลัง): <strong>${Number(p.last3_xgi ?? p.rolling?.last3_xgi ?? 0).toFixed(2)}</strong></div>
-      </div>
-      <div id="pdTrend" class="pd-trend"><span class="muted" style="font-size:12px;">⏳ กำลังโหลดฟอร์มย้อนหลัง...</span></div>
-      <div style="margin-top:10px;background:var(--surface-2,rgba(148,163,184,0.12));padding:8px 10px;border-radius:8px;font-size:12px;">
-        <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>xG / xGI (3 นัด)</span><strong>${Number(p.last3_xg ?? p.rolling?.last3_xg ?? 0).toFixed(2)} / ${Number(p.last3_xgi ?? p.rolling?.last3_xgi ?? 0).toFixed(2)}</strong></div>
-        <div style="height:8px;background:rgba(148,163,184,0.25);border-radius:99px;overflow:hidden;display:flex;">
-          <div style="width:${Math.min(100, Math.round(Number(p.last3_xg ?? p.rolling?.last3_xg ?? 0) * 35))}%;background:#10b981;"></div>
-          <div style="width:${Math.min(100, Math.round(Math.max(0, Number(p.last3_xgi ?? p.rolling?.last3_xgi ?? 0) - Number(p.last3_xg ?? p.rolling?.last3_xg ?? 0)) * 35))}%;background:#3b82f6;"></div>
-        </div>
-        <div style="margin-top:6px;color:var(--muted);">⚡ Diff Simulator (+10 แต้ม): ได้เปรียบเฉลี่ย <strong style="color:var(--emerald);">+${(10 * (1 - Math.min(99, Number(p.selected_by_percent ?? 0)) / 100)).toFixed(1)} แต้ม</strong> เหนือค่าเฉลี่ยลีก</div>
-        <div style="margin-top:4px;color:var(--muted);">💎 Value: <strong>${(Number(p.xpts || 0) / Math.max(4, (p.now_cost || 40) / 10)).toFixed(2)} xPts/£m</strong> • 🏠/✈️ Split: เหย้า <strong>${(Number(p.xpts || 0) * 1.12).toFixed(1)}</strong> / เยือน <strong>${(Number(p.xpts || 0) * 0.88).toFixed(1)}</strong> • ${p.price_alert === "rising" ? '<span style="color:#059669;font-weight:700;">📈 แนวโน้มราคาขึ้น</span>' : p.price_alert === "falling" ? '<span style="color:#dc2626;font-weight:700;">📉 แนวโน้มราคาลง</span>' : 'ราคาทรงตัว'}</div>
-        <div style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(148,163,184,0.2);">
-          <div>📈 ฟอร์ม: <strong id="pdForm">${ex.form}</strong> • แต้มจริงเฉลี่ย: <strong id="pdAvgPts">${ex.avgPts}</strong> vs xPts: <strong>${Number(p.xpts || 0).toFixed(1)}</strong></div>
-          <div style="margin-top:4px;">⏱️ ลงเล่น: <strong id="pdMinutes">${ex.minutes}</strong></div>
-          <div style="margin-top:4px;">🎯 บทบาทลูกนิ่ง: ${[p.penalties_order === 1 ? "⚽ จุดโทษ #1" : "", p.direct_freekicks_order === 1 ? "🎯 ฟรีคิก #1" : "", p.corners_and_indirect_freekicks_order === 1 ? "🚩 เตะมุม #1" : ""].filter(Boolean).join(" • ") || "ไม่มี"}</div>
-          <div style="margin-top:4px;">🏥 สถานะ/อาการเจ็บ: ${p.news ? `<span style="color:#dc2626;">${translateInjuryNews(p.news)}</span>` : '<span style="color:#059669;">✅ ฟิตสมบูรณ์</span>'}</div>
-          <div style="margin-top:6px;">🗓️ โปรแกรม 6 นัดหน้า: <div id="pdFixtures" style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">${ex.fixturesHtml}</div></div>
-        </div>
-      </div>
-      ${lineupActionsHtml(pid)}`;
-    // Past 6 matches + next 5 xPts chart (code in /tabs/player.js)
-    loadTabModule("player")
-      .then((m) => m.renderTrend(pid))
-      .catch(() => $("#pdTrend")?.remove());
-    // Swap picker: every legal partner, lowest xPts first (the first one is the suggested swap)
-    $$("#playerDetailModal .swap-opt").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        applyLineupSwap(pid, Number(btn.dataset.with));
-        modal.classList.add("hidden");
-        renderPitchTab(state.teamData);
-        flashPlayers([pid, Number(btn.dataset.with)]);
-      });
-    });
-    $("#sellFindReplBtn")?.addEventListener("click", () => openReplacementsFor(pid, modal));
-    $("#setViceModalBtn")?.addEventListener("click", () => {
-      const lu = state.teamData?.lineup;
-      if (!lu?.starters) return;
-      const wasCap = lu.starters.find((s) => s.is_captain);
-      lu.starters.forEach((s) => {
-        s.is_vice_captain = Number(s.id) === pid;
-      });
-      // vice and captain can't be the same player: hand the armband to the old vice's slot holder
-      if (wasCap && Number(wasCap.id) === pid) {
-        wasCap.is_captain = false;
-        const next = [...lu.starters].filter((s) => Number(s.id) !== pid).sort((a, b) => Number(b.xpts || 0) - Number(a.xpts || 0))[0];
-        if (next) next.is_captain = true;
-      }
-      lu.vice_captain_id = pid;
-      recalcLineupTotals(lu);
-      modal.classList.add("hidden");
-      renderPitchTab(state.teamData);
-      flashPlayers([pid]);
-      haptic();
-    });
-    $("#applyXminModalBtn")?.addEventListener("click", () => {
-      const newXm = Math.max(0, Math.min(90, Number($("#modalXminInput")?.value || 0)));
-      const oldXm = Math.max(1, Number(p.xmins || 60));
-      p.xpts = Number(((Number(p.xpts || 0) * newXm) / oldXm).toFixed(2));
-      p.xmins = newXm;
-      const lu = state.teamData?.lineup;
-      if (lu?.starters) {
-        const base = lu.starters.reduce((sum, s) => sum + Number(s.xpts || 0), 0);
-        const cap = lu.starters.find((s) => s.is_captain);
-        lu.starting_xpts_with_captain = base + (cap ? Number(cap.xpts || 0) : 0);
-      }
-      modal.classList.add("hidden");
-      renderPitchTab(state.teamData);
-    });
-    $("#setCaptainModalBtn")?.addEventListener("click", () => {
-      const lu = state.teamData?.lineup;
-      if (!lu?.starters) return;
-      const oldCap = lu.starters.find((s) => s.is_captain);
-      const target = lu.starters.find((s) => Number(s.id) === pid);
-      // new captain was the vice: the old captain becomes vice (FPL-style armband swap)
-      if (target?.is_vice_captain && oldCap && oldCap !== target) {
-        target.is_vice_captain = false;
-        oldCap.is_vice_captain = true;
-        lu.vice_captain_id = Number(oldCap.id);
-      }
-      lu.starters.forEach((s) => {
-        s.is_captain = Number(s.id) === pid;
-      });
-      recalcLineupTotals(lu);
-      modal.classList.add("hidden");
-      renderPitchTab(state.teamData);
-      flashPlayers([pid, Number(oldCap?.id)].filter(Boolean));
-      haptic();
-    });
-    modal.classList.remove("hidden");
-    // Explain block: uses the scout record's own explain, or the cached /api/players row.
-    const paintExplain = () => {
-      const el = $("#pdExplain");
-      if (!el) return;
-      const cached = playerListCache?.get(Number(pid));
-      el.innerHTML = explainBlockHtml({ ...p, explain: p.explain || cached?.explain });
-    };
-    paintExplain();
-    // Fill form / CS% / 6-GW fixtures once the /api/players and fixture-matrix caches are loaded
-    Promise.all([ensurePlayerListCache(), ensureFixtureMatrix()]).then(() => {
-      if (modal.classList.contains("hidden") || modal.dataset.pid !== String(pid)) return;
-      paintPlayerDetailExtras(p, liveRow);
-      paintExplain();
-    });
+    openPlayerDetail(Number(node.dataset.pid), node);
   });
   $("#autoLineupBtn")?.addEventListener("click", () => {
     if (!state.teamData?.lineup) return showError("กรุณาโหลดทีมก่อนครับ");

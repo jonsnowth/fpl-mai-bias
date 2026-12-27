@@ -1,0 +1,35 @@
+name: E2E Mobile & Desktop UI Check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "static/**"
+      - "tests/e2e_mobile_check.mjs"
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run zero-dependency UI contract check
+        run: node tests/test_ui_e2e_contract.mjs
+
+      - name: Install Playwright & Chromium
+        run: npm install --no-save playwright && npx playwright install chromium
+
+      - name: Run Playwright Mobile & Desktop E2E check against production
+        env:
+          BASE_URL: "https://fplnba.web.app"
+        run: node tests/e2e_mobile_check.mjs

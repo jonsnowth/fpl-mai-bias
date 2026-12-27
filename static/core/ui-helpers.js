@@ -367,6 +367,33 @@ function parseDatalistPlayerId(inputVal) {
   return hit ? hit.id : null;
 }
 
+function resolveCompareInputId(el) {
+  const raw = el?.dataset?.playerId;
+  if (raw != null && /^\d+$/.test(String(raw)) && Number(raw) > 0) return Number(raw);
+  return parseDatalistPlayerId(el?.value);
+}
+
+function toggleWatchlist(id) {
+  const numId = Number(id);
+  if (!numId) return;
+  const set = state.watchlist;
+  if (set.has(numId)) set.delete(numId);
+  else set.add(numId);
+  try {
+    localStorage.setItem("fpl_watchlist", JSON.stringify([...set]));
+  } catch {}
+  if (typeof syncProfileToCloud === "function") syncProfileToCloud({ watchlist: [...set] });
+  window.FPLTabs?.scout?.renderRows?.();
+  window.FPLTabs?.scout?.renderWatchlistAlerts?.();
+  window.FPLTabs?.price?.render?.();
+}
+
+function priceRiskLevel(net, eoPct) {
+  const threshold = Math.max(25000, Math.min(180000, 18000 + Math.max(0.5, Number(eoPct) || 0.5) * 4200));
+  const pct = (Math.abs(Number(net) || 0) / threshold) * 100;
+  return pct >= 100 ? "สูง" : pct >= 70 ? "กลาง" : "ต่ำ";
+}
+
 // Custom autocomplete dropdown for 1v1 compare inputs (replaces native <datalist>, which renders broken pills on Android keyboards)
 function wirePlayerAutocomplete(inputId, listId) {
   const input = document.getElementById(inputId);

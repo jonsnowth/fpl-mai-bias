@@ -58,6 +58,11 @@ async function initDevTextOverrides() {
   }
 }
 
+async function saveOverride(key, val) {
+  uiTextOverrides[key] = val;
+  return await window.FPLCloud?.saveUiTexts?.(uiTextOverrides);
+}
+
 window.FPLTabs = window.FPLTabs || {};
-window.FPLTabs.devmode = { init: initDevTextOverrides, getDevElementKey, applyUiTextOverrides };
+window.FPLTabs.devmode = { init: initDevTextOverrides, getDevElementKey, applyUiTextOverrides, saveOverride };
 })();

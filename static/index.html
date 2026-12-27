@@ -51,8 +51,8 @@
     })();
   </script>
   <link rel="stylesheet" href="/styles.css?v=d408f6b0" />
-  <link rel="stylesheet" href="/styles-extra.css?v=96e54121" media="print" onload="this.media='all'" />
-  <noscript><link rel="stylesheet" href="/styles-extra.css?v=96e54121" /></noscript>
+  <link rel="stylesheet" href="/styles-extra.css?v=411db20d" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="/styles-extra.css?v=411db20d" /></noscript>
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -243,6 +243,7 @@
       <!-- Feature #2: My Squad Injury News Banner -->
       <div id="pitchSquadNewsBanner" class="squad-news-banner hidden"></div>
       <section id="preDeadlineBriefCard" class="card mt-12 hidden"></section>
+      <section id="seasonWrappedCard" class="card mt-12 hidden"></section>
 
       <div id="pitchContent" class="pitch-layout pitch-fplr hidden">
         <section class="pitch-column">
@@ -1272,6 +1273,7 @@
       <section id="nbccAwardsCard" class="card mt-16 hidden"></section>
       <section id="nbccDeepScanCard" class="card mt-16 hidden"></section>
       <section id="nbccH2hCard" class="card mt-16 hidden"></section>
+      <section id="nbccHallOfFameCard" class="card mt-16 hidden"></section>
 
       <div class="card mt-16">
         <div class="section-toolbar">
@@ -1621,14 +1623,14 @@
     </div>
   </div>
 
-  <script src="/core/ui-helpers.js?v=8a47f2b4" defer></script>
-  <script src="/core/api-swr.js?v=eebb0270" defer></script>
-  <script src="/core/auth-sync.js?v=547d9d78" defer></script>
-  <script src="/core/modals.js?v=f8af1adf" defer></script>
+  <script src="/core/ui-helpers.js?v=2e96d52f" defer></script>
+  <script src="/core/api-swr.js?v=5b3462c4" defer></script>
+  <script src="/core/auth-sync.js?v=1eb5d523" defer></script>
+  <script src="/core/modals.js?v=9eb86bde" defer></script>
   <script src="/core/team-loader.js?v=bce27b41" defer></script>
   <script src="/core/router.js?v=8f9ad9bd" defer></script>
-  <script src="/tabs/pitch.js?v=543b51e8" defer></script>
-  <script src="/app.js?v=abd1c45f" defer></script>
+  <script src="/tabs/pitch.js?v=6591c814" defer></script>
+  <script src="/app.js?v=17a3ad30" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.
@@ -1639,7 +1641,7 @@
         started = true;
         var s = document.createElement("script");
         s.type = "module";
-        s.src = "/firebase-sync.js?v=f14ab8a4";
+        s.src = "/firebase-sync.js?v=0313f5be";
         document.head.appendChild(s);
       }
       window.loadFplCloud = loadCloud;

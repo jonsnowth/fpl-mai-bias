@@ -155,6 +155,9 @@ function sanitizeProfile(raw) {
   if (raw.horizon !== undefined) {
     clean.horizon = Math.max(1, Math.min(38, parseInt(raw.horizon, 10) || 5));
   }
+  if (raw.overrideGw !== undefined) {
+    clean.overrideGw = raw.overrideGw === null ? null : Math.max(1, Math.min(38, parseInt(raw.overrideGw, 10) || 1));
+  }
   if (raw.theme === "light" || raw.theme === "dark") {
     clean.theme = raw.theme;
   }

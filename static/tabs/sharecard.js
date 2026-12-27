@@ -195,6 +195,7 @@ function deliverShareImage(blob, filename) {
       document.body.appendChild(a);
       a.click();
       a.remove();
+      showQuickToast?.("บันทึกรูปแล้ว");
     };
 
     const downloadBtn = document.createElement("button");
@@ -290,7 +291,7 @@ function deliverShareImage(blob, filename) {
       scoreHeadline = `${lv.total_live_pts ?? 0} Points`;
       unit = "pts";
     } else if (state.teamData?.lineup) {
-      const lu = state.teamData.lineup;
+      const lu = typeof effectivePitchLineup === "function" ? effectivePitchLineup(state.teamData.lineup) : state.teamData.lineup;
       starters = (lu.starters || []).map((p) => ({
         ...p,
         scoreVal: Number((Number(p.xpts || 0) * (p.is_captain ? 2 : 1)).toFixed(1)),
@@ -298,8 +299,17 @@ function deliverShareImage(blob, filename) {
         isVc: Boolean(p.is_vice_captain),
       }));
       bench = lu.bench || [];
-      gwNum = state.overview?.gw_ctx?.next_gw || "";
-      scoreHeadline = `${Number(lu.starting_xpts_with_captain || 0).toFixed(1)} xPts`;
+      const baseGw = Number(state.overview?.gw_ctx?.next_gw || lu.gw || 0);
+      gwNum = baseGw ? baseGw + Number(state.pitchGwOffset || 0) : "";
+      if (Number(state.pitchGwOffset || 0) > 0 && typeof estGwXpts === "function") {
+        starters = starters.map((p) => ({
+          ...p,
+          scoreVal: Number((estGwXpts(p, Number(state.pitchGwOffset)) * (p.is_captain ? 2 : 1)).toFixed(1)),
+        }));
+        scoreHeadline = `${starters.reduce((s, p) => s + Number(p.scoreVal || 0), 0).toFixed(1)} xPts`;
+      } else {
+        scoreHeadline = `${Number(lu.starting_xpts_with_captain || 0).toFixed(1)} xPts`;
+      }
       unit = "xPts";
     } else {
       return showError("กรุณาโหลดข้อมูลทีมก่อนสร้างการ์ดแชร์ครับ");
@@ -482,14 +492,20 @@ function deliverShareImage(blob, filename) {
       triggerBtn.disabled = true;
       triggerBtn.textContent = "⏳ กำลังสร้างรูป...";
     }
-    // Preload the card's images as Image() objects (with a cap) before rendering: html2canvas
-    // blocks forever on an <img> whose load event already fired. Cached, it renders instantly.
+    // Preload every image in the card (shirt/icon/QR) as Image() objects with a 2500ms cap:
+    // html2canvas blocks forever on an <img> whose load event already fired. Cached, it renders instantly.
+    const imgSrcs = [...new Set([...cardEl.querySelectorAll("img")].map((el) => el.getAttribute("src") || "").filter(Boolean))];
     await Promise.all(
-      ["/icon-192.png", ...[qr.url ? qr.url : ""].filter(Boolean)].map(
+      imgSrcs.map(
         (src) =>
           new Promise((resolve) => {
             const probe = new Image();
-            const done = () => resolve();
+            let settled = false;
+            const done = () => {
+              if (settled) return;
+              settled = true;
+              resolve();
+            };
             probe.onload = done;
             probe.onerror = done;
             probe.src = src;
@@ -508,10 +524,6 @@ function deliverShareImage(blob, filename) {
       }
       const out = await window.html2canvas(cardEl, { scale: 3, useCORS: true, backgroundColor: null });
       const dataUrl = out.toDataURL("image/png");
-      img.src = dataUrl;
-      dl.href = dataUrl;
-      dl.download = filename;
-      modal.classList.remove("hidden");
       // The preview stays open until the user closes it, so free the button now.
       if (triggerBtn) {
         triggerBtn.disabled = false;
@@ -519,10 +531,13 @@ function deliverShareImage(blob, filename) {
       }
       try {
         const blob = await canvasToPngBlob(out);
-        const result = await deliverShareImage(blob, filename);
-        if (result !== "cancelled") showQuickToast("บันทึกรูปแล้ว");
+        await deliverShareImage(blob, filename);
       } catch (err) {
         console.error("exportNodeAsPng delivery error:", err);
+        img.src = dataUrl;
+        dl.href = dataUrl;
+        dl.download = filename;
+        modal.classList.remove("hidden");
         showError("ไม่สามารถบันทึกรูปได้: " + (err?.message || "ไม่ทราบสาเหตุ"));
       }
     } catch (err) {

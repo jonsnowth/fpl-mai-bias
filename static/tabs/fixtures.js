@@ -273,8 +273,8 @@ function renderFdrTable() {
 
 // Shooting stats loader + name matcher live in app.js (shared with the scout table)
 async function runCompare() {
-  const id1 = parseDatalistPlayerId($("#cmpSearch1").value);
-  const id2 = parseDatalistPlayerId($("#cmpSearch2").value);
+  const id1 = resolveCompareInputId($("#cmpSearch1"));
+  const id2 = resolveCompareInputId($("#cmpSearch2"));
   if (!id1 || !id2) return; // auto-compare runs once both players are picked
   if (id1 === id2) {
     showError("กรุณาเลือกนักเตะคนละ 2 คน (ห้ามเลือกคนเดียวกันครับ)");
@@ -299,7 +299,7 @@ async function runCompare() {
         [`xPts รวม ${usedHz} นัด`, p1.horizon_xpts, p2.horizon_xpts, 2],
         ["ความคุ้มค่า (xPts / £1m)", ppm(p1), ppm(p2), 2],
         ["ลุ้น 10+ แต้ม P(10+)", p1.next_gw_range?.p_ge10, p2.next_gw_range?.p_ge10, 1, "%"],
-        ["เสี่ยงบอด ≤2 แต้ม P(blank)", p1.next_gw_range?.p_blank, p2.next_gw_range?.p_blank, 1, "%"],
+        ["เสี่ยงบอด ≤2 แต้ม P(blank)", p1.next_gw_range?.p_blank, p2.next_gw_range?.p_blank, 1, "%", false],
       ]],
       ["สถิติเกมรุก (ต่อ 90 นาที)", [
         ["xGI / 90", p1.rolling?.rolling_xgi90, p2.rolling?.rolling_xgi90, 2],
@@ -317,11 +317,12 @@ async function runCompare() {
         ["ยอดถือครอง (%)", p1.selected_by_percent, p2.selected_by_percent, 1, "%"],
       ]],
     ];
-    const row = ([label, ra, rb, d, suf = ""]) => {
+    const row = ([label, ra, rb, d, suf = "", higherIsBetter = true]) => {
       const a = num(ra), b = num(rb);
       const fmt = (v) => (v === null ? `<span class="h2h-na" title="ยังไม่มีข้อมูลนี้">—</span>` : `${v.toFixed(d)}${suf}`);
       const both = a !== null && b !== null;
-      const winA = both && a > b, winB = both && b > a;
+      const winA = both && (higherIsBetter ? a > b : a < b);
+      const winB = both && (higherIsBetter ? b > a : b < a);
       const tot = both ? Math.abs(a) + Math.abs(b) : 0;
       const wa = tot > 0 ? (Math.abs(a) / tot) * 100 : 0, wb = tot > 0 ? (Math.abs(b) / tot) * 100 : 0;
       return `<div class="h2h-row">
@@ -355,7 +356,7 @@ async function runCompare() {
 }
 
 $("#cmpHorizonSelect")?.addEventListener("change", () => {
-  if (parseDatalistPlayerId($("#cmpSearch1")?.value) && parseDatalistPlayerId($("#cmpSearch2")?.value)) {
+  if (resolveCompareInputId($("#cmpSearch1")) && resolveCompareInputId($("#cmpSearch2"))) {
     runCompare();
   }
 });

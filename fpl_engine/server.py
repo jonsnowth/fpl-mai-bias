@@ -520,6 +520,14 @@ GET_ROUTES: list[tuple[re.Pattern[str], Any]] = [
         (r"/api/cache-stats", _cache_stats),
         (r"/api/live-injury-news", _live_injury_news),
         (r"/api/overview", lambda h, m, q: SERVICE._cached(f"overview:{_mw_key(q.mw())}", 300, lambda: SERVICE.get_overview(model_weights=q.mw()))),
+        (
+            r"/api/team/(\d+)/wrapped",
+            lambda h, m, q: SERVICE._cached(
+                f"team_wrapped:{int(m.group(1))}",
+                600,
+                lambda: SERVICE.get_season_wrapped(int(m.group(1))),
+            ),
+        ),
         (r"/api/team/(\d+)", _team),
         (r"/api/transfers/(\d+)", _transfers),
         (r"/api/chip-plan/(\d+)", _chip_plan),

@@ -1,0 +1,60 @@
+name: FPL Auto-Digest Bot
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Digest mode"
+        required: true
+        default: "post-gw"
+        type: choice
+        options:
+          - pre-deadline
+          - post-gw
+      league_id:
+        description: "Classic League ID for post-gw summary"
+        required: false
+        default: "165167"
+        type: string
+  schedule:
+    # Sat 09:00 UTC (16:00 TH) pre-deadline digest
+    - cron: "0 9 * * 6"
+    # Tue 02:00 UTC (09:00 TH) post-GW summary
+    - cron: "0 2 * * 2"
+
+permissions:
+  contents: read
+
+jobs:
+  send-digest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+
+      - name: Run Auto-Digest Bot
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
+          LINE_TARGET_ID: ${{ secrets.LINE_TARGET_ID }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            MODE="${{ inputs.mode }}"
+            LEAGUE="${{ inputs.league_id }}"
+          elif [ "$(date -u +%u)" = "6" ]; then
+            MODE="pre-deadline"
+            LEAGUE="165167"
+          else
+            MODE="post-gw"
+            LEAGUE="165167"
+          fi
+          python scripts/send_digest.py --mode "$MODE" --league "${LEAGUE:-165167}"

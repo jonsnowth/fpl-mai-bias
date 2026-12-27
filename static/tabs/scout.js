@@ -9,22 +9,6 @@ let scoutSortKey = "horizon_xpts";
 let scoutSortDesc = true;
 let scoutQuickFilter = "all";
 
-function toggleWatchlist(id) {
-  const numId = Number(id);
-  const set = getWatchlistSet();
-  if (set.has(numId)) set.delete(numId);
-  else set.add(numId);
-  try {
-    localStorage.setItem("fpl_watchlist", JSON.stringify([...set]));
-  } catch {}
-  if (typeof syncProfileToCloud === "function") {
-    syncProfileToCloud({ watchlist: [...set] });
-  }
-  renderScoutRows();
-  renderWatchlistAlerts();
-  if (typeof renderPriceWatch === "function") renderPriceWatch();
-}
-
 function renderWatchlistAlerts() {
   const bar = $("#watchlistAlertsBar");
   if (!bar) return;
@@ -434,6 +418,7 @@ window.FPLTabs = window.FPLTabs || {};
 window.FPLTabs.scout = {
   load: loadScoutTable,
   renderRows: renderScoutRows,
+  renderWatchlistAlerts: renderWatchlistAlerts,
   hasCache: () => scoutPlayersCache.length > 0,
   cachedPlayers: () => scoutPlayersCache,
   resetFilters: resetScoutFilters,

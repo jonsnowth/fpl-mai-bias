@@ -540,6 +540,129 @@ def run_monte_carlo_simulation(
     return {"simulations": n_sims_i, "gws_left": gws_left_i, "rows": rows}
 
 
+def compute_league_streaks_and_records(
+    member_meta: dict[int, dict[str, Any]],
+    gw_history: list[dict[str, Any]],
+    gw_scores_by_entry: dict[int, dict[int, dict[str, Any]]],
+    finished_gws: list[int],
+) -> dict[str, Any]:
+    """Compute podium streaks, droughts, 5-GW manager form table, and all-time league records."""
+    gws_sorted = sorted(int(g) for g in (finished_gws or []) if int(g) > 0)
+    if not member_meta or not gws_sorted:
+        return {
+            "longest_podium_streak": None,
+            "longest_drought": None,
+            "form_table_5gw": [],
+            "records": {
+                "highest_single_gw": None,
+                "lowest_single_gw": None,
+                "highest_single_bench": None,
+                "biggest_single_hit": None,
+            },
+        }
+
+    podium_by_gw: dict[int, set[int]] = {}
+    for gh in (gw_history or []):
+        gw = int(gh.get("gw", 0) or 0)
+        if not gw:
+            continue
+        podium_by_gw[gw] = {int(p["entry"]) for p in (gh.get("podium") or []) if p.get("entry") is not None}
+
+    best_streak: dict[str, Any] | None = None
+    worst_drought: dict[str, Any] | None = None
+    rec_hi: dict[str, Any] | None = None
+    rec_lo: dict[str, Any] | None = None
+    rec_bench: dict[str, Any] | None = None
+    rec_hit: dict[str, Any] | None = None
+
+    last5 = gws_sorted[-min(5, len(gws_sorted)):]
+    form_rows: list[dict[str, Any]] = []
+
+    for eid, m in member_meta.items():
+        ename = str(m.get("entry_name") or "")
+        pname = str(m.get("player_name") or "")
+        cur_streak = 0
+        max_streak = 0
+        max_streak_gws: list[int] = []
+        cur_gws: list[int] = []
+        ev_map = gw_scores_by_entry.get(eid) or {}
+
+        for gw in gws_sorted:
+            if eid in podium_by_gw.get(gw, set()):
+                cur_streak += 1
+                cur_gws.append(gw)
+                if cur_streak > max_streak:
+                    max_streak = cur_streak
+                    max_streak_gws = list(cur_gws)
+            else:
+                cur_streak = 0
+                cur_gws = []
+
+            sc = ev_map.get(gw)
+            if not sc:
+                continue
+            pts = int(sc.get("net_points", sc.get("gross_points", 0)) or 0)
+            bench = int(sc.get("points_on_bench", 0) or 0)
+            hit = int(sc.get("hit", 0) or 0)
+            if rec_hi is None or pts > rec_hi["value"]:
+                rec_hi = {"entry": eid, "entry_name": ename, "player_name": pname, "gw": gw, "value": pts}
+            if rec_lo is None or pts < rec_lo["value"]:
+                rec_lo = {"entry": eid, "entry_name": ename, "player_name": pname, "gw": gw, "value": pts}
+            if bench > 0 and (rec_bench is None or bench > rec_bench["value"]):
+                rec_bench = {"entry": eid, "entry_name": ename, "player_name": pname, "gw": gw, "value": bench}
+            if hit > 0 and (rec_hit is None or hit > rec_hit["value"]):
+                rec_hit = {"entry": eid, "entry_name": ename, "player_name": pname, "gw": gw, "value": hit}
+
+        if max_streak > 0 and (best_streak is None or max_streak > best_streak["streak"]):
+            best_streak = {
+                "entry": eid,
+                "entry_name": ename,
+                "player_name": pname,
+                "streak": max_streak,
+                "gws": max_streak_gws,
+            }
+
+        # Current drought counting backwards from latest finished GW
+        cur_drought = 0
+        for gw in reversed(gws_sorted):
+            if eid in podium_by_gw.get(gw, set()):
+                break
+            cur_drought += 1
+        if cur_drought > 0 and (worst_drought is None or cur_drought > worst_drought["drought"]):
+            worst_drought = {
+                "entry": eid,
+                "entry_name": ename,
+                "player_name": pname,
+                "drought": cur_drought,
+            }
+
+        pts_5 = [int(ev_map[gw].get("net_points", 0) or 0) for gw in last5 if gw in ev_map]
+        pod_5 = sum(1 for gw in last5 if eid in podium_by_gw.get(gw, set()))
+        form_rows.append({
+            "entry": eid,
+            "entry_name": ename,
+            "player_name": pname,
+            "gws_played_5": len(pts_5),
+            "pts_5gw": sum(pts_5),
+            "avg_5gw": round(sum(pts_5) / len(pts_5), 1) if pts_5 else 0.0,
+            "podiums_5gw": pod_5,
+        })
+
+    form_rows.sort(key=lambda r: (-r["pts_5gw"], -r["podiums_5gw"], r["entry_name"].lower()))
+    return {
+        "gws_window": last5,
+        "longest_podium_streak": best_streak,
+        "longest_drought": worst_drought,
+        "form_table_5gw": form_rows,
+        "records": {
+            "highest_single_gw": rec_hi,
+            "lowest_single_gw": rec_lo,
+            "highest_single_bench": rec_bench,
+            "biggest_single_hit": rec_hit,
+        },
+    }
+
+
 def compute_h2h_matrix(
     members: list[dict[str, Any]],
     gw_scores_by_entry: dict[int, dict[int, dict[str, Any]]],
@@ -1458,6 +1581,7 @@ class LeagueMixin:
         )
 
         h2h_matrix = compute_h2h_matrix(members, gw_scores_by_entry, finished_gws)
+        hall_of_fame = compute_league_streaks_and_records(member_meta, gw_history, gw_scores_by_entry, finished_gws)
 
         return {
             "league_id": league_id,
@@ -1482,6 +1606,7 @@ class LeagueMixin:
             "awards": skill_res["awards"],
             "monte_carlo": monte_carlo,
             "h2h_matrix": h2h_matrix,
+            "hall_of_fame": hall_of_fame,
         }
 
     def get_league_deep_scan(self, league_id: int, max_gws: int = 12) -> dict[str, Any]:

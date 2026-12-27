@@ -750,6 +750,7 @@ function renderPreDeadlineBriefing(data) {
         <span class="muted" style="font-size:11.5px;margin-left:6px;">เช็กลิสต์พร้อมส่งกลุ่มไลน์ก่อนปิดเดดไลน์</span>
       </div>
       <button type="button" class="btn btn-secondary btn-sm" id="copyPreDeadlineBtn">📋 คัดลอกสรุปส่ง LINE</button>
+      <button type="button" class="btn btn-primary btn-sm" id="openSeasonWrappedBtn">🎁 Season Wrapped</button>
     </div>
     <div class="pd-brief-grid">
       <div class="pd-brief-item is-good">
@@ -768,7 +769,12 @@ function renderPreDeadlineBriefing(data) {
         <div class="pd-brief-lbl">💼 FT &amp; งบในมือ</div>
         <div class="pd-brief-val">${ft} FT · £${bank}m · ${xptsTotal} xPts</div>
       </div>
-    </div>`;
+    </div>
+    ${renderValueGuardStrip(data?.value_guard, esc)}`;
+  card.querySelector("#openSeasonWrappedBtn")?.addEventListener("click", () => {
+    const tid = Number(data?.manager?.team_id || state.teamId || 0);
+    if (tid) loadSeasonWrapped(tid);
+  });
   card.querySelector("#copyPreDeadlineBtn")?.addEventListener("click", async () => {
     const text = briefLines.join("\n");
     try {
@@ -785,10 +791,194 @@ function renderPreDeadlineBriefing(data) {
   });
 }
 
+function renderValueGuardStrip(vg, esc) {
+  if (!vg) return "";
+  const falls = Array.isArray(vg.fall_risks) ? vg.fall_risks : [];
+  const rises = Array.isArray(vg.rise_watches) ? vg.rise_watches : [];
+  if (!falls.length && !rises.length) return "";
+  const fallChips = falls
+    .map(
+      (p) =>
+        `<span class="vg-chip is-fall">📉 ${esc(p.web_name)} (${Number(p.pressure_pct)}%)${p.selling_price_drop_risk ? " −£0.1m" : ""}</span>`
+    )
+    .join("");
+  const riseChips = rises
+    .map((p) => `<span class="vg-chip is-rise">📈 ${esc(p.web_name)} (${Number(p.pressure_pct)}%)</span>`)
+    .join("");
+  return `<div class="vg-strip"><strong>🛡️ Team Value Guard:</strong> ${fallChips}${riseChips}${vg.potential_loss_tenths > 0 ? ` <span class="muted">· เสี่ยงเสีย £${(vg.potential_loss_tenths * 0.1).toFixed(1)}m</span>` : ""}</div>`;
+}
+
+async function loadSeasonWrapped(teamId) {
+  const card = $("#seasonWrappedCard");
+  if (!card) return;
+  const esc = (s) =>
+    String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  card.classList.remove("hidden");
+  card.innerHTML = `<span class="muted">⏳ กำลังวิเคราะห์ Season Wrapped &amp; Transfer Regret 3-GW...</span>`;
+  try {
+    const res = await apiGet(`/api/team/${Number(teamId)}/wrapped`);
+    const sum = res.summary || {};
+    const traj = Array.isArray(res.or_trajectory) ? res.or_trajectory : [];
+    const chips = Array.isArray(res.chip_roi) ? res.chip_roi : [];
+    const regret = Array.isArray(res.transfer_regret) ? res.transfer_regret : [];
+
+    // Inline SVG OR Trajectory (inverted Y: lower rank = higher on chart)
+    let chartSvg = "";
+    const rkPts = traj.filter((r) => r.rank);
+    if (rkPts.length >= 2) {
+      const W = 720, H = 180, padL = 56, padR = 20, padT = 16, padB = 26;
+      const minR = Math.min(...rkPts.map((p) => p.rank));
+      const maxR = Math.max(...rkPts.map((p) => p.rank));
+      const xOf = (i) => padL + (i / (rkPts.length - 1)) * (W - padL - padR);
+      const yOf = (r) => padT + ((r - minR) / Math.max(1, maxR - minR)) * (H - padT - padB);
+      const linePts = rkPts.map((p, i) => `${xOf(i).toFixed(1)},${yOf(p.rank).toFixed(1)}`).join(" ");
+      const dots = rkPts
+        .map((p, i) => {
+          const cx = xOf(i).toFixed(1), cy = yOf(p.rank).toFixed(1);
+          const chipLbl = p.chip ? `<text x="${cx}" y="${Math.max(12, Number(cy) - 8)}" text-anchor="middle" font-size="9" fill="#facc15">${esc(p.chip.toUpperCase())}</text>` : "";
+          return `<circle cx="${cx}" cy="${cy}" r="${p.chip ? 4.5 : 2.8}" fill="${p.chip ? "#facc15" : "#10b981"}"><title>GW${Number(p.gw)}: OR #${Number(p.rank).toLocaleString("th-TH")} (${Number(p.points)} pts)</title></circle>${chipLbl}`;
+        })
+        .join("");
+      chartSvg = `<svg class="sw-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="กราฟอันดับโลก">
+        <line x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}" stroke="rgba(148,163,184,0.2)" stroke-dasharray="3,3" />
+        <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="rgba(148,163,184,0.2)" stroke-dasharray="3,3" />
+        <text x="${padL - 6}" y="${padT + 4}" text-anchor="end" font-size="10" fill="currentColor" opacity="0.7">#${minR.toLocaleString("th-TH")}</text>
+        <text x="${padL - 6}" y="${H - padB + 4}" text-anchor="end" font-size="10" fill="currentColor" opacity="0.7">#${maxR.toLocaleString("th-TH")}</text>
+        <text x="${padL}" y="${H - 6}" font-size="10" fill="currentColor" opacity="0.65">GW${Number(rkPts[0].gw)}</text>
+        <text x="${W - padR}" y="${H - 6}" text-anchor="end" font-size="10" fill="currentColor" opacity="0.65">GW${Number(rkPts[rkPts.length - 1].gw)}</text>
+        <polyline points="${linePts}" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linejoin="round" />
+        ${dots}
+      </svg>`;
+    }
+
+    const chipHtml = chips.length
+      ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">${chips
+          .map(
+            (c) =>
+              `<span class="cp-pill">${esc(c.name.toUpperCase())} GW${Number(c.gw)}: ${Number(c.gw_points)} pts (<strong style="color:${c.est_gain >= 0 ? "var(--brand)" : "var(--red)"};">${c.est_gain >= 0 ? "+" : ""}${Number(c.est_gain).toFixed(1)}</strong> vs เฉลี่ย)</span>`
+          )
+          .join("")}</div>`
+      : "";
+
+    const regretRows = regret
+      .slice(0, 15)
+      .map(
+        (t) => `<tr>
+          <td class="num"><strong>GW${Number(t.gw)}</strong></td>
+          <td>${esc(t.out_name)} → <strong>${esc(t.in_name)}</strong></td>
+          <td class="num">${Number(t.out_pts_3gw)} → <strong>${Number(t.in_pts_3gw)}</strong></td>
+          <td class="num"><strong style="color:${t.net_gain > 0 ? "var(--brand)" : t.net_gain < 0 ? "var(--red)" : "inherit"};">${t.net_gain > 0 ? "+" : ""}${Number(t.net_gain)}</strong></td>
+          <td>${esc(t.verdict)}</td>
+        </tr>`
+      )
+      .join("");
+
+    const tg = Number(sum.total_transfer_gain || 0);
+    card.innerHTML = `
+      <div class="row-between" style="flex-wrap:wrap;gap:8px;">
+        <div>
+          <h3 style="margin:0;">🎁 My Season Wrapped · ${esc(sum.team_name || "")}</h3>
+          <p class="muted" style="font-size:12px;margin:2px 0 0;">สรุปผลงานทั้งฤดูกาล (${Number(sum.gws_played || 0)} GW) • Transfer Regret 3-GW</p>
+        </div>
+        <div class="filter-row">
+          <button type="button" class="btn btn-primary btn-sm" id="shareWrappedBtn">📸 แชร์การ์ด Wrapped</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="closeWrappedBtn">✕ ปิด</button>
+        </div>
+      </div>
+      <div class="sw-kpi-grid">
+        <div class="nbcc-kpi-card"><span class="nbcc-kpi-label">อันดับโลกดีสุด</span><strong class="nbcc-kpi-val num">${sum.best_or ? `#${Number(sum.best_or).toLocaleString("th-TH")}` : "–"}</strong><span class="nbcc-kpi-sub muted">ปัจจุบัน ${sum.current_or ? `#${Number(sum.current_or).toLocaleString("th-TH")}` : "–"}</span></div>
+        <div class="nbcc-kpi-card"><span class="nbcc-kpi-label">Best / Worst GW</span><strong class="nbcc-kpi-val num">${sum.best_gw ? `GW${sum.best_gw}: ${sum.best_gw_pts}` : "–"}</strong><span class="nbcc-kpi-sub muted">${sum.worst_gw ? `แย่สุด GW${sum.worst_gw}: ${sum.worst_gw_pts}` : "–"}</span></div>
+        <div class="nbcc-kpi-card"><span class="nbcc-kpi-label">กำไร/ขาดทุนย้ายตัว (3-GW)</span><strong class="nbcc-kpi-val num" style="color:${tg >= 0 ? "var(--brand)" : "var(--red)"};">${tg >= 0 ? "+" : ""}${tg} แต้ม</strong><span class="nbcc-kpi-sub muted">Hit รวม -${Number(sum.total_hits || 0)}</span></div>
+        <div class="nbcc-kpi-card"><span class="nbcc-kpi-label">แต้มดองม้านั่งสะสม</span><strong class="nbcc-kpi-val num">${Number(sum.total_bench_pts || 0)} แต้ม</strong><span class="nbcc-kpi-sub muted">เฉลี่ย ${Number(sum.season_avg || 0).toFixed(1)}/GW</span></div>
+      </div>
+      ${chartSvg}
+      ${chipHtml}
+      ${
+        regretRows
+          ? `<div class="table-wrap mt-12">
+              <table class="data-table compact">
+                <thead><tr><th class="num">GW</th><th>ดีล (ออก → เข้า)</th><th class="num">แต้ม 3 GW</th><th class="num">กำไร/ขาดทุน</th><th>สรุป</th></tr></thead>
+                <tbody>${regretRows}</tbody>
+              </table>
+            </div>`
+          : `<p class="muted" style="font-size:12px;margin-top:8px;">ยังไม่มีประวัติย้ายตัวที่จบ GW แล้ว</p>`
+      }`;
+    card.querySelector("#closeWrappedBtn")?.addEventListener("click", () => card.classList.add("hidden"));
+    card.querySelector("#shareWrappedBtn")?.addEventListener("click", async () => {
+      const c = document.createElement("canvas");
+      c.width = 1080;
+      c.height = 1350;
+      const ctx = c.getContext("2d");
+      const g = ctx.createLinearGradient(0, 0, 1080, 1350);
+      g.addColorStop(0, "#0b1220");
+      g.addColorStop(1, "#064e3b");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 1080, 1350);
+      ctx.textBaseline = "top";
+      ctx.fillStyle = "#34d399";
+      ctx.font = '700 32px "Noto Sans Thai", system-ui, sans-serif';
+      ctx.fillText("MY FPL SEASON WRAPPED", 72, 72);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = '800 54px "Noto Sans Thai", system-ui, sans-serif';
+      ctx.fillText(String(sum.team_name || "My Team").slice(0, 28), 72, 126);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = '600 30px "Noto Sans Thai", system-ui, sans-serif';
+      ctx.fillText(`${sum.player_name || ""} • ${sum.gws_played || 0} GW`, 72, 200);
+      const tiles = [
+        ["อันดับโลกดีสุด", sum.best_or ? `#${Number(sum.best_or).toLocaleString("th-TH")}` : "–"],
+        ["กำไรย้ายตัว 3-GW", `${tg >= 0 ? "+" : ""}${tg} แต้ม`],
+        ["Best GW", sum.best_gw ? `GW${sum.best_gw} (${sum.best_gw_pts})` : "–"],
+        ["แต้มดองม้านั่ง", `${Number(sum.total_bench_pts || 0)} แต้ม`],
+      ];
+      tiles.forEach(([k, v], i) => {
+        const tx = 72 + (i % 2) * 484;
+        const ty = 300 + Math.floor(i / 2) * 200;
+        ctx.fillStyle = "rgba(255,255,255,0.08)";
+        if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(tx, ty, 452, 168, 22); ctx.fill(); }
+        else ctx.fillRect(tx, ty, 452, 168);
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = '600 28px "Noto Sans Thai", system-ui, sans-serif';
+        ctx.fillText(k, tx + 28, ty + 28);
+        ctx.fillStyle = "#34d399";
+        ctx.font = '800 46px "Noto Sans Thai", system-ui, sans-serif';
+        ctx.fillText(v, tx + 28, ty + 78);
+      });
+      if (res.best_deal) {
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = '700 34px "Noto Sans Thai", system-ui, sans-serif';
+        ctx.fillText(`🔥 ดีลคุ้มสุด: ${res.best_deal.out_name} → ${res.best_deal.in_name} (+${res.best_deal.net_gain})`, 72, 760);
+      }
+      if (res.worst_deal) {
+        ctx.fillStyle = "#fca5a5";
+        ctx.font = '700 34px "Noto Sans Thai", system-ui, sans-serif';
+        ctx.fillText(`💔 ดีลเจ็บสุด: ${res.worst_deal.out_name} → ${res.worst_deal.in_name} (${res.worst_deal.net_gain})`, 72, 830);
+      }
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = '600 28px "Noto Sans Thai", system-ui, sans-serif';
+      ctx.fillText("FPL ไร้อคติ (NO BIAS) • fplnba.web.app", 72, 1260);
+      const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+      if (!blob) return;
+      try {
+        const sc = await loadTabModule("sharecard");
+        if (sc?.deliverShareImage) return await sc.deliverShareImage(blob, `fpl-wrapped-${teamId}.png`);
+      } catch {}
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `fpl-wrapped-${teamId}.png`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 3000);
+    });
+  } catch (err) {
+    card.innerHTML = `<span class="gain-neg">❌ โหลด Season Wrapped ไม่สำเร็จ: ${esc(err.message)}</span>`;
+  }
+}
+
 function renderSuspensionStrip(data) {
   const box = $("#suspensionStrip");
   if (!box) return;
-  const squadIds = new Set((data?.squad || []).map((s) => Number(s.id)));
+  const squadArr = Array.isArray(data?.squad) && data.squad.length ? data.squad : [...(data?.lineup?.starters || []), ...(data?.lineup?.bench || [])];
+  const squadIds = new Set(squadArr.map((s) => Number(s.id)));
   const rows = [...(availabilityIndex?.values() || [])]
     .filter((p) => squadIds.has(Number(p.id)) && [4, 9].includes(Number(p.yellow_cards)))
     .sort((a, b) => Number(b.yellow_cards) - Number(a.yellow_cards) || String(a.web_name).localeCompare(String(b.web_name)));
@@ -1534,9 +1724,11 @@ function renderPitchTab(data) {
   renderCaptaincyPoll();
 
   const tgList = $("#templateGapList");
-  if (tgList && state.overview?.top_players) {
-    const myIds = new Set((data.squad || []).map((s) => Number(s.id)));
-    const gaps = (state.overview.top_players || [])
+  if (tgList && (state.playersIndex?.length || state.overview?.players_index)) {
+    const pool = (state.playersIndex && state.playersIndex.length ? state.playersIndex : state.overview?.players_index) || [];
+    const squadArr = Array.isArray(data.squad) && data.squad.length ? data.squad : [...(data.lineup?.starters || []), ...(data.lineup?.bench || [])];
+    const myIds = new Set(squadArr.map((s) => Number(s.id)));
+    const gaps = pool
       .filter((p) => Number(p.selected_by_percent || 0) >= 30 && !myIds.has(Number(p.id)))
       .slice(0, 4);
     tgList.innerHTML = gaps.length
@@ -1593,7 +1785,7 @@ function renderPitchNodes(lu, prefix) {
           const btn = e.target.closest("[data-gw-offset]");
           if (!btn) return;
           state.pitchGwOffset = Number(btn.dataset.gwOffset || 0);
-          if (state.teamData?.lineup) renderPitchNodes(state.teamData.lineup, "pitch");
+          if (state.teamData?.lineup) renderPitchNodes(effectivePitchLineup(state.teamData.lineup), "pitch");
         });
       }
     }
@@ -1602,7 +1794,7 @@ function renderPitchNodes(lu, prefix) {
   }
 
   const statMode = $("#pitchStatSelect")?.value || "xpts";
-  const formById = new Map((state.overview?.search_index || []).map((x) => [Number(x.id), Number(x.form ?? 0)]));
+  const formById = new Map(((state.playersIndex && state.playersIndex.length ? state.playersIndex : state.overview?.players_index) || []).map((x) => [Number(x.id), Number(x.form ?? 0)]));
   const getGwXpts = (p) => (gwOffset === 0 ? Number(p.xpts || 0) : estGwXpts(p, gwOffset));
   if ($("#totalXiXpts") && gwOffset > 0) {
     const xiSum = (lu.starters || []).reduce((s, p) => s + getGwXpts(p) * (p.is_captain ? 2 : 1), 0);
@@ -1960,17 +2152,17 @@ document.addEventListener("click", (e) => {
 /* ---- Pitch toolbar & squad persistence listeners ---- */
 $("#prevGwPitchBtn")?.addEventListener("click", () => {
   state.pitchGwOffset = Math.max(0, Number(state.pitchGwOffset || 0) - 1);
-  if (state.teamData?.lineup) renderPitchNodes(state.teamData.lineup, "pitch");
+  if (state.teamData?.lineup) renderPitchNodes(effectivePitchLineup(state.teamData.lineup), "pitch");
 });
 $("#nextGwPitchBtn")?.addEventListener("click", () => {
   const nextGw = Number(state.overview?.gw_ctx?.next_gw || state.teamData?.gw_ctx?.next_gw || 1);
   const maxOff = Math.max(0, 38 - nextGw);
   state.pitchGwOffset = Math.min(maxOff, Number(state.pitchGwOffset || 0) + 1);
-  if (state.teamData?.lineup) renderPitchNodes(state.teamData.lineup, "pitch");
+  if (state.teamData?.lineup) renderPitchNodes(effectivePitchLineup(state.teamData.lineup), "pitch");
 });
 $("#pitchGwSelect")?.addEventListener("change", (e) => {
   state.pitchGwOffset = Math.max(0, Number(e.target.value || 0));
-  if (state.teamData?.lineup) renderPitchNodes(state.teamData.lineup, "pitch");
+  if (state.teamData?.lineup) renderPitchNodes(effectivePitchLineup(state.teamData.lineup), "pitch");
 });
 
 // FPL Review: segmented sidebar tabs (persisted per browser tab)
@@ -1986,17 +2178,33 @@ $("#pitchGwSelect")?.addEventListener("change", (e) => {
   }
 }
 $("#autoBenchBtn")?.addEventListener("click", () => {
-  const lu = state.teamData?.lineup;
-  if (!lu?.bench) return;
+  const current = state.teamData?.lineup;
+  if (!current?.bench) return;
+  const eff = effectivePitchLineup(current);
+  if (eff !== current) {
+    state.teamData.lineup = eff;
+    state.pitchFormation = null;
+  }
+  const lu = state.teamData.lineup;
   const gks = lu.bench.filter((p) => Number(p.pos) === 1);
   const out = lu.bench.filter((p) => Number(p.pos) !== 1).sort((a, b) => Number(b.xpts || 0) - Number(a.xpts || 0));
   lu.bench = [...gks, ...out];
-  renderPitchNodes(lu, "pitch");
+  recalcLineupTotals(lu);
+  renderPitchTab(state.teamData);
 });
 $("#saveSquadBtn")?.addEventListener("click", () => {
   const tid = state.teamId || Number($("#teamIdInput")?.value);
-  const lu = state.teamData?.lineup;
-  if (!tid || !lu?.starters?.length) return showError("กรุณาโหลดทีมก่อนเซฟครับ");
+  const eff = effectivePitchLineup(state.teamData?.lineup);
+  if (!tid || !eff?.starters?.length) return showError("กรุณาโหลดทีมก่อนเซฟครับ");
+  if (state.pitchFormation) {
+    state.teamData.lineup = eff;
+    state.pitchFormation = null;
+  }
+  const lu = state.teamData.lineup;
+  saveLocalLineup();
+  if (!window.FPLCloud?.getCurrentUser?.()) {
+    showQuickToast?.("เซฟลงเครื่องแล้ว (ล็อกอิน Google เพื่อซิงก์ข้ามเครื่อง)");
+  }
   try {
     const payload = {
       starters: lu.starters,
@@ -2085,5 +2293,5 @@ updateHitCalc(); // populate result from default input values
 }
 
 $("#pitchStatSelect")?.addEventListener("change", () => {
-  if (state.teamData?.lineup) renderPitchNodes(state.teamData.lineup, "pitch");
+  if (state.teamData?.lineup) renderPitchNodes(effectivePitchLineup(state.teamData.lineup), "pitch");
 });

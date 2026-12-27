@@ -1429,6 +1429,69 @@
     if (typeof showFplToast === "function") showFplToast("📋 คัดลอกสรุปผลสำหรับวางใน LINE แล้ว!");
   }
 
+  /* ==================== HALL OF FAME & STREAK TRACKER ==================== */
+  function renderHallOfFame(container, data) {
+    if (!container) return;
+    const hof = data?.hall_of_fame;
+    if (!hof || !(hof.form_table_5gw || []).length) {
+      container.classList.add("hidden");
+      container.innerHTML = "";
+      return;
+    }
+    const rec = hof.records || {};
+    const st = hof.longest_podium_streak;
+    const dr = hof.longest_drought;
+    const card = (title, item, cls, valFn) => {
+      if (!item) {
+        return `<div class="nbcc-award-card ${cls}"><span class="nbcc-award-title">${title}</span><span class="nbcc-award-val muted">–</span></div>`;
+      }
+      return `<div class="nbcc-award-card ${cls}">
+        <span class="nbcc-award-title">${title}</span>
+        <strong class="nbcc-award-val">${esc(item.entry_name)}</strong>
+        <span class="nbcc-award-sub">${esc(item.player_name)} · ${esc(valFn(item))}</span>
+      </div>`;
+    };
+    const cardsHtml = [
+      card("🔥 สตรีคโพเดียมยาวสุด", st, "nbcc-award-best", (x) => `${Number(x.streak)} GW ติด (GW${(x.gws || []).join(",")})`),
+      card("🏜️ ห่างเงินรางวัลนานสุด", dr, "nbcc-award-shame", (x) => `${Number(x.drought)} GW ล่าสุด`),
+      card("🚀 แต้มสูงสุดใน 1 GW", rec.highest_single_gw, "nbcc-award-best", (x) => `GW${Number(x.gw)}: ${Number(x.value)} แต้ม`),
+      card("💀 แต้มต่ำสุดใน 1 GW", rec.lowest_single_gw, "nbcc-award-shame", (x) => `GW${Number(x.gw)}: ${Number(x.value)} แต้ม`),
+      card("🪑 ดองสำรองหนักสุด/วีค", rec.highest_single_bench, "nbcc-award-shame", (x) => `GW${Number(x.gw)}: ${Number(x.value)} แต้ม`),
+      card("🩸 ติดลบหนักสุด/วีค", rec.biggest_single_hit, "nbcc-award-shame", (x) => `GW${Number(x.gw)}: -${Number(x.value)} แต้ม`),
+    ].join("");
+
+    const formRows = (hof.form_table_5gw || [])
+      .slice(0, 12)
+      .map((r, idx) => {
+        const isMine = Number(r.entry) === Number(state.teamId);
+        return `<tr${isMine ? ' class="league-my-row"' : ""}>
+          <td class="num"><strong>#${idx + 1}</strong>${isMine ? ' <span title="ทีมของคุณ">⭐</span>' : ""}</td>
+          <td><button type="button" class="nbcc-team-link" data-entry="${Number(r.entry)}"><strong>${esc(r.entry_name)}</strong></button> <span class="muted">(${esc(r.player_name)})</span></td>
+          <td class="num"><strong>${Number(r.pts_5gw || 0)}</strong></td>
+          <td class="num">${Number(r.avg_5gw || 0).toFixed(1)}</td>
+          <td class="num">${Number(r.podiums_5gw || 0)}</td>
+        </tr>`;
+      })
+      .join("");
+
+    container.classList.remove("hidden");
+    container.innerHTML = `
+      <div class="section-toolbar">
+        <div>
+          <h3 style="margin:0;">🏛️ Hall of Fame, Streaks &amp; 5-GW Form</h3>
+          <p class="muted" style="font-size:12px;margin:2px 0 0;">สถิติสตรีค ตารางฟอร์ม 5 GW ล่าสุด และ All-Time Records ประจำลีก</p>
+        </div>
+      </div>
+      <div class="hof-grid">${cardsHtml}</div>
+      <div class="table-wrap mt-12">
+        <table class="data-table compact">
+          <thead><tr><th>#</th><th>ทีม (ฟอร์ม 5 GW ล่าสุด)</th><th class="num">รวม 5 GW</th><th class="num">เฉลี่ย/GW</th><th class="num">โพเดียม</th></tr></thead>
+          <tbody>${formRows}</tbody>
+        </table>
+      </div>`;
+    bindTeamLinks(container);
+  }
+
   /* ==================== MAIN LOADERS ==================== */
   function renderAllNbccSections(data) {
     renderKpis(data);
@@ -1438,6 +1501,7 @@
     renderMonteCarlo($("#nbccMonteCarloCard"), data);
     renderAwardsAndMetrics($("#nbccAwardsCard"), data);
     renderH2hMatrix($("#nbccH2hCard"), data);
+    renderHallOfFame($("#nbccHallOfFameCard"), data);
     populateFilters(data);
     renderLeaderboard();
     renderHistory();
@@ -1497,6 +1561,7 @@
           <div data-intel-awards class="mt-16"></div>
           <div data-intel-deepscan-box class="mt-16 hidden"></div>
           <div data-intel-h2h class="mt-16"></div>
+          <div data-intel-hof class="mt-16"></div>
         </div>`;
       containerEl.querySelector("[data-intel-close]")?.addEventListener("click", () => {
         containerEl.classList.add("hidden");
@@ -1514,6 +1579,7 @@
       renderMonteCarlo(containerEl.querySelector("[data-intel-mc]"), data);
       renderAwardsAndMetrics(containerEl.querySelector("[data-intel-awards]"), data);
       renderH2hMatrix(containerEl.querySelector("[data-intel-h2h]"), data);
+      renderHallOfFame(containerEl.querySelector("[data-intel-hof]"), data);
     } catch (err) {
       if (seq !== intelReqSeq) return;
       containerEl.innerHTML = `<div class="card"><span class="gain-neg">❌ วิเคราะห์ลีกเชิงลึกไม่สำเร็จ: ${esc(err.message)}</span></div>`;

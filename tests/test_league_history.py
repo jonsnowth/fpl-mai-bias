@@ -4,6 +4,7 @@ from fpl_engine.model import build_dgw_bgw_radar
 from fpl_engine.services.league import (
     LeagueMixin,
     compute_h2h_matrix,
+    compute_league_streaks_and_records,
     compute_manager_skill_metrics,
     compute_provisional_bonus_map,
     compute_season_trajectory,
@@ -639,6 +640,45 @@ class TestLeaguePrizeHistory(unittest.TestCase):
         self.assertEqual(by_gw[20]["double_count"], 2)
         self.assertIn("FH", by_gw[21]["recommended_chips"])
         self.assertEqual(by_gw[21]["blank_count"], 4)
+
+    def test_hall_of_fame_streaks_drought_and_records(self):
+        member_meta = {
+            1: {"entry": 1, "entry_name": "Hot", "player_name": "A"},
+            2: {"entry": 2, "entry_name": "Cold", "player_name": "B"},
+        }
+        gw_history = [
+            {"gw": 1, "podium": [{"entry": 1}]},
+            {"gw": 2, "podium": [{"entry": 1}]},
+            {"gw": 3, "podium": [{"entry": 1}]},
+        ]
+        gw_scores = {
+            1: {
+                1: {"net_points": 90, "points_on_bench": 2, "hit": 0},
+                2: {"net_points": 80, "points_on_bench": 18, "hit": 4},
+                3: {"net_points": 70, "points_on_bench": 3, "hit": 0},
+            },
+            2: {
+                1: {"net_points": 40, "points_on_bench": 5, "hit": 8},
+                2: {"net_points": 30, "points_on_bench": 1, "hit": 0},
+                3: {"net_points": 50, "points_on_bench": 0, "hit": 0},
+            },
+        }
+        hof = compute_league_streaks_and_records(member_meta, gw_history, gw_scores, [1, 2, 3])
+        self.assertEqual(hof["longest_podium_streak"]["entry"], 1)
+        self.assertEqual(hof["longest_podium_streak"]["streak"], 3)
+        self.assertEqual(hof["longest_drought"]["entry"], 2)
+        self.assertEqual(hof["longest_drought"]["drought"], 3)
+        self.assertEqual(hof["records"]["highest_single_gw"]["value"], 90)
+        self.assertEqual(hof["records"]["lowest_single_gw"]["value"], 30)
+        self.assertEqual(hof["records"]["highest_single_bench"]["value"], 18)
+        self.assertEqual(hof["records"]["biggest_single_hit"]["value"], 8)
+        self.assertEqual(hof["form_table_5gw"][0]["entry"], 1)
+
+    def test_hall_of_fame_empty_history(self):
+        hof = compute_league_streaks_and_records({}, [], {}, [])
+        self.assertIsNone(hof["longest_podium_streak"])
+        self.assertIsNone(hof["longest_drought"])
+        self.assertEqual(hof["form_table_5gw"], [])
 
 
 if __name__ == "__main__":

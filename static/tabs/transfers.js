@@ -63,7 +63,7 @@ let trPriceMap = new Map();
 let trPriceFetchTried = false;
 
 function refreshTrPriceMap() {
-  const list = typeof priceWatchCache !== "undefined" && Array.isArray(priceWatchCache) ? priceWatchCache : [];
+  const list = window.FPLTabs?.price?.getCache?.() || (typeof priceWatchCache !== "undefined" && Array.isArray(priceWatchCache) ? priceWatchCache : []);
   trPriceMap = new Map(list.map((p) => [Number(p.id), p]));
 }
 
@@ -541,7 +541,7 @@ function renderTransfersTab(tr = state.transferData) {
 
   // Phase 2 (item 8): every deal is drawn from the lock/ban-filtered pool
   refreshTrPriceMap();
-  const hasPriceCache = typeof priceWatchCache !== "undefined" && Array.isArray(priceWatchCache) && priceWatchCache.length > 0;
+  const hasPriceCache = (window.FPLTabs?.price?.getCache?.() || []).length > 0;
   if (!hasPriceCache && !trPriceFetchTried && typeof loadPriceWatch === "function") {
     // Net-transfer data for the rise/fall badges comes from the Price Watch feed; fetch once, then re-render
     trPriceFetchTried = true;
@@ -919,6 +919,7 @@ async function runSandboxSimulation() {
     // Recommendations/FT/bank now start from the simulated squad
     state.appliedSim = [...(state.appliedSim || []), ...state.sandboxSwaps];
     state.sandboxSwaps = [];
+    state.sandboxOutIds = [];
     state.sandboxSimStatus = null;
     fetchTransfers(state.teamId).catch((e) => showError(`คำนวณแผนใหม่ไม่สำเร็จ: ${e.message}`));
     box.innerHTML = `
@@ -1665,7 +1666,7 @@ async function runWildcardOptimizer() {
 function teamBudgetTenths() {
   const mgr = state.teamData?.manager;
   if (!mgr) return null;
-  const v = Number(mgr.total_sellable_value || 0) + Number(mgr.bank || 0);
+  const v = Number(mgr.total_sellable_value || 0);
   return v > 0 ? v : null;
 }
 

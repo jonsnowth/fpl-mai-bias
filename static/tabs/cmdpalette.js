@@ -63,7 +63,7 @@
       const lu = state?.teamData?.lineup;
       (lu?.starters || []).forEach(add);
       (lu?.bench || []).forEach(add);
-      (state?.overview?.top_players || []).forEach(add);
+      (state?.playersIndex?.length ? state.playersIndex : (state?.overview?.players_index || [])).forEach(add);
     }
     return Array.from(byId.values());
   }

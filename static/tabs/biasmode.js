@@ -30,6 +30,8 @@ async function refreshTeamWithBias() {
   try {
     const teamData = await apiGet(`/api/team/${state.teamId}?${params.toString()}`);
     state.teamData = teamData;
+    state.transferData = null;
+    if (typeof transfersLoadedForTeam !== "undefined") transfersLoadedForTeam = null;
     state.teamMw = teamMw;
     renderPitchTab(teamData);
     if (statusEl) {
@@ -76,6 +78,9 @@ function renderBiasGrid() {
     const isLight = LIGHT_KIT_TEAMS.has(shortName);
     const fg = isLight ? "#0f172a" : "#ffffff";
     const valCls = delta ? "is-mod" : "";
+    const inputTitle = delta
+      ? `ค่าโมเดล ${baseVal.toFixed(2)} · ปรับ ${delta > 0 ? "+" : ""}${delta.toFixed(2)} · พิมพ์แก้ประตูคาดหวัง (ทีละ 0.25)`
+      : "พิมพ์แก้ประตูคาดหวัง (ทีละ 0.25)";
     return `
       <div class="bias-side ${sideCls} ${owned ? "is-owned" : ""} ${delta ? "is-biased" : ""}" data-hover-tid="${tid}">
         <span class="bias-team-id">
@@ -84,7 +89,7 @@ function renderBiasGrid() {
         </span>
         <div class="bias-stepper">
           <button class="bias-step-btn" type="button" data-bias-tid="${tid}" data-delta="-0.25">−</button>
-          <input class="bias-num-input ${valCls}"${delta ? ` title="ค่าโมเดล ${baseVal.toFixed(2)} · ปรับ ${delta > 0 ? "+" : ""}${delta.toFixed(2)}"` : ""} type="number" step="0.25" min="0.1" max="5.0" value="${val}" data-bias-input-tid="${tid}" data-base-goal="${baseVal.toFixed(2)}" title="พิมพ์แก้ประตูคาดหวัง (ทีละ 0.25)" />
+          <input class="bias-num-input ${valCls}" type="number" step="0.25" min="0.1" max="5.0" value="${val}" data-bias-input-tid="${tid}" data-base-goal="${baseVal.toFixed(2)}" title="${inputTitle}" />
           <button class="bias-step-btn" type="button" data-bias-tid="${tid}" data-delta="0.25">+</button>
         </div>
       </div>`;

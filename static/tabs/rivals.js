@@ -137,8 +137,56 @@ function render(box, r) {
         <thead><tr><th>ทีม</th><th class="num" title="แต้มรวมที่คุณนำ (+) หรือตามหลัง (−) ทีมนี้ และต้องทำเพิ่มกี่แต้มต่อ GW ถึงไล่ทันภายในจบฤดูกาล">ห่าง</th><th class="num" title="แต้มที่คาดว่าคุณจะได้มากกว่า (+) หรือน้อยกว่า (−) ทีมนี้ใน GW ถัดไป">คาดการณ์</th><th class="num">เหมือน</th><th>กัปตัน</th><th>ตัวที่ต่างกัน</th></tr></thead>
         <tbody>${h2hRows || '<tr><td colspan="5" class="muted">ไม่มีคู่แข่งให้เทียบ</td></tr>'}</tbody>
       </table>
-    </div>`;
+    </div>
+    ${
+      r.strategy_modes
+        ? `<div class="rv-mode-grid">
+            <div class="rv-mode-card">
+              <strong style="color:var(--brand);">🛡️ Protect Rank (กันโดนแซง • EO สูง)</strong>
+              <div class="mt-8">${playerList(r.strategy_modes.protect || [], (p) => `EO ${p.eo_pct.toFixed(0)}% • ${p.xpts.toFixed(1)} xPts${p.i_own ? " ✅" : ""}`, "ไม่มี")}</div>
+            </div>
+            <div class="rv-mode-card">
+              <strong style="color:var(--cyan);">🚀 Chase Mode (ตัวฉีกอันดับ • EO ต่ำ)</strong>
+              <div class="mt-8">${playerList(r.strategy_modes.chase || [], (p) => `EO ${p.eo_pct.toFixed(0)}% • ${p.xpts.toFixed(1)} xPts${p.i_own ? " ✅" : ""}`, "ไม่มี")}</div>
+            </div>
+          </div>`
+        : ""
+    }
+    ${
+      (r.head_to_head || []).length
+        ? `<div class="rv-duel-box">
+            <strong>⚔️ 1v1 Rival Duel Simulator (3 GW ข้างหน้า)</strong>
+            <div class="filter-row mt-8" style="flex-wrap:wrap;">
+              <select id="rvDuelTarget" aria-label="เลือกคู่แข่ง">
+                ${(r.head_to_head || []).map((h) => `<option value="${Number(h.entry)}">#${esc(h.rank)} ${esc(h.entry_name)} (ห่าง ${h.gap ?? 0})</option>`).join("")}
+              </select>
+              <label style="font-size:12px;">เพิ่มความต่าง/GW (xPts): <input id="rvDuelBoost" type="number" step="0.5" value="0" style="width:70px;" /></label>
+              <button type="button" class="btn btn-primary btn-sm" id="rvDuelRunBtn">จำลองดวล 3 GW</button>
+            </div>
+            <div id="rvDuelResult" class="muted rv-sub mt-8">เลือกคู่แข่งแล้วกดจำลองเพื่อดูโอกาสแซงหรือรักษาอันดับนำ</div>
+          </div>`
+        : ""
+    }`;
   box.querySelector("[data-rv-close]")?.addEventListener("click", () => box.classList.add("hidden"));
+  box.querySelector("#rvDuelRunBtn")?.addEventListener("click", () => {
+    const eid = Number(box.querySelector("#rvDuelTarget")?.value || 0);
+    const boost = Number(box.querySelector("#rvDuelBoost")?.value || 0);
+    const h = (r.head_to_head || []).find((x) => Number(x.entry) === eid);
+    const out = box.querySelector("#rvDuelResult");
+    if (!h || !out) return;
+    const gap = Number(h.gap || 0);
+    const diffGw = Number(h.expected_diff || 0) + boost;
+    const mu3 = diffGw * 3;
+    const sd3 = 18.0; // realistic 3-GW differential SD
+    const z = (gap + mu3) / sd3;
+    // normal CDF approximation
+    const t = 1 / (1 + 0.2316419 * Math.abs(z));
+    const d = 0.3989423 * Math.exp((-z * z) / 2);
+    const pRaw = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+    const prob = (z >= 0 ? 1 - pRaw : pRaw) * 100;
+    out.classList.remove("muted");
+    out.innerHTML = `VS <strong>${esc(h.entry_name)}</strong>: ส่วนต่างคาดการณ์ 3 GW <strong class="${cls(mu3)}">${signed(mu3)}</strong> แต้ม → โอกาสอยู่เหนือกว่าหลังจบ 3 GW: <strong style="color:${prob >= 50 ? "var(--brand)" : "var(--red)"};">${prob.toFixed(1)}%</strong>`;
+  });
 }
 
 async function load() {

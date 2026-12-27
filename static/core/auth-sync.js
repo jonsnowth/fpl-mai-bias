@@ -288,9 +288,18 @@ function populateCopyCreatorSelect() {
 /* ==================== DEV MODE (code in /tabs/devmode.js) ==================== */
 let devModeActive = false;
 function initDevMode() {
-  const hasSaved = !!(localStorage.getItem("fpl_dev_overrides_v1") || "").trim();
   const btn = document.getElementById("devModeBtn");
-  if (hasSaved) { loadTabModule("devmode").then((m) => m.init()).catch(() => {}); return; }
+  try {
+    Promise.resolve(window.FPLCloud?.loadUiTexts?.())
+      .then((saved) => {
+        if (saved && typeof saved === "object" && Object.keys(saved).length > 0) {
+          loadTabModule("devmode")
+            .then((m) => m.applyUiTextOverrides(saved))
+            .catch(() => {});
+        }
+      })
+      .catch(() => {});
+  } catch {}
   btn?.addEventListener("click", () => {
     loadTabModule("devmode").then((m) => m.init()).catch((e) => showError(e.message));
   }, { once: true });
@@ -579,13 +588,13 @@ document.addEventListener("click", async (e) => {
   e.preventDefault();
   e.stopPropagation();
 
-  const key = getDevElementKey(target);
+  const devMod = await loadTabModule("devmode");
+  const key = devMod.getDevElementKey(target);
   const next = window.prompt("แก้ไขข้อความ (บันทึกลงคลาวด์ให้ทุกคนเห็น):", current);
   if (next === null || next.trim() === "" || next.trim() === current) return;
 
   target.textContent = next.trim();
-  uiTextOverrides[key] = next.trim();
-  const ok = await window.FPLCloud?.saveUiTexts?.(uiTextOverrides);
+  const ok = await devMod.saveOverride(key, next.trim());
   if (ok) {
     showError("");
   }

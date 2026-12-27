@@ -11,6 +11,8 @@ points you gain (or lose) against the average rival next GW.
 
 from __future__ import annotations
 
+import math
+import random
 from typing import Any
 
 
@@ -174,6 +176,7 @@ def analyze_rivals(
             key=lambda p: abs(float(p["live_swing"])),
             reverse=True,
         )[:6]
+    strategy_modes = build_protect_chase_advice(players, xpts, meta)
     return {
         "rival_count": n,
         "expected_vs_average": round(expected_vs_avg, 1),
@@ -185,4 +188,93 @@ def analyze_rivals(
         "my_captain": card(my_cap) if my_cap else None,
         "captain_options": cap_options,
         "head_to_head": h2h,
+        "strategy_modes": strategy_modes,
+    }
+
+
+def build_protect_chase_advice(
+    players: dict[int, dict[str, Any]],
+    xpts: dict[int, float] | None = None,
+    meta: dict[int, dict[str, Any]] | None = None,
+    limit: int = 6,
+) -> dict[str, list[dict[str, Any]]]:
+    """Recommend Protect-Rank (high EO) vs Chase-Rank (low EO, high xPts) targets."""
+    vals = list((players or {}).values())
+    protect = sorted(
+        (p for p in vals if float(p.get("eo_pct", 0) or 0) >= 35.0 and float(p.get("xpts", 0) or 0) > 0),
+        key=lambda p: -(float(p.get("eo_pct", 0) or 0) * float(p.get("xpts", 0) or 0)),
+    )[:limit]
+    chase = sorted(
+        (p for p in vals if float(p.get("eo_pct", 0) or 0) < 20.0 and float(p.get("xpts", 0) or 0) >= 3.5),
+        key=lambda p: -(float(p.get("xpts", 0) or 0) * (1.0 - float(p.get("eo_pct", 0) or 0) / 100.0)),
+    )[:limit]
+
+    def _slim(p: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "id": int(p.get("id", 0) or 0),
+            "web_name": str(p.get("web_name") or ""),
+            "team_short": str(p.get("team_short") or ""),
+            "pos": int(p.get("pos", 0) or 0),
+            "pos_name": str(p.get("pos_name") or ""),
+            "eo_pct": round(float(p.get("eo_pct", 0) or 0), 1),
+            "xpts": round(float(p.get("xpts", 0) or 0), 2),
+            "i_own": bool(p.get("my_multiplier", 0) > 0),
+        }
+
+    return {
+        "protect": [_slim(p) for p in protect],
+        "chase": [_slim(p) for p in chase],
+    }
+
+
+def simulate_rival_duel(
+    my_picks: list[dict[str, Any]],
+    rival_picks: list[dict[str, Any]],
+    my_total: int,
+    rival_total: int,
+    xpts: dict[int, float],
+    swap_out_id: int | None = None,
+    swap_in_id: int | None = None,
+    new_cap_id: int | None = None,
+    horizon_gws: int = 3,
+    n_sims: int = 2000,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Monte Carlo 1v1 duel simulator over horizon_gws comparing my modified team vs a rival."""
+    mine = _multipliers(my_picks)
+    theirs = _multipliers(rival_picks)
+    if swap_out_id is not None and swap_in_id is not None:
+        out_m = mine.pop(int(swap_out_id), 1)
+        mine[int(swap_in_id)] = max(1, out_m)
+    if new_cap_id is not None:
+        cid = int(new_cap_id)
+        for k, v in list(mine.items()):
+            if v >= 2:
+                mine[k] = 1
+        mine[cid] = max(2, mine.get(cid, 1) * 2 if mine.get(cid, 0) > 0 else 2)
+
+    all_ids = set(mine) | set(theirs)
+    gw_diff_mu = sum((mine.get(e, 0) - theirs.get(e, 0)) * float(xpts.get(e, 0.0)) for e in all_ids)
+    # Variance comes only from non-shared effective multipliers
+    diff_var_gw = sum(((mine.get(e, 0) - theirs.get(e, 0)) * max(1.5, float(xpts.get(e, 0.0)) * 0.7)) ** 2 for e in all_ids)
+    h = max(1, int(horizon_gws or 3))
+    mu_h = gw_diff_mu * h
+    sd_h = max(4.0, math.sqrt(diff_var_gw * h))
+    base_gap = int(my_total or 0) - int(rival_total or 0)
+    sims = max(1, int(n_sims or 2000))
+    rng = random.Random(seed)
+    ahead = 0
+    for _ in range(sims):
+        swing = rng.gauss(mu_h, sd_h)
+        if base_gap + swing > 0:
+            ahead += 1
+        elif base_gap + swing == 0:
+            ahead += 0.5
+    return {
+        "base_gap": base_gap,
+        "expected_gw_diff": round(gw_diff_mu, 2),
+        "expected_horizon_diff": round(mu_h, 1),
+        "overtake_or_stay_ahead_pct": round(100.0 * ahead / sims, 1),
+        "simulations": sims,
+        "horizon_gws": h,
     }

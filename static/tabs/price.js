@@ -301,7 +301,11 @@
       return `
         <div class="pw-sum-row${own ? " is-mine" : ""}" data-id="${r.id}" role="button" tabindex="0">
           <div class="pw-sum-left">
-            <img class="pw-shirt" src="/shirts/${esc(r.team_short)}.png?v=2" alt="" width="20" height="24" loading="lazy" decoding="async" />
+            ${
+              typeof SHIRT_IMG_TEAMS !== "undefined" && SHIRT_IMG_TEAMS.has(r.team_short)
+                ? `<img class="pw-shirt" src="/shirts/${esc(r.team_short)}.png?v=2" alt="" width="20" height="24" loading="lazy" decoding="async" />`
+                : `<span class="pw-shirt-svg">${renderKitSvg(r.team_short, r.pos)}</span>`
+            }
             <span class="pw-sum-name">${esc(r.web_name)}${own ? ` <span class="pw-own-dot" title="อยู่ในทีมคุณ">●</span>` : ""}</span>
           </div>
           <div class="pw-sum-right">
@@ -429,6 +433,34 @@
     }
   }
 
+  function toggleSquadOnly() {
+    priceScope = priceScope === "mine" ? "all" : "mine";
+    priceSquadOnly = priceScope === "mine";
+    renderPriceWatch();
+  }
+
+  function resetFilters() {
+    priceScope = "all";
+    priceSquadOnly = false;
+    priceQuery = "";
+    pricePos = "";
+    priceClub = "";
+    const search = $("#priceSearchInput");
+    if (search) search.value = "";
+    const pos = $("#pricePosSelect");
+    if (pos) pos.value = "";
+    const club = $("#priceClubSelect");
+    if (club) club.value = "";
+    renderPriceWatch();
+  }
+
   window.FPLTabs = window.FPLTabs || {};
-  window.FPLTabs.price = { load: loadPriceWatch, render: renderPriceWatch, hasCache: () => priceWatchCache.length > 0 };
+  window.FPLTabs.price = {
+    load: loadPriceWatch,
+    render: renderPriceWatch,
+    hasCache: () => priceWatchCache.length > 0,
+    getCache: () => priceWatchCache,
+    toggleSquadOnly,
+    resetFilters,
+  };
 })();
