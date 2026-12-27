@@ -616,7 +616,7 @@ function bindPolish() {
   window.addEventListener("online", () => {
     offline();
     showError(null); // clear any offline error toast
-    showQuickToast?.("🟢 กลับมาออนไลน์แล้ว");
+    showQuickToast?.("🌐 กลับมาออนไลน์แล้ว");
   });
   window.addEventListener("offline", offline);
   offline();

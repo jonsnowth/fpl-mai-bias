@@ -259,7 +259,7 @@ function switchToTab(tabName, updateUrl = true) {
 
 // ==================== MIDDLE-CLICK (SCROLL WHEEL) OPEN MENU IN NEW TAB ====================
 (function initMiddleClickNewTab() {
-  const SELECTOR = "[data-tab], .sub-tab-btn[data-sc-sub], .sub-tab-btn[data-tr-sub], .sub-tab-btn[data-lv-sub], .sub-tab-btn[data-fx-sub]";
+  const SELECTOR = "[data-tab], .sub-tab-btn[data-sc-sub], .sub-tab-btn[data-tr-sub], .sub-tab-btn[data-lv-sub], .sub-tab-btn[data-fx-sub], .sub-tab-btn[data-inj-sub]";
   function buildMenuUrl(el) {
     const base = `${window.location.origin}${window.location.pathname}`;
     if (el.dataset.tab) return `${base}#${el.dataset.tab}`;
@@ -267,6 +267,7 @@ function switchToTab(tabName, updateUrl = true) {
     if (el.dataset.trSub) return `${base}#transfers/${el.dataset.trSub}`;
     if (el.dataset.lvSub) return `${base}#live/${el.dataset.lvSub}`;
     if (el.dataset.fxSub) return `${base}#fixtures/${el.dataset.fxSub}`;
+    if (el.dataset.injSub) return `${base}#injuries/${el.dataset.injSub}`;
     return null;
   }
   document.addEventListener("mousedown", (e) => {

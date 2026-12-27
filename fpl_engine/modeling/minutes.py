@@ -7,13 +7,16 @@ from collections import defaultdict
 from typing import Any
 
 from .constants import (
+    DC_SHRINK_MINS,
     DEFAULT_Q60,
     DEFAULT_START_MINS,
     DEFAULT_SUB_FREQ,
+    DEFCON_NB_R,
     EARLY_OFF_MINS,
     LEAGUE_PENS_PER_TEAM_MATCH,
     PEN_SHARE_BY_ORDER,
     PEN_XG,
+    POS_DC_PRIOR,
     POS_XA_PRIOR,
     POS_XG_PRIOR,
     PREV_MINS_CREDIT,
@@ -349,19 +352,32 @@ def defcon_pressure(exp_ga: float, l_avg: float) -> float:
     return _clamp(ratio ** 0.6, 0.85, 1.20)
 
 
-def defcon_prob(pos: int, defcon90: float, min_ratio: float, pressure: float = 1.0) -> float:
+def _negbin_sf_ge(mu: float, r: float, k: int) -> float:
+    if mu <= 1e-9:
+        return 0.0
+    if k <= 0:
+        return 1.0
+    q = mu / (r + mu)
+    p = math.exp(r * math.log(r / (r + mu)))
+    cdf = p
+    for i in range(1, k):
+        p *= ((r + i - 1.0) / i) * q
+        cdf += p
+    return max(0.0, min(1.0, 1.0 - cdf))
+
+
+def defcon_prob(pos: int, defcon90: float, min_ratio: float, pressure: float = 1.0, scenarios: list[tuple[float, float, int]] | None = None) -> float:
     """Probability of the +2 defensive-contribution bonus (>=10 CBIT for DEF, >=12 CBIRT for MID/FWD).
 
     pressure (see defcon_pressure) scales the expected defensive actions for this opponent.
     """
-    if defcon90 <= 0:
+    if defcon90 <= 0 or pos not in (2, 3, 4):
         return 0.0
-    dc = defcon90 * min_ratio * pressure
-    if pos == 2:
-        return _clamp((dc - 4.0) / 8.5, 0.0, 0.72)
-    if pos in (3, 4):
-        return _clamp((dc - 5.5) / 9.5, 0.0, 0.60)
-    return 0.0
+    k = 10 if pos == 2 else 12
+    r = DEFCON_NB_R.get(pos, 12.0)
+    if scenarios:
+        return sum(prob * _negbin_sf_ge(defcon90 * pressure * (mins / 90.0), r, k) for prob, mins, _ in scenarios if mins > 1.0)
+    return _negbin_sf_ge(defcon90 * pressure * min_ratio, r, k)
 
 
 def fixture_defcon_info(el: dict[str, Any], fx: dict[str, Any], rolling: dict[str, Any], xmins: float, ratings: dict[int, dict[str, Any]]) -> tuple[float, float]:
@@ -376,7 +392,16 @@ def fixture_defcon_info(el: dict[str, Any], fx: dict[str, Any], rolling: dict[st
         dc90 = (1.0 - VENUE_BLEND) * dc90 + VENUE_BLEND * rolling["home_rates"][2]
     elif (not fx.get("is_home")) and rolling.get("has_away_rates"):
         dc90 = (1.0 - VENUE_BLEND) * dc90 + VENUE_BLEND * rolling["away_rates"][2]
-    prob = defcon_prob(pos, dc90, xmins / 90.0, defcon_pressure(fx["exp_goals_against"], l_avg)) if xmins > 1.0 else 0.0
+    eff_sample_mins = float(el.get("minutes", 0) or 0) + PREV_MINS_CREDIT * float(rolling.get("prev_mins", 0.0))
+    w_dc = eff_sample_mins / (eff_sample_mins + DC_SHRINK_MINS)
+    dc90 = w_dc * dc90 + (1.0 - w_dc) * POS_DC_PRIOR.get(pos, 0.0)
+    prob = defcon_prob(
+        pos,
+        dc90,
+        xmins / 90.0,
+        defcon_pressure(fx["exp_goals_against"], l_avg),
+        scenarios=minutes_scenarios(xmins, rolling.get("min_profile")),
+    ) if xmins > 1.0 else 0.0
     return prob, float(fx["exp_goals_against"]) / max(0.7, l_avg)
 
 

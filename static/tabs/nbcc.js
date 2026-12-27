@@ -600,7 +600,7 @@
       return;
     }
     if (!selectedScoreGw || !allGws.some((g) => Number(g.gw) === Number(selectedScoreGw))) {
-      selectedScoreGw = finished.length ? Number(finished[0].gw) : Number(allGws[0].gw);
+      selectedScoreGw = Number(allGws[0].gw);
     }
     const sel = allGws.find((g) => Number(g.gw) === Number(selectedScoreGw)) || allGws[0];
     const scores = Array.isArray(sel.all_scores) ? sel.all_scores : [];

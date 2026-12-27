@@ -11,6 +11,12 @@ CS_PTS = {1: 4.0, 2: 4.0, 3: 1.0, 4: 0.0}
 POS_XG_PRIOR = {1: 0.0, 2: 0.05, 3: 0.16, 4: 0.38}
 POS_XA_PRIOR = {1: 0.0, 2: 0.06, 3: 0.13, 4: 0.10}
 POS_YC_RATE = {1: 0.04, 2: 0.17, 3: 0.15, 4: 0.09}
+POS_DC_PRIOR = {1: 0.0, 2: 7.5, 3: 7.0, 4: 3.5}
+DC_SHRINK_MINS = 450.0
+DEFCON_NB_R = {2: 8.0, 3: 12.0, 4: 12.0}
+YC_SHRINK_MINS = 1200.0
+TEAM_GOAL_REC_ALPHA = 0.50
+TEAM_ASSIST_TO_GOAL = 0.85
 XG_SHRINK_MINS = 270.0
 PREV_MINS_CREDIT = 0.50
 POS_NAMES = {1: "GK", 2: "DEF", 3: "MID", 4: "FWD"}
@@ -112,7 +118,7 @@ FORM_SHARE_BY_POS: dict[int, float] = {1: 0.2, 2: 0.4, 3: 0.65, 4: 0.75}
 MW_MULT_MIN = 0.75
 MW_MULT_MAX = 1.25
 # Scale applied to expected DefCon points (defenders' DefCon bonus was inflating DEF xPts)
-DEFCON_XPTS_SCALE = 0.60
+DEFCON_XPTS_SCALE = 0.75
 # Scale applied to the Dixon-Coles clean-sheet probability
 CS_PROB_SCALE = 0.88
 CS_PROB_SCALE_MARKET = round(1.0 - (1.0 - CS_PROB_SCALE) * (1.0 - MARKET_ODDS_BLEND), 4)
