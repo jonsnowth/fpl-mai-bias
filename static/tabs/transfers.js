@@ -73,7 +73,9 @@ function priceRiskBadge(id, side) {
   const rec = trPriceMap.get(Number(id));
   if (!rec) return "";
   const net = Number(rec.net_transfers ?? 0);
-  const level = priceRiskLevel(net, Number(rec.selected_by_percent || 0));
+  const riskFn = window.FPLTabs?.price?.riskLevel;
+  if (typeof riskFn !== "function") return "";
+  const level = riskFn(net, Number(rec.selected_by_percent || 0));
   if (level === "ต่ำ") return "";
   const rising = net > 0;
   let tip;
@@ -922,17 +924,6 @@ async function runSandboxSimulation() {
       state.teamData.lineup = lu;
       renderPitchTab(state.teamData);
     }
-    const trBase = state.transferData;
-    const startFt = ftVal !== "" ? parseInt(ftVal, 10) : Number(trBase?.available_ft ?? 1);
-    const nDeals = state.sandboxSwaps.length;
-    state.sandboxSimStatus = {
-      key: sandboxSimKey(),
-      n: nDeals,
-      ft: Math.max(0, startFt - nDeals),
-      hit: Math.max(0, nDeals - startFt) * 4,
-      bank: Number(p.bank_after),
-      xi: Number(lu?.starting_xpts_with_captain || 0),
-    };
     // Recommendations/FT/bank now start from the simulated squad
     state.appliedSim = [...(state.appliedSim || []), ...state.sandboxSwaps];
     state.sandboxSwaps = [];

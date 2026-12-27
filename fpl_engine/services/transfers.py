@@ -33,6 +33,7 @@ class TransfersMixin:
         ft_override: int | None = None,
         bank_override: int | None = None,
         horizon: int = 5,
+        team_goal_bias: dict[int, float] | None = None,
         model_weights: dict[str, float] | None = None,
         sim_swaps: list[tuple[int, int]] | None = None,
     ) -> dict[str, Any]:
@@ -42,6 +43,7 @@ class TransfersMixin:
             bank_override,
             horizon=horizon,
             include_candidates=True,
+            team_goal_bias=team_goal_bias,
             model_weights=model_weights,
             sim_swaps=sim_swaps,
         )

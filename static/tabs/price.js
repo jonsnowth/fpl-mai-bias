@@ -460,6 +460,7 @@
     render: renderPriceWatch,
     hasCache: () => priceWatchCache.length > 0,
     getCache: () => priceWatchCache,
+    riskLevel: priceRiskLevel,
     toggleSquadOnly,
     resetFilters,
   };

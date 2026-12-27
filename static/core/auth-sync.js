@@ -653,7 +653,10 @@ function openTeamSheet() {
 function bindTeamSwitcher() {
   const sheet = $("#teamSheet");
   const name = $("#topbarTeamName");
-  name?.addEventListener("click", openTeamSheet);
+  name?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    openTeamSheet();
+  });
   name?.addEventListener("keydown", (e) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();

@@ -546,7 +546,14 @@ function exportTableToCsv(tableId, filename) {
   const csv = rows
     .map((tr) =>
       Array.from(tr.querySelectorAll("th,td"))
-        .map((cell) => `"${((cell.dataset.csv ?? cell.innerText) || "").replace(/\s+/g, " ").trim().replace(/"/g, '""')}"`)
+        .map((cell) => {
+          const raw = (cell.dataset.csv ?? cell.innerText) || "";
+          const text = (cell.tagName === "TH" ? raw.replace(/[▼▲]/g, "") : raw)
+            .replace(/\s+/g, " ")
+            .trim()
+            .replace(/"/g, '""');
+          return `"${text}"`;
+        })
         .join(",")
     )
     .join("\n");
@@ -555,6 +562,7 @@ function exportTableToCsv(tableId, filename) {
   a.href = URL.createObjectURL(blob);
   a.download = filename;
   a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 // Tiny vibration on touch devices that support it (Android); iOS Safari ignores navigator.vibrate
 function haptic(ms = 8) {

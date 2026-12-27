@@ -229,11 +229,13 @@ def _team(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
 def _transfers(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     if q.force_refresh:
         SERVICE._invalidate_prefix("base_proj:")
+    bias = q.bias()
     return SERVICE.get_transfer_recommendations(
         team_id=int(m.group(1)),
         ft_override=q.get_int("ft"),
         bank_override=q.get_int("bank"),
         horizon=q.horizon(),
+        team_goal_bias=bias,
         model_weights=q.mw(),
         sim_swaps=parse_swaps(q.get_str("sim", "")),
     )

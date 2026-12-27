@@ -428,6 +428,19 @@ def recommend_transfers(
 ) -> dict[str, Any]:
     """Search 1, 2, and 3-transfer plans and evaluate Free vs Roll FT vs -4 Hit economics."""
     use_gws = gws[:horizon]
+    if not use_gws:
+        return {
+            "horizon": horizon,
+            "gws": [],
+            "available_ft": available_ft,
+            "bank": bank,
+            "baseline": {"horizon_xpts": 0.0, "next_gw_xpts": 0.0, "gw_breakdown": []},
+            "best_free_plan": None,
+            "best_hit_plan": None,
+            "hit_plans": {"hit_4": None, "hit_8": None, "hit_12": None},
+            "roll_ft_plan": None,
+            "top_alternatives": [],
+        }
     next_gw = use_gws[0]
     base_lineup = optimize_lineup(squad_ids, players_map, next_gw)
     baseline_playable = sum(
@@ -692,10 +705,8 @@ def simulate_custom_transfers(
     """Validate and simulate user-selected swaps in the Transfer Sandbox."""
     errors: list[str] = []
     squad_set = set(squad_ids)
+    working_valuations = dict(valuations_by_id)
     swaps: list[tuple[dict[str, Any], dict[str, Any]]] = []
-    out_seen: set[int] = set()
-    in_seen: set[int] = set()
-
     new_squad_ids = list(squad_ids)
 
     for item in swaps_req:
@@ -704,10 +715,7 @@ def simulate_custom_transfers(
         if out_id not in squad_set:
             errors.append(f"นักเตะขาออกรหัส {out_id} ไม่ได้อยู่ในทีมปัจจุบัน")
             continue
-        if out_id in out_seen:
-            errors.append(f"เลือกขายนักเตะรหัส {out_id} ซ้ำ")
-            continue
-        if in_id in squad_set or in_id in in_seen:
+        if in_id in squad_set:
             errors.append(f"นักเตะขาเข้ารหัส {in_id} อยู่ในทีมหรือถูกเลือกซ้ำแล้ว")
             continue
         out_p = players_map.get(out_id)
@@ -720,13 +728,21 @@ def simulate_custom_transfers(
                 f"ตำแหน่งไม่ตรงกัน: {out_p['web_name']} ({out_p['pos_name']}) -> {in_p['web_name']} ({in_p['pos_name']})"
             )
             continue
-        out_seen.add(out_id)
-        in_seen.add(in_id)
         swaps.append((out_p, in_p))
+        squad_set.remove(out_id)
+        squad_set.add(in_id)
+        working_valuations.setdefault(
+            in_id,
+            {
+                "purchase_cost": in_p["now_cost"],
+                "selling_cost": in_p["now_cost"],
+                "locked_profit": 0,
+            },
+        )
         idx = new_squad_ids.index(out_id)
         new_squad_ids[idx] = in_id
 
-    total_sell = sum(valuations_by_id[o["id"]]["selling_cost"] for o, _ in swaps)
+    total_sell = sum(working_valuations[o["id"]]["selling_cost"] for o, _ in swaps)
     total_buy = sum(i["now_cost"] for _, i in swaps)
     bank_after = bank + total_sell - total_buy
     if bank_after < 0:
@@ -736,7 +752,14 @@ def simulate_custom_transfers(
     if not is_valid:
         errors.extend(squad_errors)
 
-    use_gws = gws[:5]
+    use_gws = gws
+    if not use_gws:
+        return {
+            "valid": False,
+            "errors": errors or ["ไม่มี Gameweek ที่เหลือสำหรับจำลอง"],
+            "bank_after": bank_after,
+            "baseline_breakdown": [],
+        }
     next_gw = use_gws[0]
     base_lineup = optimize_lineup(squad_ids, players_map, next_gw)
     baseline_playable = sum(
@@ -757,7 +780,7 @@ def simulate_custom_transfers(
     plan = _build_plan_record(
         swaps,
         new_squad_ids,
-        valuations_by_id,
+        working_valuations,
         bank,
         available_ft,
         max_ft,

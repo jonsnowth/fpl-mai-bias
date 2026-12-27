@@ -452,6 +452,10 @@ const PITCH_FORMATIONS = [
   { key: "3-5-2", d: 3, m: 5, f: 2 },
   { key: "4-4-2", d: 4, m: 4, f: 2 },
   { key: "4-3-3", d: 4, m: 3, f: 3 },
+  { key: "4-5-1", d: 4, m: 5, f: 1 },
+  { key: "5-3-2", d: 5, m: 3, f: 2 },
+  { key: "5-4-1", d: 5, m: 4, f: 1 },
+  { key: "5-2-3", d: 5, m: 2, f: 3 },
 ];
 
 // Projected XI for a fixed formation from the current 15-man squad.
@@ -1659,7 +1663,7 @@ function renderPitchTab(data) {
     const fxFor = (p, gw) => {
       const fx = (p.upcoming_fixtures || []).filter((f) => Number(f.gw) === gw);
       if (!fx.length) return { label: "ไม่มีแข่ง", cls: "fdr-blank" };
-      return { label: fx.map((f) => f.label).join(" + "), cls: fdrClass(fx[0].fdr, fx[0].is_blank), dbl: fx.length > 1 };
+      return { label: fx.map((f) => f.label).join(" + "), cls: fdrClass(fx[0].fdr, fx[0].is_blank), dbl: fx.some((f) => f.is_double) || fx.length > 1 };
     };
     const ranks = gwList.map((gw) =>
       squad
@@ -1754,7 +1758,7 @@ function renderPitchTab(data) {
 function renderPitchNodes(lu, prefix) {
   hideXptsPop(); // hovered node is about to be replaced; no mouseout will fire for it
   const rows = { 1: [], 2: [], 3: [], 4: [] };
-  (lu.starters || []).forEach((p) => rows[p.pos].push(p));
+  (lu.starters || []).forEach((p) => rows[p.pos]?.push(p));
   const nameCounts = {};
   [...(lu.starters || []), ...(lu.bench || [])].forEach((p) => {
     const nm = p.web_name || "";

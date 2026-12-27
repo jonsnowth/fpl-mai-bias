@@ -703,6 +703,7 @@ function bindEvents() {
     if (!state.teamData?.lineup) return showError("กรุณาโหลดทีมก่อนครับ");
     const before = Number(state.teamData.lineup.starting_xpts_with_captain || 0);
     if (!autoPickLineup()) return;
+    state.pitchFormation = null;
     renderPitchTab(state.teamData);
     const after = Number(state.teamData.lineup.starting_xpts_with_captain || 0);
     const btn = $("#autoLineupBtn");
@@ -1024,6 +1025,11 @@ function bindEvents() {
   });
   $("#modelResetBtn")?.addEventListener("click", async () => {
     const defaults = { prev_max: 25, l5: 15, season: 40, l3: 5, l1: 0, l10: 15, venue: 5 };
+    const ok = await window.FPLCloud?.saveModelWeights?.(defaults);
+    if (!ok) {
+      setMwPresetStatus("❌ คืนค่าเริ่มต้นไม่สำเร็จ (กรุณาเช็กสิทธิ์แอดมิน)");
+      return;
+    }
     $("#mwPrevMax").value = 25;
     $("#mwL5").value = 15;
     $("#mwSeason").value = 40;
@@ -1032,7 +1038,6 @@ function bindEvents() {
     $("#mwL10").value = 15;
     $("#mwVenue").value = 5;
     updateModelWeightSummary();
-    await window.FPLCloud?.saveModelWeights?.(defaults);
     try { localStorage.setItem(MW_CACHE_KEY, JSON.stringify(defaults)); } catch {}
     clearApiCache("/api/");
     syncOverviewWeights();
