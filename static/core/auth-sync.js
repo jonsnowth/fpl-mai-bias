@@ -484,7 +484,12 @@ function loadCustomMwPresets() {
 
 function saveCustomMwPresets(presets) {
   state.mwPresets = { ...presets };
-  return true;
+  try {
+    localStorage.setItem("fpl_mw_presets", JSON.stringify(state.mwPresets));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function renderMwPresetSelect(selectedValue = "") {

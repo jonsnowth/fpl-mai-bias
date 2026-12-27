@@ -188,7 +188,9 @@ function switchToTab(tabName, updateUrl = true) {
   activeBtn?.closest(".tab-group")?.querySelector(".tab-cat-btn")?.classList.add("active");
   $$(".tab-dropdown").forEach((d) => d.classList.add("hidden"));
   $$(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${target}`));
-  $$(".bn-btn[data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === target));
+  $$(".bn-btn[data-tab]").forEach((b) =>
+    b.classList.toggle("active", b.dataset.tab === target || (target === "postreview" && b.dataset.tab === "live"))
+  );
   $$(".bn-btn[data-group]").forEach((b) => b.classList.toggle("active", navGroupOf(target).key === b.dataset.group));
   $("#bnSheet")?.classList.add("hidden");
   renderGroupChips(target);

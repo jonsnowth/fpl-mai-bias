@@ -69,7 +69,31 @@ try {
   applyScoutColset(null);
 }
 
+function populateScoutTeamSelect() {
+  const sel = $("#scoutTeam");
+  if (!sel) return;
+  const prev = sel.value;
+  const seen = new Set();
+  const sources = [
+    ...(state.fixturesData?.teams || []),
+    ...(state.playersIndex || []),
+    ...scoutPlayersCache,
+  ];
+  const teams = [];
+  sources.forEach((x) => {
+    const code = String(x.short_name || x.team_short || "").trim();
+    if (!code || seen.has(code)) return;
+    seen.add(code);
+    teams.push(code);
+  });
+  teams.sort();
+  if (!teams.length) return;
+  sel.innerHTML = `<option value="">ทุกทีม</option>` + teams.map((t) => `<option value="${t}">${t}</option>`).join("");
+  if (prev && seen.has(prev)) sel.value = prev;
+}
+
 function renderScoutRows() {
+  populateScoutTeamSelect();
   const getVal = (p, k) => {
     if (k === "eff_xgi90" || k === "eff_defcon90") return Number(p.rolling?.[k] ?? 0);
     if (k === "ga") return Number(p.goals ?? 0) + Number(p.assists ?? 0);
@@ -84,11 +108,19 @@ function renderScoutRows() {
   else if (scoutQuickFilter === "under") rows = rows.filter((p) => Number(p.goals_minus_xg ?? 0) <= -0.5);
   else if (scoutQuickFilter === "watch") rows = rows.filter((p) => watchSet.has(Number(p.id)));
 
-  // Phase 3 item 13: Max Price / Max EO% filters
+  // Phase 3 item 13: Max Price / Max EO% + Team / Status filters
   const maxCost = scoutMaxPriceTenths();
   const maxEo = scoutMaxEoPct();
+  const teamFilter = ($("#scoutTeam")?.value || "").trim().toUpperCase();
+  const statusFilter = $("#scoutStatus")?.value || "all";
   if (maxCost != null) rows = rows.filter((p) => Number(p.now_cost ?? 0) <= maxCost);
   if (maxEo != null) rows = rows.filter((p) => Number(p.selected_by_percent ?? 0) <= maxEo);
+  if (teamFilter) rows = rows.filter((p) => String(p.team_short || "").toUpperCase() === teamFilter);
+  if (statusFilter === "fit") {
+    rows = rows.filter((p) => String(p.status || "a") === "a" && (p.chance_of_playing_next_round == null || Number(p.chance_of_playing_next_round) === 100));
+  } else if (statusFilter === "doubt") {
+    rows = rows.filter((p) => String(p.status || "a") !== "a" || (p.chance_of_playing_next_round != null && Number(p.chance_of_playing_next_round) < 100));
+  }
 
   rows.sort((a, b) =>
     scoutSortDesc ? getVal(b, scoutSortKey) - getVal(a, scoutSortKey) : getVal(a, scoutSortKey) - getVal(b, scoutSortKey)
@@ -223,7 +255,7 @@ function renderShortlist() {
   }
   host.classList.remove("hidden");
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const players = ids.map((id) => scoutPlayersCache.find((p) => Number(p.id) === id) || null);
+  const players = ids.map((id) => scoutPlayersCache.find((p) => Number(p.id) === id) || (state.playersIndex || []).find((p) => Number(p.id) === id) || null);
   const missing = players.some((p) => !p);
   const hz = Math.max(1, Math.min(7, Number($("#scoutHorizon")?.value || 6)));
   const metrics = [
@@ -353,6 +385,10 @@ function resetScoutFilters() {
   if (q) q.value = "";
   const pos = $("#scoutPos");
   if (pos) pos.value = "";
+  const team = $("#scoutTeam");
+  if (team) team.value = "";
+  const status = $("#scoutStatus");
+  if (status) status.value = "all";
   const maxPrice = $("#scoutMaxPrice");
   if (maxPrice) maxPrice.value = "";
   const maxEo = $("#scoutMaxEo");
@@ -383,6 +419,8 @@ function bindScoutControls() {
   });
   $("#scoutHorizon")?.addEventListener("change", () => loadScoutTable());
   $("#scoutPos")?.addEventListener("change", loadScoutTable);
+  $("#scoutTeam")?.addEventListener("change", renderScoutRows);
+  $("#scoutStatus")?.addEventListener("change", renderScoutRows);
   $("#scoutMaxPrice")?.addEventListener("change", loadScoutTable);
   let scoutEoTimer = null;
   $("#scoutMaxEo")?.addEventListener("input", () => {

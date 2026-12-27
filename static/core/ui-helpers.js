@@ -8,7 +8,7 @@
   try {
     const keep = new Set([
       "fpl_theme", "fpl_font", "fpl_font_scale", "fpl_saved_teams", "fpl_std_cols",
-      "fpl_mw_cache", "fpl_scout_colset", "fpl_tr_adv", "fpl_shortlist_v1", "fpl_watchlist", "fpl_last_team", "fpl_my_team", "fpl_density",
+      "fpl_mw_cache", "fpl_mw_presets", "fpl_scout_colset", "fpl_tr_adv", "fpl_shortlist_v1", "fpl_watchlist", "fpl_last_team", "fpl_my_team", "fpl_density",
     ]);
     const keepPrefix = ["fpl_lineup_", "fpl_wk_ticks_", "fpl_snap_", "fpl_swr_"];
     const keys = [];
@@ -60,7 +60,14 @@ const state = {
   })(),
   customCreators: [], // in memory only
   hiddenCreators: [], // in memory only
-  mwPresets: {}, // model-weight presets, in memory only
+  mwPresets: (() => {
+    try {
+      const obj = JSON.parse(localStorage.getItem("fpl_mw_presets") || "{}");
+      return obj && typeof obj === "object" && !Array.isArray(obj) ? obj : {};
+    } catch {
+      return {};
+    }
+  })(), // model-weight presets, persisted in localStorage
 };
 
 const $ = (sel) => document.querySelector(sel);

@@ -3198,43 +3198,36 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .bdgw-acc .bdgw-chips{padding:0 12px 10px}
 .bdgw-chip.is-normal{opacity:.45}
 #fdrTable{border-collapse:separate;border-spacing:0}
+#fdrTable thead th{position:sticky;top:0;z-index:2;background:var(--surface-2)}
 #fdrTable th:nth-child(1),#fdrTable td:nth-child(1){position:sticky;left:0;z-index:2;background:var(--surface);
   width:150px;min-width:150px;max-width:150px}
 #fdrTable th:nth-child(2),#fdrTable td:nth-child(2){position:sticky;left:150px;z-index:2;background:var(--surface);
   width:64px;min-width:64px;box-shadow:2px 0 4px rgba(15,23,42,.08);text-align:center;font-variant-numeric:tabular-nums}
-#fdrTable thead th:nth-child(-n+2){z-index:3;background:var(--surface-2)}
+#fdrTable thead th:nth-child(-n+2){z-index:4;background:var(--surface-2)}
 #fdrTable td:nth-child(1) .fdr-team-btn{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;text-align:left}
-@media (max-width:560px){
-  #fdrTable th:nth-child(1),#fdrTable td:nth-child(1){width:74px;min-width:74px;max-width:74px}
-  #fdrTable th:nth-child(2),#fdrTable td:nth-child(2){left:74px;width:52px;min-width:52px}
-  #fdrTable td:nth-child(1) .fdr-team-btn .muted{display:none}
-  .fx-step #fdrRangeLabel{min-width:96px}
-  #tab-fixtures .section-toolbar{flex-direction:column;align-items:stretch}
-}
 #fdrTable td.fdr-cell,#fdrTable thead th:nth-child(n+3){min-width:66px;white-space:nowrap}
 .bdgw-acc>summary{flex-wrap:nowrap;white-space:nowrap;overflow:hidden}
 .bdgw-acc>summary .muted{overflow:hidden;text-overflow:ellipsis}
-@media (max-width:560px){
-  #tab-fixtures .fx-ctrl{flex-wrap:nowrap;gap:6px}
-  #tab-fixtures .fx-step #fdrRangeLabel{min-width:0;font-size:12.5px;padding:0 2px;white-space:nowrap}
-  #tab-fixtures .fx-step button{width:28px}
-  #tab-fixtures .fx-len button{padding:5px 7px;font-size:12px}
-  #tab-fixtures .section-toolbar>div:last-child{gap:6px!important}
-  #tab-fixtures .section-toolbar>div:last-child>div:last-child{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
-  #fdrModePills{flex-wrap:nowrap!important}
-  #fdrModePills .pill-btn{white-space:nowrap;padding:5px 10px;font-size:12px}
-  #fdrTable td.fdr-cell,#fdrTable thead th:nth-child(n+3){min-width:58px;font-size:11.5px}
-  .bdgw-acc>summary{padding:6px 10px;font-size:12.5px}
-}
 @media (max-width:560px){
   #fdrTable{table-layout:auto!important;width:max-content!important;min-width:100%!important;font-size:11.5px}
   #fdrTable th,#fdrTable td{white-space:nowrap!important;word-break:normal!important;padding:6px 4px!important}
   #fdrTable th:nth-child(1),#fdrTable td:nth-child(1){width:56px!important;min-width:56px!important;max-width:56px!important}
   #fdrTable th:nth-child(2),#fdrTable td:nth-child(2){left:56px!important;width:46px!important;min-width:46px!important}
-  #tab-fixtures .fx-ctrl{flex-wrap:wrap}
+  #fdrTable td:nth-child(1) .fdr-team-btn .muted{display:none}
+  #fdrTable td.fdr-cell,#fdrTable thead th:nth-child(n+3){min-width:58px;font-size:11.5px}
+  #tab-fixtures .fx-ctrl{flex-wrap:wrap;gap:6px}
+  #tab-fixtures .fx-step #fdrRangeLabel{min-width:0;font-size:12.5px;padding:0 2px;white-space:nowrap}
+  #tab-fixtures .fx-step button{width:28px}
+  #tab-fixtures .fx-len button{padding:5px 7px;font-size:12px}
+  #tab-fixtures .section-toolbar{flex-direction:column;align-items:stretch}
+  #tab-fixtures .section-toolbar>div:last-child{gap:6px!important}
   #tab-fixtures .section-toolbar>div:last-child,#tab-fixtures .section-toolbar>div:last-child>div{min-width:0;max-width:100%}
+  #tab-fixtures .section-toolbar>div:last-child>div:last-child{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  #fdrModePills{flex-wrap:nowrap!important}
+  #fdrModePills .pill-btn{white-space:nowrap;padding:5px 10px;font-size:12px}
+  .bdgw-acc>summary{padding:6px 10px;font-size:12.5px}
 }
-#fx-sub-fdr .table-wrap{overflow-x:auto!important;max-width:100%;-webkit-overflow-scrolling:touch}
+#fx-sub-fdr .table-wrap{overflow:auto!important;max-width:100%;max-height:75vh;-webkit-overflow-scrolling:touch}
 .league-cap-cell{white-space:nowrap;font-size:13px}.league-vc{font-size:11px}
 
 

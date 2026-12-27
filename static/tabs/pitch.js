@@ -1810,9 +1810,16 @@ function renderPitchNodes(lu, prefix) {
 
   const subsPreview = prefix === "pitch" ? autoSubPreview(lu) : new Map();
   const capMult = Number(lu.starters?.find((p) => p.is_captain)?.multiplier) === 3 ? 3 : 2;
+  if (gwOffset >= 5 && !state.fixturesData && typeof ensureFixturesLoaded === "function") {
+    ensureFixturesLoaded().then(() => {
+      if (state.teamData?.lineup && Number(state.pitchGwOffset || 0) >= 5) {
+        renderPitchNodes(effectivePitchLineup(state.teamData.lineup), prefix);
+      }
+    });
+  }
   const cardHtml = (p, benchRole = "", subFor = "") => {
     nodeCardData.set(`${prefix}:${p.id}`, p);
-    const fx = (gwOffset > 0 && p.upcoming_fixtures?.[gwOffset]) ? p.upcoming_fixtures[gwOffset] : (p.fixture || {});
+    const fx = gwOffset === 0 ? (p.fixture || {}) : (playerFixtureAt(p, gwOffset) || { label: "—", fdr: 3, is_blank: false });
     const cardXpts = getGwXpts(p);
     const fdrCls = fdrClass(fx.fdr, fx.is_blank);
     const capBadge = p.is_captain
