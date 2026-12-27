@@ -1333,7 +1333,7 @@
     const lid = Number(leagueId);
     if (!lid) return;
     container.classList.remove("hidden");
-    container.innerHTML = `<span class="muted">⏳ กำลังสแกน Picks จริงราย GW (cache 6 ชม.) เพื่อคำนวณกัปตันแม่นจริงและแต้มเสียจากการจัดตัว...</span>`;
+    container.innerHTML = `<span class="muted">⏳ กำลังวิเคราะห์กัปตันทั้งซีซั่น (cache 6 ชม.) เพื่อคำนวณกัปตันแม่นจริงและแต้มเสียจากการจัดตัว...</span>`;
     try {
       const res = await apiGet(`/api/league/${lid}/deep-scan`);
       const rows = Array.isArray(res?.rows) ? res.rows : [];
@@ -1366,8 +1366,8 @@
       container.innerHTML = `
         <div class="section-toolbar">
           <div>
-            <h3 style="margin:0;">🔍 Exact Season Picks Deep-Scan</h3>
-            <p class="muted" style="font-size:12px;margin:2px 0 0;">สแกน Picks จริง ${gws.length} GW (${gws.length ? `GW${gws[0]}–GW${gws[gws.length - 1]}` : ""}) • คำนวณแม่น 100% จากทีมจริง</p>
+            <h3 style="margin:0;">🔍 วิเคราะห์กัปตันทั้งซีซั่น</h3>
+            <p class="muted" style="font-size:12px;margin:2px 0 0;">ดึงทีมจริงย้อนหลัง ${gws.length} GW (${gws.length ? `GW${gws[0]}–GW${gws[gws.length - 1]}` : ""}) • คำนวณแม่น 100% จากทีมจริง</p>
           </div>
         </div>
         <div class="table-wrap mt-8">
@@ -1388,7 +1388,7 @@
         </div>`;
       bindTeamLinks(container);
     } catch (err) {
-      container.innerHTML = `<span class="gain-neg">❌ สแกน Picks ลึกไม่สำเร็จ: ${esc(err.message)}</span>`;
+      container.innerHTML = `<span class="gain-neg">❌ วิเคราะห์กัปตันทั้งซีซั่นไม่สำเร็จ: ${esc(err.message)}</span>`;
     }
   }
 
@@ -1550,7 +1550,7 @@
               <p class="muted" style="font-size:12px;margin:2px 0 0;">Bump Chart • Monte Carlo 5,000 รอบ • Manager Awards &amp; Hall of Shame</p>
             </div>
             <div class="filter-row">
-              <button type="button" class="btn btn-secondary btn-sm" data-intel-deepscan>🔍 สแกน Picks ลึก</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-intel-deepscan>🔍 วิเคราะห์กัปตันทั้งซีซั่น</button>
               <button type="button" class="btn btn-secondary btn-sm" data-intel-copy>📋 คัดลอก LINE</button>
               <button type="button" class="btn btn-primary btn-sm" data-intel-share>📸 แชร์สรุปผล GW ลงกลุ่มไลน์</button>
               <button type="button" class="btn btn-ghost btn-sm" data-intel-close>✕ ปิด</button>

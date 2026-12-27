@@ -292,7 +292,7 @@ def compute_manager_skill_metrics(
             best_cap_row["captaincy_efficiency_pct"],
             "กัปตันแม่นสุด" if best_cap_row["captaincy_source"] == "picks" else "จัดตัวคุ้มสุด (ประมาณ)",
             f"{best_cap_row['captaincy_efficiency_pct']:.1f}%"
-            + (" · กดสแกน Picks ลึก เพื่อดู % กัปตันจริง" if best_cap_row["captaincy_source"] == "history_proxy" else ""),
+            + (" · กด \"วิเคราะห์กัปตันทั้งซีซั่น\" เพื่อดู % จริง" if best_cap_row["captaincy_source"] == "history_proxy" else ""),
         ),
         "bench_warmer": _award(
             bench_row,
