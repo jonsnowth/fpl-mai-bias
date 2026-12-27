@@ -1,6 +1,6 @@
-/* FPL ไร้อคติ — Tab: Premier League standings + zonal table (lazy-loaded by app.js via loadTabModule("standings")).
+/* FPL ไร้อคติ — Tab: Premier League standings (lazy-loaded by app.js via loadTabModule("standings")).
  * Shares app.js globals ($, $$, apiGet, state, showError, ...).
- * Exposes window.FPLTabs.standings = { renderStandingsTable, renderZonalTable, loadStandings }.
+ * Exposes window.FPLTabs.standings = { renderStandingsTable, loadStandings }.
  */
 (function () {
 "use strict";
@@ -22,6 +22,7 @@ const STD_COLS = [
     key: "form", label: "ฟอร์ม", title: "ผล 5 นัดล่าสุด (เรียงตามแต้มจาก 5 นัด)",
     cell: (r) =>
       (r.wdl5 || []).map((x) => `<i class="std-dot std-${x}" title="${x}"></i>`).join("") || "-",
+    csv: (r) => (r.wdl5 || []).join("") || "-",
   },
   { key: "xg", label: "xG", cell: (r) => f1(r.xg) },
   { key: "xga", label: "xGA", cell: (r) => f1(r.xga) },
@@ -210,7 +211,7 @@ function renderStandingsTable(mode = standingsMode) {
       <tr>
         <td class="std-fix std-fix-1"><strong>${r.rank}</strong></td>
         <td class="std-fix std-fix-2"><strong>${r.team_short}</strong> <span class="muted std-full">${r.team_name}</span></td>
-        ${cols.map((c) => `<td class="num ${c.cls || ""}">${c.cell(r)}</td>`).join("")}
+        ${cols.map((c) => `<td class="num ${c.cls || ""}"${c.csv ? ` data-csv="${escHtml(c.csv(r))}"` : ""}>${c.cell(r)}</td>`).join("")}
       </tr>`
     )
     .join("");
@@ -325,45 +326,6 @@ function renderStdColsPanel() {
       .join("")}</ol>`;
 }
 
-async function renderZonalTable() {
-  const tbody = $("#zonalTable tbody");
-  if (!tbody) return;
-  if (!standingsData) {
-    try {
-      standingsData = await apiGet("/api/standings");
-    } catch {
-      tbody.innerHTML = `<tr><td colspan="5" class="muted">โหลดข้อมูลไม่สำเร็จ</td></tr>`;
-      return;
-    }
-  }
-  await ensureFixturesLoaded();
-  const rows = standingsData?.all || [];
-  const fdrRows = state.fixturesData?.teams || [];
-  const nextByTeam = new Map(fdrRows.map((t) => [t.team_id, t.cells?.[0]?.label || "-"]));
-  const topAtkIds = new Set([...rows].sort((a, b) => b.xg - a.xg).slice(0, 5).map((r) => r.team_id));
-  const topDefIds = new Set([...rows].sort((a, b) => a.xga - b.xga).slice(0, 5).map((r) => r.team_id));
-  const weakDefIds = new Set([...rows].sort((a, b) => b.xga - a.xga).slice(0, 5).map((r) => r.team_id));
-  tbody.innerHTML = rows
-    .map((r) => {
-      const zoneNote = topAtkIds.has(r.team_id)
-        ? "🔥 เกมรุกท็อป 5 (เจาะได้ทุกโซน)"
-        : weakDefIds.has(r.team_id)
-        ? "⚠️ โซนรับเปิดพื้นที่เยอะ"
-        : topDefIds.has(r.team_id)
-        ? "🛡️ เกมรับเหนียวแน่น"
-        : "⚖️ สมดุล / เกมสวนกลับ";
-      return `
-      <tr>
-        <td><strong>${r.team_short}</strong> <span class="muted">${r.team_name}</span></td>
-        <td class="muted">${nextByTeam.get(r.team_id) || "-"}</td>
-        <td>${r.xg.toFixed(2)}</td>
-        <td>${r.xga.toFixed(2)}</td>
-        <td class="muted">${zoneNote}</td>
-      </tr>`;
-    })
-    .join("");
-}
-
 async function loadStandings() {
   standingsLoadedOnce = true;
   try {
@@ -379,5 +341,5 @@ async function loadStandings() {
 }
 
 window.FPLTabs = window.FPLTabs || {};
-window.FPLTabs.standings = { renderStandingsTable, renderZonalTable, loadStandings };
+window.FPLTabs.standings = { renderStandingsTable, loadStandings };
 })();

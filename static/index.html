@@ -51,8 +51,8 @@
     })();
   </script>
   <link rel="stylesheet" href="/styles.css?v=d408f6b0" />
-  <link rel="stylesheet" href="/styles-extra.css?v=411db20d" media="print" onload="this.media='all'" />
-  <noscript><link rel="stylesheet" href="/styles-extra.css?v=411db20d" /></noscript>
+  <link rel="stylesheet" href="/styles-extra.css?v=66278e66" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="/styles-extra.css?v=66278e66" /></noscript>
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -311,11 +311,13 @@
             <!-- Legend + playable / bench summary strip at the top of the pitch -->
             <div class="pitch-legend-bar">
               <span class="plb-icons">
-                <span title="โอกาสคลีนชีต (กองหลัง/ผู้รักษาประตู)"><b>CS</b> คลีนชีต</span>
-                <span title="ผู้ยิงจุดโทษ / ฟรีคิกมือ 1">🎯⚡ ประตู</span>
+                <span title="กัปตัน / รองกัปตัน"><b>C</b>/<b>V</b> กัปตัน</span>
+                <span title="ผู้ยิงจุดโทษ / ฟรีคิกมือ 1">🎯⚡ จุดโทษ/ฟรีคิก</span>
                 <span title="Shield (EO ≥30%) / Differential (EO &lt;10%)">🛡️⚔️ EO</span>
-                <span title="ฟอร์มนักเตะจาก FPL API (โหมดแสดง: ฟอร์ม)">🔥 ฟอร์ม</span>
+                <span title="แนวโน้มราคาขึ้น / ลง">📈📉 ราคา</span>
                 <span title="เสี่ยงโดนพัก/ลงเล่นไม่ครบ">⚠️ โรเตชั่น</span>
+                <span title="สถานะความฟิต / แบน / ใบเหลือง">🔴🟡🟨🚫 สถานะ</span>
+                <button id="pitchLegendBtn" class="info-tip" type="button" aria-label="คำอธิบายไอคอนบนสนาม" aria-expanded="false">i</button>
               </span>
               <span class="plb-sub"><span id="pitchSavedTag" class="hidden">💾 ทีมที่เซฟไว้ •</span> <span id="pitchSub"></span></span>
             </div>
@@ -378,7 +380,6 @@
           <!-- risk panel -->
           <div class="fplr-side-panel hidden" data-fplr-panel="risk">
             <div id="eoSafetyCard" class="card hidden"></div>
-            <div id="rankHistoryCard" class="card mt-12 hidden"></div>
             <div class="card mt-12">
               <h3>🔔 ข้อควรระวังของทีม</h3>
               <div id="teamAlertsList" class="alerts-list"></div>
@@ -1466,19 +1467,19 @@
                 <span class="c1" data-mw-seg="mwL1"></span><span class="c2" data-mw-seg="mwL3"></span><span class="c3" data-mw-seg="mwL5"></span><span class="c4" data-mw-seg="mwL10"></span><span class="c5" data-mw-seg="mwSeason"></span>
               </div>
               <div class="mwx-rows">
-                <div class="mwx-row"><div class="mwx-lbl"><i class="mwx-dot c1"></i><label for="mwL1">นัดล่าสุด</label><small>1 นัดเพียวๆ</small></div><input type="range" min="0" max="100" step="1" data-mw-for="mwL1" disabled aria-label="สไลเดอร์นัดล่าสุด" /><input id="mwL1" class="mwx-num" type="number" min="0" max="100" step="1" value="5" disabled aria-label="น้ำหนักฟอร์มนัดล่าสุด (ส่วน)" /><strong class="mwx-pct" data-mw-pct="mwL1">–</strong></div>
-                <div class="mwx-row"><div class="mwx-lbl"><i class="mwx-dot c2"></i><label for="mwL3">3 นัดล่าสุด</label><small>ฟอร์มสด</small></div><input type="range" min="0" max="100" step="1" data-mw-for="mwL3" disabled aria-label="สไลเดอร์ 3 นัด" /><input id="mwL3" class="mwx-num" type="number" min="0" max="100" step="1" value="10" disabled aria-label="น้ำหนักฟอร์ม 3 นัดล่าสุด (ส่วน)" /><strong class="mwx-pct" data-mw-pct="mwL3">–</strong></div>
-                <div class="mwx-row"><div class="mwx-lbl"><i class="mwx-dot c3"></i><label for="mwL5">5 นัดล่าสุด</label><small>ระยะสั้น</small></div><input type="range" min="0" max="100" step="1" data-mw-for="mwL5" disabled aria-label="สไลเดอร์ 5 นัด" /><input id="mwL5" class="mwx-num" type="number" min="0" max="100" step="1" value="25" disabled aria-label="น้ำหนักฟอร์ม 5 นัดล่าสุด (ส่วน)" /><strong class="mwx-pct" data-mw-pct="mwL5">–</strong></div>
-                <div class="mwx-row"><div class="mwx-lbl"><i class="mwx-dot c4"></i><label for="mwL10">10 นัดล่าสุด</label><small>ระยะกลาง</small></div><input type="range" min="0" max="100" step="1" data-mw-for="mwL10" disabled aria-label="สไลเดอร์ 10 นัด" /><input id="mwL10" class="mwx-num" type="number" min="0" max="100" step="1" value="20" disabled aria-label="น้ำหนักฟอร์ม 10 นัดล่าสุด (ส่วน)" /><strong class="mwx-pct" data-mw-pct="mwL10">–</strong></div>
-                <div class="mwx-row"><div class="mwx-lbl"><i class="mwx-dot c5"></i><label for="mwSeason">ทั้งฤดูกาล</label><small>ค่าเฉลี่ยทั้งซีซั่น</small></div><input type="range" min="0" max="100" step="1" data-mw-for="mwSeason" disabled aria-label="สไลเดอร์ทั้งฤดูกาล" /><input id="mwSeason" class="mwx-num" type="number" min="0" max="100" step="1" value="30" disabled aria-label="น้ำหนักฟอร์มทั้งฤดูกาล (ส่วน)" /><strong class="mwx-pct" data-mw-pct="mwSeason">–</strong></div>
+                <div class="mwx-row"><div class="mwx-lbl"><i class="mwx-dot c1"></i><label for="mwL1">นัดล่าสุด</label><small>1 นัดเพียวๆ</small></div><input type="range" min="0" max="100" step="1" data-mw-for="mwL1" disabled aria-label="สไลเดอร์นัดล่าสุด" /><input id="mwL1" class="mwx-num" type="number" min="0" max="100" step="1" value="0" disabled aria-label="น้ำหนักฟอร์มนัดล่าสุด (ส่วน)" /><strong class="mwx-pct" data-mw-pct="mwL1">–</strong></div>
+                <div class="mwx-row"><div class="mwx-lbl"><i class="mwx-dot c2"></i><label for="mwL3">3 นัดล่าสุด</label><small>ฟอร์มสด</small></div><input type="range" min="0" max="100" step="1" data-mw-for="mwL3" disabled aria-label="สไลเดอร์ 3 นัด" /><input id="mwL3" class="mwx-num" type="number" min="0" max="100" step="1" value="5" disabled aria-label="น้ำหนักฟอร์ม 3 นัดล่าสุด (ส่วน)" /><strong class="mwx-pct" data-mw-pct="mwL3">–</strong></div>
+                <div class="mwx-row"><div class="mwx-lbl"><i class="mwx-dot c3"></i><label for="mwL5">5 นัดล่าสุด</label><small>ระยะสั้น</small></div><input type="range" min="0" max="100" step="1" data-mw-for="mwL5" disabled aria-label="สไลเดอร์ 5 นัด" /><input id="mwL5" class="mwx-num" type="number" min="0" max="100" step="1" value="15" disabled aria-label="น้ำหนักฟอร์ม 5 นัดล่าสุด (ส่วน)" /><strong class="mwx-pct" data-mw-pct="mwL5">–</strong></div>
+                <div class="mwx-row"><div class="mwx-lbl"><i class="mwx-dot c4"></i><label for="mwL10">10 นัดล่าสุด</label><small>ระยะกลาง</small></div><input type="range" min="0" max="100" step="1" data-mw-for="mwL10" disabled aria-label="สไลเดอร์ 10 นัด" /><input id="mwL10" class="mwx-num" type="number" min="0" max="100" step="1" value="15" disabled aria-label="น้ำหนักฟอร์ม 10 นัดล่าสุด (ส่วน)" /><strong class="mwx-pct" data-mw-pct="mwL10">–</strong></div>
+                <div class="mwx-row"><div class="mwx-lbl"><i class="mwx-dot c5"></i><label for="mwSeason">ทั้งฤดูกาล</label><small>ค่าเฉลี่ยทั้งซีซั่น</small></div><input type="range" min="0" max="100" step="1" data-mw-for="mwSeason" disabled aria-label="สไลเดอร์ทั้งฤดูกาล" /><input id="mwSeason" class="mwx-num" type="number" min="0" max="100" step="1" value="40" disabled aria-label="น้ำหนักฟอร์มทั้งฤดูกาล (ส่วน)" /><strong class="mwx-pct" data-mw-pct="mwSeason">–</strong></div>
               </div>
             </section>
 
             <section class="mwx-card">
               <div class="mwx-card-head"><h3>🎚️ ตัวแปรปรับบริบทและฤดูกาลก่อน</h3></div>
               <div class="mwx-rows">
-                <div class="mwx-row mwx-row2"><div class="mwx-lbl"><label for="mwPrevMax">ฟอร์มฤดูกาลก่อนสูงสุด</label><small>ลดลงจนเหลือ 0% เมื่อเล่นครบ 1,800 นาที</small></div><input type="range" min="0" max="100" step="1" data-mw-for="mwPrevMax" disabled aria-label="สไลเดอร์ฟอร์มฤดูกาลก่อน" /><span class="mwx-unit"><input id="mwPrevMax" class="mwx-num" type="number" min="0" max="100" step="1" value="10" disabled aria-label="ฟอร์มฤดูกาลก่อนสูงสุด (%)" />%</span></div>
-                <div class="mwx-row mwx-row2"><div class="mwx-lbl"><label for="mwVenue">น้ำหนักเหย้า/เยือนรายตัว</label><small>ผสมฟอร์มเฉพาะเกมเหย้าหรือเยือน</small></div><input type="range" min="0" max="100" step="5" data-mw-for="mwVenue" disabled aria-label="สไลเดอร์เหย้า/เยือน" /><span class="mwx-unit"><input id="mwVenue" class="mwx-num" type="number" min="0" max="100" step="5" value="30" disabled aria-label="น้ำหนักเหย้า/เยือนรายตัว (%)" />%</span></div>
+                <div class="mwx-row mwx-row2"><div class="mwx-lbl"><label for="mwPrevMax">ฟอร์มฤดูกาลก่อนสูงสุด</label><small>ลดลงจนเหลือ 0% เมื่อเล่นครบ 1,800 นาที</small></div><input type="range" min="0" max="100" step="1" data-mw-for="mwPrevMax" disabled aria-label="สไลเดอร์ฟอร์มฤดูกาลก่อน" /><span class="mwx-unit"><input id="mwPrevMax" class="mwx-num" type="number" min="0" max="100" step="1" value="25" disabled aria-label="ฟอร์มฤดูกาลก่อนสูงสุด (%)" />%</span></div>
+                <div class="mwx-row mwx-row2"><div class="mwx-lbl"><label for="mwVenue">น้ำหนักเหย้า/เยือนรายตัว</label><small>ผสมฟอร์มเฉพาะเกมเหย้าหรือเยือน</small></div><input type="range" min="0" max="100" step="5" data-mw-for="mwVenue" disabled aria-label="สไลเดอร์เหย้า/เยือน" /><span class="mwx-unit"><input id="mwVenue" class="mwx-num" type="number" min="0" max="100" step="5" value="5" disabled aria-label="น้ำหนักเหย้า/เยือนรายตัว (%)" />%</span></div>
               </div>
             </section>
           </div>
@@ -1623,14 +1624,14 @@
     </div>
   </div>
 
-  <script src="/core/ui-helpers.js?v=2e96d52f" defer></script>
-  <script src="/core/api-swr.js?v=5b3462c4" defer></script>
-  <script src="/core/auth-sync.js?v=1eb5d523" defer></script>
+  <script src="/core/ui-helpers.js?v=e771c914" defer></script>
+  <script src="/core/api-swr.js?v=e002c675" defer></script>
+  <script src="/core/auth-sync.js?v=f6ca8a17" defer></script>
   <script src="/core/modals.js?v=9eb86bde" defer></script>
   <script src="/core/team-loader.js?v=bce27b41" defer></script>
-  <script src="/core/router.js?v=8f9ad9bd" defer></script>
-  <script src="/tabs/pitch.js?v=6591c814" defer></script>
-  <script src="/app.js?v=17a3ad30" defer></script>
+  <script src="/core/router.js?v=15f472c7" defer></script>
+  <script src="/tabs/pitch.js?v=31e46aeb" defer></script>
+  <script src="/app.js?v=99ddbe35" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.

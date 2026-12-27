@@ -225,22 +225,15 @@ function switchToTab(tabName, updateUrl = true) {
   if (target === "scout") {
     renderBest11FormCard();
     ensureAvailabilityIndex(); // Item 21: availability badges on scout rows
+    if (["scout", "price", "compare", "form"].includes(hashSub) && document.querySelector(`[data-sc-sub="${hashSub}"]`)) {
+      activateSubTab("data-sc-sub", hashSub, "sc-sub-", false);
+      if (hashSub === "price") { loadPriceWatch(); ensureAvailabilityIndex(); }
+      if (hashSub === "form") { syncOverviewWeights(); renderFormFixtureMatrix(); ensureFixturesLoaded(); }
+    }
   }
   if (target === "scout" && !window.FPLTabs?.scout?.hasCache?.()) loadScoutTable();
-  if (target === "price") {
-    loadPriceWatch();
-    ensureAvailabilityIndex(); // Item 21: availability badges on price rows
-  }
-  if (target === "form") {
-    syncOverviewWeights();
-    renderFormFixtureMatrix();
-    ensureFixturesLoaded();
-  }
   if (target === "standings" && !standingsLoadedOnce) {
     loadStandings();
-  }
-  if (target === "setpieces") {
-    loadSetPieceMatrix();
   }
   if (target === "model") {
     loadModelBacktest();
@@ -256,6 +249,10 @@ function switchToTab(tabName, updateUrl = true) {
   }
   if (target === "injuries" && !injuriesLoadedOnce) {
     loadInjuriesReport();
+  }
+  if (target === "injuries" && ["injuries", "setpieces"].includes(hashSub) && document.querySelector(`[data-inj-sub="${hashSub}"]`)) {
+    activateSubTab("data-inj-sub", hashSub, "inj-sub-", false);
+    if (hashSub === "setpieces") loadSetPieceMatrix();
   }
 }
 

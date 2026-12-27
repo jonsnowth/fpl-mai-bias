@@ -201,18 +201,6 @@ function showError(msg) {
 
 window.showFplToast = showError;
 
-// Browser network state: notify once on each transition (cloud status text is handled in firebase-sync.js)
-window.addEventListener("offline", () => {
-  showError("ออฟไลน์ — ไม่มีการเชื่อมต่ออินเทอร์เน็ต ข้อมูลคลาวด์จะซิงก์เมื่อกลับมาออนไลน์");
-});
-window.addEventListener("online", () => {
-  const toast = $("#alertToast");
-  if (toast && !toast.classList.contains("hidden") && toast.textContent.includes("ออฟไลน์")) {
-    showError(null);
-  }
-  showQuickToast("🌐 กลับมาออนไลน์แล้ว");
-});
-
 /* ==================== DISPLAY SETTINGS & PWA ==================== */
 
 function applyTheme(theme, persistCloud = true) {
@@ -558,7 +546,7 @@ function exportTableToCsv(tableId, filename) {
   const csv = rows
     .map((tr) =>
       Array.from(tr.querySelectorAll("th,td"))
-        .map((cell) => `"${(cell.innerText || "").replace(/\s+/g, " ").trim().replace(/"/g, '""')}"`)
+        .map((cell) => `"${((cell.dataset.csv ?? cell.innerText) || "").replace(/\s+/g, " ").trim().replace(/"/g, '""')}"`)
         .join(",")
     )
     .join("\n");
@@ -627,10 +615,12 @@ function bindPolish() {
   const offline = () => $("#offlineBar")?.classList.toggle("hidden", navigator.onLine !== false);
   window.addEventListener("online", () => {
     offline();
+    showError(null); // clear any offline error toast
     showQuickToast?.("🟢 กลับมาออนไลน์แล้ว");
   });
   window.addEventListener("offline", offline);
   offline();
+  bindPitchLegend();
   enableSwipeClose($("#bnSheet"), $("#bnSheet .bn-sheet-panel"), () => $("#bnSheet").classList.add("hidden"));
   enableSwipeClose($("#teamSheet"), $("#teamSheet .team-sheet-panel"), () => $("#teamSheet").classList.add("hidden"));
   if (window.matchMedia("(max-width: 760px)").matches) {
@@ -640,6 +630,58 @@ function bindPolish() {
   document.addEventListener("click", (e) => {
     if (e.target.closest?.(".bn-btn, .gc-chip, .bn-item, .ts-team, .swap-opt")) haptic();
   }, true);
+}
+
+// Pitch legend "(i)" button: popover on desktop, bottom sheet on mobile, explaining every pitch icon.
+function bindPitchLegend() {
+  const btn = document.getElementById("pitchLegendBtn");
+  if (!btn) return;
+  let sheet = document.getElementById("pitchLegendSheet");
+  if (!sheet) {
+    sheet = document.createElement("div");
+    sheet.id = "pitchLegendSheet";
+    sheet.className = "pitch-legend-sheet hidden";
+    sheet.setAttribute("role", "dialog");
+    sheet.setAttribute("aria-label", "คำอธิบายไอคอนบนสนาม");
+    sheet.innerHTML = `
+      <div class="plg-head"><strong>คำอธิบายไอคอนบนสนาม</strong><button type="button" class="plg-close" data-close-el="pitchLegendSheet" aria-label="ปิด">✕</button></div>
+      <ul class="plg-list">
+        <li><span class="plg-ic"><b>C</b>/<b>V</b></span><span>กัปตัน / รองกัปตัน</span></li>
+        <li><span class="plg-ic">🎯</span><span>จุดโทษ (Penalty)</span></li>
+        <li><span class="plg-ic">⚡</span><span>ฟรีคิก (Free Kick)</span></li>
+        <li><span class="plg-ic">🛡️</span><span>ตัวหลัก (EO ≥ 30%)</span></li>
+        <li><span class="plg-ic">⚔️</span><span>ตัวต่าง (EO &lt; 10%)</span></li>
+        <li><span class="plg-ic">📈/📉</span><span>แนวโน้มราคาขึ้น / ลง</span></li>
+        <li><span class="plg-ic">⚠️</span><span>เสี่ยงโรเตชั่น / ลงไม่ครบนัด</span></li>
+        <li><span class="plg-ic">🔴</span><span>ไม่พร้อมลงสนาม</span></li>
+        <li><span class="plg-ic">🟡</span><span>เช็กฟิต (โอกาสลงไม่เต็ม 100%)</span></li>
+        <li><span class="plg-ic">🟨</span><span>เสี่ยงแบนใบเหลือง (4 / 9 ใบ)</span></li>
+        <li><span class="plg-ic">🚫</span><span>ติดโทษแบน</span></li>
+        <li><span class="plg-ic plg-fdr"><i class="plg-dot fdr-1"></i><i class="plg-dot fdr-2"></i><i class="plg-dot fdr-3"></i><i class="plg-dot fdr-4"></i><i class="plg-dot fdr-5"></i></span><span>ความยากคู่แข่ง FDR 1 (ง่าย) → 5 (ยาก)</span></li>
+      </ul>`;
+    document.body.appendChild(sheet);
+  }
+  const open = () => {
+    sheet.classList.remove("hidden");
+    btn.setAttribute("aria-expanded", "true");
+  };
+  const close = () => {
+    sheet.classList.add("hidden");
+    btn.setAttribute("aria-expanded", "false");
+  };
+  sheet.querySelector(".plg-close")?.addEventListener("click", close);
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (sheet.classList.contains("hidden")) open();
+    else close();
+  });
+  document.addEventListener("click", (e) => {
+    if (sheet.classList.contains("hidden")) return;
+    if (!sheet.contains(e.target) && !btn.contains(e.target)) close();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !sheet.classList.contains("hidden")) close();
+  });
 }
 // Brief highlight on the pitch cards that just changed (swap, armband)
 function flashPlayers(ids) {

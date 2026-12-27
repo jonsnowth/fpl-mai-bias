@@ -293,3 +293,112 @@ test("renderSkeletonHtml handles pitch, cards, rows, and clamping", () => {
   assert.equal((vm.runInContext('renderSkeletonHtml("cards", 3)', ctx).match(/sk-card/g) || []).length, 3);
   assert.equal((vm.runInContext('renderSkeletonHtml("rows", 99)', ctx).match(/sk-row/g) || []).length, 12);
 });
+
+test("resolveCompareInputId prefers dataset.playerId over ambiguous web_name", () => {
+  const { ctx } = bootFrontend();
+  vm.runInContext(
+    `state.playersIndex = [
+      { id: 111, web_name: "Smith", full_name: "Alex Smith" },
+      { id: 222, web_name: "Smith", full_name: "Ben Smith" },
+    ];
+    globalThis.__cmpEl = { dataset: { playerId: "222" }, value: "Smith" };`,
+    ctx
+  );
+  assert.equal(vm.runInContext("resolveCompareInputId(__cmpEl)", ctx), 222);
+  vm.runInContext('__cmpEl = { dataset: {}, value: "Smith" };', ctx);
+  assert.equal(vm.runInContext("resolveCompareInputId(__cmpEl)", ctx), 111);
+});
+
+test("priceRiskLevel matches threshold tiers", () => {
+  const { ctx } = bootFrontend();
+  // eoPct = 10 => threshold = 18000 + 10 * 4200 = 60000
+  assert.equal(vm.runInContext("priceRiskLevel(60000, 10)", ctx), "สูง");
+  assert.equal(vm.runInContext("priceRiskLevel(42000, 10)", ctx), "กลาง");
+  assert.equal(vm.runInContext("priceRiskLevel(41999, 10)", ctx), "ต่ำ");
+  assert.equal(vm.runInContext("priceRiskLevel(-60000, 10)", ctx), "สูง");
+});
+
+test("toggleWatchlist updates state.watchlist and persists fpl_watchlist without ReferenceError", () => {
+  const { ctx } = bootFrontend();
+  vm.runInContext("toggleWatchlist(77)", ctx);
+  assert.equal(vm.runInContext("state.watchlist.has(77)", ctx), true);
+  assert.deepEqual(JSON.parse(vm.runInContext('localStorage.getItem("fpl_watchlist")', ctx)), [77]);
+
+  vm.runInContext("toggleWatchlist(77)", ctx);
+  assert.equal(vm.runInContext("state.watchlist.has(77)", ctx), false);
+  assert.deepEqual(JSON.parse(vm.runInContext('localStorage.getItem("fpl_watchlist")', ctx)), []);
+});
+
+test("openPlayerDetail is defined globally and price/devmode exports exist", () => {
+  const { ctx } = bootFrontend();
+  assert.equal(vm.runInContext("typeof openPlayerDetail", ctx), "function");
+  assert.equal(vm.runInContext("typeof window.openPlayerDetail", ctx), "function");
+
+  for (const rel of ["tabs/price.js", "tabs/devmode.js"]) {
+    const code = readFileSync(join(staticDir, rel), "utf8");
+    vm.runInContext(code, ctx, { filename: rel });
+  }
+  for (const fn of ["load", "render", "hasCache", "getCache", "toggleSquadOnly", "resetFilters"]) {
+    assert.equal(vm.runInContext(`typeof window.FPLTabs.price.${fn}`, ctx), "function", `missing price.${fn}`);
+  }
+  for (const fn of ["init", "getDevElementKey", "applyUiTextOverrides", "saveOverride"]) {
+    assert.equal(vm.runInContext(`typeof window.FPLTabs.devmode.${fn}`, ctx), "function", `missing devmode.${fn}`);
+  }
+});
+
+test("teamBudgetTenths returns total_sellable_value without double-counting bank", () => {
+  const src = readFileSync(join(staticDir, "tabs/transfers.js"), "utf8");
+  const match = src.match(/function teamBudgetTenths\(\) \{[\s\S]*?\n\}/);
+  assert.ok(match, "teamBudgetTenths not found in static/tabs/transfers.js");
+  const { ctx } = bootFrontend();
+  vm.runInContext(match[0], ctx, { filename: "tabs/transfers.js#teamBudgetTenths" });
+  assert.equal(
+    vm.runInContext("state.teamData = { manager: { total_sellable_value: 1025, bank: 20 } }; teamBudgetTenths()", ctx),
+    1025
+  );
+  assert.equal(vm.runInContext("state.teamData = null; teamBudgetTenths()", ctx), null);
+});
+
+test("cachedApiGet stale revalidation runs quietly and deduplicates", async () => {
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  const urls = [];
+  const { ctx } = bootFrontend({
+    fetchImpl: (url) => {
+      urls.push(String(url));
+      if (String(url).includes("/api/stale-test")) {
+        return gate.then(() => ({ ok: true, status: 200, json: async () => ({ fresh: true }), text: async () => "" }));
+      }
+      return { ok: true, status: 200, json: async () => ({}), text: async () => "" };
+    },
+  });
+  vm.runInContext(
+    `(() => {
+      globalThis.__netLoadStarts = 0;
+      const orig = netLoadStart;
+      netLoadStart = function () { globalThis.__netLoadStarts++; return orig(); };
+    })();`,
+    ctx
+  );
+  const url = "/api/stale-test?x=1";
+  ctx.localStorage.setItem(
+    `fpl_swr_${url}`,
+    JSON.stringify({ at: Date.now() - 10 * 60 * 1000, data: { stale: true, marker: 123 } })
+  );
+  const staleFetches = () => urls.filter((u) => u.includes("/api/stale-test")).length;
+
+  const r1 = await vm.runInContext(`cachedApiGet(${JSON.stringify(url)}, 1000)`, ctx);
+  const r2 = await vm.runInContext(`cachedApiGet(${JSON.stringify(url)}, 1000)`, ctx);
+  assert.equal(r1.stale, true);
+  assert.equal(r1.marker, 123);
+  assert.equal(r2.stale, true);
+  assert.equal(r2.marker, 123);
+  assert.equal(staleFetches(), 1, "only one background revalidation should fire while in flight");
+  assert.equal(vm.runInContext("__netLoadStarts", ctx), 0, "stale revalidation must be quiet");
+
+  release();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(staleFetches(), 1, "second cachedApiGet must deduplicate the background fetch");
+});

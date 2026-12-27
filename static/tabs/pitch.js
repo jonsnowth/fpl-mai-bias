@@ -2251,27 +2251,6 @@ $("#resetSavedSquadBtn")?.addEventListener("click", () => {
   $("#resetSavedSquadBtn")?.classList.add("hidden");
   if (tid) loadTeam(tid, false, false, true);
 });
-$$(".fmt-switch-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const lu = state.teamData?.lineup;
-    if (!lu?.starters || !lu?.bench) return;
-    const [dCnt, mCnt, fCnt] = btn.dataset.fmt.split("-").map(Number);
-    const all = [...lu.starters, ...lu.bench].sort((a, b) => Number(b.xpts || 0) - Number(a.xpts || 0));
-    const gks = all.filter((p) => Number(p.pos) === 1);
-    const defs = all.filter((p) => Number(p.pos) === 2);
-    const mids = all.filter((p) => Number(p.pos) === 3);
-    const fwds = all.filter((p) => Number(p.pos) === 4);
-    const newStarters = [...gks.slice(0, 1), ...defs.slice(0, dCnt), ...mids.slice(0, mCnt), ...fwds.slice(0, fCnt)];
-    const stIds = new Set(newStarters.map((p) => Number(p.id)));
-    const newBench = all.filter((p) => !stIds.has(Number(p.id)));
-    lu.starters = newStarters;
-    lu.bench = newBench;
-    const base = lu.starters.reduce((sum, s) => sum + Number(s.xpts || 0), 0);
-    const cap = lu.starters.find((s) => s.is_captain);
-    lu.starting_xpts_with_captain = base + (cap ? Number(cap.xpts || 0) : 0);
-    renderPitchTab(state.teamData);
-  });
-});
 const updateHitCalc = () => {
   const nw = Number($("#hitNewXpts")?.value || 0);
   const od = Number($("#hitOldXpts")?.value || 0);

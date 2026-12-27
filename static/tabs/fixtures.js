@@ -377,7 +377,7 @@ async function showFdrTeamPlayers(teamId, teamName) {
   panel.innerHTML = `<span class="muted">⏳ กำลังหานักเตะคุ้มค่าของ ${teamName}...</span>`;
   const seq = ++fdrTeamSeq;
   try {
-    const res = await apiGet(`/api/players?team=${teamId}&sort=value&limit=8`);
+    const res = await apiGet(`/api/players?team=${teamId}&sort=value&limit=8&mw=${encodeURIComponent(getModelWeightsParam())}`);
     if (seq !== fdrTeamSeq) return;
     const rows = (res.players || [])
       .map(

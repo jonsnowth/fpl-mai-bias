@@ -144,7 +144,7 @@ function renderScoutRows() {
     const rem = rows.length - shown;
     if (rem <= 0) return "";
     const step = Math.min(80, rem);
-    return `<tr class="scout-more-row"><td colspan="20" style="text-align:center;padding:10px 6px;">
+    return `<tr class="scout-more-row"><td colspan="22" style="text-align:center;padding:10px 6px;">
       <button type="button" class="btn btn-secondary btn-sm scout-load-more">แสดงเพิ่มอีก ${step} คน (เหลือ ${rem} คน)</button>
       ${rem > step ? ` <button type="button" class="btn btn-secondary btn-sm scout-load-all">ดูทั้งหมด (${rows.length})</button>` : ""}
     </td></tr>`;
@@ -225,11 +225,12 @@ function renderShortlist() {
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const players = ids.map((id) => scoutPlayersCache.find((p) => Number(p.id) === id) || null);
   const missing = players.some((p) => !p);
+  const hz = Math.max(1, Math.min(7, Number($("#scoutHorizon")?.value || 6)));
   const metrics = [
     { label: "ราคา", get: (p) => Number(p.now_cost ?? 0) / 10, fmt: (v) => `£${v.toFixed(1)}m`, better: "low" },
     { label: "xMin", get: (p) => Number(p.xmins ?? 0), fmt: (v) => `${Math.round(v)}'`, better: "high" },
     { label: "GW ถัดไป xPts", get: (p) => Number(p.next_gw_xpts ?? 0), fmt: (v) => v.toFixed(1), better: "high" },
-    { label: "รวม 6 GW xPts", get: (p) => Number(p.horizon_xpts ?? 0), fmt: (v) => v.toFixed(1), better: "high" },
+    { label: `รวม ${hz} GW xPts`, get: (p) => Number(p.horizon_xpts ?? 0), fmt: (v) => v.toFixed(1), better: "high" },
     { label: "xG/90", get: (p) => Number(p.xg90 ?? 0), fmt: (v) => v.toFixed(2), better: "high" },
     { label: "xA/90", get: (p) => Number(p.xa90 ?? 0), fmt: (v) => v.toFixed(2), better: "high" },
     { label: "xGI/90", get: (p) => Number(p.rolling?.eff_xgi90 ?? 0), fmt: (v) => v.toFixed(2), better: "high" },
@@ -324,7 +325,7 @@ async function loadScoutTable(options) {
       pos: $("#scoutPos")?.value || "",
       sort: $("#scoutSort")?.value || "horizon",
       horizon: String(hz),
-      limit: "40",
+      limit: "200",
       slim: "1",
     });
     const maxCost = scoutMaxPriceTenths();

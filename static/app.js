@@ -333,9 +333,6 @@ function loadNbccLeague(force = false) {
 function renderStandingsTable(mode) {
   return loadTabModule("standings").then((m) => m.renderStandingsTable(mode)).catch((err) => showError(err.message));
 }
-function renderZonalTable() {
-  return loadTabModule("standings").then((m) => m.renderZonalTable()).catch((err) => showError(err.message));
-}
 function loadStandings() {
   return loadTabModule("standings").then((m) => m.loadStandings()).catch((err) => showError(err.message));
 }
@@ -544,12 +541,9 @@ function bindEvents() {
   }
   stripUtmParams(initialTab);
 
-  // Sub-tabs inside Transfers & Fixtures
+  // Sub-tabs inside Transfers
   $$("[data-tr-sub]").forEach((btn) => {
     btn.addEventListener("click", () => activateSubTab("data-tr-sub", btn.dataset.trSub, "tr-sub-"));
-  });
-  $$("[data-fx-sub]").forEach((btn) => {
-    btn.addEventListener("click", () => activateSubTab("data-fx-sub", btn.dataset.fxSub, "fx-sub-"));
   });
 
   // Load Team & Demo triggers
@@ -663,7 +657,24 @@ function bindEvents() {
     }
   });
 
-  $("#clearCacheBtn")?.addEventListener("click", () => {
+  $("#clearCacheBtn")?.addEventListener("click", async () => {
+    try {
+      clearApiCache("");
+      const dropPrefix = (prefix) => {
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith(prefix)) localStorage.removeItem(k);
+        }
+      };
+      dropPrefix("fpl_snap_");
+      dropPrefix("fpl_swr_");
+      if ("caches" in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+    } catch (err) {
+      // ignore: reload regardless so the app starts fresh
+    }
     window.location.reload();
   });
 
@@ -1003,6 +1014,9 @@ function bindEvents() {
     if (ok) {
       setMwPresetStatus("✅ บันทึกค่าโมเดลลงคลาวด์แล้ว");
       setMwDirty(false);
+      try { localStorage.setItem(MW_CACHE_KEY, JSON.stringify(payload)); } catch {}
+      clearApiCache("/api/");
+      syncOverviewWeights();
       if (state.teamId) loadTeam(state.teamId);
     } else {
       setMwPresetStatus("❌ บันทึกไม่สำเร็จ (กรุณาเช็กสิทธิ์แอดมิน)");
@@ -1019,8 +1033,12 @@ function bindEvents() {
     $("#mwVenue").value = 5;
     updateModelWeightSummary();
     await window.FPLCloud?.saveModelWeights?.(defaults);
+    try { localStorage.setItem(MW_CACHE_KEY, JSON.stringify(defaults)); } catch {}
+    clearApiCache("/api/");
+    syncOverviewWeights();
     setMwPresetStatus("↺ คืนค่าเริ่มต้นแล้ว");
     setMwDirty(false);
+    if (state.teamId) loadTeam(state.teamId);
   });
 }
 

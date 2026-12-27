@@ -279,6 +279,121 @@ class TestFrontendModularization(unittest.TestCase):
         styles_lines = len(Path("static/styles.css").read_text(encoding="utf-8").splitlines())
         self.assertLess(styles_lines, 5000, f"static/styles.css should be split (<5000 lines), got {styles_lines}")
 
+    def test_csp_allows_html2canvas_and_cdn_json(self) -> None:
+        import json
+        from pathlib import Path
+
+        fb = json.loads(Path("firebase.json").read_text(encoding="utf-8"))
+        csp = ""
+        for rule in fb.get("hosting", {}).get("headers", []):
+            for header in rule.get("headers", []):
+                if header.get("key") == "Content-Security-Policy":
+                    csp = header.get("value", "")
+                    break
+        self.assertTrue(csp, "Content-Security-Policy header not found in firebase.json")
+        directives = {}
+        for part in csp.split(";"):
+            tokens = part.strip().split()
+            if tokens:
+                directives[tokens[0]] = tokens[1:]
+        self.assertIn("https://cdn.jsdelivr.net", directives.get("script-src", []))
+        self.assertIn("https://raw.githubusercontent.com", directives.get("connect-src", []))
+        self.assertIn("https://cdn.jsdelivr.net", directives.get("connect-src", []))
+
+    def test_firebase_sanitize_preserves_override_gw(self) -> None:
+        from pathlib import Path
+
+        src = Path("static/firebase-sync.js").read_text(encoding="utf-8")
+        self.assertIn("clean.overrideGw", src)
+
+    def test_bias_mode_uses_bias_teams_grid_and_invalidates_transfers(self) -> None:
+        from pathlib import Path
+
+        app = Path("static/app.js").read_text(encoding="utf-8")
+        bias = Path("static/tabs/biasmode.js").read_text(encoding="utf-8")
+        self.assertIn('$("#biasTeamsGrid")', app)
+        self.assertNotIn("#biasGrid", app)
+        self.assertIn("state.transferData = null", bias)
+
+    def test_compare_p_blank_lower_is_better_and_uses_resolve_id(self) -> None:
+        from pathlib import Path
+
+        src = Path("static/tabs/fixtures.js").read_text(encoding="utf-8")
+        self.assertIn("resolveCompareInputId", src)
+        p_blank_rows = [line for line in src.splitlines() if "p_blank" in line]
+        self.assertTrue(p_blank_rows, "p_blank row not found in static/tabs/fixtures.js")
+        self.assertTrue(any("false" in line for line in p_blank_rows), "p_blank row must set higherIsBetter=false")
+
+    def test_model_weight_defaults_aligned(self) -> None:
+        import re
+        from pathlib import Path
+
+        auth = Path("static/core/auth-sync.js").read_text(encoding="utf-8")
+        html = Path("static/index.html").read_text(encoding="utf-8")
+        defaults = {
+            "mwPrevMax": 25,
+            "mwL5": 15,
+            "mwSeason": 40,
+            "mwL3": 5,
+            "mwL1": 0,
+            "mwL10": 15,
+            "mwVenue": 5,
+        }
+        for field, expected in defaults.items():
+            auth_values = [
+                int(m.group(1))
+                for m in re.finditer(rf'read(?:Val|Num)\("#{field}",\s*(\d+)\)', auth)
+            ]
+            self.assertTrue(auth_values, f"no default found in auth-sync.js for {field}")
+            self.assertTrue(
+                all(v == expected for v in auth_values),
+                f"auth-sync.js default mismatch for {field}: {auth_values} != {expected}",
+            )
+            hm = re.search(rf'<input[^>]*id="{field}"[^>]*value="(\d+)"', html)
+            self.assertIsNotNone(hm, f"index.html input default not found for {field}")
+            self.assertEqual(int(hm.group(1)), expected, f"index.html default mismatch for {field}")
+
+    def test_pwa_manifest_and_sw_shell_assets_valid(self) -> None:
+        import json
+        import re
+        from pathlib import Path
+
+        manifest = json.loads(Path("static/manifest.json").read_text(encoding="utf-8"))
+        icons = manifest.get("icons", [])
+        self.assertEqual(len(icons), 4, "manifest must have 4 icon entries (any + maskable for 192 and 512)")
+        pairs = {(icon.get("src"), icon.get("purpose")) for icon in icons}
+        self.assertEqual(
+            pairs,
+            {
+                ("/icon-192.png", "any"),
+                ("/icon-192.png", "maskable"),
+                ("/icon-512.png", "any"),
+                ("/icon-512.png", "maskable"),
+            },
+        )
+
+        sw = Path("static/sw.js").read_text(encoding="utf-8")
+        m = re.search(r"const SHELL_ASSETS = \[([^\]]*)\]", sw)
+        self.assertIsNotNone(m, "SHELL_ASSETS not found in static/sw.js")
+        assets = re.findall(r'"([^"]+)"', m.group(1))
+        self.assertEqual(len(assets), 4, f"SHELL_ASSETS should contain 4 entries, got {assets}")
+        for required in ("/", "/manifest.json", "/icon-192.png", "/icon-512.png"):
+            self.assertIn(required, assets)
+        for asset in assets:
+            target = Path("static/index.html") if asset == "/" else Path("static") / asset.lstrip("/")
+            self.assertTrue(target.is_file(), f"shell asset missing on disk: {asset} -> {target}")
+
+    def test_pitch_legend_button_and_standings_csv_attr(self) -> None:
+        from pathlib import Path
+
+        html = Path("static/index.html").read_text(encoding="utf-8")
+        ui = Path("static/core/ui-helpers.js").read_text(encoding="utf-8")
+        standings = Path("static/tabs/standings.js").read_text(encoding="utf-8")
+        self.assertIn('id="pitchLegendBtn"', html)
+        self.assertIn("bindPitchLegend", ui)
+        self.assertIn("data-csv", standings)
+        self.assertIn("dataset.csv", ui)
+
 
 if __name__ == "__main__":
     unittest.main()

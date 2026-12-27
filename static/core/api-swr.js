@@ -107,6 +107,7 @@ async function apiGet(url, { quiet = false } = {}) {
 
 // GET with Stale-While-Revalidate (SWR) caching (memory + localStorage) and request deduplication.
 const apiCache = new Map(); // url -> { at, data } | { promise }
+const apiRevalidating = new Set(); // urls with an in-flight silent background revalidation
 const SWR_PREFIX = "fpl_swr_";
 function _swrReadStorage(url) {
   try {
@@ -139,8 +140,8 @@ function cachedApiGet(url, ttlMs) {
       apiCache.set(url, stored);
     }
   }
-  const fetchAndStore = () => {
-    const p = apiGet(url)
+  const fetchAndStore = (quiet = false) => {
+    const p = apiGet(url, { quiet })
       .then((data) => {
         const entry = { at: Date.now(), data };
         apiCache.set(url, entry);
@@ -156,7 +157,10 @@ function cachedApiGet(url, ttlMs) {
   if (hit && "data" in hit) {
     if (now - hit.at < ttlMs) return Promise.resolve(hit.data);
     // Stale-While-Revalidate: return cached immediately and revalidate silently in background
-    fetchAndStore().catch(() => {});
+    if (!apiRevalidating.has(url)) {
+      apiRevalidating.add(url);
+      fetchAndStore(true).catch(() => {}).finally(() => apiRevalidating.delete(url));
+    }
     return Promise.resolve(hit.data);
   }
   const promise = fetchAndStore();
@@ -354,7 +358,7 @@ function qrDataUrl(text, cellSize = 6) {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = "3a13342b";
+  const TAB_MODULE_V = "d7d2dea4";
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);

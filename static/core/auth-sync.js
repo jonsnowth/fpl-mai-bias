@@ -115,13 +115,13 @@ function getModelWeightsParam() {
     return v === "" || v === undefined ? def : Number(v);
   };
   return [
-    readVal("#mwPrevMax", 10),
-    readVal("#mwL5", 25),
-    readVal("#mwSeason", 30),
-    readVal("#mwL3", 10),
-    readVal("#mwL1", 5),
-    readVal("#mwL10", 20),
-    readVal("#mwVenue", 30),
+    readVal("#mwPrevMax", 25),
+    readVal("#mwL5", 15),
+    readVal("#mwSeason", 40),
+    readVal("#mwL3", 5),
+    readVal("#mwL1", 0),
+    readVal("#mwL10", 15),
+    readVal("#mwVenue", 5),
   ].join(",");
 }
 
