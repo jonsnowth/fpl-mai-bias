@@ -30,6 +30,7 @@
   let wiredOnce = false;
   let whatIfEvents = []; // [{ uid, pid, name, pos, type, ptsDelta, owners }]
   let whatIfUid = 1;
+  let includeProvisionalBonus = true;
   let intelReqSeq = 0;
 
   const esc = (s) =>
@@ -71,6 +72,18 @@
     wiredOnce = true;
 
     $("#nbccRefreshBtn")?.addEventListener("click", () => loadNbccLeague(true));
+
+    $("#nbccDeepScanBtn")?.addEventListener("click", () => {
+      runDeepScan(NBCC_LEAGUE_ID, $("#nbccDeepScanCard"));
+    });
+
+    $("#nbccCopyLineTextBtn")?.addEventListener("click", () => {
+      if (!nbccCache) {
+        showError("กรุณารอโหลดข้อมูลลีกก่อนคัดลอกครับ");
+        return;
+      }
+      copyLeagueLineText(nbccCache);
+    });
 
     $("#nbccShareLineBtn")?.addEventListener("click", () => {
       if (!nbccCache) {
@@ -350,11 +363,13 @@
     }
     const simRows = baseRows.map((r) => {
       const delta = deltaByEntry.get(Number(r.entry)) || 0;
+      const bps = includeProvisionalBonus ? Number(r.provisional_bonus || 0) : 0;
       return {
         ...r,
         base_place: Number(r.place || 0),
+        sim_bps: bps,
         sim_delta: delta,
-        sim_points: Number(r.live_points || 0) + delta,
+        sim_points: Number(r.live_points || 0) + bps + delta,
       };
     });
     simRows.sort((a, b) => b.sim_points - a.sim_points || String(a.entry_name || "").toLowerCase().localeCompare(String(b.entry_name || "").toLowerCase()));
@@ -426,13 +441,30 @@
       </div>`
       : "";
 
+    const dcAlerts = Array.isArray(live.defcon_alerts) ? live.defcon_alerts : [];
+    const dcHtml = dcAlerts.length
+      ? `<div class="nbcc-defcon-strip"><strong>🛡️ DefCon Live Alert:</strong> ${dcAlerts
+          .map(
+            (d) =>
+              `<span class="nbcc-dc-chip${d.done ? " is-done" : ""}">${d.done ? "✅" : "⏳"} ${esc(d.name)} ${Number(d.dc)}/${Number(d.need)}${d.owners_count ? ` (${Number(d.owners_count)} คนมี)` : ""}</span>`
+          )
+          .join("")}</div>`
+      : "";
+
+    const hasAnyBps = baseRows.some((r) => Number(r.provisional_bonus || 0) > 0);
+    const bpsToggleHtml = hasAnyBps
+      ? `<label class="nbcc-bps-toggle"><input type="checkbox" data-bps-toggle${includeProvisionalBonus ? " checked" : ""} /> ⭐ รวมโบนัสคาดการณ์จาก BPS (+3/+2/+1)</label>`
+      : "";
+
     card.innerHTML = `
-      <div class="section-toolbar">
+      <div class="section-toolbar" style="flex-wrap:wrap;gap:8px;">
         <div>
           <h3 style="margin:0;">🔴 คะแนนสด GW${Number(live.gw)}</h3>
           <p class="muted" style="font-size:12px;margin:2px 0 0;">คะแนนสดประจำวีค (ยังไม่จบวีค • ไม่หักแต้ม Hit)${esc(timeTxt)}</p>
         </div>
+        ${bpsToggleHtml}
       </div>
+      ${dcHtml}
       ${wiHtml}
       <div class="table-wrap mt-8">
         <table id="nbccLiveTable" class="data-table compact">
@@ -470,6 +502,10 @@
               : hasSim && r.rank_delta < 0
               ? `<span class="nbcc-delta-down">▼${Math.abs(r.rank_delta)}</span>`
               : "";
+          const bpsPill =
+            includeProvisionalBonus && Number(r.sim_bps || 0) > 0
+              ? `<span class="nbcc-bps-pill" title="โบนัสคาดการณ์จาก BPS">+${Number(r.sim_bps)} BPS</span>`
+              : "";
           const ptsDeltaHtml =
             hasSim && r.sim_delta !== 0
               ? ` <span class="${r.sim_delta > 0 ? "nbcc-delta-up" : "nbcc-delta-down"}">(${r.sim_delta > 0 ? "+" : ""}${r.sim_delta})</span>`
@@ -492,7 +528,7 @@
             </td>
             <td>${r.captain ? esc(r.captain) : '<span class="muted">–</span>'}</td>
             <td class="num muted">${playedTxt}</td>
-            <td class="num"><strong>${Number(r.sim_points || 0).toLocaleString("th-TH")}</strong>${ptsDeltaHtml}</td>
+            <td class="num"><strong>${Number(r.sim_points || 0).toLocaleString("th-TH")}</strong>${bpsPill}${ptsDeltaHtml}</td>
             <td class="num">${prizeTxt}</td>
           </tr>`;
         })
@@ -542,6 +578,10 @@
     });
     card.querySelector("[data-wi-reset]")?.addEventListener("click", () => {
       whatIfEvents = [];
+      drawLiveRows();
+    });
+    card.querySelector("[data-bps-toggle]")?.addEventListener("change", (e) => {
+      includeProvisionalBonus = Boolean(e.target.checked);
       drawLiveRows();
     });
 
@@ -1231,6 +1271,164 @@
     setTimeout(() => URL.revokeObjectURL(url), 3000);
   }
 
+  /* ==================== H2H MATRIX & DEEP-SCAN & LINE TEXT ==================== */
+  function renderH2hMatrix(container, data) {
+    if (!container) return;
+    const h2h = data?.h2h_matrix;
+    const table = Array.isArray(h2h?.table) ? h2h.table : [];
+    if (!table.length) {
+      container.classList.add("hidden");
+      container.innerHTML = "";
+      return;
+    }
+    const rowsHtml = table
+      .map((r, idx) => {
+        const isMine = Number(r.entry) === Number(state.teamId);
+        return `
+          <tr${isMine ? ' class="league-my-row"' : ""}>
+            <td class="num"><strong>#${idx + 1}</strong>${isMine ? ' <span title="ทีมของคุณ">⭐</span>' : ""}</td>
+            <td>
+              <button type="button" class="nbcc-team-link" data-entry="${Number(r.entry)}" title="คลิกเพื่อส่องทีม">
+                <strong>${esc(r.entry_name)}</strong>
+              </button>
+              <div class="muted" style="font-size:11px;">${esc(r.player_name)}</div>
+            </td>
+            <td class="num gain-pos">${Number(r.wins || 0)}</td>
+            <td class="num muted">${Number(r.draws || 0)}</td>
+            <td class="num gain-neg">${Number(r.losses || 0)}</td>
+            <td class="num">${Number(r.win_pct || 0).toFixed(1)}%</td>
+            <td class="num"><strong>${Number(r.h2h_pts || 0).toLocaleString("th-TH")}</strong></td>
+          </tr>`;
+      })
+      .join("");
+    container.classList.remove("hidden");
+    container.innerHTML = `
+      <div class="section-toolbar">
+        <div>
+          <h3 style="margin:0;">⚔️ ตาราง H2H สมมติ (พบกันหมดทุก GW)</h3>
+          <p class="muted" style="font-size:12px;margin:2px 0 0;">จำลองแข่งตัวต่อตัวทุกคู่ตลอด ${Number(h2h.gws_count || 0)} GW (ชนะ 3 · เสมอ 1 · แพ้ 0)</p>
+        </div>
+      </div>
+      <div class="table-wrap mt-8">
+        <table class="data-table compact">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>ทีม</th>
+              <th class="num">ชนะ</th>
+              <th class="num">เสมอ</th>
+              <th class="num">แพ้</th>
+              <th class="num">Win %</th>
+              <th class="num">แต้ม H2H</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>`;
+    bindTeamLinks(container);
+  }
+
+  async function runDeepScan(leagueId, container) {
+    if (!container) return;
+    const lid = Number(leagueId);
+    if (!lid) return;
+    container.classList.remove("hidden");
+    container.innerHTML = `<span class="muted">⏳ กำลังสแกน Picks จริงราย GW (cache 6 ชม.) เพื่อคำนวณกัปตันแม่นจริงและแต้มเสียจากการจัดตัว...</span>`;
+    try {
+      const res = await apiGet(`/api/league/${lid}/deep-scan`);
+      const rows = Array.isArray(res?.rows) ? res.rows : [];
+      const gws = Array.isArray(res?.gws_scanned) ? res.gws_scanned : [];
+      if (!rows.length) {
+        container.innerHTML = `<span class="muted">ยังไม่พบข้อมูล Picks ที่จบ GW แล้วสำหรับสแกน</span>`;
+        return;
+      }
+      const rowsHtml = rows
+        .map((r, idx) => {
+          const isMine = Number(r.entry) === Number(state.teamId);
+          const benchTxt = r.best_bench_gw ? `GW${Number(r.best_bench_gw)} (${Number(r.best_bench_pts)})` : "–";
+          return `
+            <tr${isMine ? ' class="league-my-row"' : ""}>
+              <td class="num"><strong>#${idx + 1}</strong>${isMine ? ' <span title="ทีมของคุณ">⭐</span>' : ""}</td>
+              <td>
+                <button type="button" class="nbcc-team-link" data-entry="${Number(r.entry)}" title="คลิกเพื่อส่องทีม">
+                  <strong>${esc(r.entry_name)}</strong>
+                </button>
+                <div class="muted" style="font-size:11px;">${esc(r.player_name)}</div>
+              </td>
+              <td class="num"><strong>${Number(r.exact_captaincy_efficiency_pct || 0).toFixed(1)}%</strong></td>
+              <td class="num">${Number(r.cap_pts_total || 0)} / ${Number(r.best_possible_cap_pts || 0)}</td>
+              <td class="num gain-neg">-${Number(r.cap_pts_left || 0)}</td>
+              <td class="num gain-neg">-${Number(r.lineup_pts_left || 0)}</td>
+              <td class="num muted">${benchTxt}</td>
+            </tr>`;
+        })
+        .join("");
+      container.innerHTML = `
+        <div class="section-toolbar">
+          <div>
+            <h3 style="margin:0;">🔍 Exact Season Picks Deep-Scan</h3>
+            <p class="muted" style="font-size:12px;margin:2px 0 0;">สแกน Picks จริง ${gws.length} GW (${gws.length ? `GW${gws[0]}–GW${gws[gws.length - 1]}` : ""}) • คำนวณแม่น 100% จากทีมจริง</p>
+          </div>
+        </div>
+        <div class="table-wrap mt-8">
+          <table class="data-table compact">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>ทีม</th>
+                <th class="num">กัปตันแม่นจริง %</th>
+                <th class="num">C ได้/สูงสุด</th>
+                <th class="num">เสียจาก C</th>
+                <th class="num">เสียจัด 11 ตัว</th>
+                <th class="num">สำรองดองหนักสุด</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>`;
+      bindTeamLinks(container);
+    } catch (err) {
+      container.innerHTML = `<span class="gain-neg">❌ สแกน Picks ลึกไม่สำเร็จ: ${esc(err.message)}</span>`;
+    }
+  }
+
+  async function copyLeagueLineText(data) {
+    const finished = [...(data.gw_history || [])].sort((a, b) => Number(b.gw) - Number(a.gw));
+    const prov = buildProvisionalGwEntry(data);
+    const chosen = finished[0] || prov;
+    const gwLabel = chosen ? `GW${chosen.gw}${chosen.provisional ? " (ชั่วคราว)" : ""}` : "";
+    const podium = (chosen?.podium || []).slice(0, 3);
+    const medals = ["🥇", "🥈", "🥉"];
+    const topEarnerLines = (data.prize_leaderboard || [])
+      .slice(0, 5)
+      .map((r, i) => `${i + 1}. ${r.entry_name} (${r.player_name}) — ${fmtBaht(r.total_prize)}`);
+    const leader = data.summary?.leader;
+    const lines = [
+      `🏆 สรุปผล ${data.league_name || `League #${data.league_id}`} ${gwLabel}`,
+      "",
+      ...(podium.length
+        ? ["💰 โพเดียมประจำวีค (60฿/40฿/20฿):", ...podium.map((p, i) => `${medals[i] || `#${p.place}`} ${p.entry_name} — ${p.net_points} แต้ม (${fmtBaht(p.prize)})`)]
+        : ["ยังไม่มีผลโพเดียม GW นี้"]),
+      "",
+      ...(topEarnerLines.length ? ["👑 Top 5 เงินรางวัลสะสม:", ...topEarnerLines] : []),
+      ...(leader ? ["", `📊 จ่าฝูงคะแนนรวม: ${leader.entry_name} (${Number(leader.total || 0).toLocaleString("th-TH")} แต้ม)`] : []),
+      "",
+      "🔗 https://fplnba.web.app",
+    ];
+    const text = lines.join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+    }
+    if (typeof showFplToast === "function") showFplToast("📋 คัดลอกสรุปผลสำหรับวางใน LINE แล้ว!");
+  }
+
   /* ==================== MAIN LOADERS ==================== */
   function renderAllNbccSections(data) {
     renderKpis(data);
@@ -1239,6 +1437,7 @@
     renderBumpChart($("#nbccBumpChartCard"), data);
     renderMonteCarlo($("#nbccMonteCarloCard"), data);
     renderAwardsAndMetrics($("#nbccAwardsCard"), data);
+    renderH2hMatrix($("#nbccH2hCard"), data);
     populateFilters(data);
     renderLeaderboard();
     renderHistory();
@@ -1287,6 +1486,8 @@
               <p class="muted" style="font-size:12px;margin:2px 0 0;">Bump Chart • Monte Carlo 5,000 รอบ • Manager Awards &amp; Hall of Shame</p>
             </div>
             <div class="filter-row">
+              <button type="button" class="btn btn-secondary btn-sm" data-intel-deepscan>🔍 สแกน Picks ลึก</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-intel-copy>📋 คัดลอก LINE</button>
               <button type="button" class="btn btn-primary btn-sm" data-intel-share>📸 แชร์สรุปผล GW ลงกลุ่มไลน์</button>
               <button type="button" class="btn btn-ghost btn-sm" data-intel-close>✕ ปิด</button>
             </div>
@@ -1294,9 +1495,17 @@
           <div data-intel-bump class="mt-12"></div>
           <div data-intel-mc class="mt-16"></div>
           <div data-intel-awards class="mt-16"></div>
+          <div data-intel-deepscan-box class="mt-16 hidden"></div>
+          <div data-intel-h2h class="mt-16"></div>
         </div>`;
       containerEl.querySelector("[data-intel-close]")?.addEventListener("click", () => {
         containerEl.classList.add("hidden");
+      });
+      containerEl.querySelector("[data-intel-deepscan]")?.addEventListener("click", () => {
+        runDeepScan(lid, containerEl.querySelector("[data-intel-deepscan-box]"));
+      });
+      containerEl.querySelector("[data-intel-copy]")?.addEventListener("click", () => {
+        copyLeagueLineText(data);
       });
       containerEl.querySelector("[data-intel-share]")?.addEventListener("click", () => {
         shareLeagueGwPng(data);
@@ -1304,6 +1513,7 @@
       renderBumpChart(containerEl.querySelector("[data-intel-bump]"), data);
       renderMonteCarlo(containerEl.querySelector("[data-intel-mc]"), data);
       renderAwardsAndMetrics(containerEl.querySelector("[data-intel-awards]"), data);
+      renderH2hMatrix(containerEl.querySelector("[data-intel-h2h]"), data);
     } catch (err) {
       if (seq !== intelReqSeq) return;
       containerEl.innerHTML = `<div class="card"><span class="gain-neg">❌ วิเคราะห์ลีกเชิงลึกไม่สำเร็จ: ${esc(err.message)}</span></div>`;

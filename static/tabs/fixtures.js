@@ -76,10 +76,69 @@ function renderMarketOddsBoard(data) {
   card.classList.remove("hidden");
 }
 
+function renderDgwBgwRadar(data) {
+  const card = $("#dgwBgwRadarCard");
+  if (!card) return;
+  const radar = data?.dgw_bgw_radar;
+  const gws = Array.isArray(radar?.gws) ? radar.gws : [];
+  if (!gws.length) {
+    card.classList.add("hidden");
+    return;
+  }
+  const esc = (s) =>
+    String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const chipBadge = (c) => {
+    const cls = c === "FH" ? " is-fh" : c === "WC" ? " is-wc" : "";
+    return `<span class="dgw-chip-tag${cls}">${esc(c)}</span>`;
+  };
+  const cards = gws
+    .map((g) => {
+      const hasD = Number(g.double_count || 0) > 0;
+      const hasB = Number(g.blank_count || 0) > 0;
+      const cls = hasD ? " has-dgw" : hasB ? " has-bgw" : "";
+      const chips = (g.recommended_chips || []).map(chipBadge).join(" ");
+      const dTxt = hasD
+        ? `<div style="color:var(--brand);font-weight:700;">DGW (${g.double_count}): ${(g.double_teams || []).slice(0, 6).map((t) => esc(t.short)).join(", ")}${g.double_count > 6 ? "…" : ""}</div>`
+        : "";
+      const bTxt = hasB
+        ? `<div style="color:var(--red);font-weight:700;">BGW (${g.blank_count}): ${(g.blank_teams || []).slice(0, 6).map((t) => esc(t.short)).join(", ")}${g.blank_count > 6 ? "…" : ""}</div>`
+        : "";
+      const okTxt = !hasD && !hasB ? `<div class="muted">ปกติ 20 ทีม</div>` : "";
+      return `
+      <div class="dgw-radar-card${cls}">
+        <div class="dgw-radar-head">
+          <strong>GW${Number(g.gw)}</strong>
+          <span>${chips}</span>
+        </div>
+        ${dTxt}${bTxt}${okTxt}
+      </div>`;
+    })
+    .join("");
+
+  const tbd = Number(radar.unscheduled_count || 0);
+  const tbdList = Array.isArray(radar.unscheduled_fixtures) ? radar.unscheduled_fixtures : [];
+  const tbdHtml = tbd > 0
+    ? `<div class="muted" style="font-size:11.5px;margin-top:8px;">⏳ แมตช์รอจัดวันแข่งใหม่ (TBD ${tbd} คู่): ${tbdList.slice(0, 6).map((f) => `${esc(f.home_short)}–${esc(f.away_short)}`).join(", ")}${tbd > 6 ? "…" : ""}</div>`
+    : "";
+
+  card.innerHTML = `
+    <div class="section-toolbar" style="flex-wrap:wrap;gap:6px;margin-bottom:4px;">
+      <div>
+        <h2 style="margin:0;font-size:16px;">📡 DGW / BGW Radar &amp; Chip Window</h2>
+        <span class="muted" style="font-size:11.5px;">ตรวจจับสัปดาห์เตะเบิ้ล/ว่าง และหน้าต่างแนะนำกด WC / FH / BB / TC (${gws.length} GW ข้างหน้า)</span>
+      </div>
+      ${tbd > 0 ? `<span class="cp-pill cp-pill-warn">TBD ${tbd} นัด</span>` : `<span class="cp-act cp-act-play">ครบทุกคู่</span>`}
+    </div>
+    <div class="dgw-radar-grid">${cards}</div>
+    ${tbdHtml}`;
+  card.classList.remove("hidden");
+}
+
 function renderFdrTable() {
   const data = state.fixturesData;
   if (!data) return;
   renderMarketOddsBoard(data);
+  renderDgwBgwRadar(data);
 
   const mode = state.fdrMode;
   const startVal = Number($("#fdrStartGwSelect")?.value || data.gws[0]);

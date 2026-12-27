@@ -710,6 +710,81 @@ function refreshAvailabilityViews() {
 }
 
 // #12 Suspension & yellow-card tracker: squad players on 4 or 9 yellows (one card from a ban)
+function renderPreDeadlineBriefing(data) {
+  const card = $("#preDeadlineBriefCard");
+  if (!card) return;
+  const lu = data?.lineup;
+  const starters = Array.isArray(lu?.starters) ? lu.starters : [];
+  if (!starters.length) {
+    card.classList.add("hidden");
+    return;
+  }
+  const esc = (s) =>
+    String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const gw = Number(data?.gw_ctx?.next_gw || lu.gw || 0);
+  const flagged = starters.filter((p) => p.chance_of_playing_next_round != null && Number(p.chance_of_playing_next_round) < 100);
+  const ycRisk = starters.filter((p) => {
+    const yc = Number(p.yellow_cards || 0);
+    return yc === 4 || yc === 9;
+  });
+  const cap = starters.find((p) => p.is_captain) || starters.slice().sort((a, b) => Number(b.xpts || 0) - Number(a.xpts || 0))[0];
+  const ft = Number(data?.manager?.free_transfers ?? 1);
+  const bank = (Number(data?.manager?.bank ?? 0) / 10).toFixed(1);
+  const xptsTotal = Number(lu.starting_xpts_with_captain || 0).toFixed(1);
+
+  const briefLines = [
+    `📋 ใบตรวจเช็กก่อน Deadline GW${gw} (${data?.manager?.team_name || "ทีมฉัน"})`,
+    `• กัปตัน: ${cap?.web_name || "-"} (${Number(cap?.xpts || 0).toFixed(1)} xPts${cap?.range?.p_ge10 != null ? `, 10+ ${Math.round(cap.range.p_ge10)}%` : ""})`,
+    `• คะแนนคาดหวังตัวจริง: ${xptsTotal} xPts`,
+    `• ตัวเสี่ยง/เจ็บใน 11 ตัวจริง: ${flagged.length ? flagged.map((p) => `${p.web_name} (${p.chance_of_playing_next_round}%)`).join(", ") : "ไม่มี — ฟิตครบ!"}`,
+    `• เสี่ยงแบนใบเหลือง: ${ycRisk.length ? ycRisk.map((p) => `${p.web_name} (${p.yellow_cards}🟨)`).join(", ") : "ไม่มี"}`,
+    `• สิทธิ์ย้าย: ${ft} FT · งบในมือ £${bank}m`,
+    `https://fplnba.web.app`,
+  ];
+
+  card.classList.remove("hidden");
+  card.innerHTML = `
+    <div class="row-between" style="flex-wrap:wrap;gap:8px;">
+      <div>
+        <strong style="font-size:14px;">📝 Pre-Deadline Briefing · GW${gw}</strong>
+        <span class="muted" style="font-size:11.5px;margin-left:6px;">เช็กลิสต์พร้อมส่งกลุ่มไลน์ก่อนปิดเดดไลน์</span>
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm" id="copyPreDeadlineBtn">📋 คัดลอกสรุปส่ง LINE</button>
+    </div>
+    <div class="pd-brief-grid">
+      <div class="pd-brief-item is-good">
+        <div class="pd-brief-lbl">🎖️ กัปตันแนะนำ</div>
+        <div class="pd-brief-val">${esc(cap?.web_name || "–")} (${Number(cap?.xpts || 0).toFixed(1)} xPts)</div>
+      </div>
+      <div class="pd-brief-item${flagged.length ? " is-warn" : " is-good"}">
+        <div class="pd-brief-lbl">🏥 ตัวจริงเจ็บ/เช็กฟิต</div>
+        <div class="pd-brief-val">${flagged.length ? flagged.map((p) => `${esc(p.web_name)} ${Number(p.chance_of_playing_next_round)}%`).join(", ") : "ฟิตครบ 11 ตัว"}</div>
+      </div>
+      <div class="pd-brief-item${ycRisk.length ? " is-warn" : ""}">
+        <div class="pd-brief-lbl">🟨 เสี่ยงแบนใบเหลือง</div>
+        <div class="pd-brief-val">${ycRisk.length ? ycRisk.map((p) => `${esc(p.web_name)} (${Number(p.yellow_cards)}🟨)`).join(", ") : "ไม่มี"}</div>
+      </div>
+      <div class="pd-brief-item">
+        <div class="pd-brief-lbl">💼 FT &amp; งบในมือ</div>
+        <div class="pd-brief-val">${ft} FT · £${bank}m · ${xptsTotal} xPts</div>
+      </div>
+    </div>`;
+  card.querySelector("#copyPreDeadlineBtn")?.addEventListener("click", async () => {
+    const text = briefLines.join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+    }
+    if (typeof showFplToast === "function") showFplToast("📋 คัดลอก Pre-Deadline Briefing แล้ว!");
+  });
+}
+
 function renderSuspensionStrip(data) {
   const box = $("#suspensionStrip");
   if (!box) return;

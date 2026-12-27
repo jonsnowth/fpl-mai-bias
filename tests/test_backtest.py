@@ -102,3 +102,36 @@ class RemoteSnapshotTests(unittest.TestCase):
         got = bt.load_remote_snapshots(fetch=fake, skip={14})
         self.assertEqual(list(got), [15])
         self.assertFalse(any(u.endswith("gw14.json") for u in calls))
+
+    def test_calibrate_model_weights_finds_optimal_blend(self) -> None:
+        from fpl_engine.backtest import calibrate_model_weights
+
+        # Actual is exactly 0.5 * model + 0.5 * fpl -> optimal alpha should be 0.5
+        snaps = {
+            14: snap(14, {
+                1: {"pos": 3, "xpts": 8.0, "ep_next": 4.0},
+                2: {"pos": 4, "xpts": 2.0, "ep_next": 6.0},
+            })
+        }
+        actual = {
+            14: {
+                1: {"points": 6, "minutes": 90},
+                2: {"points": 4, "minutes": 90},
+            }
+        }
+        res = calibrate_model_weights(snaps, actual)
+        self.assertTrue(res["available"])
+        self.assertEqual(res["sample_size"], 2)
+        self.assertEqual(res["best_alpha"], 0.5)
+        self.assertEqual(res["best_mae"], 0.0)
+        self.assertGreater(res["mae_improvement"], 0.0)
+        rw = res["recommended_weights"]
+        self.assertEqual(rw["xgi"] + rw["form"] + rw["fdr"] + rw["mins"], 100)
+
+    def test_calibrate_model_weights_empty_snapshots_edge_case(self) -> None:
+        from fpl_engine.backtest import calibrate_model_weights
+
+        res = calibrate_model_weights({}, {})
+        self.assertFalse(res["available"])
+        self.assertEqual(res["sample_size"], 0)
+        self.assertIsNone(res["recommended_weights"])

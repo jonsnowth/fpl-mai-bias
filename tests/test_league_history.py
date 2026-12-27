@@ -1,8 +1,11 @@
 import unittest
 
+from fpl_engine.model import build_dgw_bgw_radar
 from fpl_engine.services.league import (
     LeagueMixin,
+    compute_h2h_matrix,
     compute_manager_skill_metrics,
+    compute_provisional_bonus_map,
     compute_season_trajectory,
     run_monte_carlo_simulation,
 )
@@ -490,6 +493,152 @@ class TestLeaguePrizeHistory(unittest.TestCase):
         self.assertIn("awards", res)
         self.assertIn("monte_carlo", res)
         self.assertEqual(res["season_trajectory"]["series"][0]["entry_name"], "<script>alert('x')</script>")
+
+    def test_h2h_matrix_all_play_all_points_and_ties(self):
+        members = [
+            {"entry": 1, "entry_name": "Alpha", "player_name": "A"},
+            {"entry": 2, "entry_name": "Beta", "player_name": "B"},
+            {"entry": 3, "entry_name": "Gamma", "player_name": "C"},
+        ]
+        # GW1: A=70, B=60, C=60 -> A beats B,C (2W); B draws C (1D,1L); C draws B (1D,1L)
+        # GW2: A=50, B=80, C=40 -> B beats A,C (2W); A beats C (1W,1L); C (2L)
+        gw_scores = {
+            1: {1: {"net_points": 70}, 2: {"net_points": 50}},
+            2: {1: {"net_points": 60}, 2: {"net_points": 80}},
+            3: {1: {"net_points": 60}, 2: {"net_points": 40}},
+        }
+        res = compute_h2h_matrix(members, gw_scores, [1, 2])
+        self.assertEqual(res["gws_count"], 2)
+        by_e = {r["entry"]: r for r in res["table"]}
+        # A: 3W 0D 1L = 9 pts, B: 2W 1D 1L = 7 pts, C: 0W 1D 3L = 1 pt
+        self.assertEqual((by_e[1]["wins"], by_e[1]["draws"], by_e[1]["losses"], by_e[1]["h2h_pts"]), (3, 0, 1, 9))
+        self.assertEqual((by_e[2]["wins"], by_e[2]["draws"], by_e[2]["losses"], by_e[2]["h2h_pts"]), (2, 1, 1, 7))
+        self.assertEqual((by_e[3]["wins"], by_e[3]["draws"], by_e[3]["losses"], by_e[3]["h2h_pts"]), (0, 1, 3, 1))
+        self.assertEqual(by_e[1]["vs"]["2"], {"w": 1, "d": 0, "l": 1})
+
+    def test_provisional_bonus_map_handles_ties_and_skips_official_bonus(self):
+        fixtures = [
+            {"event": 2, "team_h": 1, "team_a": 2, "started": True},
+            {"event": 2, "team_h": 3, "team_a": 4, "started": True},
+        ]
+        elements_by_id = {
+            10: {"id": 10, "team": 1},
+            11: {"id": 11, "team": 1},
+            12: {"id": 12, "team": 2},
+            20: {"id": 20, "team": 3},
+        }
+        live_elements = [
+            {"id": 10, "stats": {"minutes": 90, "bps": 40, "bonus": 0}},
+            {"id": 11, "stats": {"minutes": 90, "bps": 40, "bonus": 0}},
+            {"id": 12, "stats": {"minutes": 90, "bps": 30, "bonus": 0}},
+            # Fixture 2 already has official bonus -> must be skipped
+            {"id": 20, "stats": {"minutes": 90, "bps": 50, "bonus": 3}},
+        ]
+        bmap = compute_provisional_bonus_map(fixtures, live_elements, elements_by_id, 2)
+        self.assertEqual(bmap.get(10), 3)
+        self.assertEqual(bmap.get(11), 3)
+        self.assertEqual(bmap.get(12), 1)
+        self.assertNotIn(20, bmap)
+
+    def test_live_gw_includes_provisional_bonus_and_defcon_alerts(self):
+        svc = self._make_service({1: [(1, 70, 0), (2, 68, 0), (3, 60, 0), (4, 50, 0)]}, unfinished_gw=2)
+        svc.client._bootstrap_data["elements"] = [
+            {"id": 101, "web_name": "DefenderA", "element_type": 2, "team": 1},
+            {"id": 102, "web_name": "MidB", "element_type": 3, "team": 2},
+        ]
+        svc.client.get_fixtures = lambda: [{"event": 2, "team_h": 1, "team_a": 2, "started": True, "finished": False}]
+        svc.client.get_event_live = lambda gw: {
+            "elements": [
+                {"id": 101, "stats": {"total_points": 6, "minutes": 90, "bps": 42, "bonus": 0, "defensive_contribution": 10}},
+                {"id": 102, "stats": {"total_points": 5, "minutes": 90, "bps": 30, "bonus": 0, "defensive_contribution": 10}},
+            ]
+        }
+        picks_map = {
+            1: {"active_chip": None, "picks": [{"element": 101, "position": 1, "multiplier": 2, "is_captain": True}]},
+            2: {"active_chip": None, "picks": [{"element": 102, "position": 1, "multiplier": 1, "is_captain": False}]},
+            3: {"active_chip": None, "picks": [{"element": 102, "position": 1, "multiplier": 1, "is_captain": False}]},
+            4: {"active_chip": None, "picks": [{"element": 101, "position": 1, "multiplier": 1, "is_captain": False}]},
+        }
+        svc.client.get_entry_picks = lambda eid, gw: picks_map[eid]
+        res = svc.get_league_prize_history(165167)
+        live = res["live_gw"]
+        by_e = {r["entry"]: r for r in live["rows"]}
+        # DefenderA BPS +3, captained by entry 1 -> +6 provisional bonus
+        self.assertEqual(by_e[1]["provisional_bonus"], 6)
+        self.assertEqual(by_e[1]["live_points_with_bonus"], 18)
+        alerts = live["defcon_alerts"]
+        self.assertEqual(len(alerts), 2)
+        self.assertTrue(any(a["name"] == "DefenderA" and a["done"] for a in alerts))
+        self.assertTrue(any(a["name"] == "MidB" and not a["done"] and a["dc"] == 10 and a["need"] == 12 for a in alerts))
+
+    def test_league_deep_scan_exact_captaincy_and_lineup_pts_left(self):
+        svc = self._make_service({1: [(1, 70, 0), (2, 60, 0), (3, 50, 0), (4, 40, 0)]})
+        svc.client._bootstrap_data["elements"] = [
+            {"id": 1, "web_name": "CapPick", "element_type": 3},
+            {"id": 2, "web_name": "BestStarter", "element_type": 3},
+            {"id": 3, "web_name": "BenchHero", "element_type": 3},
+        ]
+        svc.client.get_event_live = lambda gw, finished=True: {
+            "elements": [
+                {"id": 1, "stats": {"total_points": 5}},
+                {"id": 2, "stats": {"total_points": 10}},
+                {"id": 3, "stats": {"total_points": 9}},
+            ]
+        }
+        picks_map = {
+            1: {"active_chip": None, "picks": [
+                {"element": 1, "position": 1, "multiplier": 2, "is_captain": True},
+                {"element": 2, "position": 2, "multiplier": 1, "is_captain": False},
+                {"element": 3, "position": 12, "multiplier": 0, "is_captain": False},
+            ]},
+            2: {"active_chip": None, "picks": [
+                {"element": 2, "position": 1, "multiplier": 2, "is_captain": True},
+                {"element": 1, "position": 2, "multiplier": 1, "is_captain": False},
+            ]},
+            3: {"active_chip": None, "picks": []},
+            4: {"active_chip": None, "picks": []},
+        }
+        svc.client.get_entry_picks = lambda eid, gw: picks_map[eid]
+        scan = svc.get_league_deep_scan(165167, max_gws=5)
+        self.assertEqual(scan["gws_scanned"], [1])
+        by_e = {r["entry"]: r for r in scan["rows"]}
+        # Entry 1 captained 5 instead of 10 -> 50% efficiency, cap_pts_left=5, lineup_pts_left=9-5=4
+        self.assertEqual(by_e[1]["exact_captaincy_efficiency_pct"], 50.0)
+        self.assertEqual(by_e[1]["cap_pts_left"], 5)
+        self.assertEqual(by_e[1]["lineup_pts_left"], 4)
+        self.assertEqual(by_e[1]["best_bench_pts"], 9)
+        # Entry 2 captained 10 (best starter) -> 100%
+        self.assertEqual(by_e[2]["exact_captaincy_efficiency_pct"], 100.0)
+
+    def test_dgw_bgw_radar_detects_double_blank_and_postponed(self):
+        bootstrap = {
+            "teams": [
+                {"id": 1, "short_name": "ARS", "name": "Arsenal"},
+                {"id": 2, "short_name": "MCI", "name": "Man City"},
+                {"id": 3, "short_name": "LIV", "name": "Liverpool"},
+                {"id": 4, "short_name": "CHE", "name": "Chelsea"},
+                {"id": 5, "short_name": "TOT", "name": "Spurs"},
+                {"id": 6, "short_name": "MUN", "name": "Man Utd"},
+            ]
+        }
+        fixtures = [
+            # GW20: ARS & MCI double (2 matches each) -> BB, TC on GW20; WC on GW19
+            {"event": 20, "team_h": 1, "team_a": 2, "finished": False},
+            {"event": 20, "team_h": 2, "team_a": 1, "finished": False},
+            # GW21: 4+ teams blank (only 1 match played between ARS and MCI) -> FH on GW21
+            {"event": 21, "team_h": 1, "team_a": 2, "finished": False},
+            # Postponed TBD
+            {"event": None, "team_h": 3, "team_a": 4, "finished": False},
+        ]
+        radar = build_dgw_bgw_radar(bootstrap, fixtures, start_gw=19, horizon=3)
+        self.assertEqual(radar["unscheduled_count"], 1)
+        by_gw = {g["gw"]: g for g in radar["gws"]}
+        self.assertIn("WC", by_gw[19]["recommended_chips"])
+        self.assertIn("BB", by_gw[20]["recommended_chips"])
+        self.assertIn("TC", by_gw[20]["recommended_chips"])
+        self.assertEqual(by_gw[20]["double_count"], 2)
+        self.assertIn("FH", by_gw[21]["recommended_chips"])
+        self.assertEqual(by_gw[21]["blank_count"], 4)
 
 
 if __name__ == "__main__":
