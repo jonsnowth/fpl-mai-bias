@@ -191,7 +191,8 @@ def compute_manager_skill_metrics(
         else:
             transfer_hit_verdict = "ไม่คุ้ม"
 
-        # Captaincy efficiency: exact picks-based if available, else history proxy
+        # Captaincy efficiency: exact picks-based ONLY when multi-GW history cap_pairs exist.
+        # Do NOT let a single in-progress live GW masquerade as a full-season 100.0% captaincy score.
         cap_pairs = [
             (float(sc["captain_points"]), float(sc["max_starter_points"]))
             for _, sc in played_rows
@@ -205,12 +206,6 @@ def compute_manager_skill_metrics(
                 sum_cap += float(lc["cap_pts"])
                 sum_best += float(lc["max_starter_pts"])
             captaincy_efficiency_pct = round(max(0.0, min(100.0, 100.0 * sum_cap / max(1.0, sum_best))), 1)
-            captaincy_source = "picks"
-        elif lc and lc.get("cap_pts") is not None and lc.get("max_starter_pts") is not None and float(lc["max_starter_pts"]) > 0:
-            captaincy_efficiency_pct = round(
-                max(0.0, min(100.0, 100.0 * float(lc["cap_pts"]) / max(1.0, float(lc["max_starter_pts"])))),
-                1,
-            )
             captaincy_source = "picks"
         else:
             total_gw_pts = sum(gw_pts_list)
@@ -295,9 +290,9 @@ def compute_manager_skill_metrics(
         "best_captain": _award(
             best_cap_row,
             best_cap_row["captaincy_efficiency_pct"],
-            "กัปตันแม่นสุด",
+            "กัปตันแม่นสุด" if best_cap_row["captaincy_source"] == "picks" else "จัดตัวคุ้มสุด (ประมาณ)",
             f"{best_cap_row['captaincy_efficiency_pct']:.1f}%"
-            + (" (ประมาณ)" if best_cap_row["captaincy_source"] == "history_proxy" else ""),
+            + (" · กดสแกน Picks ลึก เพื่อดู % กัปตันจริง" if best_cap_row["captaincy_source"] == "history_proxy" else ""),
         ),
         "bench_warmer": _award(
             bench_row,

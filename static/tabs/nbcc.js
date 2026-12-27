@@ -959,7 +959,7 @@
         }
         return `
           <div class="nbcc-award-card ${spec.cls}">
-            <span class="nbcc-award-title">${spec.title}</span>
+            <span class="nbcc-award-title">${spec.key === "best_captain" && a.label ? `🎯 ${esc(a.label)}` : spec.title}</span>
             <strong class="nbcc-award-val">${esc(a.entry_name)}</strong>
             <span class="nbcc-award-sub">${esc(a.player_name)} · ${esc(a.detail)}</span>
           </div>`;
