@@ -170,15 +170,22 @@
     const tbody = $("#nbccLeaderboardTable tbody");
     if (!tbody || !nbccCache) return;
     const rows = sortMode === "pts" ? nbccCache.standings || [] : nbccCache.prize_leaderboard || [];
+    const history = Array.isArray(nbccCache.gw_history) ? nbccCache.gw_history : [];
+    const historyGws = history.map((g) => Number(g?.gw)).filter((n) => Number.isFinite(n) && n > 0);
+    const totalGws = Number(nbccCache.summary?.total_gws || 0);
+    const latestGw = historyGws.length ? Math.max(...historyGws) : totalGws;
+    const gwMeta = $("#nbccLeaderboardGwMeta");
+    if (gwMeta) gwMeta.textContent = latestGw > 0 ? `· อัปเดตล่าสุด GW${latestGw}` : "";
     if (!rows.length) {
       tbody.innerHTML = `<tr><td colspan="8" class="muted">ไม่พบข้อมูลสมาชิกในลีก</td></tr>`;
       return;
     }
 
     const totalPayout = Number(nbccCache.summary?.total_payout || 0);
+    const totalRowLabel = `รวมเงินรางวัลทั้งหมด (${latestGw > 0 ? `ถึง GW${latestGw} · ` : ""}${totalGws} GW)`;
     const totalRow = `
       <tr class="nbcc-total-row" style="border-top:2px solid var(--border);background:var(--bg-soft);font-weight:700;">
-        <td colspan="7" style="text-align:right;">รวมเงินรางวัลทั้งหมด (${nbccCache.summary?.total_gws || 0} GW)</td>
+        <td colspan="7" style="text-align:right;">${esc(totalRowLabel)}</td>
         <td class="num"><strong class="nbcc-money">${fmtBaht(totalPayout)}</strong></td>
       </tr>`;
 
