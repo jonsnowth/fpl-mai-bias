@@ -1086,6 +1086,141 @@ td.chip-pick { font-weight: 700; background: var(--emerald-dim); }
   }
 }
 
+/* ==================== COPY-TEAM PITCH VIEW ==================== */
+.copy-pitch-col {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.copy-pitch-col > h4 {
+  margin: 0;
+  font-size: 13.5px;
+}
+.copy-pitch-field {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(16, 185, 129, 0.08) 0 42px, transparent 43px),
+    linear-gradient(180deg, rgba(16, 185, 129, 0.06) 0%, rgba(148, 163, 184, 0.04) 50%, rgba(16, 185, 129, 0.06) 100%);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 160px;
+  justify-content: center;
+}
+.copy-pitch-col.is-mine .copy-pitch-field {
+  background:
+    linear-gradient(180deg, rgba(239, 68, 68, 0.06) 0%, rgba(148, 163, 184, 0.04) 50%, rgba(239, 68, 68, 0.05) 100%);
+}
+.copy-pitch-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 8px;
+}
+.copy-pitch-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 96px;
+  min-width: 82px;
+}
+.copy-pitch-kit {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 2px;
+}
+.copy-pitch-cap {
+  position: absolute;
+  top: -2px;
+  right: -6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #facc15;
+  color: #0f172a;
+  font-size: 11px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+.copy-pitch-name {
+  width: 100%;
+  background: var(--card, #ffffff);
+  color: var(--text, #0f172a);
+  font-size: 11.5px;
+  font-weight: 800;
+  text-align: center;
+  padding: 4px 4px 3px;
+  border-radius: 8px 8px 0 0;
+  border: 1px solid var(--border);
+  border-bottom: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-sizing: border-box;
+}
+.copy-pitch-meta {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  border: 1px solid var(--border);
+  border-radius: 0 0 8px 8px;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: var(--bg-soft);
+}
+.copy-pitch-xpts {
+  padding: 2px 4px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.copy-pitch-team {
+  padding: 2px 3px;
+  text-align: center;
+  background: #059669;
+  color: #ffffff;
+  font-size: 9.5px;
+  letter-spacing: 0.02em;
+}
+.copy-pitch-col.is-mine .copy-pitch-team {
+  background: #dc2626;
+}
+.copy-pitch-cost {
+  padding: 2px 4px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.copy-pitch-empty {
+  text-align: center;
+  font-size: 12.5px;
+  padding: 24px 8px;
+}
+@media (max-width: 640px) {
+  .copy-pitch-card {
+    width: 82px;
+    min-width: 74px;
+  }
+  .copy-pitch-name {
+    font-size: 10.5px;
+  }
+  .copy-pitch-meta {
+    font-size: 9.5px;
+  }
+}
+
 
 
 

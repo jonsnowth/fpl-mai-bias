@@ -86,30 +86,52 @@ async function runCopyCreatorCompare() {
   const onlyMine = my15.filter((p) => !crIds.has(p.id)).sort((a, b) => a.pos - b.pos || b.xpts - a.xpts);
   const onlyCreator = cr15.filter((p) => !myIds.has(p.id)).sort((a, b) => a.pos - b.pos || b.xpts - a.xpts);
 
-  const renderItem = (p, showCap = false) => {
-    const cap = showCap && p.is_captain ? " <span class='cap-tag'>C</span>" : "";
+  const esc = (s) =>
+    String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  const renderPitchCard = (p, showCap = false) => {
+    const cap = showCap && p.is_captain ? `<span class="copy-pitch-cap" title="กัปตัน">C</span>` : "";
+    const kit = typeof renderKitSvg === "function" ? renderKitSvg(p.team_short || "", p.pos) : "";
     return `
-      <div class="copy-diff-item">
-        <span><span class="pos-pill pos-${p.pos}">${p.pos_name}</span> <strong>${p.web_name}</strong> <span class="muted">${p.team_short}</span>${cap}</span>
-        <span>${fmtCost(p.now_cost)} • <strong>${Number(p.xpts).toFixed(1)}</strong></span>
+      <div class="copy-pitch-card">
+        <div class="copy-pitch-kit">${kit}${cap}</div>
+        <div class="copy-pitch-name" title="${esc(p.web_name)}">${esc(p.web_name)}</div>
+        <div class="copy-pitch-meta">
+          <span class="copy-pitch-xpts">${Number(p.xpts || 0).toFixed(1)}</span>
+          <span class="copy-pitch-team">${esc(p.team_short)}</span>
+          <span class="copy-pitch-cost">${fmtCost(p.now_cost)}</span>
+        </div>
       </div>`;
+  };
+
+  const renderPitchColumn = (list, showCap = false) => {
+    if (!list.length) return `<div class="muted copy-pitch-empty">ไม่มี (ทีมเหมือนกันหมด!)</div>`;
+    const rows = [1, 2, 3, 4]
+      .map((pos) => list.filter((p) => Number(p.pos) === pos))
+      .filter((arr) => arr.length > 0);
+    return rows
+      .map(
+        (arr) =>
+          `<div class="copy-pitch-row">${arr.map((p) => renderPitchCard(p, showCap)).join("")}</div>`
+      )
+      .join("");
   };
 
   const box = $("#copyCreatorResult");
   box.classList.remove("hidden");
   box.innerHTML = `
     <div class="copy-summary-bar">
-      <span>เทียบกับ <strong>${creatorData.manager.team_name}</strong> (GW${creatorData.gw})</span>
+      <span>เทียบกับ <strong>${esc(creatorData.manager.team_name)}</strong> (GW${Number(creatorData.gw || 0)})</span>
       <span>เหมือนกัน <strong class="gain-pos">${sameCount}/15 ตัว</strong> • ต่างกัน <strong>${onlyCreator.length} ตำแหน่ง</strong></span>
     </div>
     <div class="copy-diff-grid">
-      <div class="copy-diff-col">
+      <div class="copy-diff-col copy-pitch-col is-mine">
         <h4 style="color:var(--red)">❌ ตัวที่เรามี (แต่คนดังไม่มี)</h4>
-        ${onlyMine.length ? onlyMine.map((p) => renderItem(p, false)).join("") : "<div class='muted'>ไม่มี (ทีมเหมือนกันหมด!)</div>"}
+        <div class="copy-pitch-field">${renderPitchColumn(onlyMine, false)}</div>
       </div>
-      <div class="copy-diff-col">
+      <div class="copy-diff-col copy-pitch-col is-creator">
         <h4 style="color:var(--emerald)">✅ ตัวที่คนดังมี (ถ้าจะลอกต้องซื้อเข้า)</h4>
-        ${onlyCreator.length ? onlyCreator.map((p) => renderItem(p, true)).join("") : "<div class='muted'>ไม่มี (ทีมเหมือนกันหมด!)</div>"}
+        <div class="copy-pitch-field">${renderPitchColumn(onlyCreator, true)}</div>
       </div>
     </div>
   `;
