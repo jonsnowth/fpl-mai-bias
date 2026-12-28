@@ -126,37 +126,143 @@
     });
   }
 
+  function roundMoney(n) {
+    return Math.round((Number(n) || 0) * 100) / 100;
+  }
+
+  function sortPrizeRows(rows) {
+    return [...rows].sort(
+      (a, b) =>
+        Number(b.total_prize || 0) - Number(a.total_prize || 0) ||
+        Number(b.wins_1st || 0) - Number(a.wins_1st || 0) ||
+        Number(b.wins_2nd || 0) - Number(a.wins_2nd || 0) ||
+        Number(b.wins_3rd || 0) - Number(a.wins_3rd || 0) ||
+        Number(b.total || 0) - Number(a.total || 0)
+    );
+  }
+
+  function sortStandingRows(rows) {
+    return [...rows].sort(
+      (a, b) =>
+        Number(b.total || 0) - Number(a.total || 0) ||
+        Number(a.rank || 9999) - Number(b.rank || 9999) ||
+        String(a.entry_name || "").toLowerCase().localeCompare(String(b.entry_name || "").toLowerCase())
+    );
+  }
+
+  function mergeLiveGwRows(rows, liveRows) {
+    const liveByEntry = new Map();
+    for (const liveRow of liveRows) {
+      const eid = Number(liveRow?.entry || 0);
+      if (eid) liveByEntry.set(eid, liveRow);
+    }
+    return (Array.isArray(rows) ? rows : []).map((row) => {
+      const liveRow = liveByEntry.get(Number(row.entry));
+      if (!liveRow) return { ...row };
+      const livePoints = Number(liveRow.live_points || 0);
+      const projectedPrize = Number(liveRow.projected_prize || 0);
+      const place = Number(liveRow.place || 0);
+      const gotPodium = projectedPrize > 0;
+      return {
+        ...row,
+        total: Number(row.total || 0) + livePoints,
+        total_prize: roundMoney(Number(row.total_prize || 0) + projectedPrize),
+        podiums: Number(row.podiums || 0) + (gotPodium ? 1 : 0),
+        wins_1st: Number(row.wins_1st || 0) + (gotPodium && place === 1 ? 1 : 0),
+        wins_2nd: Number(row.wins_2nd || 0) + (gotPodium && place === 2 ? 1 : 0),
+        wins_3rd: Number(row.wins_3rd || 0) + (gotPodium && place === 3 ? 1 : 0),
+      };
+    });
+  }
+
+  function getEffectiveLeaderboardView(data) {
+    const sum = data?.summary || {};
+    const history = Array.isArray(data?.gw_history) ? data.gw_history : [];
+    const historyGws = history.map((g) => Number(g?.gw)).filter((n) => Number.isFinite(n) && n > 0);
+    const live = data?.live_gw;
+    const liveGw = Number(live?.gw || 0);
+    const pendingOfficial = Boolean(
+      live &&
+        live.all_fixtures_finished === true &&
+        liveGw > 0 &&
+        !history.some((g) => Number(g?.gw) === liveGw)
+    );
+    if (!pendingOfficial) {
+      return {
+        standings: Array.isArray(data?.standings) ? data.standings : [],
+        prize_leaderboard: Array.isArray(data?.prize_leaderboard) ? data.prize_leaderboard : [],
+        latestGw: historyGws.length ? Math.max(...historyGws) : Number(sum.total_gws || 0),
+        totalGws: Number(sum.total_gws || 0),
+        totalPayout: Number(sum.total_payout || 0),
+        pendingOfficial: false,
+        topEarner: sum.top_earner || null,
+        leader: sum.leader || null,
+      };
+    }
+
+    const liveRows = Array.isArray(live.rows) ? live.rows : [];
+    const projectedTotal = liveRows.reduce((acc, r) => acc + Number(r?.projected_prize || 0), 0);
+    const prize_leaderboard = sortPrizeRows(mergeLiveGwRows(data?.prize_leaderboard || [], liveRows));
+    const standings = sortStandingRows(mergeLiveGwRows(data?.standings || [], liveRows)).map((row, idx) => ({
+      ...row,
+      rank: idx + 1,
+    }));
+    return {
+      standings,
+      prize_leaderboard,
+      latestGw: liveGw,
+      totalGws: Number(sum.total_gws || 0) + 1,
+      totalPayout: roundMoney(Number(sum.total_payout || 0) + projectedTotal),
+      pendingOfficial: true,
+      topEarner: prize_leaderboard[0] || null,
+      leader: standings[0] || null,
+    };
+  }
+
   function renderKpis(data) {
     const grid = $("#nbccKpiGrid");
     if (!grid) return;
     const sum = data.summary || {};
-    const top = sum.top_earner;
-    const leader = sum.leader;
-    const inProg = sum.in_progress_gw ? ` · GW${sum.in_progress_gw} กำลังแข่ง` : "";
+    const view = getEffectiveLeaderboardView(data);
+    const top = view.pendingOfficial ? view.topEarner : sum.top_earner;
+    const leader = view.pendingOfficial ? view.leader : sum.leader;
+    const totalGws = view.totalGws;
+    const totalPayout = view.totalPayout;
+    const inProg = view.pendingOfficial
+      ? ` · GW${view.latestGw} รอ FPL ปิดยอดทางการ`
+      : sum.in_progress_gw
+        ? ` · GW${sum.in_progress_gw} กำลังแข่ง`
+        : "";
     const meta = $("#nbccMeta");
     if (meta) {
-      meta.textContent = `ลีก #${data.league_id} · สรุปแล้ว ${sum.total_gws || 0} GW${inProg} · คิดจากคะแนนประจำวีค (ไม่หักแต้ม Hit)`;
+      meta.textContent = `ลีก #${data.league_id} · สรุปแล้ว ${totalGws} GW${inProg} · คิดจากคะแนนประจำวีค (ไม่หักแต้ม Hit)`;
     }
     const title = $("#nbccTitle");
     if (title && data.league_name) {
       title.textContent = `💰 ${data.league_name}`;
     }
 
+    const kpiGwSub = view.pendingOfficial
+      ? esc(`GW${view.latestGw} รอ FPL ปิดยอดทางการ`)
+      : sum.in_progress_gw
+        ? esc(`GW${sum.in_progress_gw} รอจบวีค`)
+        : "อัปเดตล่าสุด";
+
     grid.innerHTML = `
       <div class="nbcc-kpi-card">
         <span class="nbcc-kpi-label">จำนวน GW ที่สรุปแล้ว</span>
-        <strong class="nbcc-kpi-val num">${sum.total_gws || 0} GW</strong>
-        <span class="nbcc-kpi-sub muted">${sum.in_progress_gw ? `GW${sum.in_progress_gw} รอจบวีค` : "อัปเดตล่าสุด"}</span>
+        <strong class="nbcc-kpi-val num">${esc(totalGws)} GW</strong>
+        <span class="nbcc-kpi-sub muted">${kpiGwSub}</span>
       </div>
       <div class="nbcc-kpi-card">
         <span class="nbcc-kpi-label">เงินรางวัลรวม (38 GW)</span>
         <strong class="nbcc-kpi-val num nbcc-money">${fmtBaht(120 * 38)}</strong>
-        <span class="nbcc-kpi-sub muted">แจกแล้ว ${fmtBaht(sum.total_payout || 0)} (${sum.total_gws || 0}/38 GW)</span>
+        <span class="nbcc-kpi-sub muted">แจกแล้ว ${fmtBaht(totalPayout)} (${esc(totalGws)}/38 GW)</span>
       </div>
       <div class="nbcc-kpi-card">
         <span class="nbcc-kpi-label">แชมป์เงินรางวัลสะสม</span>
         <strong class="nbcc-kpi-val">${top ? esc(top.entry_name) : "–"}</strong>
-        <span class="nbcc-kpi-sub muted">${top ? `${fmtBaht(top.total_prize)} (${top.podiums} โพเดียม)` : "–"}</span>
+        <span class="nbcc-kpi-sub muted">${top ? `${fmtBaht(top.total_prize)} (${esc(top.podiums)} โพเดียม)` : "–"}</span>
       </div>
       <div class="nbcc-kpi-card">
         <span class="nbcc-kpi-label">จ่าฝูงคะแนนรวม</span>
@@ -169,20 +275,29 @@
   function renderLeaderboard() {
     const tbody = $("#nbccLeaderboardTable tbody");
     if (!tbody || !nbccCache) return;
-    const rows = sortMode === "pts" ? nbccCache.standings || [] : nbccCache.prize_leaderboard || [];
-    const history = Array.isArray(nbccCache.gw_history) ? nbccCache.gw_history : [];
-    const historyGws = history.map((g) => Number(g?.gw)).filter((n) => Number.isFinite(n) && n > 0);
-    const totalGws = Number(nbccCache.summary?.total_gws || 0);
-    const latestGw = historyGws.length ? Math.max(...historyGws) : totalGws;
+    const view = getEffectiveLeaderboardView(nbccCache);
+    const rows = sortMode === "pts" ? view.standings : view.prize_leaderboard;
+    const totalGws = view.totalGws;
+    const latestGw = view.latestGw;
+    const pendingOfficial = view.pendingOfficial;
     const gwMeta = $("#nbccLeaderboardGwMeta");
-    if (gwMeta) gwMeta.textContent = latestGw > 0 ? `· อัปเดตล่าสุด GW${latestGw}` : "";
+    if (gwMeta) {
+      gwMeta.textContent =
+        latestGw > 0
+          ? pendingOfficial
+            ? `· อัปเดตล่าสุด GW${latestGw} (FPL ยังไม่ปิดยอดทางการ)`
+            : `· อัปเดตล่าสุด GW${latestGw}`
+          : "";
+    }
     if (!rows.length) {
       tbody.innerHTML = `<tr><td colspan="8" class="muted">ไม่พบข้อมูลสมาชิกในลีก</td></tr>`;
       return;
     }
 
-    const totalPayout = Number(nbccCache.summary?.total_payout || 0);
-    const totalRowLabel = `รวมเงินรางวัลทั้งหมด (${latestGw > 0 ? `ถึง GW${latestGw} · ` : ""}${totalGws} GW)`;
+    const totalPayout = view.totalPayout;
+    const totalRowLabel = pendingOfficial
+      ? `รวมเงินรางวัลทั้งหมด (ถึง GW${latestGw} · ${totalGws} GW · รอ FPL ปิดยอดทางการ)`
+      : `รวมเงินรางวัลทั้งหมด (${latestGw > 0 ? `ถึง GW${latestGw} · ` : ""}${totalGws} GW)`;
     const totalRow = `
       <tr class="nbcc-total-row" style="border-top:2px solid var(--border);background:var(--bg-soft);font-weight:700;">
         <td colspan="7" style="text-align:right;">${esc(totalRowLabel)}</td>
