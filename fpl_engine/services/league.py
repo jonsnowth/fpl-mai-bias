@@ -1316,16 +1316,20 @@ class LeagueMixin:
             el_team = {eid: int(el.get("team") or 0) for eid, el in elements_by_id.items()}
             fixtures_list: list[dict[str, Any]] = []
             unfinished_teams: set[int] = set()
+            gw_fixtures_count = 0
             try:
                 fixtures_list = self.client.get_fixtures() or []
                 for fx in fixtures_list:
-                    if fx.get("event") == in_progress_gw and not (fx.get("finished") or fx.get("finished_provisional")):
-                        if fx.get("team_h"):
-                            unfinished_teams.add(int(fx["team_h"]))
-                        if fx.get("team_a"):
-                            unfinished_teams.add(int(fx["team_a"]))
+                    if fx.get("event") == in_progress_gw:
+                        gw_fixtures_count += 1
+                        if not (fx.get("finished") or fx.get("finished_provisional")):
+                            if fx.get("team_h"):
+                                unfinished_teams.add(int(fx["team_h"]))
+                            if fx.get("team_a"):
+                                unfinished_teams.add(int(fx["team_a"]))
             except Exception:
                 pass
+            all_fixtures_finished = bool(gw_fixtures_count > 0 and len(unfinished_teams) == 0)
             est_bonus_map = compute_provisional_bonus_map(fixtures_list, live_elements_list, elements_by_id, in_progress_gw)
 
             def fetch_picks(entry_id: int) -> dict[str, Any]:
@@ -1524,6 +1528,7 @@ class LeagueMixin:
             live_gw = {
                 "gw": in_progress_gw,
                 "updated_at_utc": datetime.now(timezone.utc).isoformat(),
+                "all_fixtures_finished": all_fixtures_finished,
                 "rows": live_rows,
                 "what_if_players": what_if_players,
                 "defcon_alerts": defcon_alerts[:12],

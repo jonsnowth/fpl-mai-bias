@@ -260,7 +260,13 @@
     }));
     const podium = allScores.filter((r) => r.prize > 0);
     const totalPayout = podium.reduce((sum, r) => sum + Number(r.prize || 0), 0);
-    return { gw, provisional: true, total_payout: totalPayout, podium, all_scores: allScores };
+    return {
+      gw,
+      provisional: !Boolean(live?.all_fixtures_finished),
+      total_payout: totalPayout,
+      podium,
+      all_scores: allScores,
+    };
   }
 
   function renderHistory() {
