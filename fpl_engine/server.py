@@ -447,7 +447,11 @@ def _model_eval(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
 
 def _live(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     lid = int(m.group(1))
-    return SERVICE._cached(f"live:{lid}", 30, lambda: SERVICE.get_live_team_points(lid))
+    if q.force_refresh:
+        val = SERVICE.get_live_team_points(lid, force_refresh=True)
+        SERVICE._resp_cache[f"live:{lid}"] = (time.time(), val)
+        return val
+    return SERVICE._cached(f"live:{lid}", 30, lambda: SERVICE.get_live_team_points(lid), max_stale=90)
 
 
 def _rivals(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:

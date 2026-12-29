@@ -55,10 +55,11 @@ class ServiceCore:
                 self._key_locks[key] = lock
             return lock
 
-    def _cached(self, key: str, ttl: int, fn: Any) -> Any:
+    def _cached(self, key: str, ttl: int, fn: Any, max_stale: int | None = None) -> Any:
         now = time.time()
+        stale_window = max(ttl, max_stale) if max_stale is not None else max(ttl, RESP_CACHE_MAX_STALE_S)
         hit = self._resp_cache.get(key)
-        if hit and now - hit[0] > max(ttl, RESP_CACHE_MAX_STALE_S):
+        if hit and now - hit[0] > stale_window:
             hit = None  # too old to serve even as stale: recompute synchronously
         if hit:
             if now - hit[0] < ttl:

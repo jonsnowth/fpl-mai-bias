@@ -37,7 +37,7 @@ GET_CASES = [
 
 def _fake_service() -> mock.MagicMock:
     svc = mock.MagicMock()
-    svc._cached.side_effect = lambda key, ttl, fn: fn()
+    svc._cached.side_effect = lambda key, ttl, fn, max_stale=None: fn()
     svc._resp_cache = svc.client._mem_cache = mock.MagicMock(__len__=lambda s: 0, max_entries=1, evictions=0)
     return svc
 

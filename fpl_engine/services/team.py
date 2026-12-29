@@ -668,9 +668,9 @@ class TeamMixin:
             "total_luck_delta": round(cum_luck, 2),
         }
 
-    def get_live_team_points(self, team_id: int) -> dict[str, Any]:
-        bootstrap = self.client.get_bootstrap()
-        fixtures = self.client.get_fixtures()
+    def get_live_team_points(self, team_id: int, force_refresh: bool = False) -> dict[str, Any]:
+        bootstrap = self.client.get_bootstrap(force_refresh=force_refresh)
+        fixtures = self.client.get_fixtures(force_refresh=force_refresh)
         gw_ctx = get_gw_context(bootstrap)
         current_gw = gw_ctx["current_gw"]
         unfinished_teams = set()
@@ -683,13 +683,10 @@ class TeamMixin:
         elements_by_id = {int(e["id"]): e for e in bootstrap.get("elements", [])}
         teams_by_id = {int(t["id"]): t for t in bootstrap.get("teams", [])}
 
-        resp = self.client._get_session().get(
-            f"https://fantasy.premierleague.com/api/event/{current_gw}/live/",
-            timeout=10,
-        )
+        live_map_data = self.client.get_event_live(current_gw, force_refresh=force_refresh)
         live_map: dict[int, dict[str, Any]] = {}
-        if resp.status_code == 200:
-            for el in resp.json().get("elements", []):
+        if live_map_data.get("elements"):
+            for el in live_map_data.get("elements", []):
                 live_map[int(el["id"])] = el.get("stats", {})
 
         # Compute provisional bonus (3/2/1) per team/fixture from BPS when official bonus is 0
