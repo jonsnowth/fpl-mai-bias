@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
-  "generated_at_utc": "2026-12-29T00:25:30.157561+00:00",
-  "content_hash": "7f967abe01325c33efbe70cc0bb072ee7313ed2f6967cc329a1959b2a7b6e784",
+  "generated_at_utc": "2026-12-29T02:55:19.358184+00:00",
+  "content_hash": "1fbfe9b5eed0c1ad20e6dc337c81ec4d5693d5e3aa63b4738a2c6bf08b1f66bd",
   "summary": {
-    "total_items": 121,
+    "total_items": 120,
     "conflicts_count": 7,
-    "tier1_count": 114,
+    "tier1_count": 113,
     "tier2_count": 7
   },
   "adapters": {
@@ -23,7 +23,7 @@
     "premier_injuries": {
       "ok": true,
       "status": 200,
-      "count": 110
+      "count": 109
     },
     "rss": {
       "ok": true,
@@ -63,7 +63,7 @@
     "premier_injuries": {
       "ok": true,
       "status": 200,
-      "count": 110
+      "count": 109
     },
     "rss": {
       "ok": true,
@@ -146,7 +146,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 30/12/2026",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -166,7 +166,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 30/12/2026",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -186,7 +186,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return No Return Date",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -206,7 +206,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 30/12/2026",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -226,7 +226,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 30/12/2026",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -283,7 +283,7 @@
       "condition": "Condition Currently Being Assessed",
       "potential_return": "Potential Return 30/12/2026",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -300,7 +300,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 10/04/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -317,7 +317,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 02/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -334,7 +334,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 18/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -351,7 +351,7 @@
       "condition": "Condition Currently Being Assessed",
       "potential_return": "Potential Return No Return Date",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -368,7 +368,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 30/12/2026",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -385,7 +385,7 @@
       "condition": "Condition Currently Being Assessed",
       "potential_return": "Potential Return 30/12/2026",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -402,7 +402,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 30/12/2026",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -419,7 +419,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 16/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -439,7 +439,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 02/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -459,7 +459,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 18/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -479,7 +479,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 02/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -499,7 +499,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 16/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -519,7 +519,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return No Return Date",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -539,7 +539,7 @@
       "condition": "Condition Currently Being Assessed",
       "potential_return": "Potential Return No Return Date",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -559,7 +559,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 18/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -579,7 +579,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 03/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -599,7 +599,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 10/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -619,7 +619,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 03/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -639,7 +639,7 @@
       "condition": "Condition Currently Being Assessed",
       "potential_return": "Potential Return 30/12/2026",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -659,7 +659,7 @@
       "condition": "Condition Currently Being Assessed",
       "potential_return": "Potential Return No Return Date",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -679,7 +679,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 30/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -699,7 +699,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 16/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -719,7 +719,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 16/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -739,7 +739,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 07/06/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -759,7 +759,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 02/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -779,7 +779,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return No Return Date",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -799,7 +799,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 16/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -819,7 +819,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 01/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -839,7 +839,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 20/02/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -859,7 +859,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 01/06/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -879,7 +879,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 06/02/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -899,7 +899,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 23/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -919,7 +919,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 10/02/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -939,7 +939,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 02/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -959,7 +959,7 @@
       "condition": "Condition Late Fitness Test",
       "potential_return": "Potential Return 29/12/2026",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -979,7 +979,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 20/02/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -999,7 +999,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 16/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1019,7 +1019,7 @@
       "condition": "Condition Currently Being Assessed",
       "potential_return": "Potential Return 30/12/2026",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1039,7 +1039,7 @@
       "condition": "Condition Currently Being Assessed",
       "potential_return": "Potential Return 30/12/2026",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1059,7 +1059,7 @@
       "condition": "Condition Late Fitness Test",
       "potential_return": "Potential Return 29/12/2026",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1079,7 +1079,7 @@
       "condition": "Condition Late Fitness Test",
       "potential_return": "Potential Return 29/12/2026",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1099,7 +1099,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 13/03/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1119,7 +1119,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 01/06/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1139,7 +1139,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 02/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1159,7 +1159,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 02/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1179,7 +1179,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 30/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1199,7 +1199,7 @@
       "condition": "Condition Currently Being Assessed",
       "potential_return": "Potential Return 30/12/2026",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1219,7 +1219,7 @@
       "condition": "Condition Currently Being Assessed",
       "potential_return": "Potential Return 30/12/2026",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1239,7 +1239,7 @@
       "condition": "Condition Currently Being Assessed",
       "potential_return": "Potential Return 30/12/2026",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1259,27 +1259,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 03/02/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
-      "score": null
-    },
-    {
-      "source": "premier_injuries",
-      "tier": 1,
-      "signal": "LATE_FITNESS_TEST",
-      "element_id": 401,
-      "web_name": "Marmoush",
-      "team_short": "TOT",
-      "fpl_status": "a",
-      "fpl_chance": 100,
-      "fpl_news": "",
-      "conflict_with_fpl_api": false,
-      "title": "Omar Marmoush",
-      "reason": "Reason Other",
-      "further_detail": "Further Detail Dec 26: 'No, nothing special. He needs to work something more to find the best condition - the physical condition - and work with the physical staff. We decided to give him some days more to improve his physical condition because he's not good enough, especially now we play many games in a row. He can be playing in the first XI the next game, but today it was important to work alone...' See Player Page",
-      "condition": "Condition Late Fitness Test",
-      "potential_return": "Potential Return 29/12/2026",
-      "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1299,7 +1279,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 31/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1319,7 +1299,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 16/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1339,7 +1319,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 02/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1359,7 +1339,7 @@
       "condition": "Condition Late Fitness Test",
       "potential_return": "Potential Return 30/12/2026",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1379,7 +1359,7 @@
       "condition": "Condition Currently Being Assessed",
       "potential_return": "Potential Return 02/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1399,7 +1379,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 03/04/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1419,7 +1399,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 16/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1439,7 +1419,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 07/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1459,7 +1439,7 @@
       "condition": "Condition Currently Being Assessed",
       "potential_return": "Potential Return 30/12/2026",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1479,7 +1459,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 03/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1499,7 +1479,7 @@
       "condition": "Condition Late Fitness Test",
       "potential_return": "Potential Return 30/12/2026",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1519,7 +1499,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 05/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1539,7 +1519,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 01/06/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1559,7 +1539,7 @@
       "condition": "Condition Late Fitness Test",
       "potential_return": "Potential Return 30/12/2026",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1579,7 +1559,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 02/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1599,7 +1579,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 27/02/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1615,11 +1595,11 @@
       "conflict_with_fpl_api": false,
       "title": "Martin Dubravka",
       "reason": "Reason Knee Injury",
-      "further_detail": "Further Detail Knee Injury See Player Page",
+      "further_detail": "Further Detail Dec 28: 'It's an injury...' See Player Page",
       "condition": "Condition Not Available",
       "potential_return": "Potential Return No Return Date",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1639,7 +1619,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 10/04/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1659,7 +1639,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 20/02/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1679,7 +1659,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 16/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1699,7 +1679,7 @@
       "condition": "Condition Currently Being Assessed",
       "potential_return": "Potential Return 30/12/2026",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1719,7 +1699,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 31/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1739,7 +1719,7 @@
       "condition": "Condition Currently Being Assessed",
       "potential_return": "Potential Return 30/12/2026",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1759,7 +1739,7 @@
       "condition": "Condition Currently Being Assessed",
       "potential_return": "Potential Return 30/12/2026",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1779,7 +1759,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 16/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1799,7 +1779,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 02/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1819,7 +1799,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 31/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1839,7 +1819,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 09/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1859,7 +1839,7 @@
       "condition": "Condition Late Fitness Test",
       "potential_return": "Potential Return 30/12/2026",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1879,7 +1859,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 30/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1899,7 +1879,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 09/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1919,7 +1899,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 20/02/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1939,7 +1919,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 02/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1959,7 +1939,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 02/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1979,7 +1959,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return No Return Date",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -1999,7 +1979,7 @@
       "condition": "Condition Currently Being Assessed",
       "potential_return": "Potential Return No Return Date",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -2019,7 +1999,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 02/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -2039,7 +2019,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 18/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -2059,7 +2039,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 02/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -2079,7 +2059,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 16/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -2099,7 +2079,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 02/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -2119,7 +2099,7 @@
       "condition": "Condition Currently Being Assessed",
       "potential_return": "Potential Return 30/12/2026",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -2139,7 +2119,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 16/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -2159,7 +2139,7 @@
       "condition": "Condition Currently Being Assessed",
       "potential_return": "Potential Return No Return Date",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -2179,7 +2159,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 02/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -2199,7 +2179,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 02/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -2219,7 +2199,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 06/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -2239,7 +2219,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return No Return Date",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -2259,7 +2239,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 06/02/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -2279,7 +2259,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 01/02/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -2299,7 +2279,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 02/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -2319,7 +2299,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 02/01/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -2339,7 +2319,7 @@
       "condition": "Condition Not Available",
       "potential_return": "Potential Return 20/02/2027",
       "url": "https://www.premierinjuries.com/injury-table.php",
-      "published_at_utc": "2026-12-29T00:25:30.157561+00:00",
+      "published_at_utc": "2026-12-29T02:55:19.358184+00:00",
       "score": null
     },
     {
@@ -2366,6 +2346,26 @@
       "source": "ffs",
       "tier": 2,
       "signal": "INFO",
+      "element_id": 165,
+      "web_name": "João Pedro",
+      "team_short": "CHE",
+      "fpl_status": "d",
+      "fpl_chance": 75,
+      "fpl_news": "Knee injury - 75% chance of playing",
+      "conflict_with_fpl_api": false,
+      "title": "Joao Pedro injury latest – and why we won’t get an Alonso update",
+      "reason": "",
+      "further_detail": "",
+      "condition": "",
+      "potential_return": "",
+      "url": "https://www.fantasyfootballscout.co.uk/2026/12/29/joao-pedro-injury-latest-and-why-we-wont-get-an-alonso-update",
+      "published_at_utc": "2026-12-29T01:00:00+00:00",
+      "score": null
+    },
+    {
+      "source": "ffs",
+      "tier": 2,
+      "signal": "INFO",
       "element_id": 166,
       "web_name": "N.Jackson",
       "team_short": "AVL",
@@ -2380,26 +2380,6 @@
       "potential_return": "",
       "url": "https://www.fantasyfootballscout.co.uk/2026/12/28/fpl-notes-jackson-manzambi-return-again-alysson-absence",
       "published_at_utc": "2026-12-28T11:55:00+00:00",
-      "score": null
-    },
-    {
-      "source": "ffs",
-      "tier": 2,
-      "signal": "INFO",
-      "element_id": 26,
-      "web_name": "Havertz",
-      "team_short": "ARS",
-      "fpl_status": "a",
-      "fpl_chance": 100,
-      "fpl_news": "",
-      "conflict_with_fpl_api": false,
-      "title": "FPL notes: No clean sheet in seven for Arsenal + Palace “improving”",
-      "reason": "",
-      "further_detail": "",
-      "condition": "",
-      "potential_return": "",
-      "url": "https://www.fantasyfootballscout.co.uk/2026/12/28/fpl-notes-no-clean-sheet-in-seven-for-arsenal-palace-improving",
-      "published_at_utc": "2026-12-28T07:00:00+00:00",
       "score": null
     },
     {
