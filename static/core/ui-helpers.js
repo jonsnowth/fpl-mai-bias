@@ -77,6 +77,16 @@ function fmtCost(tenths) {
   return `£${(Number(tenths || 0) / 10).toFixed(1)}m`;
 }
 
+function normSearch(s) {
+  return String(s ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[øßæœđðþ]/g, (c) => ({
+      'ø': 'o', 'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'đ': 'd', 'ð': 'd', 'þ': 'th'
+    }[c]));
+}
+
 function fmtGain(val) {
   const num = Number(val || 0);
   const sign = num > 0 ? "+" : "";
@@ -400,16 +410,16 @@ function wirePlayerAutocomplete(inputId, listId) {
   const escAc = (v) =>
     String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const render = () => {
-    const raw = (input.value || "").trim().toLowerCase();
-    const q = raw.includes("[#") ? "" : raw;
+    const raw = (input.value || "").trim();
+    const q = raw.includes("[#") ? "" : normSearch(raw);
     const pool = Array.isArray(state.playersIndex) ? state.playersIndex : [];
     const matches = (q
       ? pool
           .filter(
             (p) =>
-              (p.web_name || "").toLowerCase().includes(q) ||
-              (p.full_name || "").toLowerCase().includes(q) ||
-              (p.team_short || "").toLowerCase().includes(q)
+              normSearch(p.web_name || "").includes(q) ||
+              normSearch(p.full_name || "").includes(q) ||
+              normSearch(p.team_short || "").includes(q)
           )
           .sort((a, b) => {
             const aw = (a.web_name || "").toLowerCase();

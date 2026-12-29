@@ -30,12 +30,16 @@ const _LIVE_NEWS_SIGNAL_STYLE = {
   INFO: { label: "📰 อัปเดต", cls: "cp-pill" },
 };
 
-const _normSearch = (s) =>
-  String(s ?? "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
+// Shared normSearch from ui-helpers (normalizes Ø/ø->o, ß->ss, etc. for accent-insensitive search)
+  // Defined early by static/core/ui-helpers.js on startup; also kept as _normSearch for test compatibility
+  const normSearch = window.normSearch;
+
+  const _normSearch = (s) =>
+    String(s ?? "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim();
 
 let _liveNewsData = null;
 
@@ -47,22 +51,22 @@ function renderLiveInjuryNews() {
 
   const items = Array.isArray(_liveNewsData?.items) ? _liveNewsData.items : [];
   const s = _liveNewsData?.summary || {};
-  const q = _normSearch($("#injSearchInput")?.value);
+  const q = normSearch($("#injSearchInput")?.value);
   const myOnly = Boolean($("#injMyTeamOnly")?.checked);
   const squad = state.teamData?.squad || [];
   const myIds = new Set(squad.map((p) => Number(p.id)));
-  const myNames = new Set(squad.map((p) => _normSearch(p.web_name)).filter(Boolean));
+  const myNames = new Set(squad.map((p) => normSearch(p.web_name)).filter(Boolean));
   const isFiltering = Boolean(q || myOnly);
 
   const filtered = isFiltering
     ? items.filter((item) => {
         if (myOnly) {
           const idMatch = item.player_id != null && myIds.has(Number(item.player_id));
-          const nameMatch = Boolean(item.web_name) && myNames.has(_normSearch(item.web_name));
+          const nameMatch = Boolean(item.web_name) && myNames.has(normSearch(item.web_name));
           if (!idMatch && !nameMatch) return false;
         }
         if (q) {
-          const hay = _normSearch(
+          const hay = normSearch(
             [item.web_name, item.player_name, item.team_short, item.team, item.title, item.further_detail, item.reason].join(" ")
           );
           if (!hay.includes(q)) return false;
@@ -235,7 +239,7 @@ function renderInjuriesRows() {
   const suspTbody = $("#suspensionsTable tbody");
   if (!injTbody && !suspTbody) return;
   const liveShown = renderLiveInjuryNews();
-  const q = _normSearch($("#injSearchInput")?.value);
+  const q = normSearch($("#injSearchInput")?.value);
   const myOnly = $("#injMyTeamOnly")?.checked;
   const isFiltering = Boolean(q || myOnly);
   const myIds = new Set((state.teamData?.squad || []).map((p) => Number(p.id)));
@@ -243,10 +247,10 @@ function renderInjuriesRows() {
     (p) =>
       (!myOnly || myIds.has(Number(p.id))) &&
       (!q ||
-        _normSearch(p.web_name).includes(q) ||
-        _normSearch(p.full_name).includes(q) ||
-        _normSearch(p.team_short).includes(q) ||
-        _normSearch(p.news).includes(q))
+        normSearch(p.web_name).includes(q) ||
+        normSearch(p.full_name).includes(q) ||
+        normSearch(p.team_short).includes(q) ||
+        normSearch(p.news).includes(q))
   );
 
   const sortBy = $("#injSortSelect")?.value || "latest";
@@ -308,9 +312,9 @@ function renderInjuriesRows() {
         if (shownIds.has(Number(p.id))) return false;
         if (myOnly && !myIds.has(Number(p.id))) return false;
         return (
-          _normSearch(p.web_name).includes(q) ||
-          _normSearch(p.full_name).includes(q) ||
-          _normSearch(p.team_short).includes(q)
+          normSearch(p.web_name).includes(q) ||
+          normSearch(p.full_name).includes(q) ||
+          normSearch(p.team_short).includes(q)
         );
       })
       .sort((a, b) => Number(b.selected_by_percent || 0) - Number(a.selected_by_percent || 0))

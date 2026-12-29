@@ -92,6 +92,16 @@ function populateScoutTeamSelect() {
   if (prev && seen.has(prev)) sel.value = prev;
 }
 
+function normSearch(s) {
+  return String(s ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[øßæœđðþ]/g, (c) => ({
+      'ø': 'o', 'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'đ': 'd', 'ð': 'd', 'þ': 'th'
+    }[c]));
+}
+
 function renderScoutRows() {
   populateScoutTeamSelect();
   const getVal = (p, k) => {
@@ -353,7 +363,7 @@ async function loadScoutTable(options) {
     const hTh = $("#scoutHorizonTh");
     if (hTh) hTh.textContent = `รวม ${hz} GW ⇅`;
     const params = new URLSearchParams({
-      q: $("#scoutQuery")?.value || "",
+      q: normSearch($("#scoutQuery")?.value || ""),
       pos: $("#scoutPos")?.value || "",
       sort: $("#scoutSort")?.value || "horizon",
       horizon: String(hz),

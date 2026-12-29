@@ -41,6 +41,16 @@
     { icon: "📖", title: "คู่มือการใช้งาน (Help)", sub: "สรุปฟีเจอร์และคำศัพท์ทั้งหมด", kw: "help คู่มือ วิธีใช้ guide ?", run: () => document.getElementById("guideBtn")?.click() },
   ];
 
+  function normSearch(s) {
+    return String(s ?? "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[øßæœđðþ]/g, (c) => ({
+        'ø': 'o', 'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'đ': 'd', 'ð': 'd', 'þ': 'th'
+      }[c]));
+  }
+
   function collectPlayers() {
     const byId = new Map();
     const add = (p) => {
@@ -72,14 +82,14 @@
   let activeIdx = 0;
 
   function render(query) {
-    const q = String(query || "").trim().toLowerCase();
+    const q = normSearch(query || "");
     const cmds = q
       ? COMMANDS.filter((c) => `${c.title} ${c.sub} ${c.kw}`.toLowerCase().includes(q))
       : COMMANDS.slice(0, 10);
 
     const players = q
       ? collectPlayers()
-          .filter((p) => `${p.web_name} ${p.team_short} ${p.pos_name}`.toLowerCase().includes(q))
+          .filter((p) => normSearch(p.web_name).includes(q) || normSearch(p.team_short).includes(q) || normSearch(p.pos_name).includes(q))
           .slice(0, 8)
       : [];
 
