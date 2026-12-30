@@ -280,174 +280,101 @@ function openTeamScoutModal(teamId) {
   const existing = document.getElementById("teamScoutModalOverlay");
   if (existing) existing.parentNode.removeChild(existing);
 
-  // Fetch creator data first so we can build the header with real values
   apiGet(`/api/creator/${id}`).then((res) => {
     if (!res) return showError("ดึงข้อมูลไม่สำเร็จ");
 
     const esc = (s) =>
       String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    const m = res.manager;
+    const m = res.manager || {};
     const tid = Number(res.__teamId || m.id || id);
     const gw = res.gw || 0;
-    const eventPoints = res.manager.event_points || null;
-    const overallPoints = res.manager.overall_points || 0;
+    const eventPoints = m.event_points != null ? m.event_points : null;
+    const overallPoints = m.overall_points || 0;
     const overallRank = m.overall_rank || 0;
 
-    // Build the modal overlay
     const overlay = document.createElement("div");
     overlay.id = "teamScoutModalOverlay";
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-modal", "true");
     overlay.setAttribute("tabindex", "-1");
-    overlay.style.position = "fixed";
-    overlay.style.top = "0";
-    overlay.style.left = "0";
-    overlay.style.width = "100%";
-    overlay.style.height = "100%";
-    overlay.style.padding = "8px";
-    overlay.style.boxSizing = "border-box";
-    overlay.style.background = "rgba(0,0,0,0.4)";
-    overlay.style.display = "flex";
-    overlay.style.alignItems = "center";
-    overlay.style.justifyContent = "center";
-    overlay.style.zIndex = "10000";
-    overlay.style.padding = "0";
-    overlay.innerHTML = `<div class="scout-modal-overlay" style="
-      background: var(--bg-card);
-      border-radius: 12px;
-      width: 100%;
-      max-width: 560px;
-      max-height: 90vh;
-      overflow-y: auto;
-      box-shadow: 0 25px 50px rgba(0,0,0,0.3);
-      animation: modalIn 0.3s ease-out;
-    ">`;
+    overlay.style.cssText =
+      "position:fixed;inset:0;padding:10px;box-sizing:border-box;background:rgba(0,0,0,0.55);display:flex;align-items:center;justify-content:center;z-index:10000;";
 
-    // Title + subtitle + badges + close button - SINGLE clean header bar
-    const titleText = `👁️ ${m.team_name || ""}`;
-    const subtitleText = `${m.player_name || ""} · Team ID #${tid} · OR #${Number(overallRank).toLocaleString()}`;
-    const gwBadge = `GW${gw}`;
-    const pointsBadge = eventPoints !== null
-      ? `${eventPoints} แต้ม GW${gw}`
+    const pillStyle = "font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--bg-card);border:1px solid var(--border);";
+    const pointsPill = eventPoints !== null
+      ? `<span style="${pillStyle}color:var(--accent);">${esc(eventPoints)} แต้ม GW${gw}</span>`
       : "";
-    const overallPointsBadge = `${overallPoints} รวม`;
-
-    const closeBtn = document.createElement("button");
-    closeBtn.type = "button";
-    closeBtn.className = "scout-modal-close";
-    closeBtn.setAttribute("aria-label", "ปิด");
-    closeBtn.style.cssText = "margin-left:auto;flex:0 0 36px;width:36px;height:36px;border-radius:10px;border:1px solid var(--border);background:var(--bg-soft);color:var(--text);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;";
-    closeBtn.textContent = "✕";
-
-    const headerHtml = `
-      <div class="scout-modal-header" style="
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        padding: 16px 20px;
-        border-bottom: 1px solid var(--border);
-        background: var(--bg-soft);
-      ">
-        <span class="scout-modal-title" style="font-size:18px;font-weight:600;">${titleText}</span>
-        <div style="font-size:13;color:var(--muted);">${subtitleText}</div>
-        <div style="display:flex;gap:8px;align-items:center;">
-          <span style="font-size:14px;">${gwBadge}</span>
-          ${pointsBadge !== "" ? `<span style="font-size:14px;color:var(--accent);">${pointsBadge}</span>` : ""}
-          ${overallPointsBadge !== "" ? `<span style="font-size:14px;margin-left:12px;">${overallPointsBadge}</span>` : ""}
+    overlay.innerHTML = `
+      <div class="scout-modal-dialog" style="background:var(--bg-card);border-radius:14px;width:100%;max-width:520px;max-height:90vh;overflow-y:auto;box-shadow:0 20px 50px rgba(0,0,0,0.35);">
+        <div class="scout-modal-header" style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:14px 16px;border-bottom:1px solid var(--border);background:var(--bg-soft);position:sticky;top:0;z-index:2;">
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:16px;font-weight:700;line-height:1.25;overflow-wrap:anywhere;">👁️ ${esc(m.team_name || "")}</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:2px;">${esc(m.player_name || "")} · Team ID #${tid} · OR #${Number(overallRank).toLocaleString()}</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">
+              <span style="${pillStyle}">GW${gw}</span>
+              ${pointsPill}
+              <span style="${pillStyle}">${Number(overallPoints).toLocaleString()} แต้มรวม</span>
+            </div>
+          </div>
+          <button type="button" class="scout-modal-close" aria-label="ปิด" style="flex:0 0 36px;width:36px;height:36px;border-radius:10px;border:1px solid var(--border);background:var(--bg-card);color:var(--text);font-size:18px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;">✕</button>
         </div>
-        ${closeBtn.outerHTML}
+        <div class="scout-modal-body" style="padding:12px;"></div>
       </div>`;
 
-    overlay.querySelector(".scout-modal-overlay").innerHTML += headerHtml;
+    const starters = [...(res.lineup?.starters || [])];
+    const bench = [...(res.lineup?.bench || [])];
 
-    // Pitch container - grid layout for mobile
-    const body = document.createElement("div");
-    body.className = "scout-modal-body";
-    body.style.cssText = "padding: 0;";
+    const renderPlayerCard = (p, compact) => {
+      const kit = typeof renderKitSvg === "function" ? renderKitSvg(p.team_short || "", p.pos) : "";
+      const cap = p.is_captain ? `<span class="copy-pitch-cap" title="กัปตัน">C</span>` : "";
+      const vc = p.is_vice_captain ? `<span class="copy-pitch-cap" title="รองกัปตัน">VC</span>` : "";
+      const posLabel = p.pos_name || ({ 1: "GK", 2: "DEF", 3: "MID", 4: "FWD" }[Number(p.pos)] || "");
+      const meta = compact
+        ? `<span>${esc(posLabel)}</span><span>${esc(p.team_short || "")}</span>`
+        : `<span>${Number(p.xpts || 0).toFixed(1)}</span><span>${esc(p.team_short || "")}</span><span>${fmtCost(p.now_cost)}</span>`;
+      return `<div class="copy-pitch-card" style="width:100%;max-width:96px;min-width:0;"><div class="copy-pitch-kit">${kit}${cap}${vc}</div><div class="copy-pitch-name" title="${esc(p.web_name)}">${esc(p.web_name)}</div><div class="copy-pitch-meta">${meta}</div></div>`;
+    };
 
-    overlay.querySelector(".scout-modal-overlay").appendChild(body);
+    const starterRowsHtml = [1, 2, 3, 4]
+      .map((pos) => starters.filter((p) => Number(p.pos) === pos))
+      .filter((arr) => arr.length > 0)
+      .map((arr) => `<div class="copy-pitch-row" style="display:grid;grid-template-columns:repeat(${arr.length},minmax(0,1fr));gap:4px;justify-items:center;">${arr.map((p) => renderPlayerCard(p, false)).join("")}</div>`)
+      .join("");
+
+    const benchHtml = bench.length > 0
+      ? `<div style="margin-top:10px;padding:10px 8px;border-radius:10px;background:var(--bg-soft);border:1px solid var(--border);">
+          <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:6px;">ตัวสำรอง (เบนช์)</div>
+          <div class="copy-pitch-row" style="display:grid;grid-template-columns:repeat(${bench.length},minmax(0,1fr));gap:4px;justify-items:center;">${bench.map((p) => renderPlayerCard(p, true)).join("")}</div>
+        </div>`
+      : "";
+
+    const bodyEl = overlay.querySelector(".scout-modal-body");
+    bodyEl.innerHTML = `
+      <div style="background:linear-gradient(180deg,#1b6b3a 0%,#14532d 100%);border-radius:12px;padding:12px 6px;display:flex;flex-direction:column;gap:10px;">${starterRowsHtml}</div>
+      ${benchHtml}`;
 
     document.body.appendChild(overlay);
 
-    // Render pitch - each position row as grid so N players stay on ONE row
-    const starters = [...(res.lineup.starters || [])];
-    const bench = [...(res.lineup.bench || [])];
-
-    // Build pitch rows: each position group as a grid row
-    const pitchParts = [];
-
-    // Helper: render a grid row for a player array, with N columns
-    const renderGridRow = (arr, label) => {
-      if (!arr.length) return "";
-      const N = arr.length;
-      const rowStyle = `display:grid;grid-template-columns:repeat(${N},minmax(0,1fr));gap:4px;justify-items:center;`;
-      const cardStyle = "width:100%;max-width:92px;min-width:0;";
-
-      const cells = arr.map((p) => {
-        const kit = typeof renderKitSvg === "function" ? renderKitSvg(p.team_short || "", p.pos) : "";
-        const cap = p.is_captain ? `<span class="copy-pitch-cap" title="กัปตัน">C</span>` : "";
-        const vc = p.is_vice_captain ? `<span class="copy-pitch-cap" title="รองกัปตัน">VC</span>` : "";
-        return `<div class="copy-pitch-card style="${cardStyle}"><div class="copy-pitch-kit">${kit}${cap}${vc}</div><div class="copy-pitch-name" title="${esc(p.web_name)}">${esc(p.web_name)}</div><div class="copy-pitch-meta"><span>${Number(p.xpts || 0).toFixed(1)}</span><span>${esc(p.team_short)}</span><span>${fmtCost(p.now_cost)}</span></div></div>`;
-      });
-
-      return `<div class="copy-pitch-row" style="${rowStyle}"><span style="font-size:11px;color:var(--muted);${label ? `;${label}` : ""};">เบนช์</span>${cells.join("")}</div>`;
-    };
-
-    // Starters grouped by position: GKP(1), DEF(2), MID(3), FWD(4)
-    const posMap = { 1: "GKP", 2: "DEF", 3: "MID", 4: "FWD" };
-    const rows = [1, 2, 3, 4]
-      .map((pos) => starters.filter((p) => Number(p.pos) === pos))
-      .filter((arr) => arr.length > 0);
-
-    for (const arr of rows) {
-      const label = posMap[arr[0].pos] || "";
-      pitchParts.push(renderGridRow(arr, label));
-    }
-
-    // Bench row (compact) - only if bench has players
-    if (bench.length > 0) {
-      const N = bench.length;
-      const cardStyle = "width:100%;max-width:92px;min-width:0;";
-      const cells = bench.map((p) => {
-        const kit = typeof renderKitSvg === "function" ? renderKitSvg(p.team_short || "", p.pos) : "";
-        const cap = p.is_captain ? `<span class="copy-pitch-cap" title="กัปตัน">C</span>` : "";
-        const vc = p.is_vice_captain ? `<span class="copy-pitch-cap" title="รองกัปตัน">VC</span>` : "";
-        return `<div class="copy-pitch-card style="${cardStyle}"><div class="copy-pitch-kit">${kit}</div><div class="copy-pitch-name" style="font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(p.web_name)}</div><div class="copy-pitch-meta" style="font-size:9px;"><span>${esc(p.pos_name || p.pos)}</span><span>${cap}${vc}</span></div></div>`;
-      });
-      pitchParts.push(`<div class="copy-pitch-row" style="display:grid;grid-template-columns:repeat(${N},minmax(0,1fr));gap:4px;justify-items:center;padding:6px 0;margin-top:6px;border-top:1px solid var(--border);border-radius:8px;background:var(--bg-soft);"><span style="font-size:11px;color:var(--muted);">เบนช์</span>${cells.join("")}</div>`);
-    }
-
-    body.innerHTML = pitchParts.join("");
-
-    // Close button handler
-    const closeModal = () => {
-      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-    };
-
-    // Esc key to close
+    const closeBtnEl = overlay.querySelector(".scout-modal-close");
     const onEsc = (e) => {
       if (e.key === "Escape") closeModal();
     };
-    document.addEventListener("keydown", onEsc);
-
-    // Backdrop click to close
-    overlay.addEventListener("click", (e) => {
-      if (e.target === overlay || e.target.classList.contains("scout-modal-overlay")) {
+    const closeModal = () => {
+      document.removeEventListener("keydown", onEsc);
+      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+    };
+    if (closeBtnEl) {
+      closeBtnEl.addEventListener("click", (e) => {
+        e.stopPropagation();
         closeModal();
-      }
+      });
+    }
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) closeModal();
     });
-
-    // Close button click
-    closeBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      closeModal();
-    });
-
-    // Focus trap: return focus to body when closed (basic)
-    setTimeout(() => overlay.dispatchEvent(new Event("modal:open")), 100);
+    document.addEventListener("keydown", onEsc);
   }).catch((err) => {
     showError(err.message);
-    if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
   });
 }
 
