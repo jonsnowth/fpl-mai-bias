@@ -280,7 +280,7 @@ function openTeamScoutModal(teamId) {
   const existing = document.getElementById("teamScoutModalOverlay");
   if (existing) existing.parentNode.removeChild(existing);
 
-  apiGet(`/api/creator/${id}`).then((res) => {
+  Promise.all([apiGet(`/api/creator/${id}`), apiGet(`/api/live/${id}`).catch(() => null)]).then(([res, liveRes]) => {
     if (!res) return showError("ดึงข้อมูลไม่สำเร็จ");
 
     const esc = (s) =>
@@ -288,9 +288,12 @@ function openTeamScoutModal(teamId) {
     const m = res.manager || {};
     const tid = Number(res.__teamId || m.id || id);
     const gw = res.gw || 0;
-    const eventPoints = m.event_points != null ? m.event_points : null;
+    const eventPoints = liveRes && liveRes.total_live_pts != null
+      ? liveRes.total_live_pts
+      : (m.event_points != null ? m.event_points : null);
     const overallPoints = m.overall_points || 0;
     const overallRank = m.overall_rank || 0;
+    const liveById = new Map((liveRes?.players || []).map((lp) => [Number(lp.id), lp]));
 
     const overlay = document.createElement("div");
     overlay.id = "teamScoutModalOverlay";
@@ -329,10 +332,18 @@ function openTeamScoutModal(teamId) {
       const cap = p.is_captain ? `<span class="copy-pitch-cap" title="กัปตัน">C</span>` : "";
       const vc = p.is_vice_captain ? `<span class="copy-pitch-cap" title="รองกัปตัน">VC</span>` : "";
       const posLabel = p.pos_name || ({ 1: "GK", 2: "DEF", 3: "MID", 4: "FWD" }[Number(p.pos)] || "");
+      const lp = liveById.get(Number(p.id));
+      const mult = lp ? Number(lp.mult || 0) : 0;
+      const displayPts = lp ? (!compact && mult > 1 ? Number(lp.pts || 0) * mult : Number(lp.pts || 0)) : null;
+      let ptsStyle = "background:var(--bg-soft);color:var(--text);";
+      if (displayPts !== null && displayPts >= 10) ptsStyle = "background:#16a34a;color:#fff;";
+      else if (displayPts !== null && displayPts >= 4) ptsStyle = "background:rgba(22,163,74,0.14);color:#15803d;";
+      const ptsText = displayPts !== null ? esc(displayPts) : "–";
+      const ptsBadge = `<div style="font-size:12px;font-weight:800;padding:1px 7px;border-radius:999px;display:inline-block;margin:2px auto;line-height:1.25;${ptsStyle}">${ptsText}</div>`;
       const meta = compact
-        ? `<span>${esc(posLabel)}</span><span>${esc(p.team_short || "")}</span>`
-        : `<span>${Number(p.xpts || 0).toFixed(1)}</span><span>${esc(p.team_short || "")}</span><span>${fmtCost(p.now_cost)}</span>`;
-      return `<div class="copy-pitch-card" style="width:100%;max-width:96px;min-width:0;"><div class="copy-pitch-kit">${kit}${cap}${vc}</div><div class="copy-pitch-name" title="${esc(p.web_name)}">${esc(p.web_name)}</div><div class="copy-pitch-meta">${meta}</div></div>`;
+        ? `<span style="font-weight:700;color:var(--muted);">${esc(posLabel)}</span><span style="opacity:0.45;">·</span><span class="copy-pitch-team" style="padding:1px 4px;border-radius:4px;">${esc(p.team_short || "")}</span>`
+        : `<span class="copy-pitch-team" style="padding:1px 4px;border-radius:4px;">${esc(p.team_short || "")}</span><span class="copy-pitch-cost">${fmtCost(p.now_cost)}</span>`;
+      return `<div class="copy-pitch-card" style="width:100%;max-width:96px;min-width:0;text-align:center;"><div class="copy-pitch-kit">${kit}${cap}${vc}</div><div class="copy-pitch-name" title="${esc(p.web_name)}" style="font-size:11px;font-weight:700;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${esc(p.web_name)}</div>${ptsBadge}<div class="copy-pitch-meta" style="display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:nowrap;font-size:10px;line-height:1.2;margin-top:2px;">${meta}</div></div>`;
     };
 
     const starterRowsHtml = [1, 2, 3, 4]
