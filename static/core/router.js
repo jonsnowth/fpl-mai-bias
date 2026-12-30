@@ -72,6 +72,22 @@ function navGroupOf(tab) {
 function tabLabel(tab) {
   return document.querySelector(`.tab-nav .tab-btn[data-tab="${tab}"]`)?.textContent.trim() || tab;
 }
+function updateTopbarPageMeta(tab) {
+  const iconEl = $("#topbarPageIcon");
+  const titleEl = $("#topbarPageTitle");
+  if (!iconEl && !titleEl) return;
+  const item = document.querySelector(`.app-sidebar .sidebar-item[data-tab="${tab}"]`);
+  let icon = item?.querySelector(".sb-ic")?.textContent.trim() || "";
+  let label = item?.querySelector(".sb-lbl")?.textContent.trim() || "";
+  if (!icon || !label) {
+    const raw = tabLabel(tab);
+    const match = raw.match(/^(\S+)\s+(.*)$/);
+    if (!icon) icon = match ? match[1] : "📄";
+    if (!label) label = match ? match[2] : raw;
+  }
+  if (iconEl) iconEl.textContent = icon;
+  if (titleEl) titleEl.textContent = label;
+}
 // Last page used in each group (this browser tab only), so a group button returns to it
 function lastTabOf(group) {
   try {
@@ -202,6 +218,7 @@ function switchToTab(tabName, updateUrl = true) {
   $("#bnSheet")?.classList.add("hidden");
   renderGroupChips(target);
   rememberTab(target);
+  updateTopbarPageMeta(target);
 
   const { tab: hashTab, sub: hashSub } = parseHashRoute();
   if (updateUrl && hashTab !== target) {
@@ -268,6 +285,27 @@ function switchToTab(tabName, updateUrl = true) {
   }
 }
 
+
+// ==================== LEFT SIDEBAR COLLAPSE (persisted) ====================
+(function initSidebarShell() {
+  const shell = document.querySelector(".app-shell");
+  if (!shell) return;
+  let saved = false;
+  try {
+    saved = localStorage.getItem("fpl_sidebar_collapsed") === "1";
+  } catch (_) {}
+  shell.classList.toggle("sidebar-collapsed", saved);
+  const btn = $("#sidebarCollapseBtn");
+  if (!btn) return;
+  btn.setAttribute("aria-expanded", saved ? "false" : "true");
+  btn.addEventListener("click", () => {
+    const collapsed = shell.classList.toggle("sidebar-collapsed");
+    btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    try {
+      localStorage.setItem("fpl_sidebar_collapsed", collapsed ? "1" : "0");
+    } catch (_) {}
+  });
+})();
 
 // ==================== MIDDLE-CLICK (SCROLL WHEEL) OPEN MENU IN NEW TAB ====================
 (function initMiddleClickNewTab() {

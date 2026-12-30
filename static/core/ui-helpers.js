@@ -9,6 +9,7 @@
     const keep = new Set([
       "fpl_theme", "fpl_font", "fpl_font_scale", "fpl_saved_teams", "fpl_std_cols",
       "fpl_mw_cache", "fpl_mw_presets", "fpl_scout_colset", "fpl_tr_adv", "fpl_shortlist_v1", "fpl_watchlist", "fpl_last_team", "fpl_my_team", "fpl_density",
+      "fpl_sidebar_collapsed",
     ]);
     const keepPrefix = ["fpl_lineup_", "fpl_wk_ticks_", "fpl_snap_", "fpl_swr_"];
     const keys = [];

@@ -50,7 +50,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=d160795a" />
+  <link rel="stylesheet" href="/styles.css?v=2c993207" />
   <link rel="stylesheet" href="/styles-extra.css?v=502a08c5" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="/styles-extra.css?v=502a08c5" /></noscript>
   <script>
@@ -68,8 +68,51 @@
 </head>
 <body>
   <div class="app-shell">
+    <!-- Left Collapsible Sidebar -->
+    <aside id="appSidebar" class="app-sidebar" aria-label="เมนูหลัก">
+      <div class="sidebar-head">
+        <img src="/logo-192.jpg" alt="FPL NBA NO BIAS" class="sidebar-logo" width="36" height="36" />
+        <div class="sidebar-brand-text">
+          <strong class="sidebar-brand-title">FPL NBA</strong>
+          <span class="sidebar-brand-sub">NO BIAS • BY JONSNOW</span>
+        </div>
+        <button id="sidebarCollapseBtn" class="sidebar-collapse-btn" type="button" title="ย่อ/ขยายเมนู" aria-label="ย่อ/ขยายเมนู">◧</button>
+      </div>
+      <nav class="sidebar-nav" aria-label="เมนูหลัก">
+        <div class="sidebar-section">
+          <div class="sb-section-lbl">ทีมของฉัน</div>
+          <button class="sidebar-item tab-btn" data-tab="live" type="button"><span class="sb-ic">🔴</span><span class="sb-lbl">คะแนนสด</span></button>
+          <button class="sidebar-item tab-btn active" data-tab="pitch" type="button"><span class="sb-ic">⚽</span><span class="sb-lbl">จัด 11 ตัวจริง</span></button>
+          <button class="sidebar-item tab-btn" data-tab="transfers" type="button"><span class="sb-ic">🔄</span><span class="sb-lbl">แผนเปลี่ยนตัว / WC / FH</span></button>
+          <button class="sidebar-item tab-btn" data-tab="postreview" type="button"><span class="sb-ic">🎯</span><span class="sb-lbl">Post-GW Review</span></button>
+        </div>
+        <div class="sidebar-section">
+          <div class="sb-section-lbl">วิเคราะห์ &amp; สำรวจ</div>
+          <button class="sidebar-item tab-btn" data-tab="compare" type="button"><span class="sb-ic">⚔️</span><span class="sb-lbl">เทียบ 1v1</span></button>
+          <button class="sidebar-item tab-btn" data-tab="scout" type="button"><span class="sb-ic">🔍</span><span class="sb-lbl">ค้นหานักเตะ</span></button>
+          <button class="sidebar-item tab-btn" data-tab="fixtures" type="button"><span class="sb-ic">📅</span><span class="sb-lbl">ตารางแข่ง &amp; FDR</span></button>
+          <button class="sidebar-item tab-btn" data-tab="injuries" type="button"><span class="sb-ic">🏥</span><span class="sb-lbl">ตัวเจ็บ</span></button>
+          <button class="sidebar-item tab-btn" data-tab="standings" type="button"><span class="sb-ic">🏆</span><span class="sb-lbl">ตารางคะแนน PL</span></button>
+          <button class="sidebar-item tab-btn" data-tab="model" type="button"><span class="sb-ic">🧮</span><span class="sb-lbl">โมเดล xPts</span></button>
+        </div>
+        <div class="sidebar-section">
+          <div class="sb-section-lbl">ลีก &amp; คอมมูนิตี้</div>
+          <button class="sidebar-item tab-btn" data-tab="league" type="button"><span class="sb-ic">🏅</span><span class="sb-lbl">ลีกเพื่อน</span></button>
+          <button class="sidebar-item tab-btn" data-tab="nbcc" type="button"><span class="sb-ic">💰</span><span class="sb-lbl">ลีก NBCC</span></button>
+          <button class="sidebar-item tab-btn" data-tab="creators" type="button"><span class="sb-ic">🌟</span><span class="sb-lbl">FPL คนดัง</span></button>
+        </div>
+      </nav>
+    </aside>
+
+    <div class="app-main">
     <!-- Clean Minimal Top Header -->
     <header class="topbar">
+      <div id="topbarPageInfo" class="topbar-page-info">
+        <span id="topbarPageIcon" class="topbar-page-icon">⚽</span>
+        <div class="topbar-page-text">
+          <strong id="topbarPageTitle">จัด 11 ตัวจริง</strong>
+        </div>
+      </div>
       <div class="brand">
         <img src="/logo-192.jpg" alt="FPL NBA NO BIAS" class="brand-logo" width="38" height="38" />
         <div class="brand-text">
@@ -1534,6 +1577,7 @@
         </div>
       </div>
     </main>
+    </div>
   </div>
 
   <!-- Service Worker update banner (non-blocking) -->
@@ -1634,12 +1678,12 @@
     </div>
   </div>
 
-  <script src="/core/ui-helpers.js?v=0f0cdbe0" defer></script>
+  <script src="/core/ui-helpers.js?v=5f356ee9" defer></script>
   <script src="/core/api-swr.js?v=b1ce5e84" defer></script>
   <script src="/core/auth-sync.js?v=b53a3630" defer></script>
   <script src="/core/modals.js?v=e15a8e85" defer></script>
   <script src="/core/team-loader.js?v=bce27b41" defer></script>
-  <script src="/core/router.js?v=b636ab76" defer></script>
+  <script src="/core/router.js?v=808eb5a4" defer></script>
   <script src="/tabs/pitch.js?v=7d8ffb7b" defer></script>
   <script src="/app.js?v=cd9e55f7" defer></script>
   <script>
