@@ -400,9 +400,9 @@ function openTeamScoutModal(teamId) {
       const lp = liveById.get(Number(p.id));
       const mult = lp ? Number(lp.mult || 0) : 0;
       const displayPts = lp ? (!compact && mult > 1 ? Number(lp.pts || 0) * mult : Number(lp.pts || 0)) : null;
-      let ptsStyle = "background:var(--bg-soft);color:var(--text);";
-      if (displayPts !== null && displayPts >= 10) ptsStyle = "background:#16a34a;color:#fff;";
-      else if (displayPts !== null && displayPts >= 4) ptsStyle = "background:rgba(22,163,74,0.14);color:#15803d;";
+      let ptsStyle = "background:#ffffff;color:#111827;border:1px solid rgba(0,0,0,0.08);";
+      if (displayPts !== null && displayPts >= 10) ptsStyle = "background:#16a34a;color:#fff;border:1px solid rgba(255,255,255,0.85);";
+      else if (displayPts !== null && displayPts >= 4) ptsStyle = "background:#dcfce7;color:#14532d;border:1px solid #86efac;";
       const ptsText = displayPts !== null ? esc(displayPts) : "–";
       const ptsBadge = `<div style="font-size:12px;font-weight:800;padding:1px 7px;border-radius:999px;display:inline-block;margin:2px auto;line-height:1.25;${ptsStyle}">${ptsText}</div>`;
       const meta = compact
