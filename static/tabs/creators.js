@@ -426,7 +426,7 @@ function openTeamScoutModal(teamId) {
 
     const bodyEl = overlay.querySelector(".scout-modal-body");
     bodyEl.innerHTML = `
-      <div style="background:linear-gradient(180deg,#1b6b3a 0%,#14532d 100%);border-radius:12px;padding:12px 6px;display:flex;flex-direction:column;gap:10px;">${starterRowsHtml}</div>
+      <div class="copy-pitch-field" style="padding:12px 6px;gap:10px;">${starterRowsHtml}</div>
       ${benchHtml}`;
 
     document.body.appendChild(overlay);
