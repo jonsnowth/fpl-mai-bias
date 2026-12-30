@@ -1,9 +1,9 @@
 const CACHE_NAME = "fpl-pro-shell-b7d36397";
 const SHELL_ASSETS = ["/", "/manifest.json", "/icon-192.png", "/icon-512.png"];
 
-// Do not skipWaiting on install: a new worker should wait until the user accepts
-// the in-page "New version available" banner, which posts SKIP_WAITING.
+// Auto-activate new service worker on install so mobile PWAs pick up deploys immediately.
 self.addEventListener("install", (event) => {
+  self.skipWaiting();
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS)));
 });
 
