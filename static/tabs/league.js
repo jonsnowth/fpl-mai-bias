@@ -170,8 +170,7 @@ async function loadLeague() {
 
         $$("#leagueTable .scout-rival-btn").forEach((b) => {
           b.addEventListener("click", () => {
-            switchToTab("creators", true);
-            loadCreatorTeam(Number(b.dataset.entry));
+            loadTabModule("creators").then((m) => m.openTeamScoutModal(Number(b.dataset.entry))).catch((err) => showError(err.message));
           });
         });
       }

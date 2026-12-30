@@ -139,6 +139,8 @@ async function runCopyCreatorCompare() {
 
 // Item 26: most-owned template players across loaded (non-hidden) creators.
 // EO = % of creators owning + % of creators captaining (standard FPL effective ownership).
+let creatorReqSeq = 0;
+
 function renderCreatorConsensus() {
   const card = $("#creatorConsensusCard");
   if (!card) return;
@@ -222,6 +224,8 @@ function renderCreatorResult(res) {
 async function loadCreatorTeam(teamId) {
   if (!teamId) return null;
   const id = Number(teamId);
+  creatorReqSeq += 1; // bump sequence so stale responses never overwrite the latest request
+  const reqSeq = creatorReqSeq;
   showError("");
   $$("[data-creator-id]").forEach((b) =>
     b.classList.toggle("active", Number(b.dataset.creatorId) === id)
@@ -234,6 +238,10 @@ async function loadCreatorTeam(teamId) {
   try {
     setCreatorStatus(`⏳ กำลังดึงทีมล่าสุดของ #${id}...`);
     const res = await apiGet(`/api/creator/${id}`);
+    if (creatorReqSeq !== reqSeq) {
+      // stale response from an older request; ignore it
+      return res;
+    }
     res.__teamId = id;
     creatorCache.set(id, res);
     renderCreatorResult(res);
@@ -263,6 +271,179 @@ function setCreatorStatus(text) {
   el.classList.toggle("hidden", !text);
 }
 
+// Open an in-place scout modal overlay for a creator team (without switching tabs)
+function openTeamScoutModal(teamId) {
+  const id = Number(teamId);
+  if (!id) return showError("Invalid team ID");
+
+  // Build the modal overlay
+  const overlay = document.createElement("div");
+  overlay.id = "teamScoutModalOverlay";
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
+  overlay.setAttribute("tabindex", "-1");
+  overlay.style.position = "fixed";
+  overlay.style.top = "0";
+  overlay.style.left = "0";
+  overlay.style.width = "100%";
+  overlay.style.height = "100%";
+  overlay.style.background = "rgba(0,0,0,0.4)";
+  overlay.style.display = "flex";
+  overlay.style.alignItems = "center";
+  overlay.style.justifyContent = "center";
+  overlay.style.zIndex = "10000";
+  overlay.innerHTML = `
+    <div class="scout-modal-overlay" style="
+      background: var(--bg-card);
+      border-radius: 12px;
+      width: 90%;
+      max-width: 900px;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 25px 50px rgba(0,0,0,0.3);
+      animation: modalIn 0.3s ease-out;
+    ">
+      <button class="scout-modal-close" aria-label="ปิด modal" style="
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        width: 32px;
+        height: 32px;
+        border: none;
+        background: transparent;
+        font-size: 24px;
+        color: var(--muted);
+        cursor: pointer;
+      ">×</button>
+      <div class="scout-modal-card" style="
+        width: 100%;
+        max-width: 800px;
+        margin: 24px auto;
+        background: var(--bg);
+        border-radius: 8px;
+        overflow: hidden;
+        animation: cardIn 0.3s ease-out;
+      ">
+        <div class="scout-modal-header" style="
+          display: flex;
+          align-items: center;
+          gap: 16px;
+          padding: 16px 20px;
+          border-bottom: 1px solid var(--border);
+          background: var(--bg-soft);
+        ">
+          <span class="scout-modal-title" style="font-size:18px;font-weight:600;">ดูทีมเหย้าผู้จัดการ</span>
+          <button type="button" class="scout-modal-close" style="margin-left:auto;background:none;border:none;font-size:24px;color:var(--muted);cursor:pointer;">×</button>
+        </div>
+        <div class="scout-modal-body" style="padding: 20px;">
+          <div class="scout-modal-loading" style="text-align:center;padding:40px;color:var(--muted);">กำลังดึงข้อมูล...</div>
+        </div>
+      </div>
+    </div>`;
+
+  document.body.appendChild(overlay);
+
+  // Escape helper
+  const esc = (s) =>
+    String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+
+  // Fetch creator data
+  apiGet(`/api/creator/${id}`).then((res) => {
+    if (!res) return showError("ดึงข้อมูลไม่สำเร็จ");
+
+    const m = res.manager;
+    const tid = Number(res.__teamId || m.id || 0);
+
+    // Render team header
+    const header = document.createElement("div");
+    header.innerHTML = `
+      <div style="display:flex;align-items:center;gap:12px;padding:12px 20px;border-bottom:1px solid var(--border);background:var(--bg-soft);">
+        <div style="width:48px;height:48px;border-radius:8px;background:var(--bg-soft);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--text);">
+          ${(m.team_name || "T")[0]}
+        </div>
+        <div>
+          <div style="font-size:16;font-weight:600;color:var(--text);">${esc(m.team_name || "")}</div>
+          <div style="font-size:13;color:var(--muted);">ผู้จัดการ: ${esc(m.player_name || "")}</div>
+          <div style="font-size:12;color:var(--muted);">Team ID: <strong>${tid || "-"}</strong></div>
+        </div>
+      </div>`;
+
+    // Render pitch using renderKitSvg
+    const body = document.querySelector("#teamScoutModalOverlay .scout-modal-body");
+    if (body) {
+      body.innerHTML = "";
+      const pitchContainer = document.createElement("div");
+      pitchContainer.style.width = "100%";
+      pitchContainer.style.maxWidth = "720px";
+      pitchContainer.style.margin = "20px auto 0";
+
+      const starters = [...(res.lineup.starters || [])];
+      const bench = [...(res.lineup.bench || [])];
+
+      // Starters row with C/VC badge
+      const startersHtml = starters
+        .map((p) => {
+          const cap = p.is_captain ? `<span class="pitch-cap-badge" title="กัปตัน">C</span>` : "";
+          const vc = p.is_vice_captain ? `<span class="pitch-cap-badge" title="รองกัปตัน">VC</span>` : "";
+          const kit = typeof renderKitSvg === "function" ? renderKitSvg(p.team_short || "", p.pos) : "";
+          return `
+            <div class="pitch-starter-row" style="display:flex;align-items:center;gap:8px;padding:4px 0;">
+              <div style="width:32px;height:32px;${kit ? `background:url(${kit}) no-repeat center/contain` : ""};border-radius:4px;"></div>
+              <div style="flex:1;">
+                <div style="font-size:12;font-weight:600;color:var(--text);">${esc(p.web_name || "")}</div>
+                <div style="font-size:11;color:var(--muted);">${esc(p.pos_name || p.pos)} ${cap}${vc}</div>
+              </div>
+            </div>`;
+        })
+        .join("");
+
+      // Bench row
+      const benchHtml = bench.length
+        ? `<div class="pitch-bench-row" style="display:flex;align-items:center;gap:8px;padding:4px 0;margin-top:8px;border-top:1px solid var(--border);">
+            <span style="font-size:12;color:var(--muted);">เบนช์</span>
+            ${bench.map((p) => {
+              const kit = typeof renderKitSvg === "function" ? renderKitSvg(p.team_short || "", p.pos) : "";
+              return `<div style="width:32px;height:32px;${kit ? `background:url(${kit}) no-repeat center/contain` : ""};border-radius:4px;"></div>`;
+            }).join("")}
+          </div>`
+        : `<p style="font-size:12;color:var(--muted);">ไม่มีผู้ลงเข้าแข่งขัน</p>`;
+
+      pitchContainer.innerHTML = startersHtml + benchHtml;
+      body.appendChild(header);
+      body.appendChild(pitchContainer);
+    }
+
+    // Close button handler
+    const closeModal = () => {
+      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+    };
+
+    // Esc key to close
+    const onEsc = (e) => {
+      if (e.key === "Escape") closeModal();
+    };
+    document.addEventListener("keydown", onEsc);
+
+    // Backdrop click to close
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay || e.target.classList.contains("scout-modal-overlay")) {
+        closeModal();
+      }
+    });
+
+    // Focus trap: return focus to body when closed (basic)
+    setTimeout(() => overlay.dispatchEvent(new Event("modal:open")), 100);
+  }).catch((err) => {
+    showError(err.message);
+    if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+  });
+}
+
 window.FPLTabs = window.FPLTabs || {};
-window.FPLTabs.creators = { loadAllCreatorsForConsensus, runCopyCreatorCompare, renderCreatorConsensus, loadCreatorTeam };
+window.FPLTabs.creators = { loadAllCreatorsForConsensus, runCopyCreatorCompare, renderCreatorConsensus, loadCreatorTeam, openTeamScoutModal };
 })();

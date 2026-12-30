@@ -61,8 +61,7 @@
       btn.addEventListener("click", () => {
         const eid = Number(btn.dataset.entry);
         if (!eid) return;
-        switchToTab("creators", true);
-        loadCreatorTeam(eid);
+        loadTabModule("creators").then((m) => m.openTeamScoutModal(eid)).catch((err) => showError(err.message));
       });
     });
   }
