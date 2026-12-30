@@ -1556,6 +1556,7 @@ input:focus, select:focus {
   box-shadow: none !important;
 }
 .tab-cat-btn {
+  flex: 0 0 auto;
   background: #ffffff;
   color: var(--text);
   border: 1.5px solid #cfe4f7;
