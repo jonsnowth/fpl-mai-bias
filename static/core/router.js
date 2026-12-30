@@ -1,6 +1,6 @@
 /* FPL NBA — Core tab routing, sub-tabs, nav groups & bottom navigation (static/core/router.js) */
 
-const VALID_TABS = new Set(["pitch", "live", "transfers", "postreview", "scout", "price", "form", "fixtures", "standings", "setpieces", "league", "nbcc", "injuries", "creators", "model"]);
+const VALID_TABS = new Set(["pitch", "live", "transfers", "postreview", "scout", "compare", "price", "form", "fixtures", "standings", "setpieces", "league", "nbcc", "injuries", "creators", "model"]);
 
 function horizonMax() {
   const next = Number(state.transferData?.gws?.[0] || state.overview?.gw_ctx?.next_gw || 1);
@@ -61,11 +61,11 @@ const NAV_GROUPS = [
   { key: "live", icon: "🔴", label: "สด", tabs: ["live", "postreview"] },
   { key: "team", icon: "⚽", label: "ทีม", tabs: ["pitch"] },
   { key: "transfers", icon: "🔄", label: "ย้ายตัว", tabs: ["transfers"] },
-  { key: "explore", icon: "🔍", label: "สำรวจ", tabs: ["scout", "fixtures", "injuries", "standings", "model"] },
+  { key: "explore", icon: "🔍", label: "สำรวจ", tabs: ["scout", "compare", "fixtures", "injuries", "standings", "model"] },
   { key: "league", icon: "🏅", label: "ลีก", tabs: ["league", "nbcc", "creators"] },
 ];
 // The desktop top nav keeps "my team" as one dropdown, so its chip row lists live/pitch/transfers together
-const CHIP_GROUPS = [["live", "pitch", "transfers", "postreview"], NAV_GROUPS[3].tabs, NAV_GROUPS[4].tabs];
+const CHIP_GROUPS = [["live", "pitch", "transfers", "postreview"], ["scout", "fixtures", "injuries", "standings", "model"], NAV_GROUPS[4].tabs];
 function navGroupOf(tab) {
   return NAV_GROUPS.find((g) => g.tabs.includes(tab)) || NAV_GROUPS[0];
 }
@@ -181,9 +181,16 @@ function switchToTab(tabName, updateUrl = true) {
     return;
   }
   const target = VALID_TABS.has(tabName) ? tabName : "pitch";
+  if (target === "scout") {
+    const { sub: hashSub } = parseHashRoute();
+    if (hashSub === "compare") {
+      switchToTab("compare", updateUrl);
+      return;
+    }
+  }
   if (target === "league") setTimeout(runPendingLeagueLoad, 0);
   $$(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === target));
-  $$(".tab-cat-btn").forEach((c) => c.classList.remove("active"));
+  $$(".tab-cat-btn:not(.tab-btn)").forEach((c) => c.classList.remove("active"));
   const activeBtn = document.querySelector(`.tab-btn[data-tab="${target}"]`);
   activeBtn?.closest(".tab-group")?.querySelector(".tab-cat-btn")?.classList.add("active");
   $$(".tab-dropdown").forEach((d) => d.classList.add("hidden"));
@@ -210,6 +217,9 @@ function switchToTab(tabName, updateUrl = true) {
     ensureFixturesLoaded();
     renderClubXgCard();
   }
+  if (target === "compare" && !window.FPLTabs?.fixtures) {
+    loadTabModule("fixtures").catch(() => {});
+  }
   if (target === "transfers") {
     loadTabModule("transfers").catch((err) => showError(err.message));
   }
@@ -227,7 +237,7 @@ function switchToTab(tabName, updateUrl = true) {
   if (target === "scout") {
     renderBest11FormCard();
     ensureAvailabilityIndex(); // Item 21: availability badges on scout rows
-    if (["scout", "price", "compare", "form"].includes(hashSub) && document.querySelector(`[data-sc-sub="${hashSub}"]`)) {
+    if (["scout", "price", "form"].includes(hashSub) && document.querySelector(`[data-sc-sub="${hashSub}"]`)) {
       activateSubTab("data-sc-sub", hashSub, "sc-sub-", false);
       if (hashSub === "price") { loadPriceWatch(); ensureAvailabilityIndex(); }
       if (hashSub === "form") { syncOverviewWeights(); renderFormFixtureMatrix(); ensureFixturesLoaded(); }

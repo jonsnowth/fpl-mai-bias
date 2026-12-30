@@ -47,8 +47,7 @@ function quickComparePick(id) {
   }
   s2.value = label;
   s2.dataset.playerId = String(p.id);
-  switchToTab("scout");
-  activateSubTab("data-sc-sub", "compare", "sc-sub-", false);
+  switchToTab("compare");
   runCompare();
   $("#fx-sub-compare")?.scrollIntoView({ behavior: "smooth", block: "start" });
 }

@@ -207,6 +207,7 @@
           <button class="tab-btn" data-tab="model">🧮 โมเดล xPts</button>
         </div>
       </div>
+      <button class="tab-btn tab-cat-btn" data-tab="compare" type="button">⚔️ เทียบ 1v1</button>
       <div class="tab-group">
         <button class="tab-cat-btn" type="button">🏅 ลีก ▾</button>
         <div class="tab-dropdown hidden">
@@ -771,7 +772,6 @@
       <div class="sub-tabs-bar sc-subtabs">
         <button class="sub-tab-btn active" data-sc-sub="scout" type="button">🔍 ค้นหานักเตะ</button>
         <button class="sub-tab-btn" data-sc-sub="price" type="button">📈 ราคาขึ้น/ลง</button>
-        <button class="sub-tab-btn" data-sc-sub="compare" type="button">⚔️ เทียบ 1v1</button>
         <button class="sub-tab-btn" data-sc-sub="form" type="button">🎯 Form vs Fixture</button>
       </div>
       <div id="sc-sub-scout" class="sub-panel active">
@@ -882,35 +882,6 @@
       <!-- Shortlist (เทียบสูงสุด 3 คน) -->
       <div id="shortlistCard" class="card mt-16 hidden"></div>
 
-      <!-- Head-to-Head Compare -->
-      </div>
-      <div id="sc-sub-compare" class="sub-panel hidden">
-      <div id="fx-sub-compare" class="card mt-16">
-        <div class="section-toolbar" style="margin-bottom:8px;">
-          <h2 style="margin:0;">⚔️ เปรียบเทียบนักเตะตัวต่อตัว (1 vs 1)</h2>
-          <select id="cmpHorizonSelect" aria-label="เทียบ xPts กี่นัด">
-            <option value="1">เทียบ 1 นัด</option>
-            <option value="2">เทียบ 2 นัด</option>
-            <option value="3">เทียบ 3 นัด</option>
-            <option value="4">เทียบ 4 นัด</option>
-            <option value="5">เทียบ 5 นัด</option>
-            <option value="6" selected>เทียบ 6 นัด</option>
-            <option value="7">เทียบ 7 นัด</option>
-          </select>
-        </div>
-        <div class="compare-controls">
-          <div class="cmp-ac-wrap">
-            <input id="cmpSearch1" type="text" autocomplete="off" inputmode="search" placeholder="เลือกนักเตะคนที่ 1..." />
-            <div id="cmpAc1" class="cmp-ac-list hidden" role="listbox"></div>
-          </div>
-          <button id="cmpSwapBtn" class="vs-badge cmp-swap" type="button" title="สลับฝั่ง" aria-label="สลับฝั่ง">⇄</button>
-          <div class="cmp-ac-wrap">
-            <input id="cmpSearch2" type="text" autocomplete="off" inputmode="search" placeholder="เลือกนักเตะคนที่ 2..." />
-            <div id="cmpAc2" class="cmp-ac-list hidden" role="listbox"></div>
-          </div>
-        </div>
-        <div id="compareResult" class="compare-result hidden"></div>
-      </div>
       </div>
       <div id="sc-sub-price" class="sub-panel hidden">
       <!-- 3. Price Change Predictor (LiveFPL-style Summary & List) -->
@@ -970,6 +941,35 @@
       <div id="sc-sub-form" class="sub-panel hidden">
       <!-- Form vs Fixture 4-quadrant matrix -->
       <div id="formFixtureCard" class="card" style="margin-bottom:14px;"></div>
+      </div>
+    </main>
+    <main id="tab-compare" class="tab-panel">
+      <!-- Head-to-Head Compare -->
+      <div id="fx-sub-compare" class="card">
+        <div class="section-toolbar" style="margin-bottom:8px;">
+          <h2 style="margin:0;">⚔️ เปรียบเทียบนักเตะตัวต่อตัว (1 vs 1)</h2>
+          <select id="cmpHorizonSelect" aria-label="เทียบ xPts กี่นัด">
+            <option value="1">เทียบ 1 นัด</option>
+            <option value="2">เทียบ 2 นัด</option>
+            <option value="3">เทียบ 3 นัด</option>
+            <option value="4">เทียบ 4 นัด</option>
+            <option value="5">เทียบ 5 นัด</option>
+            <option value="6" selected>เทียบ 6 นัด</option>
+            <option value="7">เทียบ 7 นัด</option>
+          </select>
+        </div>
+        <div class="compare-controls">
+          <div class="cmp-ac-wrap">
+            <input id="cmpSearch1" type="text" autocomplete="off" inputmode="search" placeholder="เลือกนักเตะคนที่ 1..." />
+            <div id="cmpAc1" class="cmp-ac-list hidden" role="listbox"></div>
+          </div>
+          <button id="cmpSwapBtn" class="vs-badge cmp-swap" type="button" title="สลับฝั่ง" aria-label="สลับฝั่ง">⇄</button>
+          <div class="cmp-ac-wrap">
+            <input id="cmpSearch2" type="text" autocomplete="off" inputmode="search" placeholder="เลือกนักเตะคนที่ 2..." />
+            <div id="cmpAc2" class="cmp-ac-list hidden" role="listbox"></div>
+          </div>
+        </div>
+        <div id="compareResult" class="compare-result hidden"></div>
       </div>
     </main>
 
@@ -1635,11 +1635,11 @@
   </div>
 
   <script src="/core/ui-helpers.js?v=0f0cdbe0" defer></script>
-  <script src="/core/api-swr.js?v=fb8e797b" defer></script>
+  <script src="/core/api-swr.js?v=19715421" defer></script>
   <script src="/core/auth-sync.js?v=b53a3630" defer></script>
-  <script src="/core/modals.js?v=9eb86bde" defer></script>
+  <script src="/core/modals.js?v=e15a8e85" defer></script>
   <script src="/core/team-loader.js?v=bce27b41" defer></script>
-  <script src="/core/router.js?v=397a50d3" defer></script>
+  <script src="/core/router.js?v=b636ab76" defer></script>
   <script src="/tabs/pitch.js?v=8eb1aafb" defer></script>
   <script src="/app.js?v=cd9e55f7" defer></script>
   <script>
