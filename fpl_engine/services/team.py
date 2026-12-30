@@ -902,6 +902,44 @@ class TeamMixin:
             ],
         }
 
+    def get_creator_ranks(self, team_ids: list[int]) -> dict[str, Any]:
+        """Fetch overall rank & points for a list of creator team IDs (live-updated & auto-sorted)."""
+        clean_ids: list[int] = []
+        seen: set[int] = set()
+        for raw in team_ids or []:
+            try:
+                tid = int(raw)
+            except (TypeError, ValueError):
+                continue
+            if tid > 0 and tid not in seen:
+                seen.add(tid)
+                clean_ids.append(tid)
+            if len(clean_ids) >= 40:
+                break
+
+        results: dict[str, Any] = {}
+        if clean_ids:
+            def _fetch_one(tid: int) -> tuple[int, dict[str, Any] | None]:
+                try:
+                    return tid, self.client.get_entry(tid) or {}
+                except Exception:
+                    return tid, None
+
+            with ThreadPoolExecutor(max_workers=6) as pool:
+                fetched = list(pool.map(_fetch_one, clean_ids))
+
+            results = {
+                str(tid): {
+                    "overall_rank": int(entry.get("summary_overall_rank") or 0),
+                    "overall_points": int(entry.get("summary_overall_points") or 0),
+                    "event_points": entry.get("summary_event_points"),
+                }
+                for tid, entry in fetched
+                if entry is not None
+            }
+
+        return {"ranks": results}
+
     def get_creator_team(self, team_id: int) -> dict[str, Any]:
         """Fetch the latest public 15-man squad of a famous/creator FPL manager."""
         bootstrap = self.client.get_bootstrap()

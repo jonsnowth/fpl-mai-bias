@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 
 from fpl_engine.rivals import build_protect_chase_advice, simulate_rival_duel
-from fpl_engine.services.team import compute_season_wrapped, compute_team_value_guard
+from fpl_engine.services.team import TeamMixin, compute_season_wrapped, compute_team_value_guard
 from scripts.send_digest import format_post_gw_digest, format_pre_deadline_digest
 
 
@@ -135,6 +135,33 @@ class TestMegaFeatures(unittest.TestCase):
         self.assertIn("NBCC 26/27", post)
         self.assertIn("Alpha", post)
         self.assertIn("60฿", post)
+
+    def test_get_creator_ranks_skips_failed_team_fetch(self) -> None:
+        class _DummyClient:
+            def get_entry(self, tid: int) -> dict:
+                if tid == 200:
+                    return {
+                        "summary_overall_rank": 12345,
+                        "summary_overall_points": 789,
+                        "summary_event_points": 55,
+                    }
+                raise RuntimeError("boom")
+
+        mixin = TeamMixin()
+        mixin.client = _DummyClient()
+        res = mixin.get_creator_ranks([100, 200, 200, -1, "bad", 0])
+        self.assertEqual(
+            res,
+            {
+                "ranks": {
+                    "200": {
+                        "overall_rank": 12345,
+                        "overall_points": 789,
+                        "event_points": 55,
+                    }
+                }
+            },
+        )
 
 
 if __name__ == "__main__":

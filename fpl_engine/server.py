@@ -393,6 +393,15 @@ def _creator(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     return SERVICE._cached(f"creator:{cid}", 600, lambda: SERVICE.get_creator_team(cid))
 
 
+def _creators_ranks(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
+    raw = (q.get("ids") or [""])[0]
+    ids = sorted({int(x) for x in raw.split(",") if x.strip().isdigit() and int(x) > 0})[:40]
+    if not ids:
+        return {"ranks": {}}
+    key = f"creators_ranks:{','.join(str(x) for x in ids)}"
+    return SERVICE._cached(key, 1800, lambda: SERVICE.get_creator_ranks(ids))
+
+
 def _fixtures(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     horizon = q.get_int("horizon", 6) or 6
     return SERVICE._cached(f"fixtures:{horizon}", 300, lambda: SERVICE.get_fixtures_data(horizon=horizon))
@@ -614,6 +623,7 @@ GET_ROUTES: list[tuple[re.Pattern[str], Any]] = [
         (r"/api/chip-plan/(\d+)", _chip_plan),
         (r"/api/multi-gw-plan/(\d+)", _multi_gw_plan),
         (r"/api/creator/(\d+)", _creator),
+        (r"/api/creators/ranks", _creators_ranks),
         (r"/api/fixtures", _fixtures),
         (r"/api/fixture-swing", _fixture_swing),
         (

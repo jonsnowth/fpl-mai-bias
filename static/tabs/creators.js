@@ -8,6 +8,53 @@
 const CREATOR_CONSENSUS_CONCURRENCY = 4;
 
 let creatorConsensusInFlight = null;
+let creatorRanksPromise = null;
+
+function fmtShortRank(rank) {
+  const r = Number(rank || 0);
+  if (r <= 0) return "";
+  if (r < 1000) return `#${r}`;
+  if (r < 1000000) return `#${Math.round(r / 1000)}k`;
+  return `#${(r / 1000000).toFixed(2)}m`;
+}
+
+function sortCreatorPresetContainer(container) {
+  if (!container) return;
+  const btns = Array.from(container.querySelectorAll("[data-creator-id]"));
+  if (btns.length < 2) return;
+  btns.sort((a, b) => Number(a.dataset.orRank || 999999999) - Number(b.dataset.orRank || 999999999));
+  btns.forEach((b) => container.appendChild(b));
+}
+
+function updateCreatorButtonRank(teamId, rank) {
+  const r = Number(rank || 0);
+  $$(`[data-creator-id="${Number(teamId)}"]`).forEach((btn) => {
+    if (!btn.dataset.baseLabel) {
+      btn.dataset.baseLabel = btn.textContent.replace(/\s*\(#[^)]+\)\s*$/, "").trim();
+    }
+    const base = btn.dataset.baseLabel;
+    btn.textContent = r > 0 ? `${base} (${fmtShortRank(r)})` : base;
+    btn.dataset.orRank = String(r > 0 ? r : 999999999);
+  });
+}
+
+function refreshCreatorRanks() {
+  if (creatorRanksPromise) return creatorRanksPromise;
+  const ids = Array.from(new Set($$("[data-creator-id]").map((b) => Number(b.dataset.creatorId)).filter((n) => n > 0)));
+  if (!ids.length) return Promise.resolve(null);
+  creatorRanksPromise = apiGet(`/api/creators/ranks?ids=${ids.join(",")}`)
+    .then((res) => {
+      const ranks = res?.ranks || {};
+      Object.entries(ranks).forEach(([tid, info]) => {
+        updateCreatorButtonRank(tid, info?.overall_rank);
+      });
+      sortCreatorPresetContainer($("#creatorPresetsThai"));
+      sortCreatorPresetContainer($("#creatorPresets"));
+      return ranks;
+    })
+    .catch(() => null);
+  return creatorRanksPromise;
+}
 
 // Loads every visible (non-hidden) creator not yet cached, using a pool of
 // CREATOR_CONSENSUS_CONCURRENCY parallel requests. Re-renders consensus after each
@@ -211,6 +258,11 @@ function renderCreatorResult(res) {
   const chipStr = res.active_chip ? ` • ใช้ Chip: ${res.active_chip.toUpperCase()}` : "";
   $("#creatorTeamTitle").textContent = `${m.team_name} (${m.player_name})`;
   const tid = Number(res.__teamId || m.id || 0);
+  if (tid && m.overall_rank) {
+    updateCreatorButtonRank(tid, m.overall_rank);
+    sortCreatorPresetContainer($("#creatorPresetsThai"));
+    sortCreatorPresetContainer($("#creatorPresets"));
+  }
   const profileLink = tid
     ? ` • <a href="https://fantasy.premierleague.com/entry/${tid}/history" target="_blank" rel="noopener">🔗 โปรไฟล์ FPL</a>`
     : "";
@@ -235,6 +287,7 @@ function renderCreatorResult(res) {
 async function loadCreatorTeam(teamId) {
   if (!teamId) return null;
   const id = Number(teamId);
+  refreshCreatorRanks();
   creatorReqSeq += 1; // bump sequence so stale responses never overwrite the latest request
   const reqSeq = creatorReqSeq;
   showError("");
@@ -402,5 +455,5 @@ function openTeamScoutModal(teamId) {
 }
 
 window.FPLTabs = window.FPLTabs || {};
-window.FPLTabs.creators = { loadAllCreatorsForConsensus, runCopyCreatorCompare, renderCreatorConsensus, loadCreatorTeam, openTeamScoutModal };
+window.FPLTabs.creators = { loadAllCreatorsForConsensus, runCopyCreatorCompare, renderCreatorConsensus, loadCreatorTeam, openTeamScoutModal, refreshCreatorRanks };
 })();
