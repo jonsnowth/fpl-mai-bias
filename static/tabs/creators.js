@@ -215,10 +215,21 @@ function renderCreatorResult(res) {
     ? ` • <a href="https://fantasy.premierleague.com/entry/${tid}/history" target="_blank" rel="noopener">🔗 โปรไฟล์ FPL</a>`
     : "";
   $("#creatorTeamSub").innerHTML = `Team ID <strong>${tid || "-"}</strong> • อันดับโลก #${Number(m.overall_rank || 0).toLocaleString()}${chipStr}${profileLink}`;
-  $("#creatorGwBadge").textContent = `ข้อมูล GW${res.gw}`;
+  const liveRes = res.__live || null;
+  if (liveRes && liveRes.total_live_pts != null) {
+    $("#creatorGwBadge").textContent = `GW${res.gw} • ${liveRes.total_live_pts} แต้ม`;
+  } else {
+    $("#creatorGwBadge").textContent = `ข้อมูล GW${res.gw}`;
+  }
   $("#creatorPtsBadge").textContent = `${Number(m.overall_points).toLocaleString()} pts`;
   $("#creatorFetchMeta").innerHTML = `🕒 <strong>ดึงข้อมูลล่าสุดเมื่อ: ${res.fetched_at_thai} (เวลาไทย)</strong> • แสดงทีม GW${res.gw}`;
-  renderPitchNodes(res.lineup, "creator");
+  const liveById = new Map((liveRes?.players || []).map((lp) => [Number(lp.id), lp]));
+  const withLive = (arr) => (arr || []).map((p) => {
+    const lp = liveById.get(Number(p.id));
+    return lp ? { ...p, live_pts: Number(lp.pts || 0), live_mult: Number(lp.mult || 0) } : p;
+  });
+  const lineupForRender = { ...res.lineup, starters: withLive(res.lineup?.starters), bench: withLive(res.lineup?.bench) };
+  renderPitchNodes(lineupForRender, "creator");
 }
 
 async function loadCreatorTeam(teamId) {
@@ -237,12 +248,13 @@ async function loadCreatorTeam(teamId) {
   }
   try {
     setCreatorStatus(`⏳ กำลังดึงทีมล่าสุดของ #${id}...`);
-    const res = await apiGet(`/api/creator/${id}`);
+    const [res, liveRes] = await Promise.all([apiGet(`/api/creator/${id}`), apiGet(`/api/live/${id}`).catch(() => null)]);
     if (creatorReqSeq !== reqSeq) {
       // stale response from an older request; ignore it
       return res;
     }
     res.__teamId = id;
+    res.__live = liveRes;
     creatorCache.set(id, res);
     renderCreatorResult(res);
     return res;

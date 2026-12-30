@@ -1909,7 +1909,16 @@ function renderPitchNodes(lu, prefix) {
         ${subFor ? `<div class="autosub-badge" title="ประมาณการก่อนแมตช์: ${subFor} มีโอกาสไม่ได้ลงเล่น">🔄 Auto-Sub ลงแทน ${subFor}</div>` : ""}
         <div class="node-footer" style="flex-direction:column;align-items:center;gap:3px;">
           <span class="node-fx ${fdrCls}">${venueIcon}${fx.label || "-"}</span>
-          ${statMode === "xg" ? `<span class="node-xpts" style="font-size:11px;">${last3Xg}/${last3Xgi}</span>` : statMode === "form" ? `<span class="node-xpts" title="ฟอร์มจาก FPL API">${formVal.toFixed(1)}</span>` : (p.is_captain && !benchRole ? `<span class="node-xpts node-xpts-cap" title="กัปตัน: ${cardXpts.toFixed(1)} × ${capMult}">${(cardXpts * capMult).toFixed(1)} <small>(×${capMult})</small></span>` : `<span class="node-xpts">${cardXpts.toFixed(1)}</span>`)}
+          ${prefix === "creator" && p.live_pts != null
+            ? (() => {
+                const lPts = Number(p.live_pts);
+                const lMult = !benchRole && Number(p.live_mult || 0) > 1 ? Number(p.live_mult) : 1;
+                const shownPts = lPts * lMult;
+                return lMult > 1
+                  ? `<span class="node-xpts node-xpts-cap" title="แต้ม GW ล่าสุด: ${lPts} × ${lMult}">${shownPts} แต้ม <small>(×${lMult})</small></span>`
+                  : `<span class="node-xpts" title="แต้ม GW ล่าสุด">${shownPts} แต้ม</span>`;
+              })()
+            : (statMode === "xg" ? `<span class="node-xpts" style="font-size:11px;">${last3Xg}/${last3Xgi}</span>` : statMode === "form" ? `<span class="node-xpts" title="ฟอร์มจาก FPL API">${formVal.toFixed(1)}</span>` : (p.is_captain && !benchRole ? `<span class="node-xpts node-xpts-cap" title="กัปตัน: ${cardXpts.toFixed(1)} × ${capMult}">${(cardXpts * capMult).toFixed(1)} <small>(×${capMult})</small></span>` : `<span class="node-xpts">${cardXpts.toFixed(1)}</span>`))}
         </div>
       </div>`;
   };
