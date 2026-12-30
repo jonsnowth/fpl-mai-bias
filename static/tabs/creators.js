@@ -284,8 +284,10 @@ function openTeamScoutModal(teamId) {
   apiGet(`/api/creator/${id}`).then((res) => {
     if (!res) return showError("ดึงข้อมูลไม่สำเร็จ");
 
+    const esc = (s) =>
+      String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const m = res.manager;
-    const tid = Number(res.__teamId || m.id || 0);
+    const tid = Number(res.__teamId || m.id || id);
     const gw = res.gw || 0;
     const eventPoints = res.manager.event_points || null;
     const overallPoints = res.manager.overall_points || 0;
@@ -300,9 +302,10 @@ function openTeamScoutModal(teamId) {
     overlay.style.position = "fixed";
     overlay.style.top = "0";
     overlay.style.left = "0";
-    overlay.style.width = "96%";
-    overlay.style.maxWidth = "560px";
+    overlay.style.width = "100%";
     overlay.style.height = "100%";
+    overlay.style.padding = "8px";
+    overlay.style.boxSizing = "border-box";
     overlay.style.background = "rgba(0,0,0,0.4)";
     overlay.style.display = "flex";
     overlay.style.alignItems = "center";
