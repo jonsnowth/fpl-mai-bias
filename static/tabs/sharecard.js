@@ -387,7 +387,7 @@ function deliverShareImage(blob, filename) {
     const topEv = eventIcons(topP);
 
     // QR → deep link to this team, so a shared PNG can be scanned and opened (no typing).
-    const shareTeamId = state.teamId || Number($("#teamIdInput")?.value) || null;
+    const shareTeamId = state.teamId || parseTeamIdInput($("#teamIdInput")?.value) || null;
     const qr = await (async () => {
       try {
         await loadQrLib();

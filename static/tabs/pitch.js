@@ -1195,12 +1195,12 @@ function renderBest11FormCard() {
   const card = $("#best11FormCard");
   if (!card) return;
   if (!state.playersIndex?.length) {
-    card.innerHTML = `<h2 style="margin-top:0;">⭐ แนะนำ 11 ตัวที่ดีที่สุดในวีคนี้</h2><p class="muted">กำลังโหลดข้อมูลนักเตะ...</p>`;
+    card.innerHTML = `<h2 style="margin-top:0;">11 ตัวแนะนำสำหรับ GW ถัดไป</h2><p class="muted">กำลังโหลดข้อมูลนักเตะ...</p>`;
     return;
   }
   const best = computeBest11Lineup(state.playersIndex);
   if (!best) {
-    card.innerHTML = `<h2 style="margin-top:0;">⭐ แนะนำ 11 ตัวที่ดีที่สุดในวีคนี้</h2><p class="muted">ไม่สามารถจัดทีมที่ถูกกฎได้จากนักเตะที่มีอยู่</p>`;
+    card.innerHTML = `<h2 style="margin-top:0;">11 ตัวแนะนำสำหรับ GW ถัดไป</h2><p class="muted">ไม่สามารถจัดทีมที่ถูกกฎได้จากนักเตะที่มีอยู่</p>`;
     return;
   }
   const formation = `${best.need[2]}-${best.need[3]}-${best.need[4]}`;
@@ -1216,13 +1216,14 @@ function renderBest11FormCard() {
   best11Latest = best;
 
   const b11Card = (p) => `
-    <div class="player-node b11-node${owned.has(Number(p.id)) ? " is-owned" : ""}" data-pid="${p.id}" title="${owned.has(Number(p.id)) ? "อยู่ในทีมของคุณ" : ""}">
-      ${p.id === captain.id ? `<span class="card-tags card-tags-right"><span class="cap-tag">C</span></span>` : ""}
-      <div class="kit-row"><div class="kit-wrap">${renderKitSvg(p.team_short, p.pos)}</div></div>
-      <div class="node-name">${p.web_name}</div>
-      <div class="node-footer" style="flex-direction:column;align-items:center;gap:3px;">
-        ${fxPill(p)}
-        <span class="node-xpts">${xp(p).toFixed(1)}</span>
+    <div role="button" tabindex="0" class="player-node fplr-node b11-node${owned.has(Number(p.id)) ? " is-owned" : ""}" data-pid="${p.id}" title="${owned.has(Number(p.id)) ? "อยู่ในทีมของคุณ" : ""}">
+      <div class="fplr-kit-stage">
+        <div class="kit-wrap">${renderKitSvg(p.team_short, p.pos)}</div>
+        ${p.id === captain.id ? '<span class="fplr-cap-dot is-c" title="กัปตัน">C</span>' : ""}
+      </div>
+      <div class="fplr-plate">
+        <div class="fplr-name">${escHtml(p.web_name)}</div>
+        <div class="b11-match">${fxPill(p)}<span class="fplr-stat">${xp(p).toFixed(1)}</span></div>
       </div>
     </div>`;
   const pitchRows = [1, 2, 3, 4]
@@ -1242,9 +1243,9 @@ function renderBest11FormCard() {
     .join("");
 
   card.innerHTML = `
-    <div class="b11-head">
+    <div class="b11-head fplr-header-card page-tools">
       <div class="b11-title">
-        <h2>⭐ แนะนำ 11 ตัวที่ดีที่สุดในวีคนี้</h2>
+        <h2>11 ตัวแนะนำสำหรับ GW ถัดไป</h2>
         <span class="b11-pill">แผน ${formation}</span>
         <span class="li-info" tabindex="0" title="เลือกจาก xPts GW ถัดไป • ไม่เกิน 3 คน/ทีม • ไม่รวมนักเตะไม่พร้อมลงสนาม">i</span>
       </div>
@@ -1254,12 +1255,12 @@ function renderBest11FormCard() {
         <button id="best11ToSandboxBtn" class="btn btn-primary btn-sm" type="button" title="จับคู่ 11 ตัวนี้กับทีมของคุณเป็นดีลใน Sandbox (ซื้อคนที่ยังไม่มี, ขายคนตำแหน่งเดียวกันที่ xPts ต่ำสุดนอก 11)">🛠️ โหลดลง Sandbox</button>
       </div>
     </div>
-    <div class="b11-switch" role="tablist">
-      <button type="button" class="is-active" data-b11-view="pitch">สนาม</button>
-      <button type="button" data-b11-view="table">ตาราง</button>
+    <div class="b11-switch" role="group" aria-label="มุมมองทีมแนะนำ">
+      <button type="button" class="is-active" data-b11-view="pitch" aria-pressed="true">สนาม</button>
+      <button type="button" data-b11-view="table" aria-pressed="false">ตาราง</button>
     </div>
     <div class="b11-body" data-view="pitch">
-      <div class="b11-pitch"><div class="football-pitch">${pitchRows}</div></div>
+      <div class="b11-pitch pitch-fplr"><div class="football-pitch">${pitchRows}</div></div>
       <div class="b11-table">
         <table>
           <thead><tr><th>ตำแหน่ง</th><th>นักเตะ</th><th>คู่แข่ง</th><th class="num">ราคา</th><th class="num">xPts</th></tr></thead>
@@ -1271,7 +1272,10 @@ function renderBest11FormCard() {
   card.querySelectorAll("[data-b11-view]").forEach((btn) =>
     btn.addEventListener("click", () => {
       card.querySelector(".b11-body").dataset.view = btn.dataset.b11View;
-      card.querySelectorAll("[data-b11-view]").forEach((b) => b.classList.toggle("is-active", b === btn));
+      card.querySelectorAll("[data-b11-view]").forEach((b) => {
+        b.classList.toggle("is-active", b === btn);
+        b.setAttribute("aria-pressed", String(b === btn));
+      });
     })
   );
   $("#best11ToSandboxBtn")?.addEventListener("click", loadBest11IntoSandbox);
@@ -1765,10 +1769,10 @@ function renderPitchNodes(lu, prefix) {
     nameCounts[nm] = (nameCounts[nm] || 0) + 1;
   });
 
-  const gwOffset = Number(state.pitchGwOffset || 0);
+  const gwOffset = prefix === "pitch" ? Number(state.pitchGwOffset || 0) : 0;
   const nextGw = Number(state.overview?.gw_ctx?.next_gw || state.teamData?.gw_ctx?.next_gw || 1);
   const gwSel = $("#pitchGwSelect");
-  if (gwSel && nextGw) {
+  if (prefix === "pitch" && gwSel && nextGw) {
     if (!gwSel.options.length || Number(gwSel.dataset.baseGw || 0) !== nextGw) {
       gwSel.dataset.baseGw = String(nextGw);
       gwSel.innerHTML = Array.from({ length: Math.max(1, 38 - nextGw + 1) }, (_, i) => `<option value="${i}">GW${nextGw + i}</option>`).join("");
@@ -1801,10 +1805,10 @@ function renderPitchNodes(lu, prefix) {
   const statMode = $("#pitchStatSelect")?.value || "xpts";
   const formById = new Map(((state.playersIndex && state.playersIndex.length ? state.playersIndex : state.overview?.players_index) || []).map((x) => [Number(x.id), Number(x.form ?? 0)]));
   const getGwXpts = (p) => (gwOffset === 0 ? Number(p.xpts || 0) : estGwXpts(p, gwOffset));
-  if ($("#totalXiXpts") && gwOffset > 0) {
+  if (prefix === "pitch" && $("#totalXiXpts") && gwOffset > 0) {
     const xiSum = (lu.starters || []).reduce((s, p) => s + getGwXpts(p) * (p.is_captain ? 2 : 1), 0);
     $("#totalXiXpts").textContent = xiSum.toFixed(1);
-  } else if ($("#totalXiXpts") && lu.starting_xpts_with_captain !== undefined) {
+  } else if (prefix === "pitch" && $("#totalXiXpts") && lu.starting_xpts_with_captain !== undefined) {
     $("#totalXiXpts").textContent = Number(lu.starting_xpts_with_captain).toFixed(1);
   }
 
@@ -1812,7 +1816,7 @@ function renderPitchNodes(lu, prefix) {
   const capMult = Number(lu.starters?.find((p) => p.is_captain)?.multiplier) === 3 ? 3 : 2;
   if (gwOffset >= 5 && !state.fixturesData && typeof ensureFixturesLoaded === "function") {
     ensureFixturesLoaded().then(() => {
-      if (state.teamData?.lineup && Number(state.pitchGwOffset || 0) >= 5) {
+      if (state.fixturesData && state.teamData?.lineup && Number(state.pitchGwOffset || 0) >= 5) {
         renderPitchNodes(effectivePitchLineup(state.teamData.lineup), prefix);
       }
     });
@@ -1878,7 +1882,7 @@ function renderPitchNodes(lu, prefix) {
         ? `<span class="fplr-badge fplr-rot" title="${lowP60 ? `เสี่ยงโรเตชัน (โอกาสลง 60+ นาที ${Math.round(Number(p.p_60) * 100)}%)` : `xMin ${rot.xm}' • โอกาสลงเล่น ${rot.chance}%`}">⚠️</span>`
         : "";
       return `
-      <div class="player-node fplr-node ${venueCls}${subFor ? " autosub-in" : ""}" data-team-id="${p.team_id}" data-pid="${p.id}" data-prefix="${prefix}" style="cursor:pointer;" aria-label="${p.full_name || p.web_name}: ${cardXpts.toFixed(1)} xPts">
+      <div role="button" tabindex="0" class="player-node fplr-node ${venueCls}${subFor ? " autosub-in" : ""}" data-team-id="${p.team_id}" data-pid="${p.id}" data-prefix="${prefix}" style="cursor:pointer;" aria-label="${escHtml(p.full_name || p.web_name)}: ${cardXpts.toFixed(1)} xPts">
         <div class="fplr-kit-stage">
           <span class="fplr-badges-left">${eoTag}${spTag}${priceBadge}${rotIcon}${fplrAvailIcon(p)}</span>
           <div class="kit-wrap">${renderKitSvg(p.team_short, p.pos)}</div>
@@ -1897,28 +1901,30 @@ function renderPitchNodes(lu, prefix) {
       </div>`;
     }
     return `
-      <div class="player-node ${venueCls}${subFor ? " autosub-in" : ""}" data-team-id="${p.team_id}" data-pid="${p.id}" data-prefix="${prefix}" style="cursor:pointer;" aria-label="${p.full_name || p.web_name}: ${cardXpts.toFixed(1)} xPts">
+      <div role="button" tabindex="0" class="player-node ${venueCls}${subFor ? " autosub-in" : ""}" data-team-id="${p.team_id}" data-pid="${p.id}" data-prefix="${prefix}" style="cursor:pointer;" aria-label="${escHtml(p.full_name || p.web_name)}: ${cardXpts.toFixed(1)} xPts">
         <span class="card-tags card-tags-left">${eoTag}${spTag}</span>
         ${p.price_alert === "falling" ? `<span class="price-flag fall" title="ราคาอาจลงคืนนี้ (คนขายออกเยอะ) — ถ้าจะขาย ขายก่อนเดดไลน์ราคา">📉 ราคาจะลง</span>` : p.price_alert === "rising" ? `<span class="price-flag rise" title="ราคาอาจขึ้นคืนนี้ (คนซื้อเข้าเยอะ) — มูลค่าขายจะเพิ่ม">📈 ราคาจะขึ้น</span>` : ""}
         ${capBadge || rotBadge ? `<span class="card-tags card-tags-right">${rotBadge}${capBadge}</span>` : ""}
         <div class="kit-row">
           <div class="kit-wrap">${renderKitSvg(p.team_short, p.pos)}</div>
         </div>
-        <div class="node-name">${nameCounts[p.web_name] > 1 ? `${p.web_name} (${p.team_short})` : p.web_name}</div>
-        ${benchRole ? `<div class="muted" style="font-size:11px;font-weight:700;color:var(--text-2);text-align:center;">${benchRole}</div>` : ""}
-        ${subFor ? `<div class="autosub-badge" title="ประมาณการก่อนแมตช์: ${subFor} มีโอกาสไม่ได้ลงเล่น">🔄 Auto-Sub ลงแทน ${subFor}</div>` : ""}
-        <div class="node-footer" style="flex-direction:column;align-items:center;gap:3px;">
-          <span class="node-fx ${fdrCls}">${venueIcon}${fx.label || "-"}</span>
-          ${prefix === "creator" && p.live_pts != null
-            ? (() => {
-                const lPts = Number(p.live_pts);
-                const lMult = !benchRole && Number(p.live_mult || 0) > 1 ? Number(p.live_mult) : 1;
-                const shownPts = lPts * lMult;
-                return lMult > 1
-                  ? `<span class="node-xpts node-xpts-cap" title="แต้ม GW ล่าสุด: ${lPts} × ${lMult}">${shownPts} แต้ม <small>(×${lMult})</small></span>`
-                  : `<span class="node-xpts" title="แต้ม GW ล่าสุด">${shownPts} แต้ม</span>`;
-              })()
-            : (statMode === "xg" ? `<span class="node-xpts" style="font-size:11px;">${last3Xg}/${last3Xgi}</span>` : statMode === "form" ? `<span class="node-xpts" title="ฟอร์มจาก FPL API">${formVal.toFixed(1)}</span>` : (p.is_captain && !benchRole ? `<span class="node-xpts node-xpts-cap" title="กัปตัน: ${cardXpts.toFixed(1)} × ${capMult}">${(cardXpts * capMult).toFixed(1)} <small>(×${capMult})</small></span>` : `<span class="node-xpts">${cardXpts.toFixed(1)}</span>`))}
+        <div class="fplr-plate">
+          <div class="node-name">${nameCounts[p.web_name] > 1 ? `${p.web_name} (${p.team_short})` : p.web_name}</div>
+          ${benchRole ? `<div class="muted" style="font-size:11px;font-weight:700;color:var(--text-2);text-align:center;">${benchRole}</div>` : ""}
+          ${subFor ? `<div class="autosub-badge" title="ประมาณการก่อนแมตช์: ${subFor} มีโอกาสไม่ได้ลงเล่น">🔄 Auto-Sub ลงแทน ${subFor}</div>` : ""}
+          <div class="node-footer" style="flex-direction:column;align-items:center;gap:3px;">
+            <span class="node-fx ${fdrCls}">${venueIcon}${fx.label || "-"}</span>
+            ${prefix === "creator" && p.live_pts != null
+              ? (() => {
+                  const lPts = Number(p.live_pts);
+                  const lMult = !benchRole && Number(p.live_mult || 0) > 1 ? Number(p.live_mult) : 1;
+                  const shownPts = lPts * lMult;
+                  return lMult > 1
+                    ? `<span class="node-xpts node-xpts-cap" title="แต้ม GW ล่าสุด: ${lPts} × ${lMult}">${shownPts} แต้ม <small>(×${lMult})</small></span>`
+                    : `<span class="node-xpts" title="แต้ม GW ล่าสุด">${shownPts} แต้ม</span>`;
+                })()
+              : (statMode === "xg" ? `<span class="node-xpts" style="font-size:11px;">${last3Xg}/${last3Xgi}</span>` : statMode === "form" ? `<span class="node-xpts" title="ฟอร์มจาก FPL API">${formVal.toFixed(1)}</span>` : (p.is_captain && !benchRole ? `<span class="node-xpts node-xpts-cap" title="กัปตัน: ${cardXpts.toFixed(1)} × ${capMult}">${(cardXpts * capMult).toFixed(1)} <small>(×${capMult})</small></span>` : `<span class="node-xpts">${cardXpts.toFixed(1)}</span>`))}
+          </div>
         </div>
       </div>`;
   };
@@ -2270,7 +2276,7 @@ $("#autoBenchBtn")?.addEventListener("click", () => {
   renderPitchTab(state.teamData);
 });
 $("#saveSquadBtn")?.addEventListener("click", () => {
-  const tid = state.teamId || Number($("#teamIdInput")?.value);
+  const tid = state.teamId || parseTeamIdInput($("#teamIdInput")?.value);
   const eff = effectivePitchLineup(state.teamData?.lineup);
   if (!tid || !eff?.starters?.length) return showError("กรุณาโหลดทีมก่อนเซฟครับ");
   if (state.pitchFormation) {
@@ -2280,7 +2286,7 @@ $("#saveSquadBtn")?.addEventListener("click", () => {
   const lu = state.teamData.lineup;
   saveLocalLineup();
   if (!window.FPLCloud?.getCurrentUser?.()) {
-    showQuickToast?.("เซฟลงเครื่องแล้ว (ล็อกอิน Google เพื่อซิงก์ข้ามเครื่อง)");
+    showQuickToast?.("บันทึกแผนในเครื่องแล้ว อย่าลืมยืนยันทีมจริงในเว็บ FPL");
   }
   try {
     const payload = {
@@ -2301,12 +2307,13 @@ $("#saveSquadBtn")?.addEventListener("click", () => {
     const savedOverrides = { ...(state.cloudProfile?.savedOverrides || {}), [tid]: overrides };
     state.cloudProfile = { ...(state.cloudProfile || {}), savedSquads, savedOverrides };
     syncProfileToCloud({ savedSquads, savedOverrides });
+    if (window.FPLCloud?.getCurrentUser?.()) showQuickToast?.("บันทึกแผนใน FPL NBA แล้ว อย่าลืมยืนยันทีมจริงในเว็บ FPL");
 
     $("#resetSavedSquadBtn")?.classList.remove("hidden");
     const btn = $("#saveSquadBtn");
     if (btn) {
       const orig = btn.textContent;
-      btn.textContent = "✅ เซฟทีมแล้ว!";
+      btn.textContent = "บันทึกแล้ว";
       setTimeout(() => (btn.textContent = orig), 2000);
     }
   } catch (err) {
@@ -2314,7 +2321,7 @@ $("#saveSquadBtn")?.addEventListener("click", () => {
   }
 });
 $("#resetSavedSquadBtn")?.addEventListener("click", () => {
-  const tid = state.teamId || Number($("#teamIdInput")?.value);
+  const tid = state.teamId || parseTeamIdInput($("#teamIdInput")?.value);
   if (tid) {
     clearLocalLineup(tid);
     if (state.savedSquadTid === Number(tid)) state.savedSquadTid = null;

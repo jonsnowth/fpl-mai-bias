@@ -423,7 +423,7 @@
       : `<span class="cp-pill cp-pill-warn">Audit Only</span>`;
 
     const headerHtml = `
-      <div class="card pgr-header">
+      <div class="card fplr-header-card pgr-header">
         <div class="pgr-header-left">
           <h2 class="pgr-title">🎯 Post-GW Review <span class="pgr-sub">Luck vs Skill</span></h2>
           <div class="pgr-badges">${modePill}${chipBadge}</div>

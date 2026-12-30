@@ -26,7 +26,7 @@ function setTransfersPending(on) {
   const btn = $("#calcTransfersBtn");
   if (!btn) return;
   if (!btn.dataset.label) btn.dataset.label = btn.textContent;
-  btn.textContent = on ? "⏳ กำลังคำนวณแผนให้อยู่ (ครั้งแรกอาจนานถึง 1 นาที)..." : btn.dataset.label;
+  btn.textContent = on ? "กำลังคำนวณแผน…" : btn.dataset.label;
   btn.disabled = !!on;
 }
 
@@ -255,6 +255,7 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
     renderHeaderContext(teamData.gw_ctx);
     renderManagerMeta(teamData.manager);
     renderPitchTab(teamData);
+    if ($("#tab-scout.active #sc-sub-xi.active")) renderBest11FormCard();
     loadSquadInjuryNewsBanner(teamData);
     renderChipPlannerLazy();
     try { window.FPLTabs?.transfers?.renderSandbox(); } catch {}
@@ -271,6 +272,7 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
       }
     }, 1500);
   } catch (err) {
+    if (!state.teamData) $$(".demo-trigger-btn").forEach((b) => b.classList.remove("hidden"));
     // FPL answers 503 for a while after each deadline while it updates the game
     const fplBusy = /FPL API ไม่ว่าง \(5\d\d\)/.test(err.message || "");
     showError(
@@ -308,12 +310,12 @@ function renderManagerMeta(mgr) {
         : ""
       : "";
 
-  const kpiCard = "display:inline-flex;flex-direction:column;justify-content:center;padding:5px 11px;border-radius:10px;background:var(--bg-card);color:var(--text);border:1px solid var(--border);line-height:1.25;";
   // Manager stats moved to the live-points tab; the header keeps only the team name and chips
   // Team name sits in the top bar, beside the Google login button (stays visible while scrolling)
   const topName = $("#topbarTeamName");
   if (topName) {
-    topName.innerHTML = `👤 ${mgr.team_name} <span class="ttn-caret" aria-hidden="true">▾</span>`;
+    topName.textContent = `${mgr.team_name || "ทีม #" + mgr.team_id} ▾`;
+    topName.setAttribute("aria-label", `สลับทีม · ${mgr.team_name || mgr.team_id}`);
     topName.classList.remove("hidden");
   }
   updateViewingBar();
@@ -323,10 +325,10 @@ function renderManagerMeta(mgr) {
   if (pitchChips) pitchChips.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">${chipsHtml}</span>`;
   const liveStats = $("#liveManagerStats");
   if (liveStats) liveStats.innerHTML = `
-    <div style="${kpiCard}"><span class="muted" style="font-size:11px;">แต้มรวม • อันดับโลก</span><span style="display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--text);"><strong>${Number(mgr.overall_points).toLocaleString()}</strong> <span class="muted">(#${currRank.toLocaleString()})</span> ${rankBadge}</span></div>
-    <div style="${kpiCard}"><span class="muted" style="font-size:11px;">💎 มูลค่าทีม</span><strong style="font-size:13px;color:var(--emerald-bright);">${fmtCost(mgr.total_market_value || mgr.total_sellable_value)}</strong></div>
-    <div style="${kpiCard}"><span class="muted" style="font-size:11px;">💰 ขายจริง</span><strong style="font-size:13px;color:var(--text);">${fmtCost(mgr.total_sellable_value)}</strong></div>
-    <div style="${kpiCard}"><span class="muted" style="font-size:11px;">💵 เงินสด</span><strong style="font-size:13px;color:#10b981;">${fmtCost(mgr.bank ?? mgr.entry_bank ?? 0)}</strong></div>
+    <div class="manager-stat"><span class="muted" style="font-size:11px;">แต้มรวม • อันดับโลก</span><span style="display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--text);"><strong>${Number(mgr.overall_points).toLocaleString()}</strong> <span class="muted">(#${currRank.toLocaleString()})</span> ${rankBadge}</span></div>
+    <div class="manager-stat"><span class="muted" style="font-size:11px;">💎 มูลค่าทีม</span><strong style="font-size:13px;color:var(--emerald-bright);">${fmtCost(mgr.total_market_value || mgr.total_sellable_value)}</strong></div>
+    <div class="manager-stat"><span class="muted" style="font-size:11px;">💰 ขายจริง</span><strong style="font-size:13px;color:var(--text);">${fmtCost(mgr.total_sellable_value)}</strong></div>
+    <div class="manager-stat"><span class="muted" style="font-size:11px;">💵 เงินสด</span><strong style="font-size:13px;color:#10b981;">${fmtCost(mgr.bank ?? mgr.entry_bank ?? 0)}</strong></div>
   `;
 
   const wcBudget = $("#wcBudgetInput");
@@ -338,7 +340,7 @@ function renderManagerMeta(mgr) {
   if (lgSel) {
     const leagues = mgr.classic_leagues || [];
     lgSel.innerHTML = `<option value="">-- เลือกลีกของทีมฉัน (${leagues.length}) --</option>` +
-      leagues.map((l) => `<option value="${l.id}">${l.name} (#${l.rank || "-"})</option>`).join("");
+      leagues.map((l) => `<option value="${l.id}">${escHtml(l.name)} (#${l.rank || "-"})</option>`).join("");
   }
   const slot = $("#settingsTeamSlot");
   const searchBox = $("#topbarSearchBox");

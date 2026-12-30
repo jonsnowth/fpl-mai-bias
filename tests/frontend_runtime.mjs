@@ -402,3 +402,118 @@ test("cachedApiGet stale revalidation runs quietly and deduplicates", async () =
   await new Promise((resolve) => setTimeout(resolve, 10));
   assert.equal(staleFetches(), 1, "second cachedApiGet must deduplicate the background fetch");
 });
+
+test("each main page has a sidebar button, mobile group, title icon and panel", () => {
+  const { ctx } = bootFrontend();
+  const html = readFileSync(join(staticDir, "index.html"), "utf8");
+  const panels = Array.from(html.matchAll(/<main id="tab-([\w-]+)"/g), m => m[1]).sort();
+  const buttons = Array.from(html.matchAll(/class="sidebar-item [^"]+" data-tab="([\w-]+)"/g), m => m[1]).sort();
+  assert.equal(panels.length, 13);
+  assert.deepEqual(buttons, panels);
+  const mobile = vm.runInContext("NAV_GROUPS.flatMap(group => group.tabs)", ctx);
+  assert.deepEqual(Array.from(mobile).sort(), panels);
+  for (const tab of panels) {
+    assert.doesNotMatch(ctx.navIcon(tab), /undefined/);
+    assert.equal(ctx.resolvePage(tab).tab, tab);
+  }
+});
+
+test("deep links round-trip, preserve legacy aliases and fall back within the correct group", () => {
+  const { ctx } = bootFrontend();
+  const html = readFileSync(join(staticDir, "index.html"), "utf8");
+  const groups = vm.runInContext("SUB_PAGES", ctx);
+  for (const [tab, { attr, prefix, values }] of Object.entries(groups)) {
+    for (const sub of values) {
+      assert.ok(html.includes(`${attr}="${sub}"`));
+      assert.ok(html.includes(`id="${prefix}${sub}"`));
+      const route = ctx.parseHashRoute(ctx.pageHash(tab, sub));
+      assert.equal(ctx.resolvePage(route.tab, route.sub).sub, sub);
+    }
+    assert.equal(ctx.resolvePage(tab, "unknown").sub, values[0]);
+  }
+  for (const [name, sub, url] of [
+    ["price", "", "#scout/price"], ["form", "", "#scout/form"],
+    ["setpieces", "", "#injuries/setpieces"], ["scout", "compare", "#compare"],
+    ["pitch", "plan", "#pitch"], ["unknown", "", "#pitch"],
+  ]) {
+    const target = ctx.resolvePage(name, sub);
+    assert.equal(ctx.pageHash(target.tab, target.sub), url);
+  }
+});
+
+test("sub-navigation updates visible content, history and accessibility together", () => {
+  const { ctx } = bootFrontend();
+  const buttons = [makeEl(), makeEl()];
+  const panels = { "inj-sub-injuries": makeEl(), "inj-sub-setpieces": makeEl() };
+  buttons[0].setAttribute("data-inj-sub", "injuries");
+  buttons[1].setAttribute("data-inj-sub", "setpieces");
+  ctx.document.querySelectorAll = selector => selector === "[data-inj-sub]" ? buttons : [];
+  ctx.document.getElementById = id => panels[id];
+  const replaced = [];
+  ctx.history.replaceState = (_, __, hash) => replaced.push(hash);
+  let loads = 0;
+  ctx.loadSetPieceMatrix = () => loads++;
+  ctx.activateSubTab("data-inj-sub", "setpieces", "inj-sub-");
+  assert.equal(buttons[1].getAttribute("aria-pressed"), "true");
+  assert.equal(buttons[1].getAttribute("aria-controls"), "inj-sub-setpieces");
+  assert.ok(panels["inj-sub-injuries"].classList.contains("hidden"));
+  assert.ok(panels["inj-sub-setpieces"].classList.contains("active"));
+  ctx.activateSubTab("data-inj-sub", "invalid", "inj-sub-");
+  ctx.activateSubTab("data-inj-sub", "injuries", "inj-sub-");
+  assert.equal(loads, 1);
+  assert.deepEqual(replaced, ["#injuries/setpieces", "#injuries"]);
+  assert.equal(buttons[1].getAttribute("aria-pressed"), "false");
+  assert.ok(panels["inj-sub-setpieces"].classList.contains("hidden"));
+});
+
+test("a creator or wildcard preview cannot overwrite the user's selected GW and XI score", () => {
+  const { ctx } = bootFrontend();
+  const nodes = new Map();
+  ctx.document.querySelector = (sel) => {
+    if (!nodes.has(sel)) nodes.set(sel, makeEl());
+    return nodes.get(sel);
+  };
+  vm.runInContext("state.pitchGwOffset = 2", ctx);
+  const score = ctx.document.querySelector("#totalXiXpts");
+  score.textContent = "57.3";
+  const gw = ctx.document.querySelector("#pitchGwSelect");
+  gw.value = "2";
+  for (const prefix of ["creator", "wc"]) {
+    ctx.renderPitchNodes({ ...makeSquad15(), starting_xpts_with_captain: 72 }, prefix);
+    assert.equal(score.textContent, "57.3");
+    assert.equal(gw.value, "2");
+    assert.match(nodes.get(`#${prefix}RowGK`).innerHTML, /class="fplr-plate"/);
+  }
+});
+
+test("the last scout search wins and a failure replaces the loading state with a retry hint", async () => {
+  const { ctx } = bootFrontend();
+  const table = makeEl(), tbody = makeEl(), query = makeEl(), feedback = makeEl();
+  const nodes = { "#scoutTable": table, "#scoutTable tbody": tbody, "#scoutQuery": query, "#scoutFeedback": feedback };
+  ctx.document.querySelector = sel => nodes[sel] || null;
+  const requests = [];
+  ctx.cachedApiGet = () => new Promise((resolve, reject) => requests.push({ resolve, reject }));
+  ctx.getModelWeightsParam = () => "";
+  ctx.enrichScoutShooting = async () => {};
+  vm.runInContext(readFileSync(join(staticDir, "tabs/scout.js"), "utf8"), ctx);
+  const scout = ctx.FPLTabs.scout;
+  query.value = "first";
+  const first = scout.load();
+  query.value = "second";
+  const second = scout.load();
+  assert.equal(table.getAttribute("aria-busy"), "true");
+  requests[1].resolve({ players: [] });
+  await second;
+  requests[0].resolve({ players: [{ id: 19 }] });
+  await first;
+  assert.equal(scout.cachedPlayers().length, 0);
+  assert.equal(table.getAttribute("aria-busy"), "false");
+  assert.match(tbody.innerHTML, /ไม่พบนักเตะ/);
+  const failed = scout.load();
+  requests[2].reject(new Error("offline"));
+  await failed;
+  assert.equal(tbody.innerHTML, "");
+  assert.equal(feedback.classList.contains("hidden"), false);
+  assert.match(feedback.textContent, /ลองอีกครั้ง/);
+  assert.equal(table.getAttribute("aria-busy"), "false");
+});

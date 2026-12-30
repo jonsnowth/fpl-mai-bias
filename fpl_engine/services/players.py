@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 import json
 import difflib
+import unicodedata
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -16,6 +17,31 @@ from fpl_engine.backtest import (
 )
 from fpl_engine.model import minutes_scenarios
 from fpl_engine.services.core import THAI_NAME_ALIASES
+
+
+# Match the Scout input's accent folding without discarding Thai vowel signs.
+_SEARCH_CHARS = str.maketrans({"ø": "o", "ß": "ss", "æ": "ae", "œ": "oe", "đ": "d", "ð": "d", "þ": "th"})
+
+
+def _search_text(value: str) -> str:
+    decomposed = unicodedata.normalize("NFD", value.lower())
+    return "".join(c for c in decomposed if not "\u0300" <= c <= "\u036f").translate(_SEARCH_CHARS)
+
+
+def _search_players(players: list[dict[str, Any]], query: str) -> list[dict[str, Any]]:
+    q = _search_text(query.strip())
+    q = THAI_NAME_ALIASES.get(q, q)
+    if not q:
+        return players
+    names = [(p, _search_text(p["web_name"]), _search_text(p["full_name"])) for p in players]
+    matches = [p for p, web, full in names if q in web or q in full or q in p["team_short"].lower()]
+    # Keep an exact name search precise even when filters exclude the matching player.
+    if matches or len(q) < 4:
+        return matches
+    tokens = [(p, (web + " " + full).split()) for p, web, full in names]
+    vocab = {word for _, words in tokens for word in words}
+    close = set(difflib.get_close_matches(q, sorted(vocab), n=10, cutoff=0.72))
+    return [p for p, words in tokens if not close.isdisjoint(words)]
 
 
 class PlayersMixin:
@@ -322,27 +348,14 @@ class PlayersMixin:
         _, _, gw_ctx, proj = self._load_projections(horizon=hz, model_weights=model_weights)
         understat = self.client.get_understat_epl_players()
         players = list(proj["players"].values())
-        q = query.strip().lower()
-        q = THAI_NAME_ALIASES.get(q, q)
-        # Typo tolerance (e.g. "haalnd"): fuzzy-match the query against name tokens, only for longer queries
-        close_tokens: set[str] = set()
-        if q and len(q) >= 4:
-            vocab = {w for p in players for w in f"{p['web_name']} {p['full_name']}".lower().split()}
-            close_tokens = set(difflib.get_close_matches(q, list(vocab), n=10, cutoff=0.72))
-
         filtered = []
-        for p in players:
+        for p in _search_players(players, query):
             if pos is not None and p["pos"] != pos:
                 continue
             if team_id is not None and p["team_id"] != team_id:
                 continue
             if max_cost is not None and p["now_cost"] > max_cost:
                 continue
-            if q:
-                names_hit = q in p["web_name"].lower() or q in p["full_name"].lower() or q in p["team_short"].lower()
-                fuzzy_hit = bool(close_tokens) and any(t in close_tokens for t in f"{p['web_name']} {p['full_name']}".lower().split())
-                if not names_hit and not fuzzy_hit:
-                    continue
             filtered.append(p)
 
         key_map = {

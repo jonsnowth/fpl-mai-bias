@@ -1656,9 +1656,9 @@ td.chip-pick { font-weight: 700; background: var(--emerald-dim); }
   transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
 .pw-mode-btn.is-on {
-  background: #2563eb;
-  border-color: #2563eb;
-  color: #fff;
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
 }
 .pw-scope-tabs {
   display: grid;
@@ -1677,8 +1677,8 @@ td.chip-pick { font-weight: 700; background: var(--emerald-dim); }
   cursor: pointer;
 }
 .pw-scope-tab.is-on {
-  color: #2563eb;
-  border-bottom-color: #2563eb;
+  color: var(--brand-ink);
+  border-bottom-color: var(--brand);
 }
 .pw-filter-bar {
   display: flex;
@@ -1702,9 +1702,9 @@ td.chip-pick { font-weight: 700; background: var(--emerald-dim); }
   cursor: pointer;
 }
 .pw-view-pill.is-on {
-  background: #2563eb;
-  border-color: #2563eb;
-  color: #fff;
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
 }
 .pw-search {
   flex: 1 1 130px;
@@ -2345,13 +2345,6 @@ td.chip-pick { font-weight: 700; background: var(--emerald-dim); }
 .section-toolbar h2 { margin: 0; font-size: 17.5px; }
 .horizon-picker { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
 
-/* Left edge padding so headings are never clipped */
-#tab-transfers {
-  padding-left: 16px;
-  padding-right: 16px;
-  box-sizing: border-box;
-}
-
 /* Slim utility bar (Hit break-even + EO radar) */
 .card.transfer-utility-bar {
   display: flex;
@@ -2963,11 +2956,11 @@ td.chip-pick { font-weight: 700; background: var(--emerald-dim); }
 .rv-cap { padding: 2px 8px; border-radius: 9999px; border: 1px solid var(--border); font-size: 12px; }
 .rv-mine td { background: rgba(16, 185, 129, 0.12); }
 
-/* Manager KPI cards: keep all four on one row on phones */
+/* Manager summary on phones */
 @media (max-width: 640px) {
   #liveManagerStats {
     display: grid;
-    grid-template-columns: 1.35fr 1fr 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: stretch;
     gap: 6px;
   }
@@ -3113,7 +3106,6 @@ td.chip-pick { font-weight: 700; background: var(--emerald-dim); }
 
 
 /* ==================== TRANSFER PLANNER: top-down layout ==================== */
-.tr-toptabs { margin-bottom: 10px; }
 .tr-statusbar { padding: 8px 12px; }
 .tr-stats { align-items: center; gap: 4px 8px; font-size: 12.5px; color: var(--muted); }
 .tr-stats b { color: var(--text); font-weight: 800; }
@@ -3171,8 +3163,6 @@ td.chip-pick { font-weight: 700; background: var(--emerald-dim); }
 .tr-alt-gain { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
 
 @media (max-width: 639px) {
-  .tr-toptabs { overflow-x: auto; flex-wrap: nowrap; }
-  .tr-toptabs .sub-tab-btn { white-space: nowrap; }
   .tr-horizon { margin-left: 0; }
   .tr-options { gap: 4px; }
   .tr-opt { padding: 8px 8px; }
@@ -3187,8 +3177,6 @@ td.chip-pick { font-weight: 700; background: var(--emerald-dim); }
   .tr-alt-row .btn { grid-column: 2 / -1; justify-self: start; }
 }
 @media (max-width: 639px) {
-  .tr-toptabs { display: flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
-  .tr-toptabs::-webkit-scrollbar { display: none; }
   .tr-options { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
   .tr-opt-label { font-size: 11px; }
   .tr-opt-sub { font-size: 9.5px; line-height: 1.3; }
@@ -3198,12 +3186,7 @@ td.chip-pick { font-weight: 700; background: var(--emerald-dim); }
 /* Android (Chrome / Xiaomi / Samsung browsers) can auto-enlarge text in some blocks ("font boosting"),
    which pushed fixed-width rows off-screen on some phones. Keep text at the sizes the CSS asks for. */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-/* Transfer top tabs: never squeeze a tab narrower than its label */
-.tr-toptabs .sub-tab-btn { flex: 0 0 auto; }
 @media (max-width: 639px) {
-  /* 4 tabs as a 2x2 grid: every label fully visible, no sideways scrolling */
-  .tr-toptabs { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; overflow: visible; }
-  .tr-toptabs .sub-tab-btn { white-space: normal; text-align: center; padding: 7px 6px; font-size: 12.5px; line-height: 1.25; min-width: 0; }
   .tr-statusbar { gap: 6px 10px; }
   .tr-chip-pill { padding: 5px 10px; font-size: 12px; }
   .tr-horizon input { display: none; }
@@ -3217,7 +3200,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     width: 150px; min-width: 150px; max-width: 150px;
     white-space: normal; line-height: 1.35;
   }
-  #scoutTable td:first-child strong.scout-player-name { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+  #scoutTable td:first-child .scout-player-name { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
   #scoutTable td:first-child .quick-cmp-btn,
   #scoutTable td:first-child .shortlist-add-btn { font-size: 0 !important; padding: 1px 5px !important; margin-top: 2px; }
   #scoutTable td:first-child .quick-cmp-btn::before { content: "⚔️"; font-size: 12px; }
@@ -4682,3 +4665,247 @@ body.dev-mode-on [data-dev-key]:hover {
 
 
 
+
+/* Secondary panels keep the lineup layout, while score and FDR colours retain their meaning. */
+:is(#liveSquadCard, #creatorResultArea, #wcResultArea) .player-node {
+  background: transparent;
+  color: var(--text);
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  min-width: 0;
+  align-items: center;
+}
+:is(#liveSquadCard, #creatorResultArea, #wcResultArea) .player-node .fplr-plate {
+  width: 100%;
+  padding-bottom: 4px;
+}
+:is(#liveSquadCard, #creatorResultArea, #wcResultArea) .node-name {
+  color: var(--text);
+  width: 100%;
+  font-size: 11px;
+  border-bottom: 1px solid var(--border);
+  padding: 4px;
+  margin: 0 0 4px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+:is(#liveSquadCard, #creatorResultArea, #wcResultArea) .node-footer { justify-content: center; }
+#liveSquadCard .live-ev:empty { display: none; }
+#liveSquadCard .live-node.ms-wait .live-pts { border-color: var(--line-strong); }
+#creatorResultArea .football-pitch, #creatorResultArea .bench-dock { max-width: 740px; margin-inline: auto; }
+.b11-match { display: flex; justify-content: space-evenly; align-items: center; flex-wrap: wrap; font-size: 11px; }
+.b11-match .node-fx { font-size: 10px; white-space: normal; }
+.b11-node.is-owned .fplr-plate { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
+.b11-pitch, .b11-table { min-width: 0; overflow-x: auto; padding: 5px; }
+.b11-pitch .pitch-row { gap: 4px; }
+#tab-scout .scout-top-row { flex-wrap: nowrap; }
+#tab-scout .scout-top-row #scoutQuery { flex: 1; }
+#tab-scout .scout-top-row .btn { flex: none; }
+.tab-panel .page-tools .filter-row, #tab-nbcc .filter-row { gap: 8px; }
+#tab-scout .scout-colset-btn.btn-primary, #tab-standings .standings-mode-btn.btn-primary, #tab-standings .standings-gw-preset.btn-primary {
+  color: var(--surface) !important;
+  background: var(--ink) !important;
+  border-color: var(--ink) !important;
+}
+#tab-standings .card, #fx-sub-compare, #tab-model .mwx { contain: style; }
+#tab-standings .std-cols-wrap { position: relative; }
+#tab-league .page-tools .filter-row, #tab-injuries .page-tools .filter-row { width: 100%; }
+#tab-league #leagueSelect, #tab-injuries #injSearchInput { flex: 1 1 165px; }
+.tab-panel .tr-statusbar { padding: 12px 14px; }
+.tab-panel .tr-stats { font-size: 13px; }
+.tab-panel .tr-stats b { font-size: 15px; }
+#tab-fixtures .page-tools .mode-pills { max-width: 100%; }
+#tab-fixtures .page-tools .pill-btn { min-height: 34px; padding-inline: 12px; }
+#tab-scout .b11-table th { background: var(--bg-soft); color: var(--muted); }
+#tab-compare .compare-result { margin-top: var(--panel-spacing); }
+@media (max-width: 760px) {
+  .tab-panel .page-tools .filter-row, #tab-nbcc .filter-row,
+  #tab-standings .card > .filter-row, #tab-scout .scout-presets { width: 100%; }
+  #tab-league #leagueSelect, #tab-injuries #injSearchInput, #tab-creators #creatorIdInput {
+    flex-basis: 100%;
+    max-width: 100% !important;
+  }
+  #tab-standings .filter-row { justify-content: center; }
+  #tab-standings .filter-row > .btn { padding-inline: 6px; }
+  #tab-standings .std-cols-wrap { flex-grow: 1; }
+  #tab-standings #stdColsBtn { width: 100%; }
+  .tab-panel .tr-statusbar, .tab-panel .tr-horizon { justify-content: center; }
+  .tab-panel .tr-stats { justify-content: center; }
+  #tab-scout .scout-colsets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #tab-scout .scout-colsets > span { display: none; }
+  #tab-scout .scout-colsets .btn { min-height: 34px; }
+  #tab-scout .scout-presets { flex-wrap: wrap; }
+  #tab-scout .scout-presets > * { min-width: 0; max-width: 100%; }
+  #tab-scout .b11-kpis { gap: 6px; }
+  #tab-scout .b11-kpi { padding: 5px; }
+  .b11-match .node-fx { font-size: 9px; }
+  #tab-fixtures .page-tools .pill-btn { padding-inline: 7px; }
+  #tab-fixtures .page-tools .mode-pills { gap: 2px; }
+}
+@media (max-width: 520px) {
+  #fx-sub-compare .compare-controls { grid-template-columns: minmax(0, 1fr) auto; }
+  #fx-sub-compare .cmp-swap { grid-row: 1 / 3; grid-column: 2; }
+  #fx-sub-compare .cmp-ac-wrap { min-width: 0; }
+}
+
+[data-theme="dark"] .pw-card { --pw-up: var(--pos); --pw-down: var(--neg); }
+[data-theme="dark"] .sp-pri.sp-pri-1 { color: var(--pos-ink); }
+[data-theme="dark"] .sp-pri.sp-pri-2 { color: var(--info); }
+
+#liveSquadCard .player-node .live-meta {
+  font-size: 10px !important;
+  white-space: normal;
+  line-height: 1.4;
+  color: var(--muted);
+  opacity: 1;
+}
+#liveSquadCard .live-meta span { white-space: nowrap; }
+@media (max-width: 560px) {
+  #liveSquadCard .player-node .live-meta { font-size: 9px !important; }
+  #liveSquadCard .pitch-row, #liveSquadCard .bench-row { gap: 4px; }
+  #liveSquadCard .pitch-row .player-node { max-width: 76px; width: auto; flex: 1 1 0; }
+}
+
+#scoutTable .scout-player-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+#scoutTable .scout-player-name:hover { text-decoration: underline; }
+#scoutTable th[aria-sort] { color: var(--brand-ink); }
+
+
+/* Scout: primary row + collapsible secondary filters */
+.scout-top-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.scout-top-row input#scoutQuery {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.scout-accordion {
+  border-top: 1px dashed var(--border);
+  padding-top: 6px;
+}
+.scout-accordion > summary {
+  font-size: 13px;
+  color: var(--muted);
+}
+.scout-accordion > summary:hover {
+  color: var(--text);
+}
+
+/* Watchlist alerts strip in Scout */
+.wl-alerts-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  font-size: 12px;
+}
+.wl-alerts-bar strong {
+  color: var(--text);
+}
+.wl-alert-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-card, #fff);
+  border: 1px solid var(--border, #cbd5e1);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.wl-alert-pill.is-up { border-color: rgba(16, 185, 129, 0.45); color: #059669; }
+.wl-alert-pill.is-down { border-color: rgba(239, 68, 68, 0.45); color: #dc2626; }
+.wl-alert-pill.is-inj { border-color: rgba(245, 158, 11, 0.5); color: #d97706; }
+
+/* Injuries tab enhancements */
+.inj-my-row {
+  background: rgba(245, 158, 11, 0.08);
+}
+.inj-mine-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(245, 158, 11, 0.18);
+  color: #b45309;
+  border: 1px solid rgba(245, 158, 11, 0.4);
+}
+.inj-player-link {
+  cursor: pointer;
+}
+.inj-player-link:hover {
+  color: var(--cyan, #0284c7);
+  text-decoration: underline;
+}
+
+/* ==================== P1 AUDIT FIXES: MOBILE TOUCH TARGETS & SVG TIP ==================== */
+.pgr-trend-tip {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+}
+.pgr-tap-hint {
+  font-size: 11px;
+  opacity: 0.75;
+}
+@media (max-width: 480px) {
+  .cmd-close,
+  .snb-link,
+  .pgr-select,
+  #modelEvalGwSel {
+    min-height: 40px;
+    padding: 6px 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+/* Live tab: this GW's fixtures with live scores */
+#liveFixturesCard .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.lf-list { display: flex; flex-direction: column; gap: 4px; max-width: 560px; }
+.lf-day { font-size: 12px; font-weight: 700; color: var(--muted, #64748b); margin: 8px 0 2px; }
+.lf-day:first-child { margin-top: 0; }
+.lf-row { display: grid; grid-template-columns: 1fr 72px 1fr 40px; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px; background: var(--surface-2, rgba(148,163,184,.08)); font-size: 14px; font-variant-numeric: tabular-nums; }
+.lf-row.is-mine { box-shadow: inset 3px 0 0 #10b981; }
+.lf-home { text-align: right; font-weight: 700; }
+.lf-away { font-weight: 700; }
+.lf-score, .lf-time { text-align: center; font-weight: 800; }
+.lf-time { font-weight: 600; color: var(--muted, #64748b); }
+.lf-score.is-live { color: #ef4444; }
+.lf-status { font-size: 11px; color: var(--muted, #64748b); text-align: right; }
+.lf-status.is-live { color: #ef4444; font-weight: 700; animation: lfPulse 1.6s ease-in-out infinite; }
+@keyframes lfPulse { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .lf-status.is-live { animation: none; } }
+.bias-mid-col { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.bias-ko { font-size: 10.5px; line-height: 1.2; color: var(--muted, #64748b); white-space: nowrap; text-align: center; }
+.lf-scorers { grid-column: 1 / 4; display: grid; grid-template-columns: 1fr 72px 1fr; gap: 8px; font-size: 11.5px; color: var(--muted, #64748b); }
+.lf-sc-home { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 8px; }
+.lf-sc-away { display: flex; flex-wrap: wrap; gap: 2px 8px; }
+.lf-scorer.is-mine { color: #059669; font-weight: 800; background: rgba(16,185,129,.14); border-radius: 6px; padding: 0 5px; }
+.lf-scorer.is-dc-near { opacity: .8; font-style: italic; }
+.lf-scorer.is-dc-done:not(.is-mine) { color: #0369a1; }
+.lf-legend { font-size: 11px; color: var(--muted, #64748b); margin-top: 8px; }

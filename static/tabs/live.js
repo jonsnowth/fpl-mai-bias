@@ -196,7 +196,9 @@ function loadPostGwReview(tid, gw) {
   const host = document.getElementById("postGwReviewRoot");
   if (!host) return Promise.resolve();
   if (!tid) {
-    host.innerHTML = `<div class="card"><div class="muted">🎯 Post-GW Review (Luck vs Skill Scorecard) — โหลดทีมก่อนเพื่อดูการประเมิน</div></div>`;
+    host.innerHTML = `<div class="hero-empty fplr-header-card"><h2>สรุปผลงานหลังจบ GW</h2>
+      <p>โหลดทีมเพื่อเทียบคะแนนจริงกับ xPts และดูผลจากการเลือกกัปตัน ตัวสำรอง และการย้ายตัว</p>
+      <button type="button" class="btn btn-primary" data-switch-tab="pitch">ไปหน้าจัดทีม</button></div>`;
     return Promise.resolve();
   }
   host.innerHTML = `<div class="card"><div class="muted">⏳ กำลังวิเคราะห์ Luck vs Skill Scorecard...</div></div>`;
@@ -331,18 +333,20 @@ async function loadLivePoints(tid, { force = false, preset = null } = {}) {
       const tier = ptsShown >= 8 ? "hi" : ptsShown >= 4 ? "mid" : "lo";
       const capRing = p.mult >= 2 && tier === "hi" ? " is-cap" : "";
       return `
-        <div class="player-node live-node ${Number(p.minutes || 0) > 0 ? "ms-played" : "ms-wait"}" data-pid="${p.id}" style="cursor:pointer;" aria-label="${p.web_name}: ${ptsShown} pts">
+        <div role="button" tabindex="0" class="player-node live-node ${Number(p.minutes || 0) > 0 ? "ms-played" : "ms-wait"}" data-pid="${p.id}" style="cursor:pointer;" aria-label="${escHtml(p.web_name)}: ${ptsShown} pts">
           <div class="kit-row">
             <span class="cap-spacer"></span>
             <div class="kit-wrap">${renderKitSvg(p.team_short || "", p.pos)}</div>
             ${badge}
           </div>
-          <div class="node-name">${nameCounts[p.web_name] > 1 ? `${p.web_name} (${p.team_short})` : p.web_name}</div>
-          <div class="node-footer">
-            <span class="live-pts live-pts-${tier}${capRing}">${ptsShown}</span>
+          <div class="fplr-plate">
+            <div class="node-name">${nameCounts[p.web_name] > 1 ? `${p.web_name} (${p.team_short})` : p.web_name}</div>
+            <div class="node-footer">
+              <span class="live-pts live-pts-${tier}${capRing}">${ptsShown}</span>
+            </div>
+            <div class="node-xg-row live-meta">${p.minutes}' <span>BPS ${p.bps}</span></div>
+            <div class="node-ev-row live-ev">${ev || ""}${bonusBadge || ""}</div>
           </div>
-          <div class="node-xg-row live-meta">${p.minutes}' &bull; BPS ${p.bps}</div>
-          <div class="node-ev-row live-ev">${ev || ""}${bonusBadge || ""}</div>
         </div>`;
     };
 
@@ -508,11 +512,11 @@ async function loadLivePoints(tid, { force = false, preset = null } = {}) {
     $("#liveXptsActualCard")?.classList.add("hidden");
     $("#liveWhyCard")?.classList.add("hidden");
     $("#liveSquadCard")?.classList.add("hidden");
-    strip.innerHTML = `<span class="muted">❌ ${err.message}</span>`;
+    strip.textContent = `โหลดคะแนนสดไม่ได้ · ${err.message} กดรีเฟรชเพื่อลองอีกครั้ง`;
   } finally {
     if (refreshBtn) {
       refreshBtn.disabled = false;
-      refreshBtn.innerHTML = "🔄 รีเฟรช";
+      refreshBtn.textContent = "รีเฟรช";
     }
   }
 }

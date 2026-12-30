@@ -50,9 +50,9 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=2c993207" />
-  <link rel="stylesheet" href="/styles-extra.css?v=502a08c5" media="print" onload="this.media='all'" />
-  <noscript><link rel="stylesheet" href="/styles-extra.css?v=502a08c5" /></noscript>
+  <link rel="stylesheet" href="/styles.css?v=c7563025" />
+  <link rel="stylesheet" href="/styles-extra.css?v=db7f1c86" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="/styles-extra.css?v=db7f1c86" /></noscript>
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -83,15 +83,15 @@
           <div class="sb-section-lbl">ทีมของฉัน</div>
           <button class="sidebar-item tab-btn" data-tab="live" type="button"><span class="sb-ic">🔴</span><span class="sb-lbl">คะแนนสด</span></button>
           <button class="sidebar-item tab-btn active" data-tab="pitch" type="button"><span class="sb-ic">⚽</span><span class="sb-lbl">จัด 11 ตัวจริง</span></button>
-          <button class="sidebar-item tab-btn" data-tab="transfers" type="button"><span class="sb-ic">🔄</span><span class="sb-lbl">แผนเปลี่ยนตัว / WC / FH</span></button>
-          <button class="sidebar-item tab-btn" data-tab="postreview" type="button"><span class="sb-ic">🎯</span><span class="sb-lbl">Post-GW Review</span></button>
+          <button class="sidebar-item tab-btn" data-tab="transfers" type="button"><span class="sb-ic">🔄</span><span class="sb-lbl">เปลี่ยนตัวและชิป</span></button>
+          <button class="sidebar-item tab-btn" data-tab="postreview" type="button"><span class="sb-ic">🎯</span><span class="sb-lbl">สรุปหลังจบ GW</span></button>
         </div>
         <div class="sidebar-section">
           <div class="sb-section-lbl">วิเคราะห์ &amp; สำรวจ</div>
-          <button class="sidebar-item tab-btn" data-tab="compare" type="button"><span class="sb-ic">⚔️</span><span class="sb-lbl">เทียบ 1v1</span></button>
+          <button class="sidebar-item tab-btn" data-tab="compare" type="button"><span class="sb-ic">⚔️</span><span class="sb-lbl">เทียบนักเตะ 1v1</span></button>
           <button class="sidebar-item tab-btn" data-tab="scout" type="button"><span class="sb-ic">🔍</span><span class="sb-lbl">ค้นหานักเตะ</span></button>
           <button class="sidebar-item tab-btn" data-tab="fixtures" type="button"><span class="sb-ic">📅</span><span class="sb-lbl">ตารางแข่ง &amp; FDR</span></button>
-          <button class="sidebar-item tab-btn" data-tab="injuries" type="button"><span class="sb-ic">🏥</span><span class="sb-lbl">ตัวเจ็บ</span></button>
+          <button class="sidebar-item tab-btn" data-tab="injuries" type="button"><span class="sb-ic">🏥</span><span class="sb-lbl">ตัวเจ็บและลูกนิ่ง</span></button>
           <button class="sidebar-item tab-btn" data-tab="standings" type="button"><span class="sb-ic">🏆</span><span class="sb-lbl">ตารางคะแนน PL</span></button>
           <button class="sidebar-item tab-btn" data-tab="model" type="button"><span class="sb-ic">🧮</span><span class="sb-lbl">โมเดล xPts</span></button>
         </div>
@@ -108,27 +108,21 @@
     <!-- Clean Minimal Top Header -->
     <header class="topbar">
       <div id="topbarPageInfo" class="topbar-page-info">
-        <span id="topbarPageIcon" class="topbar-page-icon">⚽</span>
+        <button type="button" class="brand" aria-label="กลับหน้าจัด 11 ตัวจริง"><img src="/logo-192.jpg" alt="FPL NBA" class="brand-logo" width="36" height="36" /></button>
+        <span id="topbarPageIcon" class="topbar-page-icon" aria-hidden="true"></span>
         <div class="topbar-page-text">
-          <strong id="topbarPageTitle">จัด 11 ตัวจริง</strong>
+          <h1 id="topbarPageTitle" aria-live="polite">จัด 11 ตัวจริง</h1>
+          <button id="topbarTeamName" class="topbar-team-name hidden" type="button" title="สลับทีม" aria-haspopup="dialog" aria-controls="teamSheet"></button>
         </div>
       </div>
-      <div class="brand">
-        <img src="/logo-192.jpg" alt="FPL NBA NO BIAS" class="brand-logo" width="38" height="38" />
-        <div class="brand-text">
-          <h1>FPL NBA (NO BI AS) ไร้อคติ By Jonsnow</h1>
-          <span id="topbarTeamName" class="topbar-team-name hidden" role="button" tabindex="0" title="สลับทีม"></span>
-        </div>
-      </div>
-
       <div id="topbarSearchBox" class="topbar-search">
-        <input id="teamIdInput" type="number" min="1" placeholder="ใส่เลข Team ID..." aria-label="FPL Team ID" />
+        <input id="teamIdInput" type="text" inputmode="numeric" placeholder="Team ID หรือลิงก์ทีม" aria-label="Team ID หรือลิงก์ทีม FPL" />
         <button id="loadTeamBtn" class="btn btn-secondary" type="button">โหลดทีม</button>
       </div>
 
       <div class="topbar-actions">
         <!-- Google Sign-In / User Profile -->
-        <button id="googleLoginBtn" class="btn btn-google" type="button">
+        <button id="googleLoginBtn" aria-label="เข้าสู่ระบบด้วย Google" class="btn btn-google" type="button">
           <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true">
             <path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.7-.4-3.9z"/>
             <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/>
@@ -168,7 +162,7 @@
             </div>
             <div class="popover-row">
               <span class="popover-label">ฟอนต์</span>
-              <select id="fontSelect" class="font-select">
+              <select id="fontSelect" aria-label="แบบอักษร" class="font-select">
                 <option value='"Noto Sans Thai", "Inter", sans-serif'>Noto Sans Thai</option>
                 <option value='"Prompt", "Inter", sans-serif'>Prompt (สปอร์ต)</option>
                 <option value='"Kanit", "Inter", sans-serif'>Kanit (สื่อกีฬา)</option>
@@ -227,57 +221,26 @@
     </section>
 
     <!-- Toast / Error Banner -->
-    <div id="alertToast" class="toast hidden"></div>
+    <div id="alertToast" class="toast hidden" role="alert"></div>
 
-    <!-- Compact 4-Category Dropdown Navigation -->
-    <nav class="tab-nav" role="tablist">
-      <div class="tab-group">
-        <button class="tab-cat-btn active" type="button">⚽ ทีมของฉัน ▾</button>
-        <div class="tab-dropdown hidden">
-          <button class="tab-btn" data-tab="live">🔴 คะแนนสด</button>
-          <button class="tab-btn active" data-tab="pitch">⚽ จัด 11 ตัวจริง</button>
-          <button class="tab-btn" data-tab="transfers">🔄 แผนเปลี่ยนตัว / WC / FH</button>
-          <button class="tab-btn" data-tab="postreview">🎯 Post-GW Review</button>
-        </div>
-      </div>
-      <div class="tab-group">
-        <button class="tab-cat-btn" type="button">🔍 สำรวจ ▾</button>
-        <div class="tab-dropdown hidden">
-          <button class="tab-btn" data-tab="scout">🔍 ค้นหานักเตะ</button>
-          <button class="tab-btn" data-tab="fixtures">📅 ตารางแข่ง &amp; FDR</button>
-          <button class="tab-btn" data-tab="injuries">🏥 ตัวเจ็บ</button>
-          <button class="tab-btn" data-tab="standings">🏆 ตารางคะแนน PL</button>
-          <button class="tab-btn" data-tab="model">🧮 โมเดล xPts</button>
-        </div>
-      </div>
-      <button class="tab-btn tab-cat-btn" data-tab="compare" type="button">⚔️ เทียบ 1v1</button>
-      <div class="tab-group">
-        <button class="tab-cat-btn" type="button">🏅 ลีก ▾</button>
-        <div class="tab-dropdown hidden">
-          <button class="tab-btn" data-tab="league">🏅 ลีกเพื่อน</button>
-          <button class="tab-btn" data-tab="nbcc">💰 ลีก NBCC</button>
-          <button class="tab-btn" data-tab="creators">🌟 FPL คนดัง</button>
-        </div>
-      </div>
-    </nav>
-    <!-- Sibling pages of the current menu group: one tap between them (built in app.js) -->
-    <div id="groupChips" class="group-chips hidden" role="tablist" aria-label="หน้าในกลุ่มนี้"></div>
+    <nav id="groupChips" class="group-chips hidden" aria-label="หน้าในกลุ่มนี้"></nav>
     <!-- Shown while looking at someone else's team -->
     <div id="viewingBar" class="viewing-bar hidden" role="status"></div>
     <div id="offlineBar" class="offline-bar hidden" role="status">📴 ออฟไลน์อยู่ · แสดงข้อมูลล่าสุดที่บันทึกไว้ในเครื่อง</div>
 
     <!-- ==================== TAB 1: PITCH & LINEUP ==================== -->
     <main id="tab-pitch" class="tab-panel active">
-      <div id="pitchEmptyState" class="hero-empty">
+      <div id="pitchEmptyState" class="hero-empty fplr-header-card">
         <div class="hero-empty-main">
-          <h2>วิเคราะห์และจัดทีม FPL ด้วยข้อมูลจริง</h2>
-          <p>กรอกเลข <strong>Team ID</strong> ด้านบนเพื่อดึงทีมของคุณ คำนวณราคาขายจริง จัด 11 ตัวจริง และวางแผนเปลี่ยนตัวอัตโนมัติ</p>
+          <h2>จัด 11 ตัวจริงสำหรับ GW ถัดไป</h2>
+          <p>ใส่ <strong>Team ID</strong> หรือวางลิงก์จากหน้า Points ของ FPL เพื่อดูแต้มคาดหวัง เลือกกัปตัน และวางแผนย้ายตัว</p>
           <div class="hero-actions">
-            <button id="demoTeamBtn" class="btn btn-secondary demo-trigger-btn" type="button">⚡ ทดลองดูทีมตัวอย่าง (#100)</button>
+            <button id="demoTeamBtn" class="btn btn-primary demo-trigger-btn" type="button">ลองทีมตัวอย่าง #100</button>
+            <button class="btn btn-secondary" type="button" data-switch-tab="scout">ค้นหานักเตะ</button>
           </div>
         </div>
         <div class="spotlight-wrap">
-          <div class="section-label">🔥 นักเตะแต้มคาดหวัง (xPts) สูงสุด GW ถัดไป</div>
+          <div class="section-label">นักเตะที่คาดว่าจะทำแต้มสูงสุดใน GW ถัดไป</div>
           <div id="spotlightGrid" class="spotlight-grid"></div>
         </div>
       </div>
@@ -301,9 +264,9 @@
               </details>
             </div>
             <div class="fplr-kpi-bar">
-              <div class="fplr-kpi"><span class="fplr-kpi-lbl">GW PTS</span><strong id="totalXiXpts">–</strong></div>
-              <div class="fplr-kpi"><span class="fplr-kpi-lbl">TOTAL</span><strong id="fplrTotalXpts">–</strong></div>
-              <div class="fplr-kpi"><span class="fplr-kpi-lbl">ITB</span><strong id="fplrItb">–</strong></div>
+              <div class="fplr-kpi"><span class="fplr-kpi-lbl">GW xPts</span><strong id="totalXiXpts">–</strong></div>
+              <div class="fplr-kpi"><span class="fplr-kpi-lbl" title="แต้มคาดหวังรวมสูงสุด 4 GW นับจาก GW ถัดไป">4 GW xPts</span><strong id="fplrTotalXpts">–</strong></div>
+              <div class="fplr-kpi"><span class="fplr-kpi-lbl">เงินเหลือ</span><strong id="fplrItb">–</strong></div>
               <div class="fplr-kpi"><span class="fplr-kpi-lbl">FT</span><strong id="fplrFt">–</strong></div>
               <div class="pth-summary">
                 <span id="readinessScore" class="pth-pill" title="ความพร้อมของ 11 ตัวจริง (ตัวเจ็บ/แบน/โรเตชั่น)">พร้อม –/10</span>
@@ -317,7 +280,7 @@
           <div class="pitch-toolbar">
             <div class="ptb-left">
               <select id="pitchFormationSelect" class="btn btn-secondary btn-sm ptb-select" aria-label="เลือกแผนการเล่น" title="สลับแผน (xPts นัดถัดไป +กัปตัน)"></select>
-              <button id="autoLineupBtn" class="btn btn-primary btn-sm" type="button" title="เลือก 11 ตัวจริงที่ xPts รวมสูงสุด (ถูกกติกาแผน) + ตั้งกัปตัน/รองกัปตันอัตโนมัติ">✨ จัดตัว Auto</button>
+              <button id="autoLineupBtn" class="btn btn-secondary btn-sm" type="button" title="เลือก 11 ตัวจริงที่ xPts รวมสูงสุด (ถูกกติกาแผน) + ตั้งกัปตัน/รองกัปตันอัตโนมัติ">จัดอัตโนมัติ</button>
             </div>
             <div class="ptb-right">
               <div class="stat-seg" id="pitchStatSeg" role="tablist" aria-label="เลือกค่าที่แสดงบนการ์ด">
@@ -328,11 +291,11 @@
                 <option value="xg">แสดง: xG / xGI</option>
                 <option value="form">แสดง: ฟอร์ม</option>
               </select>
-              <button type="button" id="weekSummaryBtn" class="btn btn-secondary btn-sm" title="เช็กลิสต์ทุกเรื่องที่ต้องทำก่อนเดดไลน์ในหน้าเดียว">🎯 เช็กลิสต์ก่อน Deadline</button>
-              <button type="button" id="autoBenchBtn" class="btn btn-secondary btn-sm" title="จัดลำดับตัวสำรองอัตโนมัติ">🪑 จัดสำรอง</button>
-              <button type="button" id="saveSquadBtn" class="btn btn-primary btn-sm">💾 เซฟทีม</button>
+              <button type="button" id="weekSummaryBtn" class="btn btn-secondary btn-sm" title="เช็กลิสต์ทุกเรื่องที่ต้องทำก่อนเดดไลน์ในหน้าเดียว">เช็กลิสต์</button>
+              <button type="button" id="autoBenchBtn" class="btn btn-secondary btn-sm" title="จัดลำดับตัวสำรองอัตโนมัติ">จัดสำรอง</button>
+              <button type="button" id="saveSquadBtn" title="บันทึกแผนใน FPL NBA เท่านั้น ใช้เว็บ FPL ทางการเพื่อยืนยันทีมจริง" class="btn btn-primary btn-sm">บันทึกแผน</button>
               <details class="ptb-share" id="pitchShareMenu">
-                <summary class="btn btn-secondary btn-sm" title="แชร์ทีม">📤 แชร์ ▾</summary>
+                <summary class="btn btn-secondary btn-sm" title="แชร์ทีม">แชร์ ▾</summary>
                 <div class="ptb-share-pop">
                   <button id="exportPitchBtn" type="button" title="แชร์รูปทีมเป็น PNG">📸 แชร์รูปทีม</button>
                   <button id="shareTeamBtn" type="button" title="คัดลอกลิงก์แชร์ทีม">🔗 แชร์ลิงก์</button>
@@ -377,10 +340,10 @@
 
         <aside class="sidebar-column">
           <div class="fplr-side-tabs" role="tablist" aria-label="แผงด้านข้าง">
-            <button type="button" class="fplr-side-tab is-active" data-fplr-side="cap" role="tab" aria-selected="true">©️ กัปตัน &amp; ชิป</button>
-            <button type="button" class="fplr-side-tab" data-fplr-side="bias" role="tab" aria-selected="false">🔥 ทายผล BIAS</button>
-            <button type="button" class="fplr-side-tab" data-fplr-side="risk" role="tab" aria-selected="false">🛡️ ความเสี่ยง &amp; EO</button>
-            <button type="button" class="fplr-side-tab" data-fplr-side="copy" role="tab" aria-selected="false">📋 ลอกทีม</button>
+            <button type="button" class="fplr-side-tab is-active" data-fplr-side="cap" role="tab" aria-selected="true">กัปตันและชิป</button>
+            <button type="button" class="fplr-side-tab" data-fplr-side="bias" role="tab" aria-selected="false">ทายผล BIAS</button>
+            <button type="button" class="fplr-side-tab" data-fplr-side="risk" role="tab" aria-selected="false">ความเสี่ยงและ EO</button>
+            <button type="button" class="fplr-side-tab" data-fplr-side="copy" role="tab" aria-selected="false">ลอกทีม</button>
           </div>
 
           <!-- bias panel -->
@@ -429,11 +392,11 @@
             <div class="copy-creator-card">
               <div class="copy-creator-head">
                 <div>
-                  <h3>📋 ลอกทีม (เทียบทีมเรา vs FPL คนดัง)</h3>
+                  <h3>ลอกทีม (เทียบทีมเรา vs FPL คนดัง)</h3>
                   <p class="muted to-tip">เลือกชื่อทีมคนดังเพื่อเปรียบเทียบความต่างทันที</p>
                 </div>
                 <div class="copy-creator-controls">
-                  <select id="copyCreatorSelect" title="เลือกทีม FPL คนดัง"></select>
+                  <select id="copyCreatorSelect" aria-label="เลือกทีมคนดัง" title="เลือกทีม FPL คนดัง"></select>
                 </div>
               </div>
               <div id="copyCreatorResult" class="copy-result hidden"></div>
@@ -452,8 +415,8 @@
 
     <!-- ==================== TAB: LIVE POINTS ==================== -->
     <main id="tab-live" class="tab-panel">
-      <div id="liveManagerStats" class="manager-meta" style="margin-bottom:12px;"></div>
-      <div id="welcomeCard" class="card wl">
+      <div id="liveManagerStats" class="manager-meta"></div>
+      <div id="welcomeCard" class="card wl fplr-header-card">
         <h2 class="wl-title">👋 ยินดีต้อนรับสู่ FPL ไร้อคติ</h2>
         <p class="wl-sub">ใส่ Team ID แล้วดูแต้มสด จัดตัว และแผนย้ายตัวจากสถิติจริงได้ทันที</p>
         <form id="wlForm" class="wl-form" autocomplete="off">
@@ -480,14 +443,14 @@
           <button class="wl-feat" type="button" data-wl-tab="injuries"><span class="wl-ic">🛠️</span><strong>เครื่องมือ ›</strong><small>เช็กตัวเจ็บ โมเดล xPts &amp; Backtest</small></button>
         </div>
       </div>
-      <div id="livePointsCard" class="card hidden" data-story="บทสรุปสัปดาห์นี้" data-story-short="สรุปผล">
+      <div id="livePointsCard" class="card fplr-header-card hidden" data-story="บทสรุปสัปดาห์นี้" data-story-short="สรุปผล">
         <div class="live-hero">
           <div id="liveHero" class="live-hero-main">
             <span class="live-badge"><i></i>LIVE</span>
             <h2 class="live-hero-title">คะแนนสด GW ปัจจุบัน</h2>
           </div>
           <div class="live-hero-actions">
-            <button id="refreshLiveBtn" class="btn btn-secondary btn-sm" type="button">🔄 รีเฟรช</button>
+            <button id="refreshLiveBtn" class="btn btn-secondary btn-sm" type="button">รีเฟรช</button>
             <button id="exportLiveBtn" class="btn btn-secondary btn-sm" type="button">📸 แชร์รูป</button>
           </div>
         </div>
@@ -522,19 +485,13 @@
     <main id="tab-transfers" class="tab-panel">
       <!-- Feature #2: My Squad Injury News Banner -->
       <div id="trSquadNewsBanner" class="squad-news-banner hidden"></div>
-      <!-- Top tabs -->
-      <div class="sub-tabs-bar tr-subtabs tr-toptabs">
-        <button class="sub-tab-btn active" data-tr-sub="rec" type="button">⚡ แนะนำสัปดาห์นี้</button>
-        <button class="sub-tab-btn" data-tr-sub="chips" type="button">🎯 แผนใช้ชิป</button>
-        <button class="sub-tab-btn" data-tr-sub="plan" type="button">📅 วางแผนหลาย GW</button>
-        <button class="sub-tab-btn tr-adv-toggle" id="trAdvToggle" type="button" aria-expanded="false">⚙️ ขั้นสูง ▾</button>
-        <span class="tr-adv hidden" id="trAdv">
-          <button class="sub-tab-btn" data-tr-sub="sandbox" type="button">🛠️ จำลองเอง</button>
-        </span>
+      <div class="sub-tabs-bar tr-subtabs" role="group" aria-label="แผนย้ายตัวและชิป">
+        <button class="sub-tab-btn active" data-tr-sub="rec" type="button">แนะนำรอบนี้</button>
+        <button class="sub-tab-btn" data-tr-sub="chips" type="button">แผนใช้ชิป</button>
+        <button class="sub-tab-btn" data-tr-sub="plan" type="button">แผนหลาย GW</button>
+        <button class="sub-tab-btn" data-tr-sub="sandbox" type="button">จำลองเอง</button>
       </div>
-
-      <!-- Status + horizon (one compact row) -->
-      <div class="card tr-statusbar">
+      <div class="card fplr-header-card tr-statusbar">
         <div id="trStats" class="tr-stats"><span class="muted">โหลดทีมเพื่อดู FT และเงินเหลือ</span></div>
         <button id="trChipPill" class="tr-chip-pill hidden" type="button" data-tr-goto="chips"></button>
         <div class="tr-horizon">
@@ -550,9 +507,9 @@
       <div id="tr-sub-rec" class="mt-12">
         <div id="transfersEmptyState" class="hero-empty">
           <h2>คำนวณแผนเปลี่ยนตัว &amp; ราคาขายจริง</h2>
-          <p>กดปุ่มด้านล่างเพื่อคำนวณแผนเปลี่ยนตัวของทีมคุณ (ดึงข้อมูล Top 100) หรือทดลองดูทีมตัวอย่าง</p>
+          <p>ใช้ข้อมูลทีมจริงและงบที่เหลือเพื่อเทียบดีลกับการเก็บ FT การคำนวณครั้งแรกอาจใช้เวลาถึง 1 นาที</p>
           <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px;">
-            <button id="calcTransfersBtn" class="btn btn-primary" type="button">⚡ คำนวณแผนเปลี่ยนตัวของทีมฉัน</button>
+            <button id="calcTransfersBtn" class="btn btn-primary" type="button">คำนวณแผนเปลี่ยนตัว</button>
             <button class="btn btn-ghost demo-trigger-btn" type="button">⚡ ทดลองดูทีมตัวอย่าง (#100)</button>
           </div>
         </div>
@@ -662,8 +619,8 @@
               <div class="picker-filters">
                 <h4>เลือกตัวแทนเข้าทีม</h4>
                 <div class="filter-row">
-                  <input id="candSearchInput" type="text" placeholder="ค้นหาชื่อ / ทีม..." />
-                  <select id="candPosSelect">
+                  <input id="candSearchInput" aria-label="ค้นหานักเตะหรือทีมเพื่อย้ายเข้า" type="text" placeholder="ค้นหาชื่อ / ทีม..." />
+                  <select id="candPosSelect" aria-label="ตำแหน่งนักเตะที่จะย้ายเข้า">
                     <option value="">ทุกตำแหน่ง</option>
                     <option value="1">GK</option>
                     <option value="2">DEF</option>
@@ -747,7 +704,7 @@
           <summary>⚙️ ตัวเลือกเสริม: ล็อก (Lock) หรือ ตัดนักเตะที่ไม่ต้องการออก</summary>
           <div class="drawer-body">
             <div class="lock-input-row">
-              <input id="wcPlayerSearch" type="text" list="playersDatalist" placeholder="พิมพ์ชื่อนักเตะ..." />
+              <input id="wcPlayerSearch" aria-label="ค้นหานักเตะเพื่อเลือกหรือตัดออกจากแผนใช้ชิป" type="text" list="playersDatalist" placeholder="พิมพ์ชื่อนักเตะ..." />
               <button id="wcLockBtn" class="btn btn-secondary btn-sm" type="button">+ ล็อกไว้ในทีม</button>
               <button id="wcExcludeBtn" class="btn btn-ghost btn-sm" type="button">− ตัดออก</button>
             </div>
@@ -812,23 +769,24 @@
 
 
     <main id="tab-scout" class="tab-panel">
-      <div class="sub-tabs-bar sc-subtabs">
-        <button class="sub-tab-btn active" data-sc-sub="scout" type="button">🔍 ค้นหานักเตะ</button>
-        <button class="sub-tab-btn" data-sc-sub="price" type="button">📈 ราคาขึ้น/ลง</button>
-        <button class="sub-tab-btn" data-sc-sub="form" type="button">🎯 Form vs Fixture</button>
+      <div class="sub-tabs-bar sc-subtabs" role="group" aria-label="สำรวจนักเตะ">
+        <button class="sub-tab-btn active" data-sc-sub="scout" type="button">ค้นหา</button>
+        <button class="sub-tab-btn" data-sc-sub="xi" type="button">11 แนะนำ</button>
+        <button class="sub-tab-btn" data-sc-sub="price" type="button">ราคา</button>
+        <button class="sub-tab-btn" data-sc-sub="form" type="button">ฟอร์ม vs โปรแกรม</button>
+      </div>
+      <div id="sc-sub-xi" class="sub-panel hidden">
+        <div id="best11FormCard" class="card"></div>
       </div>
       <div id="sc-sub-scout" class="sub-panel active">
-      <!-- ⭐ Best 11 for this GW (max next-GW xPts under FPL formation rules) -->
-      <div id="best11FormCard" class="card" style="margin-bottom:14px;"></div>
-
       <div id="fx-sub-scout" class="card">
-        <div class="hero-card scout-hero">
+        <div class="scout-hero fplr-header-card page-tools">
           <div class="section-toolbar">
-            <h2>🔍 ค้นหานักเตะฟอร์มแรง</h2>
+            <h2>ค้นหาจากชื่อนักเตะหรือทีม</h2>
           </div>
           <div class="scout-top-row">
             <input id="scoutQuery" type="text" placeholder="ค้นหาชื่อ / ทีม..." aria-label="ค้นหาชื่อหรือทีม" />
-            <button id="scoutLoadBtn" class="btn btn-primary btn-sm" type="button">🔍 โหลดรายชื่อ</button>
+            <button id="scoutLoadBtn" class="btn btn-primary btn-sm" type="button">โหลดรายชื่อ</button>
           </div>
         </div>
         <details class="tr-accordion scout-accordion mt-12">
@@ -889,8 +847,9 @@
           <button type="button" class="btn btn-secondary btn-sm minimal-pill scout-colset-btn" data-colset="all">ทั้งหมด</button>
         </div>
         <div id="watchlistAlertsBar" class="wl-alerts-bar hidden mt-8"></div>
+        <div id="scoutFeedback" class="muted mt-8 hidden" role="status"></div>
         <div class="table-wrap mt-8">
-          <table class="data-table compact" id="scoutTable">
+          <table class="data-table compact" id="scoutTable" aria-label="สถิตินักเตะ">
             <thead>
               <tr>
                 <th>นักเตะ</th>
@@ -929,7 +888,7 @@
       <div id="sc-sub-price" class="sub-panel hidden">
       <!-- 3. Price Change Predictor (LiveFPL-style Summary & List) -->
       <div id="priceWatchCard" class="card pw-card" style="margin-bottom:14px;">
-        <div class="pw-header">
+        <div class="pw-header fplr-header-card page-tools">
           <h2 class="pw-title">📈 ราคาขึ้น / ลง
             <span class="pw-info" tabindex="0" role="note" aria-label="ที่มาของข้อมูล" data-tip="ประมาณการจากยอดย้ายเข้า − ย้ายออกรอบนี้ (transfers_in_event − transfers_out_event) เทียบสัดส่วน EO% • ใช้ดูแนวโน้มเบื้องต้น กด LiveFPL ↗ เพื่อเทียบตัวเลขละเอียด">ⓘ</span>
           </h2>
@@ -955,8 +914,8 @@
         </div>
         <div class="pw-filter-bar">
           <div class="pw-view-pills" role="group" aria-label="มุมมอง">
-            <button type="button" class="pw-view-pill is-on" data-pw-view="summary">Summary</button>
-            <button type="button" class="pw-view-pill" data-pw-view="list">List view</button>
+            <button type="button" class="pw-view-pill is-on" data-pw-view="summary">สรุป</button>
+            <button type="button" class="pw-view-pill" data-pw-view="list">รายชื่อ</button>
           </div>
           <input id="priceSearchInput" class="pw-search" type="search" placeholder="ค้นหานักเตะ..." aria-label="ค้นหานักเตะ" />
           <select id="pricePosSelect" class="pw-select" aria-label="กรองตำแหน่ง">
@@ -988,9 +947,9 @@
     </main>
     <main id="tab-compare" class="tab-panel">
       <!-- Head-to-Head Compare -->
-      <div id="fx-sub-compare" class="card">
+      <div id="fx-sub-compare" class="card fplr-header-card">
         <div class="section-toolbar" style="margin-bottom:8px;">
-          <h2 style="margin:0;">⚔️ เปรียบเทียบนักเตะตัวต่อตัว (1 vs 1)</h2>
+          <h2 style="margin:0;">เลือกนักเตะ 2 คนเพื่อเทียบสถิติ</h2>
           <select id="cmpHorizonSelect" aria-label="เทียบ xPts กี่นัด">
             <option value="1">เทียบ 1 นัด</option>
             <option value="2">เทียบ 2 นัด</option>
@@ -1003,27 +962,24 @@
         </div>
         <div class="compare-controls">
           <div class="cmp-ac-wrap">
-            <input id="cmpSearch1" type="text" autocomplete="off" inputmode="search" placeholder="เลือกนักเตะคนที่ 1..." />
+            <input id="cmpSearch1" aria-label="นักเตะคนแรก" type="text" autocomplete="off" inputmode="search" placeholder="เลือกนักเตะคนที่ 1..." />
             <div id="cmpAc1" class="cmp-ac-list hidden" role="listbox"></div>
           </div>
           <button id="cmpSwapBtn" class="vs-badge cmp-swap" type="button" title="สลับฝั่ง" aria-label="สลับฝั่ง">⇄</button>
           <div class="cmp-ac-wrap">
-            <input id="cmpSearch2" type="text" autocomplete="off" inputmode="search" placeholder="เลือกนักเตะคนที่ 2..." />
+            <input id="cmpSearch2" aria-label="นักเตะคนที่สอง" type="text" autocomplete="off" inputmode="search" placeholder="เลือกนักเตะคนที่ 2..." />
             <div id="cmpAc2" class="cmp-ac-list hidden" role="listbox"></div>
           </div>
         </div>
-        <div id="compareResult" class="compare-result hidden"></div>
       </div>
+      <div id="compareResult" class="card compare-result hidden"></div>
     </main>
 
     <!-- ==================== TAB 4: FIXTURES & STATS ==================== -->
     <main id="tab-fixtures" class="tab-panel">
-      <!-- Feature #4: Solio-style Market Odds & CS% Board -->
-      <div id="marketOddsBoardCard" class="card hidden" style="margin-bottom:12px;"></div>
-      <div id="dgwBgwRadarCard" class="card hidden" style="margin-bottom:12px;"></div>
       <!-- Sub 1: FDR Matrix -->
       <div id="fx-sub-fdr" class="card">
-        <div class="section-toolbar">
+        <div class="section-toolbar fplr-header-card page-tools">
           <h2 id="fdrHeading">ตารางแข่ง</h2>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <div class="fx-ctrl">
@@ -1046,15 +1002,12 @@
               <span class="muted" style="font-size:12px;">โหมด FDR</span>
               <div class="mode-pills" id="fdrModePills" role="group" aria-label="โหมด FDR">
               <button class="pill-btn active" data-fdr="overall" type="button">ภาพรวม</button>
-              <button class="pill-btn" data-fdr="attacking" type="button" title="Attack FDR: ความยากในการยิงประตูของทีมเรา">⚔️ Attack FDR (เกมรุก)</button>
-              <button class="pill-btn" data-fdr="defensive" type="button" title="Defense FDR: ความยากในการคลีนชีต">🛡️ Defense FDR (เกมรับ)</button>
+              <button class="pill-btn" data-fdr="attacking" type="button" title="Attack FDR: ความยากในการยิงประตูของทีมเรา">เกมรุก</button>
+              <button class="pill-btn" data-fdr="defensive" type="button" title="Defense FDR: ความยากในการคลีนชีต">เกมรับ</button>
               </div>
             </div>
           </div>
         </div>
-        <div id="fixtureSwingBox" class="fx-swing mt-8"></div>
-        <div id="fixturePivotRadar" class="fx-pivot-radar mt-8 hidden"></div>
-        <div id="bdgwSeasonStrip" class="bdgw-strip mt-8 hidden"></div>
         <p class="muted mt-8" style="font-size:12px;margin-bottom:0;">ตัวเลขใต้คู่แข่ง = โอกาส <strong>ชนะ · เสมอ · แพ้</strong> (%) จากโมเดล Dixon-Coles • แตะช่องค้างไว้เพื่อดูโอกาสคลีนชีต</p>
         <div class="table-wrap mt-8">
           <table class="data-table fdr-table" id="fdrTable">
@@ -1064,6 +1017,12 @@
         </div>
       </div>
 
+        <div id="fixtureSwingBox" class="fx-swing mt-8"></div>
+        <div id="fixturePivotRadar" class="fx-pivot-radar mt-8 hidden"></div>
+        <div id="bdgwSeasonStrip" class="bdgw-strip mt-8 hidden"></div>
+      <!-- Feature #4: Solio-style Market Odds & CS% Board -->
+      <div id="marketOddsBoardCard" class="card mt-12 hidden"></div>
+      <div id="dgwBgwRadarCard" class="card mt-12 hidden"></div>
       <!-- Club xG / xGA summary -->
       <div id="clubXgCard" class="card mt-12 hidden"></div>
           <div id="teamStrengthCard" class="card mt-16">
@@ -1082,15 +1041,15 @@
     <!-- ==================== TAB: STANDINGS ==================== -->
     <main id="tab-standings" class="tab-panel">
       <div class="card">
-        <div class="section-toolbar">
-          <h2>🏆 ตารางอันดับคะแนนพรีเมียร์ลีก</h2>
+        <div class="section-toolbar fplr-header-card page-tools">
+          <h2>อันดับพรีเมียร์ลีก</h2>
           <div class="filter-row">
             <button class="btn btn-primary btn-sm standings-mode-btn" data-mode="all" type="button">ทั้งหมด</button>
-            <button class="btn btn-secondary btn-sm standings-mode-btn" data-mode="home" type="button">เฉพาะในบ้าน (Home)</button>
-            <button class="btn btn-secondary btn-sm standings-mode-btn" data-mode="away" type="button">เฉพาะทีมเยือน (Away)</button>
-            <button class="btn btn-secondary btn-sm" id="exportStandingsCsvBtn" type="button">📥 Export CSV</button>
-            <button class="btn btn-ghost btn-sm" id="stdResetColsBtn" type="button" title="คืนลำดับคอลัมน์เริ่มต้น">↺ รีเซ็ตคอลัมน์</button>
-            <span class="std-cols-wrap"><button class="btn btn-ghost btn-sm" id="stdColsBtn" type="button" aria-haspopup="dialog">⚙️ จัดคอลัมน์</button>
+            <button class="btn btn-secondary btn-sm standings-mode-btn" data-mode="home" type="button">ในบ้าน</button>
+            <button class="btn btn-secondary btn-sm standings-mode-btn" data-mode="away" type="button">ทีมเยือน</button>
+            <button class="btn btn-secondary btn-sm" id="exportStandingsCsvBtn" type="button">ส่งออก CSV</button>
+            <button class="btn btn-ghost btn-sm" id="stdResetColsBtn" type="button" title="คืนลำดับคอลัมน์เริ่มต้น">คืนค่าเดิม</button>
+            <span class="std-cols-wrap"><button class="btn btn-ghost btn-sm" id="stdColsBtn" type="button" aria-haspopup="dialog">จัดคอลัมน์</button>
               <div id="stdColsPanel" class="std-cols-panel hidden" role="dialog" aria-label="จัดลำดับคอลัมน์"></div></span>
           </div>
         </div>
@@ -1110,20 +1069,20 @@
             <tbody></tbody>
           </table>
         </div>
-        <p class="muted mt-8" style="font-size:11px;">ลากหัวคอลัมน์เพื่อสลับตำแหน่ง (บนมือถือใช้ ⚙️ จัดคอลัมน์) • * xG / xGA เหย้า-เยือน เป็นค่าประมาณ: xG/xGA รวมของทีม × สัดส่วนจำนวนนัดเหย้า (หรือเยือน) ที่ลงแล้ว</p>
+        <p class="muted mt-8" style="font-size:11px;">ลากหัวคอลัมน์เพื่อสลับตำแหน่ง (บนมือถือใช้ จัดคอลัมน์) • * xG / xGA เหย้า-เยือน เป็นค่าประมาณ: xG/xGA รวมของทีม × สัดส่วนจำนวนนัดเหย้า (หรือเยือน) ที่ลงแล้ว</p>
       </div>
     </main>
 
     <!-- ==================== TAB: MINI-LEAGUE RIVALS ==================== -->
     <main id="tab-league" class="tab-panel">
       <div class="card">
-        <div class="section-toolbar">
+        <div class="section-toolbar fplr-header-card page-tools">
           <div>
-            <h2 id="leagueTitle">🏅 ตารางลีกเพื่อน (Mini-League Rivals)</h2>
-            <p class="muted">กรอก Classic League ID เพื่อส่องอันดับและกดดูทีมของคู่แข่งได้ทันที</p>
+            <h2 id="leagueTitle">เลือกลีกหรือกรอก League ID</h2>
+            <p class="muted">ใช้รหัส Classic League แล้วกดชื่อทีมในตารางเพื่อดูตัวผู้เล่น</p>
           </div>
           <div class="filter-row">
-            <select id="leagueSelect" style="max-width:240px;">
+            <select id="leagueSelect" aria-label="เลือกลีกจากทีมของฉัน">
               <option value="">-- เลือกลีกของทีมฉัน --</option>
             </select>
             <input id="leagueIdInput" type="number" placeholder="League ID เช่น 314..." aria-label="Classic League ID" style="width:150px;" />
@@ -1172,30 +1131,30 @@
 
     <!-- ==================== TAB 5: INJURIES ==================== -->
     <main id="tab-injuries" class="tab-panel">
-      <div class="sub-tabs-bar inj-subtabs">
-        <button class="sub-tab-btn active" data-inj-sub="injuries" type="button">🏥 ตัวเจ็บ / แบน</button>
-        <button class="sub-tab-btn" data-inj-sub="setpieces" type="button">🎯 จุดโทษ/ฟรีคิก</button>
+      <div class="sub-tabs-bar inj-subtabs" role="group" aria-label="ความพร้อมและลูกนิ่ง">
+        <button class="sub-tab-btn active" data-inj-sub="injuries" type="button">เจ็บและแบน</button>
+        <button class="sub-tab-btn" data-inj-sub="setpieces" type="button">ผู้รับหน้าที่ลูกนิ่ง</button>
       </div>
       <div id="inj-sub-injuries" class="sub-panel active">
       <div class="card">
-        <div class="section-toolbar">
-          <h2>🏥 อัปเดตอาการบาดเจ็บ &amp; โทษแบน</h2>
+        <div class="section-toolbar fplr-header-card page-tools">
+          <h2>ความพร้อมของนักเตะ</h2>
           <div class="filter-row">
-            <input id="injSearchInput" type="text" placeholder="ค้นหาชื่อ / ทีม..." />
+            <input id="injSearchInput" aria-label="ค้นหานักเตะหรือทีม" type="text" placeholder="ค้นหาชื่อ / ทีม..." />
             <label style="display:flex;align-items:center;gap:4px;font-size:12.5px;cursor:pointer;"><input id="injMyTeamOnly" type="checkbox" /> เฉพาะทีมฉัน</label>
-            <select id="injMinEoSelect">
+            <select id="injMinEoSelect" aria-label="สัดส่วนการถือครองขั้นต่ำ">
               <option value="5" selected>EO >= 5% (ตัวหลัก)</option>
               <option value="2">EO >= 2%</option>
               <option value="10">EO >= 10%</option>
               <option value="0">ทั้งหมด</option>
             </select>
-            <select id="injStatusSelect">
+            <select id="injStatusSelect" aria-label="สถานะนักเตะ">
               <option value="all">ทุกสถานะ</option>
               <option value="out">เจ็บ / แบน (0%)</option>
               <option value="doubt">เช็กฟิต (25-75%)</option>
               <option value="yc">เสี่ยงแบนใบเหลือง</option>
             </select>
-            <select id="injSortSelect">
+            <select id="injSortSelect" aria-label="เรียงลำดับรายงาน">
               <option value="latest" selected>เรียงตามข่าวล่าสุด</option>
               <option value="eo">เรียงตาม EO%</option>
             </select>
@@ -1278,10 +1237,10 @@
         </details>
       </div>
       </div>
-      <div id="inj-sub-setpieces" class="sub-panel">
+      <div id="inj-sub-setpieces" class="sub-panel hidden">
       <div class="card">
-        <div class="section-toolbar">
-          <h2>🎯 ตารางคนยิงจุดโทษ / ฟรีคิก / เตะมุม (Set-Piece Matrix)</h2>
+        <div class="section-toolbar fplr-header-card page-tools">
+          <h2>ผู้ยิงจุดโทษ ฟรีคิก และเตะมุม</h2>
         </div>
         <p class="muted" style="font-size:11.5px;">ลำดับจาก FPL: <span class="sp-pri sp-pri-1">1st ตัวหลัก</span> = ตัวเตะหลัก • <span class="sp-pri sp-pri-2">2nd สำรอง</span> / <span class="sp-pri sp-pri-3">3rd</span> = ตัวสำรองตามลำดับ • 🟨 / 🔴 / 🟡 = สถานะวินัย/ความฟิต</p>
         <div class="table-wrap mt-12">
@@ -1303,25 +1262,25 @@
 
     <!-- ==================== TAB: NBCC LEAGUE 165167 ==================== -->
     <main id="tab-nbcc" class="tab-panel">
-      <div class="card">
+      <div class="card fplr-header-card">
         <div class="section-toolbar">
           <div>
-            <h2 id="nbccTitle">💰 C&amp;I FPL NBCC LEAGUE 26/27</h2>
-            <p class="muted" id="nbccMeta">ลีก #165167 · 🥇 60฿ · 🥈 40฿ · 🥉 20฿ (คิดจากคะแนนประจำวีค ไม่หักแต้ม Hit)</p>
+            <h2 id="nbccTitle">C&amp;I FPL NBCC LEAGUE 26/27</h2>
+            <p class="muted" id="nbccMeta">ลีก #165167 · คิดจากคะแนนรายสัปดาห์ก่อนหัก Hit</p>
           </div>
           <div class="filter-row">
             <span class="badge-pill" title="กติกาเงินรางวัลรายสัปดาห์">🥇 60฿ · 🥈 40฿ · 🥉 20฿</span>
-            <button id="nbccRefreshBtn" class="btn btn-secondary btn-sm" type="button">🔄 รีเฟรช</button>
-            <button id="nbccDeepScanBtn" class="btn btn-secondary btn-sm" type="button">🔍 วิเคราะห์กัปตันทั้งซีซั่น</button>
-            <button id="nbccCopyLineTextBtn" class="btn btn-secondary btn-sm" type="button">📋 คัดลอกสรุป LINE</button>
-            <button id="nbccShareLineBtn" class="btn btn-primary btn-sm" type="button">📸 แชร์สรุปผล GW ลงกลุ่มไลน์</button>
+            <button id="nbccRefreshBtn" class="btn btn-secondary btn-sm" type="button">รีเฟรช</button>
+            <button id="nbccDeepScanBtn" class="btn btn-secondary btn-sm" type="button">วิเคราะห์กัปตัน</button>
+            <button id="nbccCopyLineTextBtn" class="btn btn-secondary btn-sm" type="button">คัดลอกสรุป LINE</button>
+            <button id="nbccShareLineBtn" class="btn btn-primary btn-sm" type="button">แชร์รูปสรุป GW</button>
           </div>
         </div>
         <div id="nbccKpiGrid" class="nbcc-kpi-grid"></div>
       </div>
 
       <section id="nbccLiveCard" class="card mt-12 hidden"></section>
-      <section id="nbccGwScoreCard" class="card mt-12 hidden"></section>
+      <section id="nbccGwScoreCard" class="card mt-12 hidden" aria-live="polite"></section>
       <section id="nbccBumpChartCard" class="card mt-16 hidden"></section>
       <section id="nbccMonteCarloCard" class="card mt-16 hidden"></section>
       <section id="nbccAwardsCard" class="card mt-16 hidden"></section>
@@ -1398,19 +1357,19 @@
     <!-- ==================== TAB 6: FPL CREATORS ==================== -->
     <main id="tab-creators" class="tab-panel">
       <div class="card">
-        <div class="section-toolbar">
+        <div class="section-toolbar fplr-header-card page-tools">
           <div>
-            <h2>🌟 ทีมล่าสุดของ FPL คนดัง &amp; ท็อปแรงค์</h2>
-            <p class="muted" id="creatorFetchMeta">เลือกกุนซือคนดัง หรือใส่เลข Team ID เพื่อดู 15 ตัวล่าสุด (GW ที่เปิดเผยแล้ว)</p>
+            <h2>เลือกผู้จัดการทีม</h2>
+            <p class="muted" id="creatorFetchMeta">เลือกจากรายชื่อหรือใส่ Team ID เพื่อดูทีมใน GW ล่าสุดที่เปิดเผยแล้ว</p>
           </div>
           <div class="filter-row">
             <input id="creatorIdInput" type="number" min="1" placeholder="ใส่ Team ID คนดัง..." aria-label="FPL Team ID ของคนดัง" style="width:155px;" />
-            <select id="creatorGroupSelect" title="เลือกหมวดหมู่">
+            <select id="creatorGroupSelect" aria-label="กลุ่มผู้จัดการทีม" title="เลือกหมวดหมู่">
               <option value="thai">🇹🇭 คนไทย</option>
               <option value="global">🌍 ระดับโลก</option>
             </select>
             <button id="creatorLoadBtn" class="btn btn-primary btn-sm" type="button">ดึงทีม 15 ตัว</button>
-            <button id="creatorAddBtn" class="btn btn-secondary btn-sm" type="button">+ แอดเข้าลิสต์</button>
+            <button id="creatorAddBtn" class="btn btn-secondary btn-sm" type="button">+ เพิ่มในรายชื่อ</button>
             <button id="creatorEditBtn" class="btn btn-ghost btn-sm hidden" type="button">✏️ แก้ไข</button>
           </div>
         </div>
@@ -1477,9 +1436,9 @@
     <!-- ==================== TAB 7: xPts MODEL & WEIGHTS ==================== -->
     <main id="tab-model" class="tab-panel">
       <div class="card mwx">
-        <header class="mwx-head">
+        <header class="mwx-head fplr-header-card page-tools">
           <div class="mwx-title">
-            <h2>🎛️ โครงสร้างสูตร xPts &amp; น้ำหนักโมเดล</h2>
+            <h2>สูตรและน้ำหนักการคำนวณ xPts</h2>
             <span class="mwx-badge" id="modelAdminBadge">🔒 ดูอย่างเดียว</span>
           </div>
           <div class="mwx-actions">
@@ -1623,7 +1582,7 @@
   <div id="weekModal" class="hidden wk-backdrop" role="dialog" aria-modal="true" aria-labelledby="weekTitle">
     <div class="card wk-card">
       <div class="wk-head">
-        <h2 id="weekTitle">🎯 เช็กลิสต์ก่อน Deadline</h2>
+        <h2 id="weekTitle">เช็กลิสต์</h2>
         <button id="closeWeekBtn" class="btn btn-secondary btn-sm" type="button" aria-label="ปิดเช็กลิสต์">✕</button>
       </div>
       <div id="weekBody"></div>
@@ -1637,7 +1596,7 @@
       </div>
       <div style="display:grid;gap:10px;font-size:13px;line-height:1.6;">
         <div><strong>1. 🔴 แต้มสด:</strong> ใส่ Team ID → <strong>โหลดทีม</strong> ดูแต้มสด โบนัสคาดการณ์ Auto-Sub อันดับ มูลค่าทีม/เงินสด และ <strong>📸 แชร์รูป</strong></div>
-        <div><strong>2. ⚽ ทีม:</strong> สลับค่าบนการ์ด (xPts / xGI / xMin / ฟอร์ม), ดูโปรแกรมถึง GW38, <strong>🎯 Captain Matrix</strong>, <strong>🔥 โหมด BIAS</strong> และ <strong>💾 เซฟทีม</strong> (จำ FT/เงิน/ดีลจำลอง) • แตะนักเตะดู <strong>ที่มาของ xPts</strong> แยกตามน้ำหนักแต่ละช่วง</div>
+        <div><strong>2. ⚽ ทีม:</strong> สลับค่าบนการ์ด (xPts / xGI / xMin / ฟอร์ม), ดูโปรแกรมถึง GW38, <strong>🎯 Captain Matrix</strong>, <strong>🔥 โหมด BIAS</strong> และ <strong>บันทึกทีม</strong> (จำ FT/เงิน/ดีลจำลอง) • แตะนักเตะดู <strong>ที่มาของ xPts</strong> แยกตามน้ำหนักแต่ละช่วง</div>
         <div><strong>3. 🔄 ย้ายตัว:</strong> ดีลแนะนำสัปดาห์นี้, Hit (-4) Break-even, Template Gap Radar, Wildcard/Free Hit • <strong>🛠️ Sandbox</strong> ลองซื้อ-ขาย → <strong>คำนวณผลจำลอง</strong> แล้ว FT/เงินเหลือ และดีลแนะนำจะคิดใหม่จากทีมจำลอง กด <strong>↺ รีเซ็ตจำลอง</strong> เพื่อกลับทีมจริง</div>
         <div><strong>4. 🔍 นักเตะ:</strong> ค้นหา (พิมพ์ผิด/ชื่อไทยได้), ⭐ Watchlist, <strong>⚔️ เทียบ 1v1</strong>, กราฟ <strong>Form vs Fixture</strong> (xPts ตรงกันทั้งเว็บ)</div>
         <div><strong>5. 💹 ราคานักเตะ:</strong> ใครจ่อขึ้น/ลงคืนนี้ แยกเขียว/แดง • กด <strong>👥 เฉพาะทีมฉัน</strong> หรือแถบแจ้งเตือนทีมคุณ • ลิงก์ <strong>LiveFPL</strong> และ FPL ทางการ</div>
@@ -1658,7 +1617,7 @@
         <div><strong>8. 🏆 Model Scorecard รายสัปดาห์:</strong> แท็บ <em>โมเดล xPts</em> เทียบความแม่นยำ New Model vs FPL-only vs Market-only หลังจบแต่ละ GW</div>
         <div><strong>9. 🔄 Live Auto-Sub &amp; Armband Tracker:</strong> หน้า <em>คะแนนสด</em> แสดงสถานะกัปตัน (สลับ VC อัตโนมัติเมื่อกัปตันจบ 0 นาที) และตัวสำรองที่เปลี่ยนลงสดๆ</div>
         <div><strong>10. 🔥 Rival Threat Alert:</strong> ในแท็บ <em>ลีกเพื่อน → วิเคราะห์คู่แข่ง</em> แสดงนักเตะที่กำลังทำแต้มกระทบอันดับลีกแบบเรียลไทม์</div>
-        <div><strong>11. 🛡️ Deadline 10-Point Readiness Score:</strong> ในปุ่ม <strong>🎯 เช็กลิสต์ก่อน Deadline</strong> คิดคะแนนความพร้อมเต็ม 10 (FT ไม่ล้น, XI ไร้ตัวเจ็บ, กัปตันปลอดภัย, สำรองพร้อมลง, ข่าวด่วน XI)</div>
+        <div><strong>11. 🛡️ Deadline 10-Point Readiness Score:</strong> ในปุ่ม <strong>เช็กลิสต์</strong> คิดคะแนนความพร้อมเต็ม 10 (FT ไม่ล้น, XI ไร้ตัวเจ็บ, กัปตันปลอดภัย, สำรองพร้อมลง, ข่าวด่วน XI)</div>
       </div>
       <h3 style="margin:16px 0 6px;font-size:15px;">📚 คำศัพท์</h3>
       <dl class="gloss">
@@ -1679,13 +1638,13 @@
   </div>
 
   <script src="/core/ui-helpers.js?v=5f356ee9" defer></script>
-  <script src="/core/api-swr.js?v=b1ce5e84" defer></script>
-  <script src="/core/auth-sync.js?v=b53a3630" defer></script>
+  <script src="/core/api-swr.js?v=830ecb3c" defer></script>
+  <script src="/core/auth-sync.js?v=55ccedb4" defer></script>
   <script src="/core/modals.js?v=e15a8e85" defer></script>
-  <script src="/core/team-loader.js?v=bce27b41" defer></script>
-  <script src="/core/router.js?v=808eb5a4" defer></script>
-  <script src="/tabs/pitch.js?v=7d8ffb7b" defer></script>
-  <script src="/app.js?v=cd9e55f7" defer></script>
+  <script src="/core/team-loader.js?v=6b204096" defer></script>
+  <script src="/core/router.js?v=7f7f625d" defer></script>
+  <script src="/tabs/pitch.js?v=da3a0abf" defer></script>
+  <script src="/app.js?v=30e83f50" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.

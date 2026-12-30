@@ -2,6 +2,8 @@
 
 ระบบวิเคราะห์ข้อมูล FPL แบบเรียลไทม์จาก Official API พร้อมโมเดลคำนวณแต้มคาดหวัง (**xPts** ด้วย Dixon-Coles + Sharp Market Odds + Discrete PMF), ตารางความยากง่ายแยกเกมรุก-เกมรับ (**Attacking / Defensive FDR**), ตัววางแผนย้ายตัวและชิประยะยาว (**Multi-GW Transfer & Chip Joint Optimizer 6–8 GW**), และชุดวิเคราะห์มินิลีกครบวงจร
 
+[รายงานตรวจโครงการและแผนพัฒนา](FPL_AUDIT_TH.md) · [คู่มือหน้าจอ](DESIGN_SYSTEM.md) · [พรอมต์พร้อมใช้](FPL_PROMPTS_TH.md)
+
 ## ฟีเจอร์หลัก
 
 1. **จัดทัพ 11 ตัวจริง & Captaincy Analytics (`My Team & Pitch`)**

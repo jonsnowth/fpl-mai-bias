@@ -269,7 +269,7 @@ function renderFormFixtureMatrix() {
     : `<div class="muted" style="padding:10px;">ไม่มีนักเตะในกลุ่มนี้</div>`;
 
   card.innerHTML = `
-    <div class="section-toolbar">
+    <div class="section-toolbar fplr-header-card page-tools">
       <div>
         <h2 style="margin:0;">🧭 Form vs Fixture (4 Quadrant)</h2>
         <p class="muted to-tip" style="font-size:11.5px;margin:2px 0 0;">X = Fixture Ease ${easeHorizon} GW ข้างหน้า (ขวา = ง่าย) • Y = ${yLabelShort} (บน = สูง) • Top ${points.length} นักเตะ • แตะจุดเพื่อดูรายละเอียด</p>

@@ -5,28 +5,38 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex" />
   <title>Client errors — FPL ไร้อคติ (admin)</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <script>
+    document.documentElement.dataset.theme = localStorage.getItem("fpl_theme") ||
+      (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  </script>
   <style>
-    body { font-family: "Noto Sans Thai", system-ui, sans-serif; margin: 0; padding: 16px; background: #f6fafe; color: #0f2447; }
-    h1 { font-size: 18px; margin: 0 0 10px; }
-    form { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-    input { padding: 8px 10px; border: 1px solid #cfe4f7; border-radius: 8px; min-width: 240px; }
-    button { padding: 8px 14px; border: 0; border-radius: 8px; background: #f26d16; color: #fff; font-weight: 700; cursor: pointer; }
-    table { width: 100%; border-collapse: collapse; background: #fff; font-size: 12.5px; }
-    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+    main { max-width: 1120px; margin: 0 auto; padding: 16px; }
+    h1 { font-size: 18px; margin: 10px 0 4px; }
+    form { display: flex; flex-wrap: wrap; gap: 8px; }
+    form input { flex: 1; min-width: 150px; }
+    #out { overflow: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th, .kind { background: var(--surface-2); }
     td.n { font-weight: 800; font-variant-numeric: tabular-nums; }
-    pre { white-space: pre-wrap; word-break: break-word; margin: 4px 0 0; font-size: 11px; color: #475569; max-height: 160px; overflow: auto; }
-    .muted { color: #64748b; }
-    .kind { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: #eef6fd; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; font-size: 12px; color: var(--muted); max-height: 160px; overflow: auto; }
+    .kind { padding: 2px 6px; border-radius: 6px; font-size: 12px; }
   </style>
 </head>
 <body>
-  <h1>🐞 Error จากเครื่องผู้ใช้จริง</h1>
-  <p class="muted">ต้องตั้ง <code>ADMIN_TOKEN</code> ใน Environment ของ Render ก่อน • ข้อมูลอยู่ในหน่วยความจำ จะหายเมื่อ server รีสตาร์ต (ดูย้อนหลังได้ใน Render → Logs ค้นคำว่า <code>[client-error]</code>)</p>
-  <form id="f">
-    <input id="token" type="password" placeholder="ADMIN_TOKEN" autocomplete="off" />
-    <button>โหลด</button>
-  </form>
-  <div id="out" class="muted">ใส่ token แล้วกดโหลด</div>
+  <main>
+    <section class="card fplr-header-card">
+      <a class="btn btn-secondary btn-sm" href="/#pitch">กลับหน้าจัด 11 ตัวจริง</a>
+      <h1>ข้อผิดพลาดจากอุปกรณ์ผู้ใช้</h1>
+      <p class="muted">ตั้งค่า <code>ADMIN_TOKEN</code> ใน Render ก่อนใช้งาน รายการนี้จะถูกล้างเมื่อเซิร์ฟเวอร์เริ่มใหม่ ค้นหา <code>[client-error]</code> ใน Render Logs เพื่อดูย้อนหลัง</p>
+      <form id="f">
+        <input id="token" type="password" placeholder="ADMIN_TOKEN" aria-label="ADMIN_TOKEN" autocomplete="off" required />
+        <button class="btn btn-primary" type="submit">โหลดรายงาน</button>
+      </form>
+    </section>
+    <section id="out" class="card mt-16" role="status">ใส่ ADMIN_TOKEN เพื่อดูรายงาน</section>
+  </main>
   <script>
     const API = /fplnba\.web\.app$/.test(location.hostname) ? "https://fpl-mai-bias.onrender.com" : "";
     const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

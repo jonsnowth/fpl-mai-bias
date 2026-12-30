@@ -15,78 +15,98 @@ function savedSubTab(tab) {
     return "";
   }
 }
+// Keep deep links, buttons, keyboard shortcuts and the visible panel in sync.
+const SUB_PAGES = {
+  transfers: { attr: "data-tr-sub", prefix: "tr-sub-", values: ["rec", "chips", "plan", "sandbox"] },
+  scout: { attr: "data-sc-sub", prefix: "sc-sub-", values: ["scout", "xi", "price", "form"] },
+  injuries: { attr: "data-inj-sub", prefix: "inj-sub-", values: ["injuries", "setpieces"] },
+};
+
+function resolvePage(tab, sub = "") {
+  if (tab === "price" || tab === "form") return { tab: "scout", sub: tab };
+  if (tab === "setpieces") return { tab: "injuries", sub: tab };
+  if (tab === "scout" && sub === "compare") return { tab: "compare", sub: "" };
+  if (!VALID_TABS.has(tab)) return { tab: "pitch", sub: "" };
+  const pages = SUB_PAGES[tab]?.values;
+  return { tab, sub: pages ? (pages.includes(sub) ? sub : pages[0]) : "" };
+}
+
+function pageHash(tab, sub) {
+  return `#${tab}${sub && sub !== SUB_PAGES[tab]?.values[0] ? `/${sub}` : ""}`;
+}
+
 function activateSubTab(attrName, targetVal, panelPrefix, updateUrl = true) {
-  if (attrName === "data-tr-sub") {
+  const tab = Object.keys(SUB_PAGES).find((key) => SUB_PAGES[key].attr === attrName);
+  if (!tab || !SUB_PAGES[tab].values.includes(targetVal)) return;
+  if (tab === "transfers") {
     try {
       const all = JSON.parse(sessionStorage.getItem("fpl_nav_sub") || "{}");
       all.transfers = targetVal;
       sessionStorage.setItem("fpl_nav_sub", JSON.stringify(all));
     } catch (_) {}
-    // replace, not push: sub-pages should not fill the back-button history
-    if (updateUrl && (window.location.hash || "").startsWith("#transfers")) history.replaceState(null, "", `#transfers/${targetVal}`);
   }
-  // Transfers: advanced sub-tabs sit behind "ขั้นสูง"; jumping to one opens that group.
-  const advBtn = document.querySelector(`#trAdv [${attrName}="${targetVal}"]`);
-  if (advBtn) setTrAdvOpen(true);
+  if (updateUrl) history.replaceState(null, "", pageHash(tab, targetVal));
   $$(`[${attrName}]`).forEach((b) => {
     const val = b.getAttribute(attrName);
-    b.classList.toggle("active", val === targetVal);
-    const panel = $(`#${panelPrefix}${val}`);
-    if (panel) panel.classList.toggle("hidden", val !== targetVal);
+    const selected = val === targetVal;
+    b.classList.toggle("active", selected);
+    b.setAttribute("aria-pressed", String(selected));
+    b.setAttribute("aria-controls", panelPrefix + val);
+    const panel = document.getElementById(panelPrefix + val);
+    if (panel) {
+      panel.classList.toggle("hidden", !selected);
+      panel.classList.toggle("active", selected);
+    }
   });
+  if (targetVal === "scout" && !window.FPLTabs?.scout?.hasCache?.()) loadScoutTable();
+  if (targetVal === "price") loadPriceWatch();
+  if (targetVal === "form") { syncOverviewWeights(); renderFormFixtureMatrix(); ensureFixturesLoaded(); }
+  if (targetVal === "setpieces") loadSetPieceMatrix();
+  if (targetVal === "xi") renderBest11FormCard();
 }
 
-function setTrAdvOpen(on) {
-  const box = $("#trAdv");
-  const t = $("#trAdvToggle");
-  if (!box || !t) return;
-  box.classList.toggle("hidden", !on);
-  t.setAttribute("aria-expanded", on ? "true" : "false");
-  t.textContent = on ? "⚙️ ขั้นสูง ▴" : "⚙️ ขั้นสูง ▾";
-  localStorage.setItem("fpl_tr_adv", on ? "1" : "0");
-}
-document.addEventListener("click", (e) => {
-  if (!e.target.closest?.("#trAdvToggle")) return;
-  const open = $("#trAdv")?.classList.contains("hidden");
-  setTrAdvOpen(open);
-  // Closing while an advanced page is showing goes back to the recommendation
-  if (!open && document.querySelector("#trAdv .sub-tab-btn.active")) activateSubTab("data-tr-sub", "rec", "tr-sub-");
-});
-if (localStorage.getItem("fpl_tr_adv") === "1") setTimeout(() => setTrAdvOpen(true), 0);
-
-
-// Menu groups by weekly job. The bottom bar shows one button per group; the top nav and the chip row
-// below it use the same groups. Order inside a group = order of its chips.
 const NAV_GROUPS = [
-  { key: "live", icon: "🔴", label: "สด", tabs: ["live", "postreview"] },
-  { key: "team", icon: "⚽", label: "ทีม", tabs: ["pitch"] },
-  { key: "transfers", icon: "🔄", label: "ย้ายตัว", tabs: ["transfers"] },
-  { key: "explore", icon: "🔍", label: "สำรวจ", tabs: ["scout", "compare", "fixtures", "injuries", "standings", "model"] },
-  { key: "league", icon: "🏅", label: "ลีก", tabs: ["league", "nbcc", "creators"] },
+  { key: "live", label: "สด", tabs: ["live", "postreview"] },
+  { key: "team", label: "ทีม", tabs: ["pitch"] },
+  { key: "transfers", label: "ย้ายตัว", tabs: ["transfers"] },
+  { key: "explore", label: "สำรวจ", tabs: ["scout", "compare", "fixtures", "injuries", "standings", "model"] },
+  { key: "league", label: "ลีก", tabs: ["league", "nbcc", "creators"] },
 ];
-// The desktop top nav keeps "my team" as one dropdown, so its chip row lists live/pitch/transfers together
-const CHIP_GROUPS = [["live", "pitch", "transfers", "postreview"], ["scout", "fixtures", "injuries", "standings", "model"], NAV_GROUPS[4].tabs];
+
+// One set of line icons across the sidebar, page title and mobile navigation.
+const NAV_ICONS = {
+  pitch: "M3 4h18v16H3zM12 4v16M3 9h3v6H3m18-6h-3v6h3M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+  live: "M2 12h5l3-8 4 16 3-8h5",
+  transfers: "M3 7h17l-4-4m5 14H4l4 4",
+  postreview: "M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2",
+  compare: "M12 3v17M8 21h8M3 6h18M6 6l-4 9h8L6 6m12 0-4 9h8l-4-9",
+  scout: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6",
+  fixtures: "M3 5h18v16H3zM3 10h18M8 3v4m8-4v4M8 14h1m5 0h1m-7 3h1",
+  injuries: "M9 3h6v6h6v6h-6v6H9v-6H3V9h6z",
+  standings: "M6 3h12v5a6 6 0 0 1-12 0zM6 5H2q0 7 6 7m10-7h4q0 7-6 7m-4 2v6m-5 1h10",
+  model: "M3 3v18h18M7 16v-4m5 4V8m5 8V5",
+  league: "M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 21v-2a7 5 0 0 1 14 0v2m0-18a4 4 0 0 1 0 8m2 3q4 1 4 7",
+  nbcc: "M18 9a6 6 0 1 1-12 0 6 6 0 1 1 12 0M8 14 6 22l6-3 6 3-2-8",
+  creators: "M12 2l3 7 7 .5-5 5 1 7-6-3.5-6 3.5 1-7-5-5L9 9z",
+  settings: "M3 6h3m4 0h11M3 12h11m4 0h3M3 18h3m4 0h11M6 4h4v4H6zm8 6h4v4h-4zm-8 6h4v4H6z",
+  collapse: "M3 4h18v16H3zM9 4v16m7-11-3 3 3 3",
+};
+function navIcon(key) {
+  return `<svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${NAV_ICONS[key]}"/></svg>`;
+}
 function navGroupOf(tab) {
   return NAV_GROUPS.find((g) => g.tabs.includes(tab)) || NAV_GROUPS[0];
 }
 function tabLabel(tab) {
-  return document.querySelector(`.tab-nav .tab-btn[data-tab="${tab}"]`)?.textContent.trim() || tab;
+  return document.querySelector(`.sidebar-item[data-tab="${tab}"] .sb-lbl`)?.textContent.trim() || tab;
 }
 function updateTopbarPageMeta(tab) {
-  const iconEl = $("#topbarPageIcon");
-  const titleEl = $("#topbarPageTitle");
-  if (!iconEl && !titleEl) return;
-  const item = document.querySelector(`.app-sidebar .sidebar-item[data-tab="${tab}"]`);
-  let icon = item?.querySelector(".sb-ic")?.textContent.trim() || "";
-  let label = item?.querySelector(".sb-lbl")?.textContent.trim() || "";
-  if (!icon || !label) {
-    const raw = tabLabel(tab);
-    const match = raw.match(/^(\S+)\s+(.*)$/);
-    if (!icon) icon = match ? match[1] : "📄";
-    if (!label) label = match ? match[2] : raw;
-  }
-  if (iconEl) iconEl.textContent = icon;
-  if (titleEl) titleEl.textContent = label;
+  const label = tabLabel(tab);
+  const icon = $("#topbarPageIcon");
+  const title = $("#topbarPageTitle");
+  if (icon) icon.innerHTML = navIcon(tab);
+  if (title) title.textContent = label;
+  document.title = `${label} · FPL NBA ไร้อคติ`;
 }
 // Last page used in each group (this browser tab only), so a group button returns to it
 function lastTabOf(group) {
@@ -108,27 +128,40 @@ function renderGroupChips(target) {
   const bar = $("#groupChips");
   if (!bar) return;
   const isPhone = window.matchMedia("(max-width: 760px)").matches;
-  // phones: chips for the bottom-bar group; wider screens: chips for the top-nav dropdown group
-  const tabs = isPhone ? navGroupOf(target).tabs : CHIP_GROUPS.find((g) => g.includes(target)) || [];
+  const tabs = isPhone ? navGroupOf(target).tabs : [];
   if (tabs.length < 2) {
     bar.classList.add("hidden");
     bar.innerHTML = "";
     return;
   }
   bar.innerHTML = tabs
-    .map((t) => `<button type="button" class="gc-chip${t === target ? " active" : ""}" data-tab="${t}" role="tab" aria-selected="${t === target}">${tabLabel(t)}</button>`)
+    .map((t) => `<button type="button" class="gc-chip${t === target ? " active" : ""}" data-tab="${t}" aria-current="${t === target ? "page" : "false"}">${escHtml(tabLabel(t))}</button>`)
     .join("");
   bar.classList.remove("hidden");
-  bar.querySelector(".gc-chip.active")?.scrollIntoView({ block: "nearest", inline: "center" });
+  const selected = bar.querySelector(".gc-chip.active");
+  if (selected) bar.scrollLeft = selected.offsetLeft - (bar.clientWidth - selected.offsetWidth) / 2;
 }
 
 function bindBottomNav() {
   const nav = $("#bottomNav");
   const sheet = $("#bnSheet");
   if (!nav || !sheet) return;
+  $$(".sidebar-item").forEach((b) => {
+    const tab = b.dataset.tab;
+    b.title = tabLabel(tab);
+    b.setAttribute("aria-label", b.title);
+    b.querySelector(".sb-ic").innerHTML = navIcon(tab);
+  });
+  $$(".bn-btn").forEach((b) => {
+    b.querySelector("span").innerHTML = navIcon(b.dataset.tab || (b.dataset.group === "explore" ? "scout" : "league"));
+  });
+  for (const [id, key] of [["cmdPaletteBtn", "scout"], ["settingsToggleBtn", "settings"], ["sidebarCollapseBtn", "collapse"]]) {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = navIcon(key);
+  }
   const go = (tab) => {
     switchToTab(tab);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo(0, 0);
   };
   $$(".bn-btn[data-tab]").forEach((b) => b.addEventListener("click", () => go(b.dataset.tab)));
   // Group button: first tap opens the group's last page; tapping it while inside the group lists its pages
@@ -136,10 +169,11 @@ function bindBottomNav() {
     b.addEventListener("click", () => {
       const group = NAV_GROUPS.find((g) => g.key === b.dataset.group);
       if (!group) return;
-      const { tab: current } = parseHashRoute();
+      const route = parseHashRoute();
+      const { tab: current } = resolvePage(route.tab, route.sub);
       if (!group.tabs.includes(current)) return go(lastTabOf(group));
-      $("#bnSheetBody").innerHTML = `<div class="bn-group"><div class="bn-group-title">${group.icon} ${group.label}</div><div class="bn-items">${group.tabs
-        .map((t) => `<button type="button" class="bn-item${t === current ? " active" : ""}" data-tab="${t}">${tabLabel(t)}</button>`)
+      $("#bnSheetBody").innerHTML = `<div class="bn-group"><div class="bn-group-title">${group.label}</div><div class="bn-items">${group.tabs
+        .map((t) => `<button type="button" class="bn-item${t === current ? " active" : ""}" data-tab="${t}">${escHtml(tabLabel(t))}</button>`)
         .join("")}</div></div>`;
       sheet.classList.remove("hidden");
     })
@@ -149,7 +183,8 @@ function bindBottomNav() {
     if (chip) switchToTab(chip.dataset.tab);
   });
   window.matchMedia("(max-width: 760px)").addEventListener?.("change", () => {
-    renderGroupChips(parseHashRoute(window.location.hash || "#pitch").tab || "pitch");
+    const route = parseHashRoute();
+    renderGroupChips(resolvePage(route.tab, route.sub).tab);
   });
   sheet.addEventListener("click", (e) => {
     const item = e.target.closest(".bn-item");
@@ -174,62 +209,36 @@ function runPendingLeagueLoad() {
   $("#loadLeagueBtn")?.click();
 }
 
-function switchToTab(tabName, updateUrl = true) {
-  if (tabName === "price") {
-    switchToTab("scout", updateUrl);
-    activateSubTab("data-sc-sub", "price", "sc-sub-", false);
-    loadPriceWatch();
-    ensureAvailabilityIndex();
-    return;
-  }
-  if (tabName === "form") {
-    switchToTab("scout", updateUrl);
-    activateSubTab("data-sc-sub", "form", "sc-sub-", false);
-    syncOverviewWeights();
-    renderFormFixtureMatrix();
-    ensureFixturesLoaded();
-    return;
-  }
-  if (tabName === "setpieces") {
-    switchToTab("injuries", updateUrl);
-    activateSubTab("data-inj-sub", "setpieces", "inj-sub-", false);
-    loadSetPieceMatrix();
-    return;
-  }
-  const target = VALID_TABS.has(tabName) ? tabName : "pitch";
-  if (target === "scout") {
-    const { sub: hashSub } = parseHashRoute();
-    if (hashSub === "compare") {
-      switchToTab("compare", updateUrl);
-      return;
-    }
-  }
+function switchToTab(tabName, updateUrl = true, requestedSub = "") {
+  const hash = parseHashRoute();
+  // A sub-page belongs only to its own parent. Explicit links override saved preferences.
+  const sub = requestedSub || (hash.tab === tabName ? hash.sub :
+    (updateUrl && tabName === "transfers" ? savedSubTab("transfers") : ""));
+  const { tab: target, sub: activeSub } = resolvePage(tabName, sub);
+  const previous = document.querySelector(".tab-panel.active");
+  if (previous && previous.id !== `tab-${target}`) showError("");
   if (target === "league") setTimeout(runPendingLeagueLoad, 0);
-  $$(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === target));
-  $$(".tab-cat-btn:not(.tab-btn)").forEach((c) => c.classList.remove("active"));
-  const activeBtn = document.querySelector(`.tab-btn[data-tab="${target}"]`);
-  activeBtn?.closest(".tab-group")?.querySelector(".tab-cat-btn")?.classList.add("active");
-  $$(".tab-dropdown").forEach((d) => d.classList.add("hidden"));
-  $$(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${target}`));
-  $$(".bn-btn[data-tab]").forEach((b) =>
-    b.classList.toggle("active", b.dataset.tab === target || (target === "postreview" && b.dataset.tab === "live"))
-  );
-  $$(".bn-btn[data-group]").forEach((b) => b.classList.toggle("active", navGroupOf(target).key === b.dataset.group));
+  $$(".tab-panel").forEach((p) => {
+    p.classList.toggle("active", p.id === `tab-${target}`);
+  });
+  $$(".sidebar-item, .bn-btn").forEach((b) => {
+    const active = b.dataset.group ? navGroupOf(target).key === b.dataset.group :
+      b.dataset.tab === target || (target === "postreview" && b.matches(".bn-btn[data-tab=live]"));
+    b.classList.toggle("active", active);
+    b.setAttribute("aria-current", active ? "page" : "false");
+  });
   $("#bnSheet")?.classList.add("hidden");
   renderGroupChips(target);
   rememberTab(target);
   updateTopbarPageMeta(target);
 
-  const { tab: hashTab, sub: hashSub } = parseHashRoute();
-  if (updateUrl && hashTab !== target) {
-    // sub-page of this tab (e.g. #transfers/plan) comes back with it
-    const sub = target === "transfers" ? savedSubTab("transfers") : "";
-    history.pushState(null, "", `#${target}${sub ? `/${sub}` : ""}`);
+  const nextHash = pageHash(target, activeSub);
+  if (updateUrl && window.location.hash !== nextHash) {
+    history.pushState(null, "", nextHash);
   }
-  if (target === "transfers") {
-    const sub = hashSub || savedSubTab("transfers");
-    if (sub && document.querySelector(`[data-tr-sub="${sub}"]`)) activateSubTab("data-tr-sub", sub, "tr-sub-", false);
-  }
+  if (updateUrl && previous && previous.id !== `tab-${target}`) window.scrollTo(0, 0);
+  const group = SUB_PAGES[target];
+  if (group) activateSubTab(group.attr, activeSub, group.prefix, false);
   if (target === "fixtures") {
     ensureFixturesLoaded();
     renderClubXgCard();
@@ -241,26 +250,17 @@ function switchToTab(tabName, updateUrl = true) {
     loadTabModule("transfers").catch((err) => showError(err.message));
   }
   if (target === "live") {
-    const tid = state.teamId || Number($("#teamIdInput")?.value);
+    const tid = state.teamId || parseTeamIdInput($("#teamIdInput")?.value);
     if (tid) {
       loadLivePoints(tid);
       loadGwReview(tid);
     }
   }
   if (target === "postreview") {
-    const tid = state.teamId || Number($("#teamIdInput")?.value);
+    const tid = state.teamId || parseTeamIdInput($("#teamIdInput")?.value);
     loadPostGwReview(tid);
   }
-  if (target === "scout") {
-    renderBest11FormCard();
-    ensureAvailabilityIndex(); // Item 21: availability badges on scout rows
-    if (["scout", "price", "form"].includes(hashSub) && document.querySelector(`[data-sc-sub="${hashSub}"]`)) {
-      activateSubTab("data-sc-sub", hashSub, "sc-sub-", false);
-      if (hashSub === "price") { loadPriceWatch(); ensureAvailabilityIndex(); }
-      if (hashSub === "form") { syncOverviewWeights(); renderFormFixtureMatrix(); ensureFixturesLoaded(); }
-    }
-  }
-  if (target === "scout" && !window.FPLTabs?.scout?.hasCache?.()) loadScoutTable();
+  if (target === "scout") ensureAvailabilityIndex();
   if (target === "standings" && !standingsLoadedOnce) {
     loadStandings();
   }
@@ -279,12 +279,7 @@ function switchToTab(tabName, updateUrl = true) {
   if (target === "injuries" && !injuriesLoadedOnce) {
     loadInjuriesReport();
   }
-  if (target === "injuries" && ["injuries", "setpieces"].includes(hashSub) && document.querySelector(`[data-inj-sub="${hashSub}"]`)) {
-    activateSubTab("data-inj-sub", hashSub, "inj-sub-", false);
-    if (hashSub === "setpieces") loadSetPieceMatrix();
-  }
 }
-
 
 // ==================== LEFT SIDEBAR COLLAPSE (persisted) ====================
 (function initSidebarShell() {
@@ -309,15 +304,14 @@ function switchToTab(tabName, updateUrl = true) {
 
 // ==================== MIDDLE-CLICK (SCROLL WHEEL) OPEN MENU IN NEW TAB ====================
 (function initMiddleClickNewTab() {
-  const SELECTOR = "[data-tab], .sub-tab-btn[data-sc-sub], .sub-tab-btn[data-tr-sub], .sub-tab-btn[data-lv-sub], .sub-tab-btn[data-fx-sub], .sub-tab-btn[data-inj-sub]";
+  const SELECTOR = "[data-tab], .sub-tab-btn";
   function buildMenuUrl(el) {
     const base = `${window.location.origin}${window.location.pathname}`;
     if (el.dataset.tab) return `${base}#${el.dataset.tab}`;
-    if (el.dataset.scSub) return `${base}#scout/${el.dataset.scSub}`;
-    if (el.dataset.trSub) return `${base}#transfers/${el.dataset.trSub}`;
-    if (el.dataset.lvSub) return `${base}#live/${el.dataset.lvSub}`;
-    if (el.dataset.fxSub) return `${base}#fixtures/${el.dataset.fxSub}`;
-    if (el.dataset.injSub) return `${base}#injuries/${el.dataset.injSub}`;
+    for (const [tab, group] of Object.entries(SUB_PAGES)) {
+      const sub = el.getAttribute(group.attr);
+      if (sub) return base + pageHash(tab, sub);
+    }
     return null;
   }
   document.addEventListener("mousedown", (e) => {

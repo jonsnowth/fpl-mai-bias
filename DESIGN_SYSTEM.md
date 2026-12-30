@@ -1,60 +1,39 @@
-# FPL ไร้อคติ (NO BIAS) — Design System
+# FPL NBA · มาตรฐานหน้าจอ
 
-คู่มือมาตรฐานการออกแบบ UI/UX สำหรับโปรเจกต์ **FPL ไร้อคติ (NO BIAS)**
+ใช้ [หน้าจัด 11 ตัวจริง](https://fplnba.web.app/#pitch) เป็นแม่แบบ จุดอ้างอิงในโค้ดคือ `#pitchContent` และ `.pitch-fplr` ใน `static/index.html` ดู [ผลตรวจและแผนงาน](FPL_AUDIT_TH.md) และ [พรอมต์สำหรับพัฒนาต่อ](FPL_PROMPTS_TH.md)
 
----
+## โครงหน้า
 
-## 1. Color Palette (Semantic Tokens)
+1. เมนูหลักใช้ `.sidebar-item` เป็นแหล่งชื่อภาษาไทย ชื่อหน้า ไอคอน และสถานะเลือกปัจจุบันอัปเดตจาก `static/core/router.js` ปุ่มในเมนูที่ย่อยังต้องมีชื่อสำหรับโปรแกรมอ่านหน้าจอ
+2. แถบบนแสดงชื่อหน้า ทีมที่กำลังดู และบริบท GW เมื่อยังไม่มีทีม ให้ใช้ `parseTeamIdInput` รับได้ทั้งตัวเลขและลิงก์ทีม
+3. แท็บย่อยใช้ `.sub-tabs-bar` กับ `.sub-tab-btn` รูปแบบเดียวกับแถบกัปตันและชิป กำหนดแม่หน้า ชื่อ attribute และค่าใน `SUB_PAGES` ให้ตรงกับ HTML ใช้ `aria-pressed` และ `aria-controls`
+4. ส่วนควบคุมหลักใช้ `.fplr-header-card` เป็นพื้นส้มอ่อนไล่สี มุม 20px ถ้าอยู่ภายในการ์ดให้เพิ่ม `.page-tools` สำหรับระยะภายใน ให้วางการกระทำที่ตรงกับชื่อหน้าก่อนข้อมูลเสริม เช่น ค้นหาก่อนแสดงตาราง และเลือกสองคนก่อนสรุปผลเทียบ
+5. ใช้ `.card` มุม 16px สำหรับเนื้อหา ใช้ `.table-wrap` เฉพาะพื้นที่เลื่อนตาราง ใช้ `.fplr-plate` กับป้ายชื่อนักเตะบนสนาม รักษาความแตกต่างระหว่างแต้มจริงกับ xPts
+6. หน้าตั้งค่ารายงานผู้ดูแลอยู่ที่ `static/admin-errors.html` ใช้ CSS หลักร่วมกันและอ่านธีมเดียวกับแอป คงการป้อน token แยกจากหน้าแฟนตาซี
 
-| Token | Light Mode | Dark Mode | Usage |
-| :--- | :--- | :--- | :--- |
-| `--bg-page` | `#f8fafc` | `#0f172a` | พื้นหลังหลักของหน้าเว็บ |
-| `--bg-card` | `#ffffff` | `#171a23` | พื้นหลังการ์ด / Modal |
-| `--bg-soft` | `#f1f5f9` | `#1e293b` | พื้นหลังส่วนย่อย / กล่องสรุป |
-| `--text` | `#0f172a` | `#f8fafc` | ข้อความหลัก / หัวข้อ |
-| `--muted` | `#64748b` | `#94a3b8` | ข้อความรอง / คำอธิบาย |
-| `--brand` | `#f97316` | `#fb923c` | สีหลัก (ส้ม) สำหรับ Primary CTA |
-| `--cyan` | `#0284c7` | `#38bdf8` | สีรอง (ฟ้า) สำหรับ Link / Highlight |
-| `--border` | `#e2e8f0` | `#334155` | เส้นขอบการ์ด / ตาราง / Input |
-| `--green` | `#16a34a` | `#22c55e` | Success / แนวโน้มดี / DGW |
-| `--amber` | `#d97706` | `#fbbf24` | Warning / เช็กฟิต / ความเสี่ยงกลาง |
-| `--red` | `#dc2626` | `#f87171` | Danger / เจ็บ / BGW / ความเสี่ยงสูง |
+## สีและตัวอักษร
 
----
+| การใช้งาน | ตัวแปร | สว่าง | มืด |
+|---|---|---|---|
+| พื้นหน้า | `--bg-page` | `#f8fafc` | `#0f1117` |
+| พื้นการ์ด | `--bg-card` | `#ffffff` | `#171a23` |
+| แผงย่อย | `--surface-2` | `#f1f5f9` | `#1f2430` |
+| ตัวอักษร | `--text` | `#0f172a` | `#f3f4f6` |
+| ข้อความรอง | `--muted` | `#52637a` | `#9ca3af` |
+| เส้นแบ่ง | `--line` | `#e2e8f0` | `#2e3445` |
+| ปุ่มหลักและข้อความ | `--action` / `--on-action` | `#c2410c` / ขาว | `#fb923c` / `#1c1917` |
+| ข้อความเน้น | `--brand-ink` | `#c2410c` | `#fdba74` |
+| สถานะดีและความเสี่ยง | `--pos-ink` / `--neg-ink` | เขียวเข้ม / แดงเข้ม | เขียวอ่อน / แดงอ่อน |
 
-## 2. Typography Scale
+- ใช้ `--font-family` ซึ่งเริ่มจาก Noto Sans Thai, Inter และ system-ui เคารพตัวเลือกฟอนต์ ความหนาแน่น และขนาดที่ผู้ใช้บันทึกไว้
+- หัวเรื่องการ์ด 15–16px น้ำหนัก 800 ข้อความตัวกรอง 12.5px ข้อมูลตัวเลขใช้ `font-variant-numeric: tabular-nums` และระบุหน่วยในหัวตารางหรือป้ายทุกครั้ง
+- ระยะระหว่างส่วนใช้ `--panel-spacing` ปกติ 14px แบบแน่น 9px บนมือถือใช้ช่องไฟประมาณ 10px
+- `.btn-primary` สำหรับการกระทำสำคัญ เช่น บันทึกแผน `.btn-secondary` สำหรับทางเลือก `.btn-ghost` สำหรับเครื่องมือเสริม สถานะเลือกต้องมีเครื่องหมายหรือข้อความประกอบเมื่อสีมีความหมาย
 
-- **Font Family**: `'IBM Plex Sans Thai', 'Inter', system-ui, sans-serif`
-- **Numbers / Metrics**: ใช้ `font-variant-numeric: tabular-nums;` เสมอ
+## เมื่อเพิ่มหรือแก้หน้า
 
-| Role | Size | Weight | Line Height | Usage |
-| :--- | :--- | :--- | :--- | :--- |
-| Page Title | `20px` | `800` | `1.3` | ชื่อหน้า / หัวข้อหลักใน Header |
-| Section Heading | `16px` | `700` | `1.35` | หัวข้อการ์ด (`h2`, `h3`) |
-| Card Title | `14px` | `700` | `1.4` | หัวข้อย่อยในการ์ด |
-| Body | `13.5px` | `400–600` | `1.5` | เนื้อหาทั่วไป / ตาราง |
-| Caption / Label | `11.5px` | `600` | `1.4` | คำอธิบายใต้ช่องกรอก / Meta |
-| Numeric / Metric | `16px–22px` | `800–900` | `1.2` | ตัวเลข xPts, คะแนนสด |
-
----
-
-## 3. Spacing, Radius & Elevation (4px / 8px Grid)
-
-- **Spacing**: `--sp-1: 4px`, `--sp-2: 8px`, `--sp-3: 12px`, `--sp-4: 16px`, `--sp-6: 24px`
-- **Border Radius**:
-  - `--rad-sm: 6px` (Badges, Pills, Table inputs)
-  - `--rad-md: 10px` (Buttons, Form Inputs, Sub-cards)
-  - `--rad-lg: 14px` (Main Cards, Modals)
-  - `--rad-full: 9999px` (Status Pills, Progress Bars)
-- **Elevation**: ใช้เส้นขอบ `1px solid var(--border)` เป็นหลัก และ `box-shadow` เฉพาะ Modal / Dropdown / Floating Banner
-
----
-
-## 4. Core Component Rules
-
-- **Buttons**:
-  - `.btn-primary`: พื้น `--brand`, ตัวอักษรขาว, `min-height: 38px` (มือถือ `40px`)
-  - `.btn-secondary`: พื้น `--bg-soft`, ขอบ `--border`, ตัวอักษร `--text`
-  - `.btn-ghost`: พื้นใส, Hover เป็น `--bg-soft`
-- **Cards (`.card`)**: พื้น `--bg-card`, ขอบ `1px solid var(--border)`, `border-radius: var(--rad-lg)`, `padding: var(--sp-4)`
-- **Badges / Pills**: `padding: 2px 8px`, `border-radius: var(--rad-sm)`, `font-size: 11px`, `font-weight: 700`
+- เก็บกรอบแอปและสนามหลักใน `static/styles.css` โดยให้ผ่านเกณฑ์เดิมที่ต่ำกว่า 4,600 บรรทัด ย้ายกฎเฉพาะหน้ารองไป `static/styles-extra.css` ซึ่งโหลดแบบไม่ขวางหน้าหลัก
+- บนจอไม่เกิน 760px ใช้เมนูล่างกับปุ่มในกลุ่ม บนจอกว้างกว่า 760px ใช้แถบข้าง บริเวณจัดทีมใช้ความกว้างคอลัมน์จริงปรับการเรียงแถว
+- ทดสอบแยกตอนยังไม่มีทีม กำลังโหลด มีข้อมูล ไม่มีผลลัพธ์ และเครือข่ายล้มเหลว ตรวจแป้นพิมพ์ทั้ง Tab, Enter, Space, Escape และโฟกัสหลังปิดกล่อง
+- ตรวจชื่อยาว แถวผู้เล่น 5 คน ตัวสำรอง 4 คน ตารางคะแนนที่เลื่อนด้านข้าง ตารางธีมมืด รวมถึงการเปิดลิงก์ตรงและย้อนกลับ
+- เพิ่มเทสต์ต่อท้ายตาม `AGENTS.md` แล้วรัน `node tests/frontend_check.mjs`, `node tests/frontend_runtime.mjs`, `node tests/test_ui_e2e_contract.mjs` และ `python -m unittest discover -s tests -q`

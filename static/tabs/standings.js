@@ -93,6 +93,7 @@ function updateStandingsPresetButtons(fromGw, toGw) {
       : "";
   $$(".standings-gw-preset").forEach((btn) => {
     const on = btn.dataset.gwPreset === activeKey;
+    btn.setAttribute("aria-pressed", String(on));
     btn.classList.toggle("btn-primary", on);
     btn.classList.toggle("btn-secondary", !on);
   });
@@ -178,6 +179,7 @@ function renderStandingsTable(mode = standingsMode) {
   standingsMode = mode;
   $$(".standings-mode-btn").forEach((b) => {
     const active = b.dataset.mode === mode;
+    b.setAttribute("aria-pressed", String(active));
     b.classList.toggle("btn-primary", active);
     b.classList.toggle("btn-secondary", !active);
   });

@@ -662,12 +662,6 @@ function bindTeamSwitcher() {
     e.stopPropagation();
     openTeamSheet();
   });
-  name?.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      openTeamSheet();
-    }
-  });
   sheet?.addEventListener("click", (e) => {
     const load = e.target.closest("[data-ts-load]");
     const star = e.target.closest("[data-ts-mine]");

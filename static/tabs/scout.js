@@ -3,6 +3,7 @@
 /* ==================== SCOUT: filter table, watchlist, shortlist ==================== */
 
 let scoutTimer = null;
+let scoutRequestSeq = 0;
 
 let scoutPlayersCache = [];
 let scoutSortKey = "horizon_xpts";
@@ -154,7 +155,7 @@ function renderScoutRows() {
       const calTag = calPills.length ? ` ${calPills.join(" ")}` : "";
       return `
       <tr>
-        <td><button class="btn-ghost watch-star-btn" data-id="${p.id}" type="button" style="border:none;background:none;cursor:pointer;padding:0 4px 0 0;font-size:14px;" title="เก็บเข้า Watchlist">${starred ? "⭐" : "☆"}</button><span class="pos-pill pos-${p.pos}">${p.pos_name}</span> <strong class="scout-player-name" data-pid="${p.id}" style="cursor:pointer;" title="ดูรายละเอียดนักเตะ">${p.web_name}</strong> <span class="muted">${p.team_short}</span>${availabilityBadgeHtml(availabilityIndex?.get(Number(p.id)))}${priceIcon}${gxgTag}${calTag} <button class="btn-ghost quick-cmp-btn" data-id="${p.id}" type="button" title="เทียบ 1v1" style="border:1px solid var(--border);background:none;cursor:pointer;padding:0 6px;font-size:11px;border-radius:6px;">⚔️ 1v1</button> <button class="btn-ghost shortlist-add-btn" data-id="${p.id}" data-on="${shortlistHas(p.id) ? 1 : 0}" type="button" title="เพิ่มเข้า Shortlist (สูงสุด 3 คน)" style="border:1px solid var(--border);background:none;cursor:pointer;padding:0 6px;font-size:11px;border-radius:6px;">${shortlistHas(p.id) ? "✅ Shortlist" : "➕ Shortlist"}</button></td>
+        <td><button class="btn-ghost watch-star-btn" data-id="${p.id}" type="button" style="border:none;background:none;cursor:pointer;padding:0 4px 0 0;font-size:14px;" title="เก็บเข้า Watchlist">${starred ? "⭐" : "☆"}</button><span class="pos-pill pos-${p.pos}">${p.pos_name}</span> <button type="button" class="scout-player-name" data-pid="${p.id}" title="ดูรายละเอียดนักเตะ">${escHtml(p.web_name)}</button> <span class="muted">${p.team_short}</span>${availabilityBadgeHtml(availabilityIndex?.get(Number(p.id)))}${priceIcon}${gxgTag}${calTag} <button class="btn-ghost quick-cmp-btn" data-id="${p.id}" type="button" title="เทียบ 1v1" style="border:1px solid var(--border);background:none;cursor:pointer;padding:0 6px;font-size:11px;border-radius:6px;">⚔️ 1v1</button> <button class="btn-ghost shortlist-add-btn" data-id="${p.id}" data-on="${shortlistHas(p.id) ? 1 : 0}" type="button" title="เพิ่มเข้า Shortlist (สูงสุด 3 คน)" style="border:1px solid var(--border);background:none;cursor:pointer;padding:0 6px;font-size:11px;border-radius:6px;">${shortlistHas(p.id) ? "✅ Shortlist" : "➕ Shortlist"}</button></td>
         <td>${fmtCost(p.now_cost)}</td>
         <td>${Math.round(Number(p.xmins ?? 0))}'</td>
         <td><strong>${p.next_gw_xpts.toFixed(1)}</strong></td>
@@ -350,6 +351,13 @@ async function enrichScoutShooting(players) {
 
 // Called directly from DOM events too, so only an explicit { forceRefresh: true } object forces a reload
 async function loadScoutTable(options) {
+  const seq = ++scoutRequestSeq;
+  const feedback = $("#scoutFeedback");
+  if (feedback) {
+    feedback.textContent = "กำลังค้นหานักเตะ…";
+    feedback.classList.toggle("hidden", !scoutPlayersCache.length);
+  }
+  $("#scoutTable")?.setAttribute("aria-busy", "true");
   const forceRefresh = options?.forceRefresh === true;
   const tbody = $("#scoutTable tbody");
   if (tbody && (!scoutPlayersCache.length || forceRefresh)) {
@@ -376,15 +384,29 @@ async function loadScoutTable(options) {
     if (forceRefresh) params.set("force_refresh", "1");
     const playersUrl = `/api/players?${params.toString()}`;
     const res = forceRefresh ? await apiGet(playersUrl) : await cachedApiGet(playersUrl, 5 * 60 * 1000);
-    scoutPlayersCache = res.players || [];
+    if (seq !== scoutRequestSeq) return;
+    const players = res.players || [];
     try {
-      await enrichScoutShooting(scoutPlayersCache);
+      await enrichScoutShooting(players);
     } catch {
       // shooting stats are optional
     }
+    if (seq !== scoutRequestSeq) return;
+    scoutPlayersCache = players;
     renderScoutRows();
+    feedback?.classList.add("hidden");
   } catch (err) {
-    showError(err.message);
+    if (seq !== scoutRequestSeq) return;
+    if (scoutPlayersCache.length) renderScoutRows();
+    else if (tbody) tbody.innerHTML = "";
+    if (feedback) {
+      feedback.textContent = scoutPlayersCache.length
+        ? "อัปเดตไม่ได้ กำลังแสดงผลการค้นหาครั้งก่อน กดโหลดรายชื่อเพื่อลองอีกครั้ง"
+        : "โหลดนักเตะไม่สำเร็จ กดโหลดรายชื่อเพื่อลองอีกครั้ง";
+      feedback.classList.remove("hidden");
+    }
+  } finally {
+    if (seq === scoutRequestSeq) $("#scoutTable")?.setAttribute("aria-busy", "false");
   }
 }
 
@@ -438,6 +460,7 @@ function bindScoutControls() {
     scoutEoTimer = setTimeout(renderScoutRows, 150);
   });
   $("#scoutQuery")?.addEventListener("input", () => {
+    ++scoutRequestSeq; // Invalidate earlier queries even during the debounce window.
     clearTimeout(scoutTimer);
     scoutTimer = setTimeout(loadScoutTable, 250);
   });
@@ -449,6 +472,12 @@ function bindScoutControls() {
   });
   $("#scoutLoadBtn")?.addEventListener("click", loadScoutTable);
   $$("#scoutTable th[data-sort]").forEach((th) => {
+    th.tabIndex = 0;
+    th.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      th.click();
+    });
     th.addEventListener("click", () => {
       const key = th.dataset.sort;
       if (scoutSortKey === key) {
@@ -457,6 +486,8 @@ function bindScoutControls() {
         scoutSortKey = key;
         scoutSortDesc = true;
       }
+      $$("#scoutTable th[aria-sort]").forEach((el) => el.removeAttribute("aria-sort"));
+      th.setAttribute("aria-sort", scoutSortDesc ? "descending" : "ascending");
       renderScoutRows();
     });
   });

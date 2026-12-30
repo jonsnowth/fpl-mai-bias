@@ -1653,7 +1653,15 @@
       nbccCache = data;
       renderAllNbccSections(data);
     } catch (err) {
-      showError(err.message || "โหลดข้อมูลลีก NBCC ไม่สำเร็จ");
+      if (!nbccCache) {
+        const card = $("#nbccGwScoreCard");
+        if (card) {
+          card.innerHTML = '<p>โหลดประวัติลีก NBCC ไม่สำเร็จ</p><button class="btn btn-secondary" type="button">ลองอีกครั้ง</button>';
+          card.querySelector("button").addEventListener("click", () => loadNbccLeague(true));
+        }
+      } else if ($("#tab-nbcc.active")) {
+        showError("อัปเดตลีก NBCC ไม่สำเร็จ กำลังแสดงข้อมูลเดิม");
+      }
     } finally {
       hideLoading();
     }

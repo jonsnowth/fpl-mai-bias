@@ -44,8 +44,8 @@ async function initApp() {
       renderPitchTab(state.teamData);
     }
     // Index-driven cards must redraw when the index is refetched with the user's model weights
-    renderFormFixtureMatrix();
-    renderBest11FormCard();
+    if ($("#tab-scout.active #sc-sub-form.active")) renderFormFixtureMatrix();
+    if ($("#tab-scout.active #sc-sub-xi.active")) renderBest11FormCard();
   };
 
   // Last team opened on this device: start it now from its snapshot, without waiting for Firebase
@@ -171,17 +171,17 @@ function renderSpotlight(list) {
     .slice(0, 8)
     .map(
       (p) => `
-    <div class="spot-card">
-      <div>
-        <span class="pos-pill pos-${p.pos}">${p.pos_name}</span>
-        <strong>${p.web_name}</strong>
-        <div class="muted">${p.team_short} • ${fmtCost(p.now_cost)}</div>
-      </div>
-      <div style="text-align:right">
-        <div class="node-xpts">${p.next_gw_xpts.toFixed(1)}</div>
-        <div class="muted">6GW: ${p.horizon_xpts.toFixed(1)}</div>
-      </div>
-    </div>`
+    <button type="button" class="spot-card scout-player-name" data-pid="${Number(p.id)}">
+      ${renderKitSvg(p.team_short, p.pos)}
+      <span class="spot-info">
+        <strong>${escHtml(p.web_name)}</strong>
+        <span class="muted">${escHtml(p.pos_name)} · ${escHtml(p.team_short)} · ${fmtCost(p.now_cost)}</span>
+      </span>
+      <span class="spot-score">
+        <strong>${p.next_gw_xpts.toFixed(1)} xPts</strong>
+        <span class="muted">6 GW · ${p.horizon_xpts.toFixed(1)}</span>
+      </span>
+    </button>`
     )
     .join("");
 }
@@ -345,35 +345,6 @@ let fixturesLoadedOnce = false;
 $("#injMyTeamOnly")?.addEventListener("change", renderInjuriesRows);
 $("#exportStandingsCsvBtn")?.addEventListener("click", () => exportTableToCsv("standingsTable", "fpl-standings.csv"));
 $(".brand")?.addEventListener("click", () => switchToTab("pitch"));
-if (window.matchMedia && window.matchMedia("(hover: hover)").matches) {
-  $$(".tab-group").forEach((grp) => {
-    grp.addEventListener("mouseleave", () => grp.classList.remove("just-clicked"));
-  });
-  $$(".tab-dropdown .tab-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      btn.closest(".tab-group")?.classList.add("just-clicked");
-      btn.closest(".tab-dropdown")?.classList.add("hidden");
-    });
-  });
-  $$("select").forEach((sel) => {
-    sel.addEventListener("change", () => {
-      sel.dataset.justPicked = "1";
-      sel.blur();
-    });
-    sel.addEventListener("mouseleave", () => {
-      delete sel.dataset.justPicked;
-    });
-    sel.addEventListener("mouseenter", () => {
-      if (sel.dataset.justPicked) return;
-      try {
-        sel.showPicker?.();
-      } catch {
-        // ignore if browser blocks non-gesture showPicker
-      }
-    });
-  });
-}
-
 function renderTeamStrength() {
   return loadTabModule("fixtures").then((m) => m.renderTeamStrength()).catch(() => {});
 }
@@ -388,9 +359,8 @@ async function ensureFixturesLoaded() {
     renderFdrTable();
     renderBdgwSeasonStrip(state.fixturesData);
     renderTeamStrength();
-    renderFormFixtureMatrix();
+    if ($("#tab-scout.active #sc-sub-form.active")) renderFormFixtureMatrix();
     renderBiasGrid();
-    loadSetPieceMatrix();
   } catch (err) {
     fixturesLoadedOnce = false;
     showError(err.message);
@@ -438,7 +408,9 @@ function renderChipPlannerLazy() {
     })
     .catch((err) => {
       if (seq !== chipPlanSeq) return;
-      host.innerHTML = `<h2>🎯 Chip Planner</h2><span class="muted">โหลด Chip Planner ไม่สำเร็จ: ${err.message}</span>`;
+      host.innerHTML = `<h2>แผนใช้ชิป</h2><p class="muted" role="status">โหลดแผนใช้ชิปไม่สำเร็จ · ${escHtml(err.message)}</p>
+        <button type="button" class="btn btn-secondary">ลองอีกครั้ง</button>`;
+      host.querySelector("button").addEventListener("click", renderChipPlannerLazy);
     });
 }
 
@@ -489,44 +461,19 @@ function bindEvents() {
   bindBottomNav();
   bindTeamSwitcher();
   bindPolish();
-  $$(".tab-cat-btn").forEach((catBtn) => {
-    catBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const dd = catBtn.parentElement?.querySelector(".tab-dropdown");
-      const wasHidden = dd?.classList.contains("hidden");
-      $$(".tab-dropdown").forEach((d) => d.classList.add("hidden"));
-      if (dd && wasHidden) dd.classList.remove("hidden");
+  $$(".sidebar-item").forEach((btn) => {
+    btn.addEventListener("click", () => switchToTab(btn.dataset.tab));
+  });
+  for (const { attr, prefix } of Object.values(SUB_PAGES)) {
+    $$(`[${attr}]`).forEach((btn) => {
+      btn.addEventListener("click", () => activateSubTab(attr, btn.getAttribute(attr), prefix));
     });
-  });
-  document.addEventListener("click", (e) => {
-    if (!e.target.closest(".tab-group")) {
-      $$(".tab-dropdown").forEach((d) => d.classList.add("hidden"));
-    }
-  });
-  // Primary 6 tabs with per-tab URL hash (#pitch, #transfers, #wildcard, #fixtures, #injuries, #creators)
-  $$(".tab-btn").forEach((btn) => {
-    btn.addEventListener("click", () => switchToTab(btn.dataset.tab, true));
-  });
-  $$("[data-sc-sub]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const sub = btn.dataset.scSub;
-      activateSubTab("data-sc-sub", sub, "sc-sub-", false);
-      if (sub === "price") { loadPriceWatch(); ensureAvailabilityIndex(); }
-      if (sub === "form") { syncOverviewWeights(); renderFormFixtureMatrix(); ensureFixturesLoaded(); }
-    });
-  });
-  $$("[data-inj-sub]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const sub = btn.dataset.injSub;
-      activateSubTab("data-inj-sub", sub, "inj-sub-", false);
-      if (sub === "setpieces") loadSetPieceMatrix();
-    });
-  });
+  }
 
   // #tab or #tab/sub (e.g. #transfers/plan): the phone back button walks through tabs
   window.addEventListener("hashchange", () => {
     const { tab: hashTab } = parseHashRoute();
-    if (VALID_TABS.has(hashTab)) switchToTab(hashTab, false);
+    switchToTab(hashTab || "pitch", false);
   });
 
   const { tab: initialHash } = parseHashRoute();
@@ -541,20 +488,24 @@ function bindEvents() {
   }
   stripUtmParams(initialTab);
 
-  // Sub-tabs inside Transfers
-  $$("[data-tr-sub]").forEach((btn) => {
-    btn.addEventListener("click", () => activateSubTab("data-tr-sub", btn.dataset.trSub, "tr-sub-"));
-  });
-
-  // Load Team & Demo triggers
-  $("#loadTeamBtn")?.addEventListener("click", () => loadTeam($("#teamIdInput").value, false, true, true));
+  const teamInput = $("#teamIdInput");
+  const submitTeam = () => {
+    const id = parseTeamIdInput(teamInput.value);
+    if (!id) {
+      showError("ใส่เลข Team ID หรือวางลิงก์ที่มี /entry/ ตามด้วยเลขทีม");
+      teamInput.focus();
+      return;
+    }
+    loadTeam(id, false, true, true);
+  };
+  $("#loadTeamBtn")?.addEventListener("click", submitTeam);
   $$(".demo-trigger-btn").forEach((btn) => btn.addEventListener("click", () => loadTeam(100, false)));
   bindWelcomeCard();
   $("#applyOverridesBtn")?.addEventListener("click", () => {
     if (state.teamId) loadTeam(state.teamId, true);
   });
   $("#teamIdInput")?.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") loadTeam($("#teamIdInput").value, false);
+    if (e.key === "Enter") submitTeam();
   });
 
   $("#horizonInput")?.addEventListener("change", (e) => {
@@ -625,7 +576,7 @@ function bindEvents() {
   $("#shareGwCardBtn")?.addEventListener("click", () => shareGwSummaryCard());
 
   $("#shareTeamBtn")?.addEventListener("click", async () => {
-    const tid = state.teamId || Number($("#teamIdInput")?.value);
+    const tid = state.teamId || parseTeamIdInput($("#teamIdInput")?.value);
     if (!tid) return showError("กรุณาโหลดทีมก่อนแชร์ลิงก์ครับ");
     const url = `${window.location.origin}/?team=${tid}`;
     // Phones: open the native share sheet (LINE, Messenger, ...). Desktop: copy the link.
@@ -690,6 +641,12 @@ function bindEvents() {
     }
   });
 
+  document.addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".player-node[role=button]")) {
+      e.preventDefault();
+      e.target.click();
+    }
+  });
   document.addEventListener("click", async (e) => {
     const node = e.target.closest(".player-node[data-pid], .scout-player-name[data-pid]");
     if (!node || devModeActive) return;
@@ -709,7 +666,7 @@ function bindEvents() {
     const btn = $("#autoLineupBtn");
     if (btn) {
       btn.textContent = after > before + 0.05 ? `✅ +${(after - before).toFixed(1)} xPts` : "✅ ดีที่สุดแล้ว";
-      setTimeout(() => (btn.textContent = "✨ จัดตัว Auto"), 2500);
+      setTimeout(() => (btn.textContent = "จัดอัตโนมัติ"), 2500);
     }
   });
   bindModalEvents();
@@ -731,7 +688,7 @@ function bindEvents() {
 
 
   $("#refreshLiveBtn")?.addEventListener("click", () => {
-    const tid = state.teamId || Number($("#teamIdInput")?.value);
+    const tid = state.teamId || parseTeamIdInput($("#teamIdInput")?.value);
     if (!tid) return showError("กรุณากรอกเลข FPL Team ID และโหลดทีมก่อนครับ");
     loadLivePoints(tid, { force: true });
     clearApiCache(`/api/post-gw-review?team_id=${tid}`);
@@ -841,7 +798,8 @@ function bindEvents() {
   });
 
   $("#calcTransfersBtn")?.addEventListener("click", () => {
-    const tid = state.teamId || Number($("#teamIdInput")?.value);
+    const tid = state.teamId || parseTeamIdInput($("#teamIdInput")?.value);
+    if (!state.teamData?.lineup) return submitTeam();
     if (tid) {
       loadTransfersForTeam(tid);
     } else {

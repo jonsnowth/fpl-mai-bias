@@ -312,10 +312,10 @@ async function loadCreatorTeam(teamId) {
     renderCreatorResult(res);
     return res;
   } catch (err) {
-    showError(err.message);
+    if (creatorReqSeq === reqSeq && $("#tab-creators.active")) showError(err.message);
     return null;
   } finally {
-    setCreatorStatus("");
+    if (creatorReqSeq === reqSeq) setCreatorStatus("");
   }
 }
 
