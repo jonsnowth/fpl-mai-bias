@@ -211,6 +211,8 @@ def evaluate(
 
     player_bias: dict[int, dict[str, Any]] = {}
     captain_rows: list[dict[str, Any]] = []
+    gw_ndcg_vals: list[float] = []
+    gw_sp15_vals: list[float] = []
 
     def _meta(pid: int, pr: dict[str, Any], key: str) -> Any:
         val = pr.get(key)
@@ -290,6 +292,12 @@ def evaluate(
         all_model += gm
         all_fpl += gf
         rows.append({"gw": gw, "model": _stats(gm), "fpl": _stats(gf)})
+        nd = compute_ndcg_at_k(gm, k=15)
+        if nd is not None:
+            gw_ndcg_vals.append(nd)
+        sp15 = compute_top_k_spearman(gm, k=15)
+        if sp15 is not None:
+            gw_sp15_vals.append(sp15)
 
         if candidates:
             m_pick = max(candidates, key=lambda c: c["xpts"])
@@ -385,6 +393,52 @@ def evaluate(
         "น้ำหนักโมเดล production ไม่ถูกปรับอัตโนมัติจากผลนี้ ต้องตรวจสอบและอนุมัติแยกต่างหาก",
     ]
 
+    bin_edges = [
+        (0.0, 2.0, "0–2"),
+        (2.0, 4.0, "2–4"),
+        (4.0, 6.0, "4–6"),
+        (6.0, 8.0, "6–8"),
+        (8.0, 10.0, "8–10"),
+        (10.0, 999.0, "10+"),
+    ]
+    calibration_bins: list[dict[str, Any]] = []
+    for lo, hi, label in bin_edges:
+        bucket = [
+            (p, a)
+            for p, a in all_model
+            if (p >= lo and (p < hi if hi < 999.0 else True)) or (lo == 0.0 and p < 0.0)
+        ]
+        if not bucket:
+            continue
+        bn = len(bucket)
+        pm = sum(p for p, _ in bucket) / bn
+        am = sum(a for _, a in bucket) / bn
+        calibration_bins.append({
+            "lo": lo,
+            "hi": hi,
+            "label": label,
+            "n": bn,
+            "pred_mean": round(pm, 2),
+            "actual_mean": round(am, 2),
+            "bias": round(pm - am, 2),
+        })
+    cal_mae = (
+        round(
+            sum((b["n"] / len(all_model)) * abs(b["pred_mean"] - b["actual_mean"]) for b in calibration_bins),
+            3,
+        )
+        if all_model and calibration_bins
+        else None
+    )
+    cap_regrets = [r["actual_top_points"] - r["model_points"] for r in captain_rows]
+    fpl_metrics = {
+        "ndcg_at_15": round(sum(gw_ndcg_vals) / len(gw_ndcg_vals), 4) if gw_ndcg_vals else None,
+        "top15_spearman": round(sum(gw_sp15_vals) / len(gw_sp15_vals), 3) if gw_sp15_vals else None,
+        "captain_pick_regret": round(sum(cap_regrets) / len(cap_regrets), 2) if cap_regrets else None,
+        "calibration_mae": cal_mae,
+        "n_pairs": len(all_model),
+    }
+
     return {
         "gws": [r["gw"] for r in rows],
         "overall": {"model": _stats(all_model), "fpl": _stats(all_fpl)},
@@ -401,6 +455,8 @@ def evaluate(
         ],
         "captain_accuracy": captain_accuracy,
         "player_bias_analysis": player_bias_analysis,
+        "calibration_bins": calibration_bins,
+        "fpl_metrics": fpl_metrics,
         "data_limitations_th": data_limitations_th,
     }
 

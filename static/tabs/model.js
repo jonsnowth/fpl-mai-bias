@@ -251,13 +251,68 @@ async function loadModelBacktest() {
       if (typeof showFplToast === "function") showFplToast(msg);
       else alert(msg);
     });
-    // The old bar chart plotted FPL's ep_next as if it were our model, so it is no longer drawn.
     const host = $("#backtestChartHost");
-    if (host) host.innerHTML = "";
+    if (host) {
+      host.innerHTML = renderCalibrationCurveSvg(bt?.calibration_bins, bt?.fpl_metrics, bt?.gws?.length || 0);
+    }
     loadModelGwEval();
   } catch (err) {
     box.innerHTML = `<span class="muted">โหลดผล Backtest ไม่สำเร็จ: ${escHtml(err.message)}</span>`;
   }
+}
+
+function renderCalibrationCurveSvg(bins, fm, gwCount) {
+  if (!Array.isArray(bins) || !bins.length) return "";
+  const W = 420, H = 228, PL = 42, PR = 18, PT = 16, PB = 34;
+  const pw = W - PL - PR, ph = H - PT - PB;
+  const maxV = Math.max(
+    8,
+    Math.ceil(Math.max(...bins.map((b) => Math.max(Number(b.pred_mean || 0), Number(b.actual_mean || 0)))) / 2) * 2
+  );
+  const sx = (v) => PL + (Math.max(0, Math.min(maxV, v)) / maxV) * pw;
+  const sy = (v) => PT + ph - (Math.max(0, Math.min(maxV, v)) / maxV) * ph;
+  const maxN = Math.max(1, ...bins.map((b) => Number(b.n || 1)));
+  const ticks = [0, Math.round(maxV / 2), maxV];
+  const grid = ticks
+    .map((t) => {
+      const gx = sx(t).toFixed(1), gy = sy(t).toFixed(1);
+      return `<line x1="${PL}" y1="${gy}" x2="${W - PR}" y2="${gy}" class="bt-cal-grid"/>` +
+        `<text x="${PL - 6}" y="${Number(gy) + 4}" text-anchor="end" class="bt-cal-axis">${t}</text>` +
+        `<text x="${gx}" y="${H - 14}" text-anchor="middle" class="bt-cal-axis">${t}</text>`;
+    })
+    .join("");
+  const poly = bins
+    .map((b) => `${sx(Number(b.pred_mean || 0)).toFixed(1)},${sy(Number(b.actual_mean || 0)).toFixed(1)}`)
+    .join(" ");
+  const dots = bins
+    .map((b) => {
+      const cx = sx(Number(b.pred_mean || 0)).toFixed(1);
+      const cy = sy(Number(b.actual_mean || 0)).toFixed(1);
+      const rad = (4 + 6 * Math.sqrt(Number(b.n || 1) / maxN)).toFixed(1);
+      const tip = `${b.label} xPts: ทำนาย ${b.pred_mean} vs จริง ${b.actual_mean} (n=${b.n})`;
+      return `<g><title>${escHtml(tip)}</title><circle cx="${cx}" cy="${cy}" r="${rad}" class="bt-cal-dot"/><text x="${cx}" y="${Number(cy) - Number(rad) - 3}" text-anchor="middle" class="bt-cal-n">n=${b.n}</text></g>`;
+    })
+    .join("");
+  const kpis = fm
+    ? `<div class="ui-kpi-grid bt-cal-kpis">
+        <div class="ui-kpi"><span class="ui-kpi-lbl">NDCG@15</span><strong class="ui-kpi-val">${fm.ndcg_at_15 ?? "–"}</strong></div>
+        <div class="ui-kpi"><span class="ui-kpi-lbl">Top-15 ρ</span><strong class="ui-kpi-val">${fm.top15_spearman ?? "–"}</strong></div>
+        <div class="ui-kpi"><span class="ui-kpi-lbl">Cap Regret</span><strong class="ui-kpi-val">${fm.captain_pick_regret ?? "–"}</strong></div>
+        <div class="ui-kpi"><span class="ui-kpi-lbl">Calib Err</span><strong class="ui-kpi-val">${fm.calibration_mae ?? "–"}</strong></div>
+      </div>`
+    : "";
+  return `<section class="bt-calib-card bt-cal-wrap">
+    <div class="ui-card-head"><h3 class="ui-m0">📈 Calibration Curve (Predicted xPts vs Actual Pts)</h3><span class="ui-page-sub">n=${fm?.n_pairs ?? "–"} · ${gwCount} GW</span></div>
+    ${kpis}
+    <svg class="bt-cal-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Calibration curve comparing predicted xPts against actual points">
+      ${grid}
+      <line x1="${sx(0).toFixed(1)}" y1="${sy(0).toFixed(1)}" x2="${sx(maxV).toFixed(1)}" y2="${sy(maxV).toFixed(1)}" class="bt-cal-ideal"/>
+      <polyline points="${poly}" class="bt-cal-line"/>
+      ${dots}
+      <text x="${W / 2}" y="${H - 1}" text-anchor="middle" class="bt-cal-title">Predicted xPts</text>
+    </svg>
+    <p class="muted ui-fs-11 ui-m0">เส้นประ = สมบูรณ์แบบ (y=x) • วงกลมใหญ่ = ตัวอย่างมาก • ไม่มีการสร้างข้อมูลจำลองหรือปรับน้ำหนัก production อัตโนมัติ</p>
+  </section>`;
 }
 
 async function loadModelGwEval(gw) {

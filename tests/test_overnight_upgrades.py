@@ -67,6 +67,45 @@ class TestOvernightUpgrades(unittest.TestCase):
         self.assertIn("setupAccessibleDialog", modals)
         self.assertIn("#weekModal", modals)
 
+    def test_backtest_evaluate_exposes_calibration_bins_and_fpl_metrics(self):
+        from fpl_engine.backtest import evaluate
+
+        snapshots = {
+            16: {
+                "players": {
+                    "1": {"xpts": 7.5, "ep_next": 6.0, "pos": 3, "now_cost": 100, "team": 1, "web_name": "P1"},
+                    "2": {"xpts": 4.2, "ep_next": 4.0, "pos": 2, "now_cost": 50, "team": 1, "web_name": "P2"},
+                    "3": {"xpts": 2.4, "ep_next": 2.0, "pos": 4, "now_cost": 65, "team": 2, "web_name": "P3"},
+                }
+            },
+            17: {
+                "players": {
+                    "1": {"xpts": 6.8, "ep_next": 5.5, "pos": 3, "now_cost": 100, "team": 1, "web_name": "P1"},
+                    "2": {"xpts": 3.5, "ep_next": 3.5, "pos": 2, "now_cost": 50, "team": 1, "web_name": "P2"},
+                }
+            },
+        }
+        actual = {
+            16: {1: {"points": 10, "minutes": 90}, 2: {"points": 4, "minutes": 90}, 3: {"points": 2, "minutes": 60}},
+            17: {1: {"points": 6, "minutes": 90}, 2: {"points": 2, "minutes": 75}},
+        }
+        res = evaluate(snapshots, actual)
+        self.assertIn("calibration_bins", res)
+        self.assertIn("fpl_metrics", res)
+        self.assertTrue(len(res["calibration_bins"]) >= 2)
+        for b in res["calibration_bins"]:
+            for k in ("lo", "hi", "label", "n", "pred_mean", "actual_mean", "bias"):
+                self.assertIn(k, b)
+        fm = res["fpl_metrics"]
+        for k in ("ndcg_at_15", "top15_spearman", "captain_pick_regret", "calibration_mae", "n_pairs"):
+            self.assertIn(k, fm)
+        self.assertEqual(fm["n_pairs"], 5)
+
+    def test_model_tab_has_calibration_curve_renderer(self):
+        model_js = (ROOT / "static" / "tabs" / "model.js").read_text(encoding="utf-8")
+        self.assertIn("renderCalibrationCurveSvg", model_js)
+        self.assertIn("bt-cal-svg", model_js)
+
 
 if __name__ == "__main__":
     unittest.main()

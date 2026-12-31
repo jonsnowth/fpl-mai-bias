@@ -5760,3 +5760,16 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
   padding: 2px 0;
 }
 .sl-note { margin: 6px 0 0; }
+
+/* ==================== PHASE 6: BACKTEST & CALIBRATION DASHBOARD 2.0 ==================== */
+.bt-cal-wrap { margin-top: 12px; }
+.bt-cal-kpis { margin-bottom: 10px; }
+.bt-cal-kpis .ui-kpi-val { font-size: 16px; }
+.bt-cal-svg { width: 100%; max-width: 520px; height: auto; display: block; margin: 4px auto 6px; }
+.bt-cal-grid { stroke: var(--border-subtle); stroke-width: 1; }
+.bt-cal-ideal { stroke: var(--text-muted); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.bt-cal-line { fill: none; stroke: var(--brand); stroke-width: 2.2; stroke-linejoin: round; }
+.bt-cal-dot { fill: var(--brand); stroke: var(--surface-card); stroke-width: 2; }
+.bt-cal-axis { font-size: 10px; fill: var(--text-muted); font-variant-numeric: tabular-nums; }
+.bt-cal-n { font-size: 9px; font-weight: 700; fill: var(--text-secondary); }
+.bt-cal-title { font-size: 10.5px; font-weight: 700; fill: var(--text-secondary); }
