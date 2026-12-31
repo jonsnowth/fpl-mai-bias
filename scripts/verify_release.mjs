@@ -4,6 +4,7 @@ const version = s=>/fpl-pro-shell-[a-f0-9]+/.exec(s)?.[0];
 const local=version(readFileSync("static/sw.js","utf8"));
 const origin=process.env.BASE_URL || "https://fplnba.web.app";
 if(!local)throw new Error("No local shell version");
+let verified=false;
 for(let attempt=1;attempt<=5;attempt++){
   try {
     const [sw,home]=await Promise.all(["sw.js",""].map(async file=>{
@@ -13,9 +14,10 @@ for(let attempt=1;attempt<=5;attempt++){
     }));
     if(version(sw)===local && home.includes('id="planSyncStatus"') && home.includes('id="dataAgeNotice"')){
       console.log("Hosting verified",local);
-      process.exit(0);
+      verified=true;
+      break;
     }
   }catch(err){console.warn(err.message)}
   if(attempt<5) await wait(3000);
 }
-throw new Error("Hosting does not yet match "+local);
+if (!verified) throw new Error("Hosting does not yet match "+local);

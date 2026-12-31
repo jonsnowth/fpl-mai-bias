@@ -946,7 +946,6 @@ class TeamMixin:
         """Fetch the latest public 15-man squad of a famous/creator FPL manager."""
         bootstrap = self.client.get_bootstrap()
         fixtures = self.client.get_fixtures()
-        ffs_news = self.client.get_ffs_team_news()
         gw_ctx = get_gw_context(bootstrap)
         current_gw = gw_ctx["current_gw"]
 

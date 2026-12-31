@@ -276,10 +276,8 @@ function switchToTab(tabName, updateUrl = true, requestedSub = "") {
     loadNbccLeague();
   }
   if (target === "creators") {
-    loadAllCreatorsForConsensus(); // auto-compute consensus across all visible creators
-  }
-  if (target === "creators" && !creatorLoadedOnce) {
-    loadCreatorTeam(41);
+    if (!creatorLoadedOnce) loadCreatorTeam(41);
+    else loadAllCreatorsForConsensus();
   }
   if (target === "injuries" && !injuriesLoadedOnce) {
     loadInjuriesReport();

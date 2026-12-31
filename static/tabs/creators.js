@@ -84,7 +84,7 @@ function loadAllCreatorsForConsensus() {
 
   let next = 0;
   const worker = async () => {
-    while (next < ids.length) {
+    while (next < ids.length && $("#tab-creators.active")) {
       const id = ids[next++];
       try {
         const res = await creatorRequest(id);
@@ -268,7 +268,7 @@ function renderCreatorResult(res) {
   const m = res.manager;
   const chipStr = res.active_chip ? ` • ใช้ Chip: ${res.active_chip.toUpperCase()}` : "";
   $("#creatorTeamTitle").textContent = `${m.team_name} (${m.player_name})`;
-  const tid = Number(res.__teamId || m.id || 0);
+  const tid = Number(res.__teamId || m.team_id || m.id || 0);
   if (tid && m.overall_rank) {
     updateCreatorButtonRank(tid, m.overall_rank);
     sortCreatorPresetContainer($("#creatorPresetsThai"));
@@ -298,36 +298,35 @@ function renderCreatorResult(res) {
 async function loadCreatorTeam(teamId) {
   if (!teamId) return null;
   const id = Number(teamId);
-  refreshCreatorRanks();
-  creatorReqSeq += 1; // bump sequence so stale responses never overwrite the latest request
-  const reqSeq = creatorReqSeq;
+  const reqSeq = ++creatorReqSeq;
   showError("");
-  $$("[data-creator-id]").forEach((b) =>
-    b.classList.toggle("active", Number(b.dataset.creatorId) === id)
-  );
-  if (creatorCache.has(id)) {
-    const cached = creatorCache.get(id);
-    setCreatorStatus("");
-    renderCreatorResult(cached);
-    return cached;
-  }
+  $$("[data-creator-id]").forEach(b => b.classList.toggle("active", Number(b.dataset.creatorId) === id));
   try {
-    setCreatorStatus(`⏳ กำลังดึงทีมล่าสุดของ #${id}...`);
-    const [res, liveRes] = await Promise.all([creatorRequest(id), apiGet(`/api/live/${id}`).catch(() => null)]);
-    if (creatorReqSeq !== reqSeq) {
-      // stale response from an older request; ignore it
-      return res;
-    }
+    const cached = creatorCache.get(id);
+    if (!cached) setCreatorStatus(`กำลังดึงทีมล่าสุดของ #${id}…`);
+    const res = cached || await creatorRequest(id);
+    if (reqSeq !== creatorReqSeq) return res;
     res.__teamId = id;
-    res.__live = liveRes;
     creatorCache.set(id, res);
     renderCreatorResult(res);
+    // The lineup is usable before live points, rankings or other squads arrive.
+    cachedApiGet(`/api/live/${id}`, 60000).then(live => {
+      if (reqSeq !== creatorReqSeq || +live.gw !== +res.gw || responseInfo.get(live)?.saved) return;
+      res.__live = live;
+      renderCreatorResult(res);
+    }).catch(() => {});
     return res;
   } catch (err) {
-    if (creatorReqSeq === reqSeq && $("#tab-creators.active")) showError(err.message);
+    if (reqSeq === creatorReqSeq && $("#tab-creators.active")) showError(err.message);
     return null;
   } finally {
-    if (creatorReqSeq === reqSeq) setCreatorStatus("");
+    if (reqSeq === creatorReqSeq) {
+      setCreatorStatus("");
+      if ($("#tab-creators.active")) {
+        refreshCreatorRanks();
+        loadAllCreatorsForConsensus();
+      }
+    }
   }
 }
 
@@ -363,7 +362,7 @@ function openTeamScoutModal(teamId) {
     const esc = (s) =>
       String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const m = res.manager || {};
-    const tid = Number(res.__teamId || m.id || id);
+    const tid = Number(res.__teamId || m.team_id || m.id || id);
     const gw = res.gw || 0;
     const eventPoints = liveRes && liveRes.total_live_pts != null
       ? liveRes.total_live_pts
