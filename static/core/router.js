@@ -341,3 +341,19 @@ function switchToTab(tabName, updateUrl = true, requestedSub = "") {
     window.open(url, "_blank", "noopener");
   });
 })();
+
+// Arrow Left/Right keyboard navigation across segmented sub-tab bars and side tab lists
+(function initTablistArrowNav() {
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    const bar = e.target.closest?.(".sub-tabs-bar, .fplr-side-tabs");
+    if (!bar) return;
+    const tabs = [...bar.querySelectorAll("button:not([disabled])")].filter((el) => el.offsetParent !== null);
+    const idx = tabs.indexOf(e.target);
+    if (idx === -1 || tabs.length < 2) return;
+    e.preventDefault();
+    const next = tabs[(idx + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length];
+    next.focus();
+    next.click();
+  });
+})();

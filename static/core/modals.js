@@ -656,6 +656,7 @@ function bindModalEvents() {
 
   setupAccessibleDialog($("#playerDetailModal"), { panelSelector: "#playerDetailBody" });
   setupAccessibleDialog($("#sharePreviewModal"), { panelSelector: ".card" });
+  setupAccessibleDialog($("#weekModal"), { panelSelector: ".wk-card", focusTarget: "#closeWeekBtn" });
   setupAccessibleDialog($("#teamSheet"), { panelSelector: ".team-sheet-panel" });
   setupAccessibleDialog($("#bnSheet"), { panelSelector: ".bn-sheet-panel" });
 }
