@@ -37,7 +37,12 @@ async function initApp() {
   const applyOverview = (overview) => {
     state.overview = overview;
     state.playersIndex = overview.players_index || [];
-    renderHeaderContext(overview.gw_ctx);
+    renderHeaderContext(knownRound());
+    refreshAgeNotice();
+    if (state.lastLiveData && +state.lastLiveData.gw !== +knownRound()?.current_gw) {
+      window.FPLTabs?.live?.resetLive?.();
+      if ($("#tab-live.active") && state.teamId) loadLivePoints(state.teamId, { force: true });
+    }
     renderSpotlight(overview.top_spotlight || []);
     populateDatalist(state.playersIndex);
     if (state.teamData?.lineup && $("#captainMatrixBox")) {
@@ -94,6 +99,7 @@ async function initApp() {
           else if (liveErr) reject(liveErr);
         });
       });
+      if (first.src === "cdn") tagResponse(first.d, first.at, true);
       applyOverview(first.d);
       if (first.src === "live") writeSnap(ovUrl, first.d);
       else {
@@ -130,6 +136,20 @@ async function initApp() {
     (window.requestIdleCallback || ((fn) => setTimeout(fn, 1500)))(() => loadTabModule("transfers").catch(() => {}));
   }
 }
+
+// Only refresh the currently displayed resources. An edited squad is never replaced.
+window.addEventListener("online", () => {
+  const mw = getModelWeightsParam();
+  const url = `/api/overview?mw=${encodeURIComponent(mw)}`;
+  apiGet(url, { quiet: true }).then(ov => {
+    if (mw !== getModelWeightsParam() || responseInfo.get(ov)?.saved) return;
+    writeSnap(url, ov);
+    overviewApplier?.(ov);
+  }).catch(() => {});
+  if (!state.teamId || state.pendingTeamId) return;
+  if (responseInfo.get(state.teamData)?.saved && !teamPlanEdited()) loadTeam(state.teamId, false, false);
+  else if ($("#tab-live.active")) loadLivePoints(state.teamId, { force: true });
+});
 
 // Thai explanation of the timing advice (same thresholds as fpl_engine/client.py: 0 / 6 / 24 hours)
 function deadlineAdviceTooltip(gwCtx) {

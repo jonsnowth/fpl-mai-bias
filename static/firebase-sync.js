@@ -13,6 +13,8 @@ import {
   getDoc,
   getFirestore,
   serverTimestamp,
+  runTransaction,
+  FieldPath,
   setDoc,
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
@@ -221,6 +223,25 @@ function sanitizeSavedMap(raw) {
   return out;
 }
 
+// Write only the selected team. Transactions re-check revision on competing tabs.
+async function saveTeamPlan(uid, teamId, payload, overrides) {
+  const key = String(teamId);
+  if (!uid || currentUser?.uid !== uid || !/^[1-9]\d*$/.test(key) || isOffline()) throw new Error("offline or account changed");
+  const ref = doc(db, "users", uid);
+  const plan = JSON.parse(JSON.stringify(payload));
+  await withTimeout(runTransaction(db, async tx => {
+    const prev = (await tx.get(ref)).data()?.savedSquads?.[key];
+    if (currentUser?.uid !== uid) throw new Error("account changed");
+    if (prev?.savedAt >= plan.savedAt) {
+      if (prev.revision === plan.revision) return;
+      throw new Error("newer plan");
+    }
+    tx.set(ref, {
+      savedSquads: { [key]: plan }, savedOverrides: { [key]: overrides }, updatedAt: serverTimestamp()
+    }, { mergeFields: [new FieldPath("savedSquads", key), new FieldPath("savedOverrides", key), "updatedAt"] });
+  }), 15000);
+}
+
 function saveUserProfile(partialData) {
   if (!currentUser) return;
   const uid = currentUser.uid;
@@ -231,6 +252,7 @@ function saveUserProfile(partialData) {
   setSyncStatus(isOffline() ? `${OFFLINE_STATUS} — รอเชื่อมต่อเพื่อบันทึก` : "กำลังบันทึก...", isOffline() ? "error" : "saving");
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
+    if (uid !== currentUser?.uid) return;
     const batch = pendingSave;
     pendingSave = {};
     // If the backend has not acknowledged after 10s (typical while offline), tell the user it is pending.
@@ -254,6 +276,8 @@ function saveUserProfile(partialData) {
 }
 
 onAuthStateChanged(auth, async (user) => {
+  clearTimeout(saveTimer);
+  pendingSave = {};
   currentUser = user;
   renderAuthUI(user);
 
@@ -265,10 +289,12 @@ onAuthStateChanged(auth, async (user) => {
   try {
     setSyncStatus(isOffline() ? `${OFFLINE_STATUS} — กำลังรอการเชื่อมต่อ` : "กำลังโหลดข้อมูลของคุณ...", "saving");
     const snap = await withTimeout(getDoc(doc(db, "users", user.uid)), 15000);
+    if (currentUser?.uid !== user.uid) return;
     const saved = snap.exists() ? snap.data() : null;
     setSyncStatus(saved ? "☁️ ซิงก์แล้ว" : "☁️ พร้อมบันทึก", "saved");
     window.onFplCloudAuthChange?.(user, saved);
   } catch (err) {
+    if (currentUser?.uid !== user?.uid) return;
     const offline = err?.code === "timeout" || isOffline();
     setSyncStatus(offline ? `${OFFLINE_STATUS} — โหลดข้อมูลคลาวด์ไม่ได้` : "⚠️ โหลดข้อมูลคลาวด์ไม่ได้", "error");
     if (offline) {
@@ -285,7 +311,7 @@ window.addEventListener("offline", () => {
   if (currentUser) setSyncStatus(`${OFFLINE_STATUS} — ${OFFLINE_HINT}`, "error");
 });
 window.addEventListener("online", () => {
-  if (currentUser) setSyncStatus("☁️ กลับมาออนไลน์แล้ว", "saved");
+  if (currentUser) setSyncStatus("กลับมาออนไลน์แล้ว", "");
 });
 
 async function loadSharedCreators() {
@@ -409,6 +435,7 @@ window.FPLCloud = {
   signInWithGoogle,
   signOutUser,
   saveUserProfile,
+  saveTeamPlan,
   loadSharedCreators,
   saveSharedCreators,
   loadUiTexts,

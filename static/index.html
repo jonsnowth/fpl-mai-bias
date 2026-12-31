@@ -50,9 +50,9 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=c7563025" />
-  <link rel="stylesheet" href="/styles-extra.css?v=db7f1c86" media="print" onload="this.media='all'" />
-  <noscript><link rel="stylesheet" href="/styles-extra.css?v=db7f1c86" /></noscript>
+  <link rel="stylesheet" href="/styles.css?v=ae9abb39" />
+  <link rel="stylesheet" href="/styles-extra.css?v=739375d0" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="/styles-extra.css?v=739375d0" /></noscript>
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -223,6 +223,11 @@
     <!-- Toast / Error Banner -->
     <div id="alertToast" class="toast hidden" role="alert"></div>
 
+    <div class="data-notice hidden" id="teamLoadNotice" role="status">
+      <span id="teamLoadMessage"></span>
+      <button type="button" id="retryTeamLoad" class="btn btn-secondary btn-sm">ลองอีกครั้ง</button>
+    </div>
+    <div class="data-notice hidden" id="dataAgeNotice" role="status"></div>
     <nav id="groupChips" class="group-chips hidden" aria-label="หน้าในกลุ่มนี้"></nav>
     <!-- Shown while looking at someone else's team -->
     <div id="viewingBar" class="viewing-bar hidden" role="status"></div>
@@ -276,6 +281,7 @@
           </div>
 
           <!-- Row 2: formation + mode (left) | display, actions (right) -->
+          <div class="data-notice hidden" id="planSyncStatus" role="status"></div>
           <div id="simBadge" class="sim-badge hidden" role="status"></div>
           <div class="pitch-toolbar">
             <div class="ptb-left">
@@ -589,6 +595,7 @@
               <h3>กระดานจำลองซื้อ-ขาย (คิดราคาขายจริงให้อัตโนมัติ)</h3>
               <p class="muted">กด <strong>[ขายออก]</strong> ทางซ้าย แล้วกด <strong>[เลือกเข้า]</strong> ทางขวา</p>
             </div>
+            <button id="undoSandboxBtn" class="btn btn-secondary btn-sm hidden" type="button">ย้อนกลับก่อนจำลอง</button>
             <button id="sandboxResetBtn" class="btn btn-ghost btn-sm" type="button">ล้างค่า</button>
           </div>
 
@@ -1638,13 +1645,13 @@
   </div>
 
   <script src="/core/ui-helpers.js?v=5f356ee9" defer></script>
-  <script src="/core/api-swr.js?v=830ecb3c" defer></script>
-  <script src="/core/auth-sync.js?v=55ccedb4" defer></script>
+  <script src="/core/api-swr.js?v=697172d1" defer></script>
+  <script src="/core/auth-sync.js?v=ba67ead6" defer></script>
   <script src="/core/modals.js?v=e15a8e85" defer></script>
-  <script src="/core/team-loader.js?v=6b204096" defer></script>
+  <script src="/core/team-loader.js?v=7e0f9b6a" defer></script>
   <script src="/core/router.js?v=7f7f625d" defer></script>
-  <script src="/tabs/pitch.js?v=da3a0abf" defer></script>
-  <script src="/app.js?v=30e83f50" defer></script>
+  <script src="/tabs/pitch.js?v=03b5ce58" defer></script>
+  <script src="/app.js?v=3676e222" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.
@@ -1655,7 +1662,7 @@
         started = true;
         var s = document.createElement("script");
         s.type = "module";
-        s.src = "/firebase-sync.js?v=0313f5be";
+        s.src = "/firebase-sync.js?v=c9888682";
         document.head.appendChild(s);
       }
       window.loadFplCloud = loadCloud;

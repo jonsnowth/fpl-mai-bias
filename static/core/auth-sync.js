@@ -13,7 +13,15 @@ function syncProfileToCloud(partial) {
 
 window.onFplCloudAuthChange = function (user, saved) {
   refreshAdminStatus(user);
+  const changed = (state.planUid || "") !== (user?.uid || "");
+  state.planUid = user?.uid || "";
   state.cloudProfile = user && saved ? saved : null;
+  if (changed) {
+    ++planSyncSeq;
+    planNotice("");
+    state.savedSquadTid = null;
+    if (state.teamId && !state.pendingTeamId && (!saved?.teamId || urlTeamId())) loadTeam(state.teamId, false, false);
+  }
   renderScoutPresetSelect();
   if (!user || !saved) return;
   if (Array.isArray(saved.savedTeams) && saved.savedTeams.length) {
@@ -57,7 +65,7 @@ window.onFplCloudAuthChange = function (user, saved) {
 
     const savedId = Number(saved.teamId || 0);
     const urlId = urlTeamId();
-    if (savedId && !(urlId && urlId !== savedId)) {
+    if (savedId && !state.pendingTeamId && !(urlId && urlId !== savedId)) {
       // (a shared ?team= link for another team keeps that team on screen)
       $("#teamIdInput").value = saved.teamId;
       const curNextGw = Number(state.overview?.gw_ctx?.next_gw || state.teamData?.gw_ctx?.next_gw || 0);

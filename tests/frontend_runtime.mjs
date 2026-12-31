@@ -517,3 +517,74 @@ test("the last scout search wins and a failure replaces the loading state with a
   assert.match(feedback.textContent, /ลองอีกครั้ง/);
   assert.equal(table.getAttribute("aria-busy"), "false");
 });
+
+test("503 and offline reads keep the original capture time and reject another GW, manager, or expired live copy", async () => {
+  let offline = false;
+  const { ctx } = bootFrontend({fetchImpl: async () => {
+    if (offline) throw new Error("offline");
+    return {status:503, ok:false, json:async()=>({error:"busy"})};
+  }});
+  const run = s => vm.runInContext(s, ctx);
+  run("state.overview={gw_ctx:{current_gw:17,next_gw:18}}");
+  const url="/api/live/42";
+  const now=Date.now();
+  const put = (gw, team_id, at) => ctx.localStorage.setItem("fpl_snap_"+url, JSON.stringify({at,data:{team_id,gw,captured_at_ms:at}}));
+  put(17,42,now-75000);
+  for (offline of [false,true]) {
+    const result=await run(`cachedApiGet("${url}",60000)`);
+    assert.equal(ctx.FPLTabs.live.liveStamp(result).saved,true);
+    ctx.writeSnap(url,result);
+    assert.equal(ctx.readSnap(url,1e6).at,now-75000);
+    assert.equal(ctx.localStorage.getItem("fpl_swr_"+url),null);
+  }
+  for (const [gw,tid,age] of [[16,42,1],[17,43,1],[17,42,901000]]) {
+    put(gw,tid,now-age);
+    await assert.rejects(ctx.apiGet(url), /offline/);
+  }
+  assert.equal(ctx.usableEntry("/api/team/42",{at:now-5000, data:{gw_ctx:{current_gw:17,deadline_utc:new Date(now-500).toISOString()}}}),false);
+});
+
+function teamHarness() {
+  const {ctx}=bootFrontend();
+  const nodes=new Map(), pending=[];
+  ctx.document.querySelector=sel=>{
+    if (sel.includes(".active")) return null;
+    if(!nodes.has(sel)) nodes.set(sel,makeEl());
+    return nodes.get(sel);
+  };
+  const run=s=>vm.runInContext(s,ctx);
+  for (const fn of ["renderHeaderContext","renderManagerMeta","renderPitchTab","renderChipPlannerLazy","loadSquadInjuryNewsBanner","showLoading","hideLoading","syncProfileToCloud"]) ctx[fn]=()=>{};
+  ctx.apiGet=url=>new Promise((resolve,reject)=>pending.push({url,resolve,reject}));
+  const data=id=>({manager:{team_id:id,bank:id,available_ft:1},gw_ctx:{current_gw:17,next_gw:18},lineup:{gw:18,...makeSquad15()}});
+  return {ctx,run,pending,nodes,data};
+}
+test("team switch commits only the latest success, retains the old team on error and ignores stale responses",async()=>{
+  const {ctx,run,pending,data,nodes}=teamHarness();
+  const a=ctx.loadTeam(11),b=ctx.loadTeam(22);
+  pending[1].resolve(data(22));await b;
+  pending[0].reject(new Error("late"));await a;
+  assert.equal(run("state.teamId"),22);
+  assert.equal(nodes.get("#teamLoadNotice").classList.contains("hidden"),true);
+  const bad=ctx.loadTeam(33);
+  assert.equal(run("state.teamId"),22);
+  assert.equal(run("state.pendingTeamId"),33);
+  pending[2].reject(new Error("fail"));await bad;
+  assert.equal(run("state.teamData.manager.team_id"),22);
+  assert.match(nodes.get("#teamLoadMessage").textContent,/#22/);
+  const first=ctx.loadTeam(11,false,false,true),second=ctx.loadTeam(22,false,false,true),third=ctx.loadTeam(11,false,false,true);
+  pending[5].resolve(data(11));await third;
+  pending[4].resolve(data(22));pending[3].resolve({...data(11),manager:{team_id:11,bank:999}});
+  await Promise.all([first,second]);
+  assert.equal(run("state.teamData.manager.bank"),11);
+  assert.equal(run("state.pendingTeamId"),null);
+});
+test("old live and transfer requests cannot redraw after A to B to A",async()=>{
+  const {ctx,run,pending}=teamHarness();
+  run("state.teamId=3");
+  const live=ctx.FPLTabs.live.loadLivePoints(3),tr=ctx.fetchTransfers(3);
+  run("teamEpoch+=2");
+  pending[0].resolve({gw:17,team_id:3,players:[]});
+  pending[1].resolve({id:3});
+  await Promise.all([live,tr]);
+  assert.ok(!run("state.lastLiveData || state.transferData"));
+});

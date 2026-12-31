@@ -14,13 +14,97 @@ function saveTeamXptsSnapshot(lu) {
 }
 
 // Saved squad for a team (lineup + sandbox deals), stored in the signed-in user's cloud profile.
+const planOwner = () => window.FPLCloud?.getCurrentUser?.()?.uid || "";
+const planKey = (tid, owner = planOwner()) => `fpl_plan_${owner || "guest"}_${tid}`;
+let planSyncSeq = 0;
+function storedPlan(tid) {
+  try {
+    const v = JSON.parse(localStorage.getItem(planKey(tid)) || "null");
+    if (v?.tid === Number(tid) && v.owner === planOwner() && v.payload?.revision) return v;
+  } catch {}
+  return null;
+}
+function newestPlan(tid) {
+  const cloud = state.cloudProfile?.savedSquads?.[tid];
+  const local = storedPlan(tid);
+  if (local && (!cloud || local.payload.savedAt > cloud.savedAt || local.payload.revision === cloud.revision)) return local;
+  if (cloud) return { payload: cloud, overrides: state.cloudProfile?.savedOverrides?.[tid] };
+  return null;
+}
 function getSavedSquad(tid) {
-  if (!tid) return null;
-  return state.cloudProfile?.savedSquads?.[tid] || null;
+  const plan = newestPlan(tid);
+  if (!tid || !plan || plan.payload.cleared) return null;
+  const gw = state.teamData?.gw_ctx?.next_gw;
+  return plan.overrides?.gw && gw && +plan.overrides.gw !== +gw ? null : plan.payload;
+}
+function planNotice(text, retry = false) {
+  const host = $("#planSyncStatus");
+  if (!host) return;
+  host.classList.toggle("hidden", !text);
+  host.textContent = text ? text + " · ยืนยันทีมจริงในเว็บ FPL" : "";
+  if (retry) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn btn-secondary btn-sm";
+    btn.textContent = "ลองซิงก์อีกครั้ง";
+    btn.addEventListener("click", retryTeamPlan);
+    host.appendChild(btn);
+  }
+}
+function showStoredPlanStatus() {
+  const plan = newestPlan(state.teamId);
+  if (plan?.pending && (!plan.overrides?.gw || plan.overrides.gw === state.teamData?.gw_ctx?.next_gw)) {
+    planNotice("เก็บในเครื่องแล้ว · ยังไม่ซิงก์", true);
+  } else planNotice("");
+}
+function storePlan(plan) {
+  try { localStorage.setItem(planKey(plan.tid, plan.owner), JSON.stringify(plan)); return true; }
+  catch { return false; }
+}
+async function sendTeamPlan(plan, local) {
+  const { tid, owner, payload, overrides } = plan;
+  if (owner !== planOwner() || state.teamId !== tid || state.pendingTeamId) return;
+  const seq = ++planSyncSeq;
+  const current = () => seq === planSyncSeq && planOwner() === owner && state.teamId === tid &&
+    (!local || storedPlan(tid)?.payload.revision === payload.revision);
+  if (!owner) return planNotice(local ? "เก็บในเครื่องแล้ว" : "บันทึกไม่สำเร็จ · ตรวจพื้นที่จัดเก็บ");
+  planNotice(local ? "เก็บในเครื่องแล้ว · กำลังซิงก์" : "พื้นที่ในเครื่องไม่พอ · กำลังซิงก์");
+  try {
+    await window.FPLCloud.saveTeamPlan(owner, tid, payload, overrides);
+    if (!current()) return;
+    if (local) storePlan({ ...plan, pending: false });
+    planNotice("ซิงก์แผนกับบัญชีแล้ว");
+  } catch (err) {
+    if (!current()) return;
+    if (err.message === "newer plan") return planNotice("บัญชีมีแผนใหม่กว่า · เปิดหน้าใหม่เพื่อตรวจสอบ");
+    planNotice(local ? "เก็บในเครื่องแล้ว · ซิงก์ไม่สำเร็จ" : "บันทึกไม่สำเร็จ · ลองบันทึกใหม่", local);
+  }
+}
+function retryTeamPlan() {
+  const plan = newestPlan(state.teamId);
+  if (plan?.pending && (!plan.overrides?.gw || +plan.overrides.gw === +state.teamData?.gw_ctx?.next_gw)) sendTeamPlan(plan, true);
+}
+window.addEventListener("online", retryTeamPlan);
+window.addEventListener("storage", e => {
+  if (state.teamId && e.key === planKey(state.teamId) && e.newValue) {
+    const latest = storedPlan(state.teamId);
+    if (latest && latest.payload.revision !== state.cloudProfile?.savedSquads?.[state.teamId]?.revision)
+      planNotice("มีแผนจากอีกแท็บ · โหลดทีมอีกครั้งเพื่อดู");
+  }
+});
+function persistTeamPlan(tid, payload, overrides) {
+  const owner = planOwner();
+  const plan = { tid, owner, pending: !!owner, overrides,
+    payload: { ...payload, savedAt: Date.now(), revision: crypto.randomUUID() } };
+  const local = storePlan(plan);
+  state.cloudProfile = { ...(state.cloudProfile || {}),
+    savedSquads: { ...state.cloudProfile?.savedSquads, [tid]: plan.payload },
+    savedOverrides: { ...state.cloudProfile?.savedOverrides, [tid]: overrides } };
+  return sendTeamPlan(plan, local);
 }
 // Lineup edits (swaps, C/VC, auto-pick) are also kept on this device per team + GW, so a refresh
 // doesn't throw them away even when signed out. Only who starts / sits / wears the armband is stored.
-const LOCAL_LINEUP_KEY = (tid) => `fpl_lineup_${tid}`;
+const LOCAL_LINEUP_KEY = (tid) => planOwner() ? `fpl_lineup_${planOwner()}_${tid}` : `fpl_lineup_${tid}`;
 function saveLocalLineup() {
   const tid = state.teamId;
   const lu = state.teamData?.lineup;
@@ -45,7 +129,7 @@ function clearLocalLineup(tid) {
 }
 function getSavedOverrides(tid, nextGw = 0) {
   if (!tid) return null;
-  const ov = state.cloudProfile?.savedOverrides?.[tid];
+  const ov = newestPlan(tid)?.overrides || state.cloudProfile?.savedOverrides?.[tid];
   if (!ov || !ov.gw) return null;
   if (nextGw && Number(ov.gw) !== Number(nextGw)) return null;
   return ov;
@@ -1419,6 +1503,7 @@ async function loadSquadInjuryNewsBanner(teamData) {
   }
   try {
     const res = await (typeof cachedApiGet === "function" ? cachedApiGet("/api/live-injury-news", 5 * 60 * 1000) : apiGet("/api/live-injury-news"));
+    if (state.teamData !== teamData) return;
     _squadNewsCache = res;
     const items = Array.isArray(res?.items) ? res.items : [];
     const squadIds = new Set(squad.map((p) => Number(p.id)));
@@ -2197,12 +2282,13 @@ function updateSimBadge() {
     return all.find((p) => Number(p.id) === Number(id))?.web_name || "";
   };
   const deals = (state.appliedSim || []).map((x) => names(x.in_id)).filter(Boolean);
-  el.innerHTML = `<span><strong>🧪 ทีมจำลอง</strong>${n ? ` (มี ${n} ดีล${deals.length ? `: ซื้อ ${deals.join(", ")}` : ""})` : " (จัดตัวที่เซฟไว้)"} <span class="muted">— ยังไม่ใช่ทีมจริงใน FPL</span></span>
+  el.innerHTML = `<span><strong>🧪 ทีมจำลอง</strong>${n ? ` (มี ${n} ดีล${deals.length ? `: ซื้อ ${escHtml(deals.join(", "))}` : ""})` : " (จัดตัวที่เซฟไว้)"} <span class="muted">— ยังไม่ใช่ทีมจริงใน FPL</span></span>
     <button type="button" class="btn btn-secondary btn-sm" id="simBadgeReset">↩️ กลับไปทีมจริง</button>`;
   el.classList.remove("hidden");
 }
 document.addEventListener("click", (e) => {
   if (!e.target.closest?.("#simBadgeReset")) return;
+  if (state.sandboxUndo) return window.FPLTabs?.transfers?.undoSandbox?.();
   const r = $("#resetSavedSquadBtn");
   if (r && !r.classList.contains("hidden")) return r.click();
   state.appliedSim = [];
@@ -2276,6 +2362,8 @@ $("#autoBenchBtn")?.addEventListener("click", () => {
   renderPitchTab(state.teamData);
 });
 $("#saveSquadBtn")?.addEventListener("click", () => {
+  if (state.pendingTeamId || !state.teamId || +state.teamData?.manager?.team_id !== +state.teamId)
+    return showError("รอให้โหลดทีมที่เลือกเสร็จก่อนบันทึกแผน");
   const tid = state.teamId || parseTeamIdInput($("#teamIdInput")?.value);
   const eff = effectivePitchLineup(state.teamData?.lineup);
   if (!tid || !eff?.starters?.length) return showError("กรุณาโหลดทีมก่อนเซฟครับ");
@@ -2285,9 +2373,6 @@ $("#saveSquadBtn")?.addEventListener("click", () => {
   }
   const lu = state.teamData.lineup;
   saveLocalLineup();
-  if (!window.FPLCloud?.getCurrentUser?.()) {
-    showQuickToast?.("บันทึกแผนในเครื่องแล้ว อย่าลืมยืนยันทีมจริงในเว็บ FPL");
-  }
   try {
     const payload = {
       starters: lu.starters,
@@ -2303,34 +2388,19 @@ $("#saveSquadBtn")?.addEventListener("click", () => {
       gw: Number(state.teamData?.gw_ctx?.next_gw || lu.gw || 0) || null,
     };
     state.savedSquadTid = Number(tid);
-    const savedSquads = { ...(state.cloudProfile?.savedSquads || {}), [tid]: payload };
-    const savedOverrides = { ...(state.cloudProfile?.savedOverrides || {}), [tid]: overrides };
-    state.cloudProfile = { ...(state.cloudProfile || {}), savedSquads, savedOverrides };
-    syncProfileToCloud({ savedSquads, savedOverrides });
-    if (window.FPLCloud?.getCurrentUser?.()) showQuickToast?.("บันทึกแผนใน FPL NBA แล้ว อย่าลืมยืนยันทีมจริงในเว็บ FPL");
-
+    persistTeamPlan(tid, payload, overrides);
     $("#resetSavedSquadBtn")?.classList.remove("hidden");
-    const btn = $("#saveSquadBtn");
-    if (btn) {
-      const orig = btn.textContent;
-      btn.textContent = "บันทึกแล้ว";
-      setTimeout(() => (btn.textContent = orig), 2000);
-    }
   } catch (err) {
     showError("เซฟทีมไม่สำเร็จ: " + err.message);
   }
 });
 $("#resetSavedSquadBtn")?.addEventListener("click", () => {
+  if (state.pendingTeamId) return;
   const tid = state.teamId || parseTeamIdInput($("#teamIdInput")?.value);
   if (tid) {
     clearLocalLineup(tid);
     if (state.savedSquadTid === Number(tid)) state.savedSquadTid = null;
-    const savedSquads = { ...(state.cloudProfile?.savedSquads || {}) };
-    const savedOverrides = { ...(state.cloudProfile?.savedOverrides || {}) };
-    delete savedSquads[tid];
-    delete savedOverrides[tid];
-    state.cloudProfile = { ...(state.cloudProfile || {}), savedSquads, savedOverrides };
-    syncProfileToCloud({ savedSquads, savedOverrides });
+    persistTeamPlan(tid, { cleared: true }, {});
   }
   $("#resetSavedSquadBtn")?.classList.add("hidden");
   if (tid) loadTeam(tid, false, false, true);

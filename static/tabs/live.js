@@ -85,6 +85,7 @@ async function renderLiveXptsVsActual(res) {
     const luMap = new Map([...(lu?.starters || []), ...(lu?.bench || [])].map((p) => [Number(p.id), p]));
     const missing = starters.some((p) => numOrNull(luMap.get(Number(p.id))?.xpts) === null);
     if (missing) await ensurePlayerListCache();
+    if (state.lastLiveData !== res) return;
 
     // xPts must match the SAME gameweek as the live data (res.gw).
     // Per-GW projections first; the generic lineup/cache xpts is only used when the lineup is for res.gw.
@@ -187,12 +188,15 @@ async function renderLiveXptsVsActual(res) {
 // Post-GW review card (code in /tabs/review.js, loaded the first time the live tab shows a team).
 function loadGwReview(tid, gw) {
   if (!tid) return Promise.resolve();
+  const epoch = teamEpoch;
   return loadTabModule("review")
-    .then((m) => m.load(tid, gw))
+    .then((m) => isTeamContext(tid, epoch) && m.load(tid, gw))
     .catch((err) => console.error("GW review:", err));
 }
 
+let postSeq = 0;
 function loadPostGwReview(tid, gw) {
+  const epoch = teamEpoch, seq = ++postSeq;
   const host = document.getElementById("postGwReviewRoot");
   if (!host) return Promise.resolve();
   if (!tid) {
@@ -209,12 +213,13 @@ function loadPostGwReview(tid, gw) {
     cachedApiGet(`/api/post-gw-trend?team_id=${encodeURIComponent(tid)}`, 5 * 60 * 1000).catch(() => null),
   ])
     .then(([, data, trend]) => {
+      if (seq !== postSeq || !isTeamContext(tid, epoch)) return;
       if (window.FPLLazyExtras && typeof window.FPLLazyExtras.renderPostGwReview === "function") {
         window.FPLLazyExtras.renderPostGwReview(host, data, (nextGw) => loadPostGwReview(tid, nextGw), trend);
       }
     })
     .catch((err) => {
-      console.error("Post-GW review:", err);
+      if (seq !== postSeq || !isTeamContext(tid, epoch)) return;
       const card = document.createElement("div");
       card.className = "card";
       const msg = document.createElement("div");
@@ -230,12 +235,31 @@ function loadPostGwReview(tid, gw) {
 // played, once at the next kickoff when it is less than 3 hours away, never while the page or the
 // live tab is hidden.
 const livePoll = { timer: null, tid: null, res: null };
+let liveSeq = 0;
+function resetLive() {
+  liveSeq++;
+  clearTimeout(livePoll.timer);
+  livePoll.tid = livePoll.res = state.lastLiveData = null;
+  setRefreshing("live", false);
+  for (const id of ["livePointsCard","liveSquadCard","liveWhyCard","liveFixturesCard","liveXptsActualCard","gwReviewCard"]) {
+    $("#" + id)?.classList.add("hidden");
+  }
+  const hero = $("#liveHero");
+  if (hero) hero.textContent = "";
+}
+function liveStamp(res) {
+  const meta = responseInfo.get(res);
+  const source = Number(res.captured_at_ms) || null;
+  const saved = meta?.saved || (source && Date.now() - source >= 180_000);
+  const when = source ? "ดึงจาก FPL " + thaiDataTime(source) : "ไม่ทราบเวลาต้นทาง · โหลด " + thaiDataTime(meta?.at);
+  return { saved, when: when + " น. ไทย" };
+}
 function scheduleLivePoll(tid, res) {
   clearTimeout(livePoll.timer);
   livePoll.tid = tid;
   livePoll.res = res;
   let wait = null;
-  if (Number(res?.matches_live) > 0) wait = 60 * 1000;
+  if (responseInfo.get(res)?.saved || Number(res?.matches_live) > 0) wait = 60 * 1000;
   else if (res?.next_kickoff) {
     const ms = Date.parse(res.next_kickoff) - Date.now();
     if (ms > 0 && ms < 3 * 3600 * 1000) wait = ms + 2 * 60 * 1000;
@@ -258,16 +282,11 @@ document.addEventListener("visibilitychange", () => {
 
 async function loadLivePoints(tid, { force = false, preset = null } = {}) {
   if (!tid) return;
-  // Draw this device's last copy of the live points at once, then fetch the fresh one
-  let shownSnap = false;
-  if (!preset && !force && !state.lastLiveData) {
-    const snap = readSnap(`/api/live/${tid}`, 12 * 3600 * 1000);
-    if (snap) {
-      await loadLivePoints(tid, { preset: snap.data });
-      shownSnap = true;
-      setRefreshing("live", true, snap.at);
-    }
-  }
+  if (Number(tid) !== Number(state.teamId)) return;
+  const epoch = teamEpoch;
+  const seq = ++liveSeq;
+  const current = () => seq === liveSeq && isTeamContext(tid, epoch);
+  const liveUrl = `/api/live/${tid}`;
   $("#welcomeCard")?.classList.add("hidden");
   $("#livePointsCard")?.classList.remove("hidden");
   const strip = $("#livePointsStrip");
@@ -280,17 +299,20 @@ async function loadLivePoints(tid, { force = false, preset = null } = {}) {
   strip.classList.remove("hidden");
   if (!state.lastLiveData || force) strip.innerHTML = `<span class="muted">🔴 กำลังดึงคะแนนสด GW ปัจจุบัน...</span>`;
   try {
-    // Live points change every few minutes at most; tab switches reuse the last answer for 60 s
-    const liveUrl = `/api/live/${tid}`;
     if (force) clearApiCache(liveUrl);
     const res = preset || (await cachedApiGet(liveUrl, 60 * 1000));
-    if (!preset) {
-      writeSnap(liveUrl, res);
-      if (shownSnap) setRefreshing("live", false);
+    if (!current()) return;
+    const expected = knownRound()?.current_gw;
+    if (!res.gw || (res.team_id && +res.team_id !== +tid) || (expected && +expected !== +res.gw) ||
+        (res.captured_at_ms && Date.now() - Number(res.captured_at_ms) > cacheLifetime(liveUrl))) {
+      clearApiCache(liveUrl);
+      throw new Error("ข้อมูลไม่ตรงกับทีม รอบแข่งขัน หรือเก่าเกิน 15 นาที");
     }
+    if (!preset) writeSnap(liveUrl, res);
+    const stamp = liveStamp(res);
     state.lastLiveData = res;
     if (!preset) scheduleLivePoll(tid, res);
-    renderLiveFixtures(res);
+    renderLiveFixtures(stamp.saved ? { ...res, fixtures: [] } : res);
     const all = res.players || [];
     const nameCounts = {};
     all.forEach((p) => {
@@ -353,12 +375,10 @@ async function loadLivePoints(tid, { force = false, preset = null } = {}) {
     // Hero: badge + big total + one sub line
     const hero = $("#liveHero");
     if (hero) {
-      const now = new Date();
-      const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
       hero.innerHTML = `
-        <span class="live-badge"><i></i>LIVE • GW${res.gw}</span>
+        <span class="live-badge">${stamp.saved ? "ข้อมูลที่บันทึกไว้" : (res.matches_live ? "<i></i>LIVE" : "คะแนน")} • GW${res.gw}</span>
         <div class="live-hero-score"><strong>${res.total_live_pts}</strong><span>แต้ม</span></div>
-        <div class="live-hero-sub">ลงสนามแล้ว ${played}/${starters.length || 11} • สำรอง ${benchPts} แต้ม • อัปเดตล่าสุด ${hhmm}</div>`;
+        <div class="live-hero-sub">ลงสนามแล้ว ${played}/${starters.length || 11} • สำรอง ${benchPts} แต้ม • ${escHtml(stamp.when)}</div>`;
     }
 
     // Insights panel (right column on desktop)
@@ -503,18 +523,18 @@ async function loadLivePoints(tid, { force = false, preset = null } = {}) {
     }
     await renderLiveXptsVsActual(res);
   } catch (err) {
-    if (shownSnap) {
-      // keep the saved copy on screen; just say the refresh failed
-      setRefreshing("live", false);
-      showQuickToast?.(`อัปเดตคะแนนสดไม่สำเร็จ · แสดงข้อมูลที่บันทึกไว้ (${err.message})`);
-      return;
-    }
+    if (!current()) return;
+    state.lastLiveData = null;
+    const hero = $("#liveHero");
+    if (hero) hero.textContent = "";
+    $("#liveFixturesCard")?.classList.add("hidden");
+    scheduleLivePoll(tid, { matches_live: 1 });
     $("#liveXptsActualCard")?.classList.add("hidden");
     $("#liveWhyCard")?.classList.add("hidden");
     $("#liveSquadCard")?.classList.add("hidden");
     strip.textContent = `โหลดคะแนนสดไม่ได้ · ${err.message} กดรีเฟรชเพื่อลองอีกครั้ง`;
   } finally {
-    if (refreshBtn) {
+    if (current() && refreshBtn) {
       refreshBtn.disabled = false;
       refreshBtn.textContent = "รีเฟรช";
     }
@@ -523,5 +543,5 @@ async function loadLivePoints(tid, { force = false, preset = null } = {}) {
 
 
   window.FPLTabs = window.FPLTabs || {};
-  window.FPLTabs.live = { loadLivePoints, loadGwReview, loadPostGwReview, scheduleLivePoll };
+  window.FPLTabs.live = { resetLive, liveStamp, loadLivePoints, loadGwReview, loadPostGwReview, scheduleLivePoll };
 })();

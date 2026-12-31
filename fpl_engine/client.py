@@ -221,6 +221,22 @@ class FPLClient:
             force_refresh,
         )
 
+    def event_capture_ms(self, gw: int, payload: dict[str, Any]) -> int | None:
+        """Retrieval time of this exact upstream response, including disk fallback."""
+        key = f"event_{gw}_live"
+        with self._lock:
+            hit = self._mem_cache.get(key)
+            if hit and hit[1] is payload:
+                return int(hit[0] * 1000)
+        try:
+            path = self._cache_path(key)
+            stamp = path.stat().st_mtime
+            if self._stale_disk(key) == payload and path.stat().st_mtime == stamp:
+                return int(stamp * 1000)
+        except OSError:
+            pass
+        return None
+
     def get_event_live(self, gw: int, finished: bool = False, force_refresh: bool = False) -> dict[str, Any]:
         """Per-player stats for one GW. Finished GWs never change, so they are cached for a day."""
         ttl = 86400 if finished else 120

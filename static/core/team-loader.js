@@ -3,6 +3,59 @@
 /* ==================== LOAD TEAM & MANAGER BAR ==================== */
 
 let transfersLoadedForTeam = null;
+let transferSeq = 0;
+let teamEpoch = 0;
+function isTeamContext(tid, epoch) {
+  return epoch === teamEpoch && Number(tid) === Number(state.teamId);
+}
+function resetTeamPanels() {
+  state.lastLiveData = null;
+  state.trWinner = null;
+  state.savedSquadTid = null;
+  state.sandboxUndo = null;
+  state.mgwPlan = null;
+  state.xptsSnapshots = {};
+  state.pitchGwOffset = 0;
+  state.pitchFormation = null;
+  state.trLocked = [];
+  state.trBanned = [];
+  state.replOutId = null;
+  window.FPLTabs?.live?.resetLive?.();
+  window.FPLTabs?.transfers?.resetTeam?.();
+  for (const id of ["livePointsCard","liveSquadCard","liveWhyCard","liveFixturesCard","liveXptsActualCard","gwReviewCard","playerDetailModal"]) {
+    $("#" + id)?.classList.add("hidden");
+  }
+  for (const id of ["liveHero","livePointsStrip","postGwReviewRoot","planSyncStatus","chipPlannerCard"]) {
+    const el = $("#" + id);
+    if (el) el.textContent = "";
+  }
+}
+function refreshAgeNotice() {
+  const el = $("#dataAgeNotice");
+  if (!el) return;
+  const data = state.teamData;
+  const ctx = knownRound();
+  const warnings = [];
+  for (const [label, obj] of [["ภาพรวม", state.overview], ["ทีม", data]]) {
+    const info = responseInfo.get(obj);
+    if (info?.saved) warnings.push(`${label} · ข้อมูลที่บันทึกไว้ GW${obj.gw_ctx?.next_gw || "–"} · โหลดเมื่อ ${thaiDataTime(info.at)} น. ไทย`);
+  }
+  if (data && ctx?.next_gw && +ctx.next_gw !== +data.gw_ctx?.next_gw) {
+    warnings.push(`แผนยังเป็น GW${data.gw_ctx?.next_gw} · บันทึกแผนก่อนโหลดทีมรอบใหม่`);
+  }
+  el.textContent = warnings.join(" • ");
+  el.classList.toggle("hidden", !warnings.length);
+}
+function lineupSignature() {
+  const lu = state.teamData?.lineup;
+  const ids = rows => rows?.map(p => [p.id, p.is_captain, p.is_vice_captain]);
+  return JSON.stringify([ids(lu?.starters), ids(lu?.bench), state.pitchFormation, state.appliedSim, state.sandboxSwaps,
+    $("#ftOverrideInput")?.value, $("#bankOverrideInput")?.value]);
+}
+function teamPlanEdited() {
+  return !!(state.initialLineup && state.initialLineup !== lineupSignature()) || !!state.sandboxUndo;
+}
+
 
 function transfersUrl(teamId, forceRefresh = false) {
   const params = new URLSearchParams({ horizon: String(state.horizon) });
@@ -33,16 +86,24 @@ function setTransfersPending(on) {
 // Background or on-demand: both share one request (cachedApiGet), and the tab is drawn as soon as it lands.
 function fetchTransfers(teamId, { forceRefresh = false } = {}) {
   const url = transfersUrl(teamId, forceRefresh);
+  const epoch = teamEpoch;
+  const seq = ++transferSeq;
+  const current = () => seq === transferSeq && isTeamContext(teamId, epoch) && transfersUrl(teamId, forceRefresh) === url;
   setTransfersPending(true);
   return cachedApiGet(url, 5 * 60 * 1000)
     .then((tr) => {
-      if (state.teamId !== teamId || !tr) return null; // another team was loaded meanwhile
+      if (!current() || !tr) return null; // another team was loaded meanwhile
       state.transferData = tr;
       transfersLoadedForTeam = teamId;
       updateSimBadge();
-      return loadTabModule("transfers").then((m) => m.renderTransfersTab(tr)).then(() => tr);
+      return loadTabModule("transfers").then((m) => {
+        if (!current()) return null;
+        m.renderTransfersTab(tr);
+        return tr;
+      });
     })
-    .finally(() => setTransfersPending(false));
+    .catch((err) => { if (current()) throw err; return null; })
+    .finally(() => { if (seq === transferSeq) setTransfersPending(false); });
 }
 
 async function loadTransfersForTeam(teamId) {
@@ -60,6 +121,10 @@ async function loadTransfersForTeam(teamId) {
 let teamLoadSeq = 0;
 
 let teamLoadInFlight = null;
+let retryTeamId = null;
+$("#retryTeamLoad")?.addEventListener("click", () => {
+  if (retryTeamId) loadTeam(retryTeamId, false, true, true);
+});
 const teamFresh = new Map(); // url -> fresh answer that replaces a snapshot already on screen
 
 async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRefresh = false) {
@@ -68,16 +133,9 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
     return;
   }
   showError("");
-  if (Number(teamId) !== Number(state.teamId)) {
-    state.pitchFormation = null; // formation pick is per team
-    state.trLocked = [];
-    state.trBanned = [];
-    state.replOutId = null;
-  }
-  state.teamId = Number(teamId);
-  $("#teamIdInput").value = state.teamId;
-  $$(".demo-trigger-btn").forEach((b) => b.classList.add("hidden"));
-
+  teamId = Number(teamId);
+  let seq;
+  let loading = false;
   const params = new URLSearchParams({ horizon: String(state.horizon) });
   if (useOverrides) {
     const ftVal = $("#ftOverrideInput").value;
@@ -99,7 +157,11 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
     const forceParam = forceRefresh ? "&force_refresh=1" : "";
     const reqUrl = `/api/team/${teamId}?${params.toString()}${forceParam}`;
     if (teamLoadInFlight === reqUrl) return; // identical load already running — it will render
-    const seq = ++teamLoadSeq;
+    seq = ++teamLoadSeq;
+    retryTeamId = null;
+    $("#teamLoadNotice")?.classList.add("hidden");
+    state.pendingTeamId = teamId;
+    setRefreshing("team", false);
     teamLoadInFlight = reqUrl;
     if (forceRefresh) clearApiCache();
     let teamData;
@@ -111,14 +173,27 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
       } else if (!forceRefresh && !useOverrides && (fromSnap = readSnap(reqUrl, 6 * 3600 * 1000))) {
         teamData = fromSnap.data;
       } else {
+        loading = true;
         showLoading(`กำลังโหลดทีม #${teamId}...`, { pitch: true });
         teamData = await apiGet(reqUrl);
-        writeSnap(reqUrl, teamData);
+
       }
     } finally {
-      if (teamLoadInFlight === reqUrl) teamLoadInFlight = null;
+      if (seq === teamLoadSeq) teamLoadInFlight = null;
     }
     if (seq !== teamLoadSeq) return; // a newer load (other team or settings) took over
+    if (!teamData?.lineup?.starters || !teamData.manager || Number(teamData.manager.team_id) !== teamId) {
+      throw new Error("ข้อมูลไม่ตรงกับทีมที่ขอ");
+    }
+    if (!fromSnap) writeSnap(reqUrl, teamData);
+    if (teamId !== state.teamId || teamData.gw_ctx?.current_gw !== state.teamData?.gw_ctx?.current_gw) resetTeamPanels();
+    ++teamEpoch;
+    ++transferSeq;
+    setTransfersPending(false);
+    state.teamId = teamId;
+    state.pendingTeamId = null;
+    $("#teamIdInput").value = String(teamId);
+    $$(".demo-trigger-btn").forEach((b) => b.classList.add("hidden"));
     try { localStorage.setItem("fpl_last_team", String(teamId)); } catch (_) {}
     if (fromSnap) {
       // Drawn from this device's saved copy: fetch the current one quietly and redraw only if it changed
@@ -126,18 +201,25 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
       setRefreshing("team", true, fromSnap.at);
       apiGet(reqUrl, { quiet: true })
         .then((fresh) => {
+          if (seq !== teamLoadSeq || responseInfo.get(fresh)?.saved || +fresh.manager?.team_id !== teamId) return;
           writeSnap(reqUrl, fresh);
-          if (seq !== teamLoadSeq || JSON.stringify(fresh) === snapJson) return;
+          if (JSON.stringify(fresh) === snapJson) {
+            tagResponse(teamData, responseInfo.get(fresh)?.at || Date.now());
+            refreshAgeNotice();
+            return;
+          }
+          if (teamPlanEdited()) return;
           teamFresh.set(reqUrl, fresh);
           loadTeam(teamId, false, false);
         })
         .catch(() => {})
-        .finally(() => setRefreshing("team", false));
+        .finally(() => { if (seq === teamLoadSeq) setRefreshing("team", false); });
     }
     state.teamData = teamData;
+    refreshAgeNotice();
     state.teamMw = teamMw;
     // Saved weights arrived while this request was in flight: load again with them
-    if (getModelWeightsParam() !== teamMw) setTimeout(() => loadTeam(teamId, false, false), 0);
+    if (getModelWeightsParam() !== teamMw) setTimeout(() => { if (seq === teamLoadSeq && !teamPlanEdited()) loadTeam(teamId, false, false); }, 0);
     state.transferData = null;
     $("#transfersContent")?.classList.add("hidden");
     $("#transfersEmptyState")?.classList.remove("hidden");
@@ -225,7 +307,7 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
       const savedOverrides = { ...(state.cloudProfile?.savedOverrides || {}) };
       delete savedOverrides[teamId];
       state.cloudProfile = { ...(state.cloudProfile || {}), savedOverrides };
-      syncProfileToCloud({ savedOverrides });
+      // Expired overrides are ignored locally. A plan transaction replaces only this team.
     }
     const savedOv = forceRefresh || useOverrides || pendingTr.length ? null : getSavedOverrides(teamId, curNextGw);
     if (pendingTr.length && !useOverrides) {
@@ -252,8 +334,10 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
       });
     }
 
-    renderHeaderContext(teamData.gw_ctx);
+    state.initialLineup = lineupSignature();
+    renderHeaderContext(knownRound());
     renderManagerMeta(teamData.manager);
+    showStoredPlanStatus();
     renderPitchTab(teamData);
     if ($("#tab-scout.active #sc-sub-xi.active")) renderBest11FormCard();
     loadSquadInjuryNewsBanner(teamData);
@@ -272,6 +356,12 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
       }
     }, 1500);
   } catch (err) {
+    if (seq !== teamLoadSeq) return;
+    retryTeamId = teamId;
+    $("#teamIdInput").value = String(state.teamId || teamId);
+    const note = $("#teamLoadMessage");
+    if (note) note.textContent = `โหลดทีม #${teamId} ไม่สำเร็จ${state.teamId ? ` · ยังแสดงทีม #${state.teamId}` : ""}`;
+    $("#teamLoadNotice")?.classList.remove("hidden");
     if (!state.teamData) $$(".demo-trigger-btn").forEach((b) => b.classList.remove("hidden"));
     // FPL answers 503 for a while after each deadline while it updates the game
     const fplBusy = /FPL API ไม่ว่าง \(5\d\d\)/.test(err.message || "");
@@ -281,7 +371,10 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
         : `โหลดทีมไม่สำเร็จ: ${err.message || "เกิดข้อผิดพลาด"}`
     );
   } finally {
-    hideLoading();
+    if (seq === teamLoadSeq) {
+      state.pendingTeamId = null;
+      if (loading || state.teamData) hideLoading();
+    }
   }
 }
 

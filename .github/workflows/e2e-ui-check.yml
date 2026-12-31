@@ -1,35 +1,37 @@
 name: E2E Mobile & Desktop UI Check
-
 on:
   workflow_dispatch:
+    inputs:
+      production:
+        description: Check the deployed build too
+        type: boolean
+        default: false
+  pull_request:
   push:
     branches: [main]
-    paths:
-      - "static/**"
-      - "tests/e2e_mobile_check.mjs"
-
 permissions:
   contents: read
-
 jobs:
-  e2e:
+  candidate:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: "20"
-
-      - name: Run zero-dependency UI contract check
-        run: node tests/test_ui_e2e_contract.mjs
-
-      - name: Install Playwright & Chromium
-        run: npm install --no-save playwright && npx playwright install chromium
-
-      - name: Run Playwright Mobile & Desktop E2E check against production
+          node-version: "22"
+          cache: npm
+      - run: npm ci && npx playwright install --with-deps chromium
+      - run: node tests/test_ui_e2e_contract.mjs
+      - run: node tests/frontend_runtime.mjs
+      - run: node tests/e2e_candidate.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-${{ github.sha }}
+          path: test-results/
+          retention-days: 7
+      - name: Verify deployed build and legacy checks
+        if: github.event_name == 'workflow_dispatch' && inputs.production
         env:
-          BASE_URL: "https://fplnba.web.app"
-        run: node tests/e2e_mobile_check.mjs
+          BASE_URL: https://fplnba.web.app
+        run: node scripts/verify_release.mjs && node tests/e2e_mobile_check.mjs

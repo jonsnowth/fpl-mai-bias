@@ -375,6 +375,28 @@ function renderTrVerdict(tr, opts, winner) {
   el.innerHTML = `<div>${html}</div><div class="muted tr-verdict-sub">เทียบทุกทางเลือกได้จากการ์ดด้านล่าง</div>`;
 }
 
+// Optimizer net_horizon_gain already subtracts hit_cost. Rolling is an estimate, not a second Hit.
+function transferComparison(tr, plan, roll) {
+  if (!plan || [plan.net_horizon_gain, plan.hit_cost, plan.bank_after, tr.available_ft, plan.ft_used, roll?.value]
+    .some(v => v == null || !Number.isFinite(Number(v)))) return null;
+  return {
+    difference: Math.round((plan.net_horizon_gain - roll.value) * 100) / 100,
+    ft: Math.max(0, tr.available_ft - plan.ft_used),
+    risks: (plan.swaps || []).filter(s => s.in.p_60 != null && s.in.p_60 < .75)
+      .map(s => `${s.in.web_name} ลงถึง 60 นาที ${Math.round(100*s.in.p_60)}%`)
+  };
+}
+function decisionNote(tr, plan, roll) {
+  const cmp = transferComparison(tr, plan, roll);
+  if (!cmp) return '<p class="muted">ข้อมูลไม่พอสำหรับเทียบกับการเก็บ FT</p>';
+  const gws = tr.gws || [];
+  const period = gws.length ? `GW${Number(gws[0])}–${Number(gws.at(-1))}` : `${Number(tr.horizon)} GW`;
+  return `<div class="decision-note">
+    <strong class="${cmp.difference < 0 ? "gain-neg" : "gain-pos"}">${cmp.difference > 0 ? "ย้ายตอนนี้ดีกว่าเก็บ FT" : cmp.difference < 0 ? "เก็บ FT ดีกว่าย้าย" : "ทั้งสองทางใกล้เคียงกัน"} · ${Math.abs(cmp.difference).toFixed(2)} xPts</strong>
+    <span>${period} · เหลือ ${cmp.ft} FT หลังย้าย · ${fmtCost(plan.bank_after)}${cmp.risks.length ? " · " + escHtml(cmp.risks.join(" • ")) : ""}</span>
+    <details><summary>ดูวิธีคิด</summary><p>เทียบทีมเดิม ${fmtGain(plan.net_horizon_gain)} xPts หลังหัก Hit ${Number(plan.hit_cost)} แต้มแล้ว ลบมูลค่าเก็บ FT โดยประมาณ ${fmtGain(roll.value)} xPts รวมแต้มกัปตัน ×2 ตามแผนปกติ ไม่รวมผลชิป</p><p>${escHtml(roll.note)}</p></details>
+  </div>`;
+}
 function renderTrDecision(tr, pool, roll, nextGwLabel) {
   const hero = $("#trHero");
   const box = $("#trOptions");
@@ -440,6 +462,7 @@ function renderTrDecision(tr, pool, roll, nextGwLabel) {
     <div class="tr-hero-label">${isWin ? "✅ คำแนะนำสัปดาห์นี้" : "👀 ตัวเลือกที่กำลังดู"} <span class="muted">• มองล่วงหน้า ${tr.horizon} GW</span>${isWin ? "" : ` <button type="button" class="btn btn-ghost btn-sm" data-tr-opt="${winner.key}">กลับไปดูตัวที่แนะนำ</button>`}</div>
     <h2 class="tr-hero-title">${title}</h2>
     ${body}
+    ${cur.plan ? decisionNote(tr, cur.plan, roll) : (pool.length ? decisionNote(tr, pool[0], roll) : '<p class="muted">ไม่มีดีลที่ผ่านเงื่อนไข ลองปรับตัวล็อก งบ หรือรายชื่อที่ตัดออก</p>')}
     <div class="tr-hero-foot">
       <div class="tr-metrics">${metrics.join("")}</div>
       ${cur.plan ? `<button type="button" class="btn btn-primary tr-hero-cta" data-tr-hero-sim="1">🛠️ ลองดีลนี้ใน Sandbox</button>` : ""}
@@ -466,7 +489,7 @@ async function resetAppliedSim() {
   showQuickToast("รีเซ็ตทีมจำลองแล้ว • กลับไปใช้ทีมจริง");
   try {
     showLoading("กำลังคำนวณแผนจากทีมจริง...");
-    if (state.teamId) await loadTeam(state.teamId, false, false);
+    if (state.teamId) await loadTeam(state.teamId, false, false, true);
     if (state.teamId && !state.transferData) await fetchTransfers(state.teamId);
   } catch (e) {
     showError(`รีเซ็ตไม่สำเร็จ: ${e.message}`);
@@ -590,7 +613,7 @@ function renderTransfersTab(tr = state.transferData) {
           <td>${hitStr}</td>
           <td>${fmtCost(p.bank_after)}</td>
           <td>${fmtGain(p.next_gw_gain)}</td>
-          <td><strong>${fmtGain(p.net_horizon_gain)}</strong></td>
+          <td><strong>${fmtGain(p.net_horizon_gain)}</strong><small class="compare-hold">${transferComparison(tr,p,rollInfo) ? fmtGain(transferComparison(tr,p,rollInfo).difference) + " เทียบเก็บ FT" : "–"}</small></td>
           <td><button class="btn btn-ghost btn-sm alt-sim-btn" data-alt-idx="${idx}">ลองดีลนี้</button></td>
         </tr>`;
     })
@@ -612,6 +635,34 @@ function renderTransfersTab(tr = state.transferData) {
   }
 }
 
+function captureSandbox() {
+  return JSON.parse(JSON.stringify({
+    id: state.teamId, lineup: state.teamData.lineup, formation: state.pitchFormation,
+    ft: $("#ftOverrideInput").value, bank: $("#bankOverrideInput").value,
+    locked: state.trLocked, banned: state.trBanned, sim: state.appliedSim,
+    transfers: state.transferData, selection: state.trOption
+  }));
+}
+function undoSandbox() {
+  const old = state.sandboxUndo;
+  if (!old || old.id !== state.teamId || state.pendingTeamId) return;
+  ++simSeq;
+  ++transferSeq;
+  setTransfersPending(false);
+  state.teamData.lineup = old.lineup;
+  state.pitchFormation = old.formation;
+  $("#ftOverrideInput").value = old.ft;
+  $("#bankOverrideInput").value = old.bank;
+  Object.assign(state, {trLocked:old.locked, trBanned:old.banned, appliedSim:old.sim, sandboxUndo:null,
+    sandboxSwaps:[], sandboxOutIds:[], sandboxSimStatus:null, transferData:old.transfers,
+    trOption:old.selection, trOptionData:old.transfers});
+  $("#sandboxSimResult")?.classList.add("hidden");
+  $("#undoSandboxBtn")?.classList.add("hidden");
+  renderPitchTab(state.teamData);
+  if (state.transferData) renderTransfersTab();
+  updateSimBadge();
+  showQuickToast("คืนแผน งบ และ FT ก่อนจำลองแล้ว");
+}
 function applyPlanToSandbox(plan) {
   activateSubTab("data-tr-sub", "sandbox", "tr-sub-");
   state.sandboxOutIds = plan.swaps.map((s) => s.out.id);
@@ -897,8 +948,14 @@ function renderSandbox() {
   });
 }
 
+let simSeq = 0;
 async function runSandboxSimulation() {
-  if (!state.teamId || state.sandboxSwaps.length === 0) return;
+  const tid = state.teamId, epoch = teamEpoch;
+  const seq = ++simSeq;
+  const current = () => seq === simSeq && isTeamContext(tid, epoch);
+  if (!state.teamId || state.pendingTeamId || state.sandboxSwaps.length === 0) return;
+  const prior = state.sandboxUndo || captureSandbox();
+  const draft = JSON.stringify(state.sandboxSwaps);
   showError("");
   try {
     showLoading("กำลังคำนวณผลจำลอง...");
@@ -912,6 +969,7 @@ async function runSandboxSimulation() {
       horizon: state.horizon,
       mw: getModelWeightsParam(),
     });
+    if (!current() || JSON.stringify(state.sandboxSwaps) !== draft) return;
     const box = $("#sandboxSimResult");
     box.classList.remove("hidden");
     if (!res.valid) {
@@ -921,6 +979,9 @@ async function runSandboxSimulation() {
     const p = res.plan;
     const lu = res.new_lineup;
     if (state.teamData && lu) {
+      state.sandboxUndo = prior;
+      $("#undoSandboxBtn")?.classList.remove("hidden");
+      state.pitchFormation = null;
       state.teamData.lineup = lu;
       renderPitchTab(state.teamData);
     }
@@ -929,6 +990,7 @@ async function runSandboxSimulation() {
     state.sandboxSwaps = [];
     state.sandboxOutIds = [];
     state.sandboxSimStatus = null;
+    updateSimBadge();
     fetchTransfers(state.teamId).catch((e) => showError(`คำนวณแผนใหม่ไม่สำเร็จ: ${e.message}`));
     box.innerHTML = `
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
@@ -943,9 +1005,9 @@ async function runSandboxSimulation() {
       </div>`;
     box.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
   } catch (err) {
-    showError(`จำลองการเปลี่ยนตัวไม่สำเร็จ: ${err.message}`);
+    if (current()) showError(`จำลองการเปลี่ยนตัวไม่สำเร็จ: ${err.message}`);
   } finally {
-    hideLoading();
+    if (current()) hideLoading();
   }
 }
 
@@ -1004,6 +1066,7 @@ function mgwJointQueryKey(teamId) {
 }
 
 async function fetchMultiGwJointPlan(teamId = state.teamId, { forceRefresh = false } = {}) {
+  const epoch = teamEpoch;
   if (!teamId) return null;
   const ftVal = $("#ftOverrideInput")?.value ?? "";
   const bankVal = $("#bankOverrideInput")?.value ?? "";
@@ -1035,7 +1098,7 @@ async function fetchMultiGwJointPlan(teamId = state.teamId, { forceRefresh = fal
   const url = `/api/multi-gw-plan/${teamId}?${params.toString()}`;
   try {
     const res = forceRefresh ? await apiGet(url, { quiet: true }) : await cachedApiGet(url, 5 * 60 * 1000);
-    if (state.teamId !== teamId) return null;
+    if (!isTeamContext(teamId, epoch)) return null;
     if (!res || res.valid === false) {
       mgwJoint.error = (res?.errors || ["ไม่สามารถคำนวณแผน Multi-GW ได้"]).join(" • ");
       mgwJoint.data = null;
@@ -1051,12 +1114,12 @@ async function fetchMultiGwJointPlan(teamId = state.teamId, { forceRefresh = fal
     }
     return res;
   } catch (err) {
-    if (state.teamId === teamId) {
+    if (isTeamContext(teamId, epoch)) {
       mgwJoint.error = err?.message || "เกิดข้อผิดพลาดระหว่างคำนวณ Multi-GW";
     }
     return null;
   } finally {
-    if (state.teamId === teamId) {
+    if (isTeamContext(teamId, epoch)) {
       mgwJoint.loading = false;
       renderMultiGwJointOptimizer();
     }
@@ -1905,6 +1968,7 @@ function bindTransfersEvents() {
   });
   renderWcPresetUi();
 
+  $("#undoSandboxBtn")?.addEventListener("click", undoSandbox);
   $("#sandboxResetBtn")?.addEventListener("click", () => {
     state.sandboxOutIds = [];
     state.sandboxSwaps = [];
@@ -1963,4 +2027,10 @@ renderWcTags();
 try { renderSandbox(); } catch {}
 
 window.FPLTabs = window.FPLTabs || {};
-window.FPLTabs.transfers = { renderTransfersTab, renderSandbox, syncWcModeUi, renderWcTags };
+function resetTeam() {
+  Object.assign(mgwJoint, { data: null, teamId: null, chips: null, pins: {}, loading: false, error: null });
+  mgwPlan.teamId = null;
+  $("#undoSandboxBtn")?.classList.add("hidden");
+  $("#sandboxSimResult")?.classList.add("hidden");
+}
+window.FPLTabs.transfers = { transferComparison, undoSandbox, resetTeam, renderTransfersTab, renderSandbox, syncWcModeUi, renderWcTags };

@@ -12,6 +12,7 @@ from typing import Any
 from fpl_engine.client import FPLAPIError, get_gw_context
 from fpl_engine.backtest import (
     calibrate_model_weights,
+    walk_forward_blend,
     evaluate as evaluate_backtest,
     merged_snapshots,
 )
@@ -213,6 +214,7 @@ class PlayersMixin:
             })
         # Real backtest of this site's model, once pre-deadline snapshots exist (data/predictions/)
         model_bt = None
+        blend_test = None
         calibration = {
             "available": False,
             "gws_used": [],
@@ -237,6 +239,9 @@ class PlayersMixin:
             done_snaps = {g: snapshots[g] for g in done}
             model_bt = evaluate_backtest(done_snaps, actual)
             calibration = calibrate_model_weights(done_snaps, actual)
+            blend_test = walk_forward_blend(
+                done_snaps, actual, {int(e["id"]): e.get("deadline_time") for e in bootstrap.get("events", [])}
+            )
 
         return {
             # Reference only: FPL's own ep_next vs season points-per-game (not this site's model)
@@ -247,6 +252,7 @@ class PlayersMixin:
             "by_position": by_pos,
             "model_backtest": model_bt,
             "calibration": calibration,
+            "blend_walk_forward": blend_test,
             "snapshots_pending": sorted(g for g in snapshots if g not in finished),
             # Weekly walk-forward backtests written by CI (scripts/backtest_players.py, backtest_goal_model.py)
             "walkforward": _read_backtest_file("player_model.json"),

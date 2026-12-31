@@ -97,14 +97,15 @@ async function load(tid, gw) {
   const card = document.getElementById("gwReviewCard");
   if (!card || !tid) return;
   const seq = ++reqSeq;
+  const epoch = teamEpoch;
   try {
     const qs = `team_id=${encodeURIComponent(tid)}${gw ? `&gw=${encodeURIComponent(gw)}` : ""}`;
     const url = `/api/post-gw-review?${qs}`;
     const r = await (typeof cachedApiGet === "function" ? cachedApiGet(url, 10 * 60 * 1000) : apiGet(url));
-    if (seq !== reqSeq) return;
+    if (seq !== reqSeq || !isTeamContext(tid, epoch)) return;
     render(card, r, tid);
   } catch (err) {
-    if (seq !== reqSeq) return;
+    if (seq !== reqSeq || !isTeamContext(tid, epoch)) return;
     card.classList.remove("hidden");
     card.innerHTML = `<h2>📋 สรุปการตัดสินใจ</h2><span class="muted">โหลดไม่สำเร็จ: ${esc(err.message)}</span>`;
   }

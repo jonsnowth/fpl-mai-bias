@@ -27,6 +27,22 @@ async function loadGoalSourceStatus() {
   }
 }
 
+function renderBlendTest(bt) {
+  if (!bt?.available) return '<div class="bt-pending">ยังไม่มีคู่ข้อมูลก่อนปิดรอบและผลจริงอย่างน้อยสอง GW สำหรับทดสอบข้ามสัปดาห์</div>';
+  const format = v => v == null ? "–" : Number(v).toFixed(2);
+  const row = (name, r) => `<tr><th>${escHtml(name)}</th><td>${Number(r.model.n)}</td>
+    <td>${r.alpha == null ? "–" : Math.round(100*r.alpha)+"%"}</td>
+    ${["model","fpl","blend"].map(k=>`<td>${format(r[k].mae)} / ${format(r[k].bias)}</td>`).join("")}</tr>`;
+  return `<section class="bt-calib-card">
+    <h3>ทดสอบน้ำหนักกับ GW ถัดไป</h3>
+    <p>เลือกสัดส่วนโมเดลจาก GW ก่อนหน้า แล้วเทียบกับผลจริงบนผู้เล่นชุดเดียวกัน คอลัมน์แสดง MAE / Bias เป็นแต้ม ค่า Bias บวกหมายถึงทำนายสูงเกินจริง</p>
+    <div class="table-wrap"><table class="data-table compact"><thead><tr><th>กลุ่ม</th><th>ตัวอย่าง</th><th>น้ำหนักโมเดล</th><th>เดิม</th><th>FPL</th><th>ผสม</th></tr></thead>
+    <tbody>${row("รวม",bt.overall)}${bt.by_gw.map(r=>row("GW"+r.gw,r)).join("")}
+    ${Object.entries(bt.by_position).map(([k,r])=>row(k,r)).join("")}</tbody></table></div>
+    <p class="muted">ทดสอบ ${bt.by_gw.length} GW · ข้าม ${bt.skipped.length} GW · ขาด ${bt.missing_pairs} คู่ · ใช้คะแนนรวมประจำ GW รวมรอบเบิ้ล ตัดผู้ที่ไม่ได้ลงและทั้งสองแหล่งคาดต่ำกว่า 2 แต้ม</p>
+    <p class="muted">${bt.verified_results_at ? "ตรวจเวลาเก็บผลจริงแล้ว" : "อิงลำดับ GW ที่จบแล้ว ไม่มีเวลาประกาศผลย้อนหลังทุกนัด"} · ผลนี้ใช้ประเมินเท่านั้น</p></section>`;
+}
+
 async function loadModelBacktest() {
   loadGoalSourceStatus();
   const box = $("#backtestBody");
@@ -80,10 +96,10 @@ async function loadModelBacktest() {
         <div class="bt-calib-card">
           <div class="row-between" style="flex-wrap:wrap;gap:8px;">
             <div>
-              <strong>✨ Auto-Calibrated Model Weights</strong>
+              <strong>ผลปรับน้ำหนักบนชุดฝึกเดิม</strong>
               <div class="muted" style="font-size:12px;">${esc(calib.summary_th || "")}</div>
             </div>
-            <button type="button" class="btn btn-primary btn-sm" id="applyCalibWeightsBtn">✨ ทดสอบน้ำหนักแนะนำ</button>
+            <button type="button" class="btn btn-primary btn-sm" id="applyCalibWeightsBtn">ดูน้ำหนักจากชุดฝึก</button>
           </div>
           <div class="bt-calib-grid">
             <span>MAE โมเดลเดิม: <strong>±${Number(calib.current_model_mae || 0).toFixed(3)}</strong></span>
@@ -98,6 +114,7 @@ async function loadModelBacktest() {
     }
 
     box.innerHTML = `
+      ${renderBlendTest(res.blend_walk_forward)}
       ${calibHtml}
       ${walkforwardHtml(res.walkforward, res.goal_model)}
       <h4 class="bt-h4">🕒 ทำนายจริงก่อน deadline (เทียบ ep_next ของ FPL)</h4>

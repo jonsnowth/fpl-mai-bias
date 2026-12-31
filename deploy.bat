@@ -18,7 +18,15 @@ node tests\frontend_check.mjs
 if errorlevel 1 goto fail
 node tests\frontend_runtime.mjs
 if errorlevel 1 goto fail
-python -m unittest discover -s tests
+node tests\test_ui_e2e_contract.mjs
+if errorlevel 1 goto fail
+if not exist node_modules\playwright\package.json (
+    call npm ci
+    if errorlevel 1 goto fail
+)
+node tests\e2e_candidate.mjs
+if errorlevel 1 goto fail
+python -m unittest discover -s tests -q
 if errorlevel 1 goto fail
 
 echo [2/5] Committing...
@@ -32,8 +40,14 @@ if errorlevel 1 (
 )
 
 echo [3/5] Pushing to GitHub (Render deploys automatically)...
-git pull --rebase -q origin main
 git fetch -q origin main
+if errorlevel 1 goto fail
+REM Never rebase and publish content different from the tested candidate.
+git merge-base --is-ancestor origin/main HEAD
+if errorlevel 1 (
+    echo Remote main changed. Integrate it and retest before deploying.
+    goto fail
+)
 REM Frontend-only push (static/, workflows, CDN script): Render does not restart, so skip the wait
 set "BACKEND=0"
 git diff --quiet origin/main HEAD -- . ":(exclude)static" ":(exclude).github" ":(exclude)scripts/publish_cdn_data.py" ":(exclude)*.md" ":(exclude)deploy.bat"
@@ -79,6 +93,8 @@ if not "%HOSTEC%"=="0" (
 del /q "%HOSTLOG%" >nul 2>&1
 
 echo.
+node scripts\verify_release.mjs
+if errorlevel 1 goto fail
 echo DONE - https://fplnba.web.app
 if not defined DEPLOY_NOPAUSE pause
 exit /b 0

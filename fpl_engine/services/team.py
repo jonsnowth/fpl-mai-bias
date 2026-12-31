@@ -867,6 +867,8 @@ class TeamMixin:
 
         return {
             "gw": current_gw,
+            "team_id": team_id,
+            "captured_at_ms": self.client.event_capture_ms(current_gw, live_map_data) if hasattr(type(self.client), "event_capture_ms") else None,
             "total_live_pts": total_live,
             "auto_subs": auto_subs,
             "auto_sub_details": auto_sub_details,

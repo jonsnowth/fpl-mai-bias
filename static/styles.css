@@ -4514,3 +4514,9 @@ body :is(button, a, input, select, summary, [tabindex]):focus-visible {
   .topbar-page-text .topbar-team-name { max-width: 100%; }
   .tab-panel .hero-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 }
+
+.data-notice {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  gap:8px; padding:8px 12px; margin:8px 0; font-size:13px;
+  border:1px solid var(--line); border-radius:12px; background:var(--bg-card); color:var(--brand-ink);
+}

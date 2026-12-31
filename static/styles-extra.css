@@ -4909,3 +4909,7 @@ body.dev-mode-on [data-dev-key]:hover {
 .lf-scorer.is-dc-near { opacity: .8; font-style: italic; }
 .lf-scorer.is-dc-done:not(.is-mine) { color: #0369a1; }
 .lf-legend { font-size: 11px; color: var(--muted, #64748b); margin-top: 8px; }
+
+.decision-note { display:grid; gap:5px; padding:12px; margin:12px 0; background:var(--surface-2); border-radius:12px; font-size:13px; }
+.decision-note summary { cursor:pointer; color:var(--brand-ink); font-weight:700; }
+.compare-hold { display:block; color:var(--muted); white-space:nowrap; }

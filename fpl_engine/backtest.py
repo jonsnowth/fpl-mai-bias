@@ -236,6 +236,70 @@ def calibrate_model_weights(
     }
 
 
+def walk_forward_blend(snapshots, actual_by_gw, deadlines, *, results_at=None) -> dict[str, Any]:
+    """Expanding-window blend, scored only on complete pre-deadline pairs.
+
+    When archived result timestamps exist, exclude outcomes unavailable at the
+    next forecast. The API otherwise knows only GW order and final status.
+    """
+    from datetime import datetime
+    from math import isfinite
+
+    def stamp(value):
+        try:
+            dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+            return dt.timestamp() if dt.tzinfo else None
+        except (ValueError, OverflowError):
+            return None
+
+    def report(rows):
+        return {name: _stats([(r[i], r[3]) for r in rows])
+                for i, name in enumerate(("model", "fpl", "blend"))}
+
+    history, folds, scored, skipped = {}, [], [], []
+    missing = 0
+    for gw, snap in sorted(snapshots.items()):
+        taken, deadline = stamp(snap.get("taken_at")), stamp(deadlines.get(gw))
+        if not taken or not deadline or taken >= deadline or snap.get("gw", gw) != gw:
+            skipped.append({"gw": gw, "reason": "unverified_time"})
+            continue
+        pairs = []
+        for pid, pred in (snap.get("players") or {}).items():
+            actual = actual_by_gw.get(gw, {}).get(int(pid))
+            try:
+                m, f = float(pred["xpts"]), float(pred["ep_next"])
+                pts, minutes = float(actual["points"]), int(actual["minutes"])
+                if not all(map(isfinite, (m, f, pts))):
+                    raise ValueError
+            except (TypeError, ValueError, KeyError):
+                missing += 1
+                continue
+            if minutes == 0 and max(m, f) < 2:
+                continue
+            pairs.append((m, f, pts, int(pred.get("pos") or 0)))
+        if not pairs:
+            skipped.append({"gw": gw, "reason": "no_pairs"})
+            continue
+        train = [g for g in history if results_at is None or
+                 (stamp(results_at.get(g)) or float("inf")) < taken]
+        if train:
+            # Error sums are additive. Prefer the incumbent model on ties.
+            best = min(range(20, -1, -1), key=lambda k: sum(history[g][k] for g in train))
+            alpha = best / 20
+            rows = [(m, f, alpha*m + (1-alpha)*f, pts, pos) for m, f, pts, pos in pairs]
+            folds.append({"gw": gw, "train_gws": train, "alpha": alpha, **report(rows)})
+            scored.extend(rows)
+        else:
+            skipped.append({"gw": gw, "reason": "no_prior_results"})
+        history[gw] = [sum(abs(k/20*m + (1-k/20)*f - pts) for m, f, pts, _ in pairs)
+                       for k in range(21)]
+    return {
+        "available": bool(scored), "by_gw": folds, "overall": report(scored),
+        "by_position": {label: report([r for r in scored if r[4] == pos]) for pos, label in POS.items()},
+        "skipped": skipped, "missing_pairs": missing, "verified_results_at": results_at is not None,
+    }
+
+
 def _binary_brier(probs: list[float], actuals: list[int]) -> float | None:
     if not probs:
         return None

@@ -75,26 +75,72 @@ async function trackedFetch(url, opts, quiet = false) {
   }
 }
 
+// Keep timing metadata out of the API payload. Never renew a snapshot by reading it.
+const responseInfo = new WeakMap();
+function tagResponse(data, at, saved = false) {
+  if (data && typeof data === "object") responseInfo.set(data, { at, saved });
+  return data;
+}
+function cacheLifetime(url) {
+  if (url.startsWith("/api/live/")) return 15 * 60_000;
+  if (url.startsWith("/api/fixtures")) return 24 * 3600_000;
+  if (/^\/api\/(team|transfers|chip-plan|multi-gw-plan)\//.test(url)) return 2 * 3600_000;
+  return 6 * 3600_000;
+}
+function knownRound() {
+  const ctx = state.overview?.gw_ctx;
+  const team = state.teamData?.gw_ctx;
+  return Number(team?.current_gw || 0) > Number(ctx?.current_gw || 0) ? team : (ctx || team);
+}
+function cacheEntry(url, data) {
+  const at = responseInfo.get(data)?.at ?? Date.now();
+  const ctx = data?.gw_ctx || knownRound();
+  return { at, data, current: ctx?.current_gw, next: ctx?.next_gw, deadline: ctx?.deadline_utc };
+}
+function usableEntry(url, e, maxAge = Infinity) {
+  if (!e?.data || !Number.isFinite(e.at)) return false;
+  const age = Date.now() - e.at;
+  if (age < 0 || age >= Math.min(cacheLifetime(url), maxAge)) return false;
+  const round = knownRound();
+  const current = e.data.gw_ctx?.current_gw || e.current;
+  const next = e.data.gw_ctx?.next_gw || e.next;
+  const deadline = Date.parse(e.data.gw_ctx?.deadline_utc || e.deadline || "");
+  if (deadline > e.at && Date.now() >= deadline) return false;
+  if (round?.current_gw && current && +current !== +round.current_gw) return false;
+  if (round?.next_gw && next && +next !== +round.next_gw) return false;
+  const match = url.match(/^\/api\/(team|live|transfers|chip-plan)\/(\d+)/);
+  if (match) {
+    const tid = e.data.manager?.team_id || e.data.team_id;
+    if (tid && +tid !== +match[2]) return false;
+    if (match[1] === "live") {
+      const source = Number(e.data.captured_at_ms || e.at);
+      return Date.now() - source < cacheLifetime(url) && !!e.data.gw &&
+        (!round?.current_gw || +round.current_gw === +e.data.gw);
+    }
+    if (round?.next_gw && !next) return false;
+  }
+  return true;
+}
+function thaiDataTime(ms) {
+  return ms ? new Date(ms).toLocaleString("th-TH", { timeZone: "Asia/Bangkok", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "ไม่ทราบเวลา";
+}
+function fallbackCopy(url, quiet) {
+  const snap = readSnap(url, cacheLifetime(url));
+  if (snap && !quiet) showQuickToast?.(`ข้อมูลที่บันทึกไว้ · โหลดเมื่อ ${thaiDataTime(snap.at)} น. ไทย`);
+  return snap?.data;
+}
 async function apiGet(url, { quiet = false } = {}) {
   let res;
   try {
-    res = await trackedFetch(`${API_BASE}${url}`, undefined, quiet);
+    res = await trackedFetch(`${API_BASE}${url}`, { cache: "no-store" }, quiet);
   } catch (err) {
-    // No network (or server unreachable): fall back to this device's saved copy, up to a week old
-    const snap = readSnap(url, 7 * 24 * 3600 * 1000);
-    if (snap) {
-      if (!quiet) showQuickToast?.(`📴 เชื่อมต่อไม่ได้ · แสดงข้อมูลที่บันทึกไว้เมื่อ ${snapAgeText(snap.at)}`);
-      return snap.data;
-    }
+    const saved = fallbackCopy(url, quiet);
+    if (saved) return saved;
     throw err;
   }
-  // FPL itself is down (usually the game update right after a deadline): use the saved copy if there is one
   if (res.status === 503) {
-    const snap = readSnap(url, 7 * 24 * 3600 * 1000);
-    if (snap) {
-      if (!quiet) showQuickToast?.(`⏳ FPL กำลังอัปเดตเกม · แสดงข้อมูลที่บันทึกไว้เมื่อ ${snapAgeText(snap.at)}`);
-      return snap.data;
-    }
+    const saved = fallbackCopy(url, quiet);
+    if (saved) return saved;
   }
   const data = await res.json();
   if (!res.ok) {
@@ -102,7 +148,7 @@ async function apiGet(url, { quiet = false } = {}) {
     if (res.status >= 500) window.reportClientError?.("api", `${res.status} ${data.error || ""}`.trim(), url.split("?")[0], 0, "");
     throw new Error(data.error || `HTTP ${res.status}`);
   }
-  return data;
+  return tagResponse(data, Date.now());
 }
 
 // GET with Stale-While-Revalidate (SWR) caching (memory + localStorage) and request deduplication.
@@ -121,7 +167,7 @@ function _swrReadStorage(url) {
 }
 function _swrWriteStorage(url, at, data) {
   try {
-    const payload = JSON.stringify({ at, data });
+    const payload = JSON.stringify({ ...cacheEntry(url, data), at });
     if (payload.length < 300000) { // avoid blowing localStorage quota on huge payloads
       localStorage.setItem(SWR_PREFIX + url, payload);
     }
@@ -140,22 +186,38 @@ function cachedApiGet(url, ttlMs) {
       apiCache.set(url, stored);
     }
   }
+  if (hit && !usableEntry(url, hit)) {
+    apiCache.delete(url);
+    hit = null;
+  }
   const fetchAndStore = (quiet = false) => {
     const p = apiGet(url, { quiet })
       .then((data) => {
-        const entry = { at: Date.now(), data };
+        const owner = apiCache.get(url);
+        if (quiet ? owner !== hit : owner?.promise !== p) return data;
+        if (responseInfo.get(data)?.saved) {
+          if (!quiet) apiCache.delete(url);
+          return data;
+        }
+        const entry = cacheEntry(url, data);
         apiCache.set(url, entry);
         _swrWriteStorage(url, entry.at, data);
         return data;
       })
       .catch((err) => {
-        if (!hit || !("data" in hit)) apiCache.delete(url);
+        if (apiCache.get(url)?.promise === p) apiCache.delete(url);
         throw err;
       });
     return p;
   };
   if (hit && "data" in hit) {
-    if (now - hit.at < ttlMs) return Promise.resolve(hit.data);
+    if (now - hit.at < ttlMs) return Promise.resolve(tagResponse(hit.data, hit.at));
+    if (/^\/api\/(live|transfers|chip-plan|team|fixtures)\b/.test(url)) {
+      // Decision-critical views wait for revalidation instead of silently retaining a stale DOM.
+      const promise = fetchAndStore();
+      apiCache.set(url, { promise });
+      return promise;
+    }
     // Stale-While-Revalidate: return cached immediately and revalidate silently in background
     if (!apiRevalidating.has(url)) {
       apiRevalidating.add(url);
@@ -188,13 +250,17 @@ function snapKey(url) {
 function readSnap(url, maxAgeMs) {
   try {
     const v = JSON.parse(localStorage.getItem(snapKey(url)) || "null");
-    return v && Date.now() - v.at < maxAgeMs ? v : null;
+    if (!usableEntry(url, v, maxAgeMs)) return null;
+    tagResponse(v.data, v.at, true);
+    return v;
   } catch (_) {
     return null;
   }
 }
 function writeSnap(url, data) {
-  const put = () => localStorage.setItem(snapKey(url), JSON.stringify({ at: Date.now(), data }));
+  if (responseInfo.get(data)?.saved) return;
+  const entry = cacheEntry(url, data);
+  const put = () => localStorage.setItem(snapKey(url), JSON.stringify(entry));
   try {
     // one snapshot per kind of page (overview) and the few most recent teams
     const kind = url.split("?")[0].replace(/\/\d+$/, "/");
@@ -358,7 +424,7 @@ function qrDataUrl(text, cellSize = 6) {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = "97b95ba9";
+  const TAB_MODULE_V = "7e78a257";
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);
