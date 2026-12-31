@@ -693,8 +693,9 @@ select {
     padding: 7px 8px;
   }
 }
-/* Prevent #teamLoadNotice banner from shifting #tab-pitch down/up during team fetch (eliminates ~0.14 CLS) */
-#teamLoadNotice {
+/* Prevent transient status banners from shifting #tab-pitch down/up during fetch/revalidate (eliminates ~0.14 CLS) */
+#teamLoadNotice,
+#dataAgeNotice {
   position: fixed; left: 50%; transform: translateX(-50%); top: 66px; z-index: 80;
   width: min(calc(100% - 24px), 480px); margin: 0; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
 }
