@@ -57,6 +57,7 @@ def main() -> None:
         "app.js",
         "styles.css",
         "styles-extra.css",
+        "compact-ui.css",
         "firebase-sync.js",
     ]
     for rel in index_assets:
@@ -64,7 +65,7 @@ def main() -> None:
         if sub(idx, pat, f'/{rel}?v={h(STATIC / rel)}'):
             changed.append(f"index.html ({rel})")
 
-    shell = [idx, *core_files, app, css, STATIC / "styles-extra.css", STATIC / "lazy-extras.js", STATIC / "firebase-sync.js", *tabs]
+    shell = [STATIC / "compact-ui.css", idx, *core_files, app, css, STATIC / "styles-extra.css", STATIC / "lazy-extras.js", STATIC / "firebase-sync.js", *tabs]
     if sub(sw, r'const CACHE_NAME = "fpl-pro-shell-[\w]+";', f'const CACHE_NAME = "fpl-pro-shell-{h(*shell)}";'):
         changed.append("sw.js")
 

@@ -1,0 +1,73 @@
+/* Shared compact components and responsive composition, scoped to the refreshed shell. */
+:root { --ui-space:12px; --ui-radius:14px; --ui-target:44px; --ui-motion:160ms; }
+.compact-ui .tab-panel :is(.card,.page-tools,.hero-empty,.fplr-header-card){border-radius:var(--ui-radius)!important;box-shadow:none!important;background:var(--bg-card)!important;border-color:var(--border)!important}
+.compact-ui .tab-panel .card .card {box-shadow:none;border:0;border-radius:0}
+.compact-ui :is(button,summary,select,input:not([type=checkbox],[type=range])){min-height:var(--ui-target)}
+.compact-ui .fplr-gw-tabs,.compact-ui #pitchStatSeg,.compact-ui .pitch-toolbar>.ptb-left,.compact-ui .pitch-toolbar>.ptb-right{display:none!important}
+.compact-ui .fplr-gw-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:nowrap;padding:0}
+.compact-ui .fplr-gw-left{min-width:0;flex:none}
+.compact-ui .fplr-kpi-bar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:8px 0 0}
+.compact-ui .fplr-kpi{border:0!important;box-shadow:none!important;background:transparent!important;padding:0 4px!important;min-width:0;text-align:center;display:flex;flex-direction:column-reverse}
+.compact-ui .fplr-kpi strong{font-size:20px;line-height:1.3}
+.compact-ui .fplr-kpi-lbl{font-size:12px}
+.compact-ui .pitch-toolbar{display:flex;gap:6px;align-items:center;flex-wrap:nowrap!important;flex-direction:row!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;margin:8px 0}
+.compact-ui #pitchFormationSelect{min-width:0;flex:1;width:0;max-width:240px}
+.compact-ui #pitchStatSelect{position:static!important;clip:auto!important;clip-path:none!important;opacity:1!important;width:90px!important;height:44px!important;display:block!important;padding:4px;border:1px solid var(--border);border-radius:10px;background:var(--bg-card);color:var(--text)}
+.compact-ui .fplr-chips-drop{flex:none;margin:0}
+.compact-ui .fplr-chips-btn{display:flex;align-items:center;padding:0 8px}
+.compact-deadline{font-size:12px;color:var(--muted);text-align:right;min-width:0}
+.compact-primary-actions{display:flex;gap:8px;margin:12px 0}
+.compact-primary-actions>.btn{flex:1}
+.compact-analysis{border:1px solid var(--border);border-radius:var(--ui-radius);background:var(--bg-card);margin:10px 0;padding:0 12px;min-width:0}
+.compact-analysis>summary{padding:12px 0;font-weight:650;cursor:pointer;min-height:44px}
+.compact-analysis[open]{padding-bottom:12px}
+.compact-ui .compact-side .sidebar-column{width:auto;min-width:0}
+.compact-ui .bench-label{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.compact-sheet{color:var(--text);background:var(--bg-card);border:1px solid var(--border);border-radius:18px;padding:16px;width:min(520px,calc(100% - 24px));max-height:85dvh;overflow:auto}
+.compact-sheet::backdrop{background:rgb(15 23 42 / .45)}
+.compact-sheet-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.compact-sheet-head h2{font-size:18px;margin:0}
+.compact-sheet-body{display:grid;gap:12px;margin-top:16px}
+.compact-sheet-body>.btn{text-align:left}
+.compact-ui .compact-sheet .pitch-legend-bar{display:flex;flex-wrap:wrap}
+.compact-ui .compact-sheet .pitch-legend-bar .plb-icons{display:flex;flex-wrap:wrap;gap:12px}
+.compact-header-more{position:relative}
+.compact-header-more[open]{background:var(--bg-card)}
+.compact-header-more>button{display:block}
+@media(min-width:1024px){
+ .compact-ui #pitchContent{grid-template-columns:minmax(0,1.8fr) minmax(300px,1fr)}
+ .compact-ui .compact-side{margin:0;align-self:start}
+}
+@media(max-width:1023px){
+ .compact-ui #pitchContent{display:block}
+ .compact-ui #pitchContent .fplr-header-card{padding:8px 10px!important;margin:0}
+ .compact-ui:has(#tab-pitch.active) .hdr-subbar{display:none!important}
+ .compact-ui .sim-badge{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;padding:4px 8px;margin:6px 0;font-size:12px;border:1px solid var(--border);background:var(--bg-card)}
+ .compact-ui .sim-badge strong{font-size:12px}
+ .compact-ui .sim-badge .btn{padding:4px 8px}
+ .compact-ui .sim-badge> :not(strong):not(button){font-size:12px}
+ .compact-ui #pitchGraphic{margin:0;padding-top:8px;border-radius:14px}
+ .compact-ui #pitchGraphic .pitch-row{min-height:85px;padding:5px 2px;gap:2px}
+ .compact-ui #pitchGraphic .pitch-legend-bar{display:none}
+ .compact-ui #pitchGraphic .player-node{min-width:0;max-width:20%;flex-shrink:1}
+ .compact-ui .pitch-toolbar .btn{padding:4px 8px}
+ .compact-ui .compact-sheet{position:fixed;inset:auto 0 0;margin:0;width:100%;max-width:none;border-radius:18px 18px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+ .compact-ui .bottom-nav{padding-bottom:env(safe-area-inset-bottom);background:var(--bg-card)}
+ .compact-ui main{padding-bottom:80px}
+ .compact-ui .tab-panel :is(.page-tools,.hero-empty){padding:12px}
+}
+@media(prefers-reduced-motion:reduce){.compact-ui *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+
+@media(max-width:767px){
+.compact-ui .topbar{padding:6px 10px;min-height:56px;border-radius:0;gap:6px}
+.compact-ui #topbarPageTitle{display:none}
+.compact-ui .topbar-page-info{gap:6px}
+.compact-ui .topbar-actions{gap:4px}
+.compact-ui .hdr-icon-btn,.compact-ui .hdr-avatar-btn{width:44px;height:44px}
+.compact-ui .fplr-gw-bar .gw-switcher{gap:2px}
+.compact-ui .fplr-gw-bar .gw-select{max-width:84px;padding:4px}
+.compact-ui .compact-deadline #deadlineText{font-size:11px}
+}
+
+.compact-ui .pitch-toolbar>select,.compact-ui .pitch-toolbar>button,.compact-ui .pitch-toolbar>details{margin:0;align-self:center}
+.compact-ui .pitch-toolbar>button{width:44px;flex:none}
