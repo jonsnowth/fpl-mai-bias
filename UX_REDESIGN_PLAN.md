@@ -1,24 +1,7 @@
-# UX redesign implementation and validation
+# UX Redesign Status
 
-## Audit
-The supplied mobile screenshot places the pitch below an entire screen of controls. Duplicate GW tabs and selector, segmented metric controls, oversized simulation notice, KPI tiles and repeated actions compete for attention. Existing routes already share navigation icons and cards. Preserve their handlers and data model.
+Completed and deployed 2026-12-31 in commit 79a4c33. The shared compact system now covers responsive tables, touch sized filters and controls, horizontal sub-navigation, modal and sheet sizing, plus the pitch-first team page. Tables remain individually scrollable on narrow screens with sticky headers. Native page data and actions are preserved.
 
-## Information hierarchy
-1. Team, GW, deadline, four key numbers, formation and pitch.
-2. Save and auto pick below the bench. Secondary actions in a native dialog with focus containment, Escape and return focus.
-3. Readiness and side analysis in expandable sections, mounted once to retain data and listeners.
-4. Help in settings. Existing account, settings and search remain accessible.
+Verification passed 275 unittest, 22 frontend runtime tests, existing route and interaction browser contracts, and production route checks at 375px and 1440px in light and dark themes. Direct post-deploy screenshot checks covered 390px, 820px and 1440px. No page overflow or console errors appeared in those checks.
 
-## Implemented
-- Shared compact tokens and card surfaces, light/dark inherited from existing theme.
-- Single GW selector, metric selector and toolbar using original DOM nodes.
-- Secondary actions dialog, accessible name and explicit close button.
-- Analysis disclosures, bench sort beside bench, primary actions after bench.
-- Compact header, deadline and simulation notice on mobile/tablet.
-- Responsive pitch columns and shared touch target sizing.
-- No additional external libraries or model changes.
-- Content hashing extended to new CSS and JS for cache invalidation.
-
-## Validation and limitations
-Existing browser fixtures cover 13 routes, retry, captain/vice, GW, search and browser history in both themes at 375 and 1280. Additional responsive measurements and screenshots are in test-results/redesign-* (local artifacts).
-The redesign does not establish real user Core Web Vitals. Separate authenticated browser contexts and physical iOS/Android/tablet devices require additional verification. Existing page-specific filter drawers, player modals and analytics content have not all been converted to bottom sheets. These remain follow-up work, rather than a claim of completing all eight phases.
+Still outstanding: physical device testing, authenticated cross-device sync, Core Web Vitals from field data, detailed accessibility audit with screen readers, and page-specific information hierarchy redesign beyond the shared components. Local full-page screenshots and measurement logs are not committed because test-results is ignored.

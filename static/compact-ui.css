@@ -71,3 +71,30 @@
 
 .compact-ui .pitch-toolbar>select,.compact-ui .pitch-toolbar>button,.compact-ui .pitch-toolbar>details{margin:0;align-self:center}
 .compact-ui .pitch-toolbar>button{width:44px;flex:none}
+/* Shared page patterns for compact touch layouts. */
+.compact-ui .tab-panel .table-wrap{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:var(--border) transparent;}
+.compact-ui .tab-panel .table-wrap:focus-within{outline:2px solid color-mix(in srgb,var(--action) 55%,transparent);outline-offset:2px}
+.compact-ui .tab-panel .data-table{font-variant-numeric:tabular-nums}
+.compact-ui .tab-panel .data-table th{position:sticky;top:0;z-index:2;background:var(--bg-card)}
+.compact-ui .tab-panel .data-table td,.compact-ui .tab-panel .data-table th{padding:8px 10px;line-height:1.4}
+.compact-ui .tab-panel :is(.filter-row,.page-tools,.section-toolbar){gap:8px}
+.compact-ui .tab-panel :is(input:not([type=checkbox],[type=range]),select,textarea){max-width:100%;min-width:0;border-radius:10px}
+.compact-ui .tab-panel :is(.card,.page-tools,.hero-empty,.section-toolbar){padding:12px}
+.compact-ui :is(#sharePreviewModal,#playerDetailModal,#weekModal,#guideModal,.cmd-modal,.team-sheet,.bn-sheet){padding:0!important;align-items:flex-end!important}
+.compact-ui :is(#sharePreviewModal,#playerDetailModal,#weekModal,#guideModal,.cmd-modal,.team-sheet,.bn-sheet)>:is(.modal,.modal-card,.wk-panel,.cmd-panel,.team-sheet-panel,.bn-sheet-panel){width:min(100%,640px)!important;max-height:88dvh;overflow:auto;border-radius:18px 18px 0 0!important;margin:auto 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+@media(min-width:768px){
+ .compact-ui :is(#sharePreviewModal,#playerDetailModal,#weekModal,#guideModal,.cmd-modal,.team-sheet,.bn-sheet){align-items:center!important;padding:20px!important}
+ .compact-ui :is(#sharePreviewModal,#playerDetailModal,#weekModal,#guideModal,.cmd-modal,.team-sheet,.bn-sheet)>:is(.modal,.modal-card,.wk-panel,.cmd-panel,.team-sheet-panel,.bn-sheet-panel){border-radius:18px!important;margin:auto}
+}
+@media(max-width:767px){
+ .compact-ui .tab-panel .filter-row{display:flex;flex-wrap:wrap}
+ .compact-ui .tab-panel .filter-row>*{flex:1 1 140px;min-width:0}
+ .compact-ui .tab-panel .sub-tabs-bar{overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap}
+ .compact-ui .tab-panel .sub-tab-btn{flex:0 0 auto;min-height:44px;padding-inline:12px}
+ .compact-ui .topbar-search{max-width:42vw}
+}
+@media(min-width:768px) and (max-width:1279px){
+ .compact-ui .app-main{padding-inline:16px}
+ .compact-ui .tab-panel .filter-row>*{min-width:120px}
+ .compact-ui #pitchGraphic .pitch-row{min-height:100px}
+}
