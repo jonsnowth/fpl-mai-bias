@@ -53,6 +53,44 @@ function quickComparePick(id) {
 }
 
 /* ==================== PLAYER DETAIL MODAL ==================== */
+function computePositionPercentilesHtml(p, cacheMap) {
+  if (!cacheMap || !cacheMap.size) return "";
+  const pos = Number(p.pos ?? p.element_type ?? 0);
+  if (!pos) return "";
+  const peers = [];
+  for (const row of cacheMap.values()) {
+    if (Number(row.pos ?? row.element_type ?? 0) === pos) peers.push(row);
+  }
+  if (peers.length < 5) return "";
+  const metrics = [
+    { label: "xPts", get: (x) => x.next_gw_xpts ?? x.xpts },
+    { label: "xGI/90", get: (x) => x.rolling?.eff_xgi90 ?? x.eff_xgi90 },
+    { label: "xG/90", get: (x) => x.xg90 },
+    { label: "xA/90", get: (x) => x.xa90 },
+    { label: "BPS/90", get: (x) => x.bps90 },
+    { label: "DefCon/90", get: (x) => x.rolling?.eff_defcon90 ?? x.eff_defcon90 },
+  ];
+  const src = cacheMap.get(Number(p.id)) || p;
+  const rows = [];
+  for (const m of metrics) {
+    const raw = m.get(src) ?? m.get(p);
+    if (raw == null || !Number.isFinite(Number(raw))) continue;
+    const myVal = Number(raw);
+    const vals = peers.map((r) => m.get(r)).filter((v) => v != null && Number.isFinite(Number(v))).map(Number);
+    if (vals.length < 5) continue;
+    const pct = Math.round((vals.filter((v) => v <= myVal).length / vals.length) * 100);
+    const cls = pct >= 75 ? "is-hi" : pct >= 40 ? "is-mid" : "is-lo";
+    rows.push(
+      `<div class="pd-pct-row"><span class="pd-pct-lbl">${m.label}</span>` +
+      `<span class="pd-pct-bar"><span class="pd-pct-fill ${cls}" style="width:${pct}%"></span></span>` +
+      `<strong class="pd-pct-val num">${pct}</strong></div>`
+    );
+  }
+  if (!rows.length) return "";
+  const posName = { 1: "GK", 2: "DEF", 3: "MID", 4: "FWD" }[pos] || "";
+  return `<div class="pd-pct-head"><strong>📊 เปอร์เซ็นไทล์เทียบ ${posName}</strong><span class="muted ui-fs-11">(${peers.length} คน)</span></div><div class="pd-pct-list">${rows.join("")}</div>`;
+}
+
 async function openPlayerDetail(pid, nodeEl = null) {
   pid = Number(pid);
   if (!pid) return;
@@ -91,12 +129,34 @@ async function openPlayerDetail(pid, nodeEl = null) {
   if (!modal || !body) return;
   modal.dataset.pid = String(pid);
   const ex = playerDetailExtras(p, liveRow);
+  const posLabel = { 1: "GK", 2: "DEF", 3: "MID", 4: "FWD" }[Number(p.pos ?? p.element_type ?? 0)] || "";
+  const p60Pct = p.p_60 != null ? `${Math.round(Number(p.p_60) * (Number(p.p_60) <= 1 ? 100 : 1))}%` : null;
+  const isWatched = () =>
+    state.watchlist instanceof Set
+      ? state.watchlist.has(pid) || state.watchlist.has(String(pid))
+      : Array.isArray(state.watchlist) && state.watchlist.some((x) => Number(x) === pid);
+  const watchBtnLabel = () => (isWatched() ? "⭐ อยู่ใน Watchlist" : "☆ เพิ่ม Watchlist");
   body.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-      <h3 style="margin:0;">${escHtml(p.full_name || p.web_name)} <span class="muted">(${escHtml(p.team_short)})</span></h3>
-      <button type="button" class="btn btn-secondary btn-sm" data-close-el="playerDetailModal">✕ ปิด</button>
+    <div class="pd-head-wrap">
+      <div class="pd-head-main">
+        <h3 class="ui-m0">${escHtml(p.full_name || p.web_name)}</h3>
+        <div class="pd-head-meta">
+          ${p.team_short ? `<span class="ui-badge ui-badge--neutral">${escHtml(p.team_short)}</span>` : ""}
+          ${posLabel ? `<span class="ui-badge ui-badge--info">${posLabel}</span>` : ""}
+          ${p.now_cost ? `<span class="ui-badge ui-badge--neutral">${fmtCost(p.now_cost)}</span>` : ""}
+          ${p.selected_by_percent != null ? `<span class="ui-badge ui-badge--neutral">EO ${p.selected_by_percent}%</span>` : ""}
+          ${p60Pct ? `<span class="ui-badge ui-badge--brand">60m+ ${p60Pct}</span>` : ""}
+          ${p.news ? `<span class="ui-badge ui-badge--negative">⚠️ เช็กฟิต</span>` : `<span class="ui-badge ui-badge--positive">ฟิต</span>`}
+        </div>
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm" data-close-el="playerDetailModal" aria-label="ปิดโปรไฟล์นักเตะ">✕ ปิด</button>
     </div>
-    <div id="pdExplain" style="margin:10px 0;"></div>
+    <div class="pd-quick-actions">
+      <button type="button" id="pdWatchBtn" class="btn btn-secondary btn-sm">${watchBtnLabel()}</button>
+      <button type="button" id="pdCompareBtn" class="btn btn-secondary btn-sm">⚔️ เทียบ 1v1</button>
+      <button type="button" id="pdSandboxBtn" class="btn btn-secondary btn-sm">🔄 ลองซื้อใน Sandbox</button>
+    </div>
+    <div id="pdExplain" class="ui-mb-8"></div>
     ${
       p.range || p.p_60 != null
         ? `<div class="pd-cal-grid">
@@ -111,13 +171,14 @@ async function openPlayerDetail(pid, nodeEl = null) {
       <div>ราคา: <strong>${fmtCost(p.now_cost)}</strong></div>
       <div>ถือครอง (Overall / ~Top10k): <strong>${p.selected_by_percent ?? 0}% / ${Math.min(99, Math.round(Number(p.selected_by_percent ?? 0) * 1.45))}%</strong></div>
       <div>นัดถัดไป: <strong id="pdNextFx">${ex.nextFx}</strong></div>
-      <div>xPts GW ถัดไป: <strong style="color:var(--emerald);">${Number(p.xpts || 0).toFixed(1)}</strong></div>
+      <div>xPts GW ถัดไป: <strong class="ui-text-pos">${Number(p.xpts || 0).toFixed(1)}</strong></div>
       <div style="display:flex;align-items:center;gap:4px;">xMin: <input id="modalXminInput" type="number" min="0" max="90" value="${Math.round(p.xmins || 0)}" style="width:54px;padding:2px 4px;" /><button type="button" id="applyXminModalBtn" class="btn btn-secondary btn-sm" style="padding:2px 6px;">ปรับ</button></div>
       <div>คลีนชีต (CS%): <strong id="pdCs">${ex.cs}</strong></div>
       <div>xG (3 นัดหลัง): <strong>${Number(p.last3_xg ?? p.rolling?.last3_xg ?? 0).toFixed(2)}</strong></div>
       <div>xGI (3 นัดหลัง): <strong>${Number(p.last3_xgi ?? p.rolling?.last3_xgi ?? 0).toFixed(2)}</strong></div>
     </div>
-    <div id="pdTrend" class="pd-trend"><span class="muted" style="font-size:12px;">⏳ กำลังโหลดฟอร์มย้อนหลัง...</span></div>
+    <div id="pdTrend" class="pd-trend"><span class="muted ui-fs-12">⏳ กำลังโหลดฟอร์มย้อนหลัง...</span></div>
+    <div id="pdPercentiles" class="pd-pct-card hidden"></div>
     <div style="margin-top:10px;background:var(--surface-2,rgba(148,163,184,0.12));padding:8px 10px;border-radius:8px;font-size:12px;">
       <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>xG / xGI (3 นัด)</span><strong>${Number(p.last3_xg ?? p.rolling?.last3_xg ?? 0).toFixed(2)} / ${Number(p.last3_xgi ?? p.rolling?.last3_xgi ?? 0).toFixed(2)}</strong></div>
       <div style="height:8px;background:rgba(148,163,184,0.25);border-radius:99px;overflow:hidden;display:flex;">
@@ -203,20 +264,54 @@ async function openPlayerDetail(pid, nodeEl = null) {
     flashPlayers([pid, Number(oldCap?.id)].filter(Boolean));
     haptic();
   });
+  $("#pdWatchBtn")?.addEventListener("click", (e) => {
+    if (typeof toggleWatchlist === "function") toggleWatchlist(pid);
+    e.currentTarget.textContent = watchBtnLabel();
+  });
+  $("#pdCompareBtn")?.addEventListener("click", () => {
+    modal.classList.add("hidden");
+    quickComparePick(pid);
+  });
+  $("#pdSandboxBtn")?.addEventListener("click", () => {
+    modal.classList.add("hidden");
+    if (typeof switchToTab === "function") switchToTab("transfers");
+    requestAnimationFrame(() => {
+      document.querySelector('#tab-transfers [data-tr-sub="sandbox"]')?.click();
+      const inp = document.getElementById("candSearchInput");
+      if (inp) {
+        inp.value = p.web_name || "";
+        inp.dispatchEvent(new Event("input", { bubbles: true }));
+        inp.focus();
+      }
+    });
+  });
   modal.classList.remove("hidden");
-  // Explain block: uses the scout record's own explain, or the cached /api/players row.
+  // Explain & Percentiles
   const paintExplain = () => {
     const el = $("#pdExplain");
     if (!el) return;
     const cached = playerListCache?.get(Number(pid));
     el.innerHTML = explainBlockHtml({ ...p, explain: p.explain || cached?.explain });
   };
+  const paintPercentiles = () => {
+    const el = $("#pdPercentiles");
+    if (!el) return;
+    const htmlPct = computePositionPercentilesHtml(p, playerListCache);
+    if (htmlPct) {
+      el.innerHTML = htmlPct;
+      el.classList.remove("hidden");
+    } else {
+      el.classList.add("hidden");
+    }
+  };
   paintExplain();
+  paintPercentiles();
   // Fill form / CS% / 6-GW fixtures once the /api/players and fixture-matrix caches are loaded
   Promise.all([ensurePlayerListCache(), ensureFixtureMatrix()]).then(() => {
     if (modal.classList.contains("hidden") || modal.dataset.pid !== String(pid)) return;
     paintPlayerDetailExtras(p, liveRow);
     paintExplain();
+    paintPercentiles();
   });
 }
 

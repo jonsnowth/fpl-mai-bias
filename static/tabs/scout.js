@@ -218,7 +218,7 @@ function renderScoutRows() {
 
 // ---- Shortlist: เทียบ 3 นักเตะด้วยตัวเลขจากตารางค้นหาปัจจุบัน (เก็บเฉพาะ id ใน localStorage) ----
 const SHORTLIST_KEY = "fpl_shortlist_v1";
-const SHORTLIST_MAX = 3;
+const SHORTLIST_MAX = 4;
 
 function getShortlist() {
   try {
@@ -270,23 +270,26 @@ function renderShortlist() {
   const missing = players.some((p) => !p);
   const hz = Math.max(1, Math.min(7, Number($("#scoutHorizon")?.value || 6)));
   const metrics = [
-    { label: "ราคา", get: (p) => Number(p.now_cost ?? 0) / 10, fmt: (v) => `£${v.toFixed(1)}m`, better: "low" },
-    { label: "xMin", get: (p) => Number(p.xmins ?? 0), fmt: (v) => `${Math.round(v)}'`, better: "high" },
-    { label: "GW ถัดไป xPts", get: (p) => Number(p.next_gw_xpts ?? 0), fmt: (v) => v.toFixed(1), better: "high" },
-    { label: `รวม ${hz} GW xPts`, get: (p) => Number(p.horizon_xpts ?? 0), fmt: (v) => v.toFixed(1), better: "high" },
-    { label: "xG/90", get: (p) => Number(p.xg90 ?? 0), fmt: (v) => v.toFixed(2), better: "high" },
-    { label: "xA/90", get: (p) => Number(p.xa90 ?? 0), fmt: (v) => v.toFixed(2), better: "high" },
-    { label: "xGI/90", get: (p) => Number(p.rolling?.eff_xgi90 ?? 0), fmt: (v) => v.toFixed(2), better: "high" },
-    { label: "Pts/£m", get: (p) => Number(p.pts_per_m ?? 0), fmt: (v) => v.toFixed(2), better: "high" },
-    { label: "Form", get: (p) => Number(p.form ?? 0), fmt: (v) => v.toFixed(1), better: "high" },
-    { label: "DefCon/90", get: (p) => Number(p.rolling?.eff_defcon90 ?? 0), fmt: (v) => v.toFixed(1), better: "high" },
-    { label: "ถือครอง", get: (p) => Number(p.selected_by_percent ?? 0), fmt: (v) => `${v}%`, better: null },
+    { label: "ราคา", get: (p) => p.now_cost != null ? Number(p.now_cost) / 10 : null, fmt: (v) => `£${v.toFixed(1)}m`, better: "low" },
+    { label: "xMin", get: (p) => p.xmins != null ? Number(p.xmins) : null, fmt: (v) => `${Math.round(v)}'`, better: "high" },
+    { label: "GW ถัดไป xPts", get: (p) => p.next_gw_xpts != null ? Number(p.next_gw_xpts) : null, fmt: (v) => v.toFixed(1), better: "high" },
+    { label: `รวม ${hz} GW xPts`, get: (p) => p.horizon_xpts != null ? Number(p.horizon_xpts) : null, fmt: (v) => v.toFixed(1), better: "high" },
+    { label: "xG/90", get: (p) => p.xg90 != null ? Number(p.xg90) : null, fmt: (v) => v.toFixed(2), better: "high" },
+    { label: "xA/90", get: (p) => p.xa90 != null ? Number(p.xa90) : null, fmt: (v) => v.toFixed(2), better: "high" },
+    { label: "xGI/90", get: (p) => p.rolling && p.rolling.eff_xgi90 != null ? Number(p.rolling.eff_xgi90) : null, fmt: (v) => v.toFixed(2), better: "high" },
+    { label: "Pts/£m", get: (p) => p.pts_per_m != null ? Number(p.pts_per_m) : null, fmt: (v) => v.toFixed(2), better: "high" },
+    { label: "Form", get: (p) => p.form != null ? Number(p.form) : null, fmt: (v) => v.toFixed(1), better: "high" },
+    { label: "DefCon/90", get: (p) => p.rolling && p.rolling.eff_defcon90 != null ? Number(p.rolling.eff_defcon90) : null, fmt: (v) => v.toFixed(1), better: "high" },
+    { label: "ถือครอง", get: (p) => p.selected_by_percent != null ? Number(p.selected_by_percent) : null, fmt: (v) => `${v}%`, better: null },
+    { label: "60m+", get: (p) => p.p_60 != null ? Number(p.p_60) * (Number(p.p_60) <= 1 ? 100 : 1) : null, fmt: (v) => `${Math.round(v)}%`, better: "high" },
+    { label: "3 GW xPts", get: (p) => p.xpts_3gw != null ? Number(p.xpts_3gw) : null, fmt: (v) => v.toFixed(1), better: "high" },
+    { label: "BPS/90", get: (p) => p.bps90 != null ? Number(p.bps90) : null, fmt: (v) => v.toFixed(1), better: "high" },
   ];
   const head = players
     .map((p, i) =>
       p
-        ? `<th><div><strong>${esc(p.web_name)}</strong></div><div class="muted" style="font-size:11px;">${esc(p.team_short)} • ${esc(p.pos_name)}</div><button class="btn-ghost shortlist-remove-btn" data-id="${ids[i]}" type="button" style="border:none;background:none;cursor:pointer;font-size:11px;color:var(--muted,#888);padding:2px 0;">✕ เอาออก</button></th>`
-        : `<th><span class="muted">#${ids[i]} (โหลดรายชื่อก่อน)</span><br><button class="btn-ghost shortlist-remove-btn" data-id="${ids[i]}" type="button" style="border:none;background:none;cursor:pointer;font-size:11px;padding:2px 0;">✕ เอาออก</button></th>`
+        ? `<th><div><strong>${esc(p.web_name)}</strong></div><div class="muted ui-fs-11">${esc(p.team_short)} • ${esc(p.pos_name)}</div><button class="btn-ghost shortlist-remove-btn sl-remove-btn" data-id="${ids[i]}" type="button">✕ เอาออก</button></th>`
+        : `<th><span class="muted">#${ids[i]} (โหลดรายชื่อก่อน)</span><br><button class="btn-ghost shortlist-remove-btn sl-remove-btn" data-id="${ids[i]}" type="button">✕ เอาออก</button></th>`
     )
     .join("");
   const rows = metrics
@@ -296,9 +299,9 @@ function renderShortlist() {
       const best = m.better && valid.length > 1 ? (m.better === "low" ? Math.min(...valid) : Math.max(...valid)) : null;
       const cells = vals
         .map((v) => {
-          if (v == null) return "<td>-</td>";
+          if (v == null) return '<td class="num">-</td>';
           const isBest = best != null && v === best;
-          return `<td${isBest ? ' class="sl-best"' : ""}>${m.fmt(v)}</td>`;
+          return `<td class="num${isBest ? " sl-best" : ""}">${m.fmt(v)}</td>`;
         })
         .join("");
       return `<tr><th scope="row" class="muted">${m.label}</th>${cells}</tr>`;
@@ -309,14 +312,14 @@ function renderShortlist() {
       <h2>🧾 Shortlist เทียบ ${ids.length}/${SHORTLIST_MAX} คน</h2>
       <button id="shortlistClearBtn" class="btn btn-secondary btn-sm" type="button">🗑️ ล้างทั้งหมด</button>
     </div>
-    ${missing ? '<p class="muted" style="font-size:12px;">บางคนยังไม่มีตัวเลข — กด 🔍 โหลดรายชื่อในตารางด้านบนก่อนครับ</p>' : ""}
+    ${missing ? '<p class="muted ui-fs-12">บางคนยังไม่มีตัวเลข — กด 🔍 โหลดรายชื่อในตารางด้านบนก่อนครับ</p>' : ""}
     <div class="table-wrap mt-8">
-      <table class="data-table compact sl-table">
+      <table class="data-table compact ui-table sl-table">
         <thead><tr><th></th>${head}</tr></thead>
         <tbody>${rows}</tbody>
       </table>
     </div>
-    <p class="muted" style="font-size:11px;margin-top:6px;">ตัวเลขที่ดีที่สุดของแต่ละแถวจะถูกไฮไลต์ (ราคาต่ำดีกว่า, ถือครองไม่ตัดสิน)</p>`;
+    <p class="muted ui-fs-11 sl-note">ตัวเลขที่ดีที่สุดของแต่ละแถวจะถูกไฮไลต์ (ราคาต่ำดีกว่า, ถือครองไม่ตัดสิน)</p>`;
   host.querySelectorAll(".shortlist-remove-btn").forEach((btn) => {
     btn.addEventListener("click", () => toggleShortlist(Number(btn.dataset.id)));
   });

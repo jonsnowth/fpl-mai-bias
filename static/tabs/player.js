@@ -81,7 +81,7 @@ async function renderTrend(pid) {
       if (exEl) exEl.innerHTML = explainBlockHtml({ ...d, explain: d.explain });
     }
   } catch (err) {
-    box.innerHTML = `<span class="muted" style="font-size:12px;">โหลดฟอร์มย้อนหลังไม่สำเร็จ</span>`;
+    box.innerHTML = `<span class="muted ui-fs-12">โหลดฟอร์มย้อนหลังไม่สำเร็จ</span>`;
   }
 }
 

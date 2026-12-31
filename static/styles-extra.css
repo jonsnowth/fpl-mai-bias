@@ -5677,3 +5677,86 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
   .live-watch-grid { grid-template-columns: 1fr; }
   #liveFixturesCard .lf-row { padding: 8px 10px; font-size: 13px; }
 }
+
+/* ==================== PHASE 3: PLAYER PROFILE 2.0 & SCOUT PRO ==================== */
+.pd-head-wrap {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.pd-head-main { min-width: 0; }
+.pd-head-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.pd-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.pd-quick-actions .btn {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.pd-pct-card {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--rad-md, 12px);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+}
+.pd-pct-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  margin-bottom: 8px;
+}
+.pd-pct-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pd-pct-row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) 28px;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+}
+.pd-pct-lbl { color: var(--text-secondary); font-weight: 600; }
+.pd-pct-bar {
+  height: 7px;
+  border-radius: var(--rad-pill, 999px);
+  background: var(--border-subtle);
+  overflow: hidden;
+}
+.pd-pct-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--rad-pill, 999px);
+}
+.pd-pct-fill.is-hi { background: var(--positive); }
+.pd-pct-fill.is-mid { background: var(--info); }
+.pd-pct-fill.is-lo { background: var(--warning); }
+.pd-pct-val { text-align: right; color: var(--text-primary); }
+.sl-best {
+  background: var(--positive-soft) !important;
+  color: var(--positive-ink) !important;
+  font-weight: 800;
+}
+.sl-remove-btn {
+  border: none !important;
+  background: none !important;
+  cursor: pointer;
+  font-size: 11px;
+  color: var(--text-muted);
+  padding: 2px 0;
+}
+.sl-note { margin: 6px 0 0; }
