@@ -1647,7 +1647,7 @@
         scoreCard.classList.remove("hidden");
         scoreCard.innerHTML = renderSkeletonHtml("rows", 5);
       }
-      showLoading(`กำลังโหลดประวัติลีก #${NBCC_LEAGUE_ID}...`);
+      scoreCard?.setAttribute("aria-busy", "true");
       const qs = force ? "?force_refresh=1" : "";
       const data = await apiGet(`/api/league/${NBCC_LEAGUE_ID}/history${qs}`);
       nbccCache = data;
@@ -1663,7 +1663,7 @@
         showError("อัปเดตลีก NBCC ไม่สำเร็จ กำลังแสดงข้อมูลเดิม");
       }
     } finally {
-      hideLoading();
+      $("#nbccGwScoreCard")?.setAttribute("aria-busy", "false");
     }
   }
 

@@ -489,8 +489,6 @@
 
     <!-- ==================== TAB 2: TRANSFER PLANNER ==================== -->
     <main id="tab-transfers" class="tab-panel">
-      <!-- Feature #2: My Squad Injury News Banner -->
-      <div id="trSquadNewsBanner" class="squad-news-banner hidden"></div>
       <div class="sub-tabs-bar tr-subtabs" role="group" aria-label="แผนย้ายตัวและชิป">
         <button class="sub-tab-btn active" data-tr-sub="rec" type="button">แนะนำรอบนี้</button>
         <button class="sub-tab-btn" data-tr-sub="chips" type="button">แผนใช้ชิป</button>
@@ -530,6 +528,8 @@
           <div id="trHero" class="card tr-hero" data-story="ดีลที่เลือก" data-story-sub="ใครออก ใครเข้า และได้แต้มเพิ่มกี่แต้มในช่วงที่มอง"></div>
         </div>
 
+      <!-- Feature #2: My Squad Injury News Banner -->
+      <div id="trSquadNewsBanner" class="squad-news-banner hidden"></div>
         <details class="tr-accordion mt-16">
           <summary>📋 ดีลทั้งหมดทุกกลยุทธ์ &amp; เครื่องมือเพิ่มเติม</summary>
           <div class="mt-8">
@@ -979,6 +979,7 @@
           </div>
         </div>
       </div>
+      <div id="compareStatus" class="data-notice hidden" role="status"></div>
       <div id="compareResult" class="card compare-result hidden"></div>
     </main>
 
@@ -1645,7 +1646,7 @@
   </div>
 
   <script src="/core/ui-helpers.js?v=fea00c62" defer></script>
-  <script src="/core/api-swr.js?v=32c2f4ec" defer></script>
+  <script src="/core/api-swr.js?v=91ad9873" defer></script>
   <script src="/core/auth-sync.js?v=356f2c10" defer></script>
   <script src="/core/modals.js?v=b51ce516" defer></script>
   <script src="/core/team-loader.js?v=74150888" defer></script>

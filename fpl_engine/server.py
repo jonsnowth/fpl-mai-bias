@@ -394,7 +394,7 @@ def _creator(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
 
 
 def _creators_ranks(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
-    raw = (q.get("ids") or [""])[0]
+    raw = q.get_str("ids")
     ids = sorted({int(x) for x in raw.split(",") if x.strip().isdigit() and int(x) > 0})[:40]
     if not ids:
         return {"ranks": {}}

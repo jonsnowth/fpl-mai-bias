@@ -335,7 +335,16 @@ function renderFdrTable() {
 }
 
 // Shooting stats loader + name matcher live in app.js (shared with the scout table)
+let compareSeq = 0;
+function clearComparison() {
+  ++compareSeq;
+  $("#compareResult")?.classList.add("hidden");
+  $("#compareStatus")?.classList.add("hidden");
+}
+for (const sel of ["#cmpSearch1", "#cmpSearch2"]) $(sel)?.addEventListener("input", clearComparison);
 async function runCompare() {
+  clearComparison();
+  const seq = compareSeq;
   const id1 = resolveCompareInputId($("#cmpSearch1"));
   const id2 = resolveCompareInputId($("#cmpSearch2"));
   if (!id1 || !id2) return; // auto-compare runs once both players are picked
@@ -345,13 +354,15 @@ async function runCompare() {
   }
   showError("");
   try {
-    showLoading("กำลังเปรียบเทียบสถิติ...");
+    const status = $("#compareStatus");
+    status.textContent = "กำลังเทียบสถิตินักเตะ…";
+    status.classList.remove("hidden");
     const hz = Math.max(1, Math.min(7, Number($("#cmpHorizonSelect")?.value) || 6));
-    const res = await apiGet(`/api/compare?id1=${id1}&id2=${id2}&horizon=${hz}&mw=${encodeURIComponent(getModelWeightsParam())}`);
+    const [res, shootData] = await Promise.all([cachedApiGet(`/api/compare?id1=${id1}&id2=${id2}&horizon=${hz}&mw=${encodeURIComponent(getModelWeightsParam())}`, 60_000), loadShootingStats()]);
+    if (seq !== compareSeq) return;
     const p1 = res.player1;
     const p2 = res.player2;
     const usedHz = Number(res.horizon || hz);
-    const shootData = await loadShootingStats();
     const s1 = matchShooting(shootData, p1) || {}, s2 = matchShooting(shootData, p2) || {};
     const ppm = (p) => Number(p.horizon_xpts) / Math.max(3.5, Number(p.now_cost) / 10);
     const num = (v) => (v === null || v === undefined || Number.isNaN(Number(v)) ? null : Number(v));
@@ -412,9 +423,17 @@ async function runCompare() {
         <p class="muted h2h-note">ค่าที่ดีกว่าเป็นสีเขียว • ${shootData ? `Shots/SoT/Key Passes จาก ${({ fbref: "FBref", sofascore: "Sofascore", understat_fallback: "Understat" })[shootData.source] || String(shootData.source).replace(/\+/g, " + ").replace(/\b\w/g, (c) => c.toUpperCase())} (อัปเดต ${new Date(shootData.updated_at).toLocaleString("th-TH", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })})` : "สถิติยิงยังไม่มีข้อมูล"} • — = ไม่มีข้อมูล หรือลงเล่นไม่ถึง 90 นาที</p>
       </div>`;
   } catch (err) {
-    showError(`เทียบนักเตะไม่สำเร็จ: ${err.message}`);
+    if (seq !== compareSeq) return;
+    const status = $("#compareStatus");
+    status.textContent = "โหลดผลเปรียบเทียบไม่สำเร็จ ";
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.className = "btn btn-secondary btn-sm";
+    retry.textContent = "ลองอีกครั้ง";
+    retry.onclick = runCompare;
+    status.appendChild(retry);
   } finally {
-    hideLoading();
+    if (seq === compareSeq && !$("#compareStatus button")) $("#compareStatus")?.classList.add("hidden");
   }
 }
 

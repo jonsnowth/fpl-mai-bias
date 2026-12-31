@@ -38,6 +38,14 @@ function updateCreatorButtonRank(teamId, rank) {
   });
 }
 
+const pendingCreators = new Map();
+function creatorRequest(id) {
+  if (!pendingCreators.has(id)) {
+    pendingCreators.set(id, apiGet(`/api/creator/${id}`, {quiet:true})
+      .finally(() => pendingCreators.delete(id)));
+  }
+  return pendingCreators.get(id);
+}
 function refreshCreatorRanks() {
   if (creatorRanksPromise) return creatorRanksPromise;
   const ids = Array.from(new Set($$("[data-creator-id]").map((b) => Number(b.dataset.creatorId)).filter((n) => n > 0)));
@@ -52,7 +60,10 @@ function refreshCreatorRanks() {
       sortCreatorPresetContainer($("#creatorPresets"));
       return ranks;
     })
-    .catch(() => null);
+    .catch(() => {
+      creatorRanksPromise = null;
+      return null;
+    });
   return creatorRanksPromise;
 }
 
@@ -76,7 +87,7 @@ function loadAllCreatorsForConsensus() {
     while (next < ids.length) {
       const id = ids[next++];
       try {
-        const res = await apiGet(`/api/creator/${id}`);
+        const res = await creatorRequest(id);
         creatorCache.set(id, res);
         renderCreatorConsensus();
       } catch {
@@ -112,7 +123,7 @@ async function runCopyCreatorCompare() {
         rb.classList.remove("hidden");
         rb.innerHTML = `<div class="load-inline"><span class="load-spin"></span>กำลังดึงทีมคนดังมาเทียบ… ครั้งแรกอาจใช้ 10–30 วินาที</div>`;
       }
-      creatorData = await apiGet(`/api/creator/${creatorId}`);
+      creatorData = await creatorRequest(creatorId);
       creatorCache.set(creatorId, creatorData);
     } catch (err) {
       const rb = $("#copyCreatorResult");
@@ -296,12 +307,13 @@ async function loadCreatorTeam(teamId) {
   );
   if (creatorCache.has(id)) {
     const cached = creatorCache.get(id);
+    setCreatorStatus("");
     renderCreatorResult(cached);
     return cached;
   }
   try {
     setCreatorStatus(`⏳ กำลังดึงทีมล่าสุดของ #${id}...`);
-    const [res, liveRes] = await Promise.all([apiGet(`/api/creator/${id}`), apiGet(`/api/live/${id}`).catch(() => null)]);
+    const [res, liveRes] = await Promise.all([creatorRequest(id), apiGet(`/api/live/${id}`).catch(() => null)]);
     if (creatorReqSeq !== reqSeq) {
       // stale response from an older request; ignore it
       return res;
@@ -345,7 +357,7 @@ function openTeamScoutModal(teamId) {
   const existing = document.getElementById("teamScoutModalOverlay");
   if (existing) existing.parentNode.removeChild(existing);
 
-  Promise.all([apiGet(`/api/creator/${id}`), apiGet(`/api/live/${id}`).catch(() => null)]).then(([res, liveRes]) => {
+  Promise.all([creatorRequest(id), apiGet(`/api/live/${id}`).catch(() => null)]).then(([res, liveRes]) => {
     if (!res) return showError("ดึงข้อมูลไม่สำเร็จ");
 
     const esc = (s) =>
