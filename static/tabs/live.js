@@ -364,7 +364,7 @@ async function loadLivePoints(tid, { force = false, preset = null } = {}) {
       const tier = ptsShown >= 8 ? "hi" : ptsShown >= 4 ? "mid" : "lo";
       const capRing = p.mult >= 2 && tier === "hi" ? " is-cap" : "";
       return `
-        <div role="button" tabindex="0" class="player-node live-node ${Number(p.minutes || 0) > 0 ? "ms-played" : "ms-wait"}" data-pid="${p.id}" style="cursor:pointer;" aria-label="${escHtml(p.web_name)}: ${ptsShown} pts">
+        <div role="button" tabindex="0" class="player-node live-node ${Number(p.minutes || 0) > 0 ? "ms-played" : "ms-wait"}" data-pid="${p.id}" aria-label="${escHtml(p.web_name)}: ${ptsShown} pts">
           <div class="kit-row">
             <span class="cap-spacer"></span>
             <div class="kit-wrap">${renderKitSvg(p.team_short || "", p.pos)}</div>
@@ -412,39 +412,103 @@ async function loadLivePoints(tid, { force = false, preset = null } = {}) {
     const cap = starters.find((p) => p.mult >= 2);
     const toPlay = starters.filter((p) => !(Number(p.minutes || 0) > 0)).length;
     const diffVs = refXpts > 0 ? liveNum - refXpts : null;
+    const gwAvg = Number(
+      res.average_entry_score ??
+      state.overview?.average_entry_score ??
+      state.overview?.events?.find?.((e) => Number(e.id) === Number(res.gw))?.average_entry_score ??
+      0
+    ) || null;
+    const diffAvg = gwAvg ? liveNum - gwAvg : null;
+    const mgr = state.teamData?.manager;
+    const currOr = Number(mgr?.overall_rank || 0) || null;
+    const prevOr = Number(mgr?.prev_overall_rank || 0) || null;
+    const orDelta = currOr && prevOr ? prevOr - currOr : null;
+    const orSub = orDelta === null
+      ? ""
+      : orDelta > 0
+      ? `▲ ${orDelta.toLocaleString("th-TH")}`
+      : orDelta < 0
+      ? `▼ ${Math.abs(orDelta).toLocaleString("th-TH")}`
+      : "— คงที่";
     const kpi = (label, val, sub = "", tone = "") =>
       `<div class="lk"><span class="lk-l">${label}</span><strong class="lk-v num ${tone}">${val}</strong>${sub ? `<span class="lk-s">${sub}</span>` : ""}</div>`;
+
+    // Live Bonus & DefCon Watchlist (My Squad — strictly real API fields)
+    const fxList = res.fixtures || [];
+    const teamFinished = (tid) =>
+      fxList.length > 0 && !fxList.some((f) => !f.finished && (Number(f.home_id) === Number(tid) || Number(f.away_id) === Number(tid)));
+    const wlDone = [];
+    const wlNear = [];
+    const wlWait = [];
+    (res.players || []).forEach((p) => {
+      const pos = Number(p.pos || 0);
+      const mins = Number(p.minutes || 0);
+      const bonus = Number(p.bonus || 0);
+      const estB = Number(p.est_bonus || 0);
+      const dc = Number(p.defensive_contribution || 0);
+      const need = pos === 2 ? 10 : pos === 1 ? 99 : 12;
+      const dcDone = pos !== 1 && dc >= need;
+      const dcNear = pos !== 1 && !dcDone && mins > 0 && dc >= need - 4;
+      const name = escHtml(p.web_name || "-");
+      if (bonus > 0 || dcDone) {
+        const tags = [];
+        if (bonus > 0) tags.push(`+${bonus}B`);
+        if (dcDone) tags.push(`DC ${dc}/${need}`);
+        wlDone.push(`<span class="ui-badge ui-badge--positive">${name} · ${tags.join(" ")}</span>`);
+      } else if (estB > 0 || dcNear) {
+        const tags = [];
+        if (estB > 0) tags.push(`คาด +${estB}B`);
+        if (dcNear) tags.push(`DC ${dc}/${need}`);
+        wlNear.push(`<span class="ui-badge ui-badge--warning">${name} · ${tags.join(" ")}</span>`);
+      } else if (mins === 0 && !teamFinished(p.team_id)) {
+        wlWait.push(`<span class="ui-badge ui-badge--neutral">${name}</span>`);
+      }
+    });
+    const watchGroups = [
+      wlDone.length ? `<div class="live-watch-group"><div class="live-watch-title t-pos">✅ ได้แต้มโบนัส/DefCon แล้ว (${wlDone.length})</div><div class="live-watch-pills">${wlDone.join("")}</div></div>` : "",
+      wlNear.length ? `<div class="live-watch-group"><div class="live-watch-title live-watch-warn">⏳ ใกล้ถึงเกณฑ์ (${wlNear.length})</div><div class="live-watch-pills">${wlNear.join("")}</div></div>` : "",
+      wlWait.length ? `<div class="live-watch-group"><div class="live-watch-title muted">🕒 รอลงแข่ง (${wlWait.length})</div><div class="live-watch-pills">${wlWait.join("")}</div></div>` : "",
+    ].filter(Boolean).join("");
+    const watchHtml = watchGroups ? `<div class="live-watch-grid">${watchGroups}</div>` : "";
+
+    // Live Auto-Sub & Captain Armband Simulator Strip
+    const simItems = [];
+    const arm = res.armband_status;
+    if (arm && arm.captain_name) {
+      const mult = Number(arm.multiplier || 2);
+      if (arm.switched_to_vice && arm.vice_name) {
+        const vcRow = (res.players || []).find((p) => Number(p.id) === Number(arm.vice_id));
+        const vcGain = vcRow ? Number(vcRow.pts || 0) * (mult - 1) : null;
+        simItems.push(`<div class="live-sim-item is-warn"><span>©️ ปลอกแขนสลับอัตโนมัติ: <strong>${escHtml(arm.captain_name)}</strong> (0') ➔ VC <strong>${escHtml(arm.vice_name)}</strong> (×${mult})</span>${vcGain !== null ? `<span class="ui-badge ui-badge--warning">+${vcGain} แต้ม</span>` : ""}</div>`);
+      } else if (arm.captain_finished && !arm.captain_played) {
+        simItems.push(`<div class="live-sim-item is-warn"><span>©️ กัปตัน <strong>${escHtml(arm.captain_name)}</strong> ไม่ได้ลงสนาม (0')</span><span class="ui-badge ui-badge--negative">0 แต้ม</span></div>`);
+      } else if (!arm.captain_played) {
+        simItems.push(`<div class="live-sim-item"><span>©️ กัปตัน <strong>${escHtml(arm.captain_name)}</strong> รอลงเตะ${arm.vice_name ? ` • VC ${escHtml(arm.vice_name)}` : ""}</span><span class="ui-badge ui-badge--neutral">×${mult}</span></div>`);
+      } else {
+        simItems.push(`<div class="live-sim-item"><span>©️ กัปตัน <strong>${escHtml(arm.captain_name)}</strong> ลงเล่น ${Number(arm.captain_minutes || 0)}'</span><span class="ui-badge ui-badge--info">×${mult}</span></div>`);
+      }
+    }
+    const subDetails = res.auto_sub_details || [];
+    if (subDetails.length) {
+      subDetails.forEach((s) => {
+        simItems.push(`<div class="live-sim-item is-sub"><span>🔄 Auto-Sub: ${escHtml(s.out_name)} ➔ <strong>${escHtml(s.in_name)}</strong></span><span class="ui-badge ui-badge--positive">+${Number(s.pts || 0)} แต้ม</span></div>`);
+      });
+    } else if ((res.auto_subs || []).length) {
+      simItems.push(`<div class="live-sim-item is-sub"><span>🔄 Auto-Sub: ${escHtml(res.auto_subs.join(" • "))}</span></div>`);
+    }
+    const simHtml = simItems.length ? `<div class="live-sim-strip">${simItems.join("")}</div>` : "";
+
     strip.innerHTML = `
       <div class="live-kpis">
         ${refXpts > 0 ? kpi("เทียบที่คาด (xPts)", `${diffVs >= 0 ? "+" : ""}${diffVs.toFixed(1)}`, `คาด ${refXpts.toFixed(1)}`, diffVs >= 0 ? "t-pos" : "t-neg") : ""}
+        ${gwAvg ? kpi("เทียบค่าเฉลี่ย GW", `${diffAvg >= 0 ? "+" : ""}${diffAvg}`, `เฉลี่ย ${gwAvg}`, diffAvg >= 0 ? "t-pos" : "t-neg") : ""}
         ${cap ? kpi("กัปตัน", shownPts(cap), cap.web_name + (cap.mult >= 3 ? " (TC)" : " (×2)")) : ""}
         ${kpi("ลงสนามแล้ว", `${played}/${starters.length || 11}`, toPlay ? `รออีก ${toPlay} คน` : "ครบแล้ว")}
         ${kpi("ตัวสำรอง", benchPts, (res.auto_subs || []).length ? `Auto-Sub ${res.auto_subs.length}` : "ไม่ได้นับ")}
+        ${currOr ? kpi("อันดับโลก (OR)", `#${currOr.toLocaleString("th-TH")}`, orSub, orDelta > 0 ? "t-pos" : orDelta < 0 ? "t-neg" : "") : ""}
       </div>
-      ${(() => {
-        const arm = res.armband_status;
-        const subs = res.auto_sub_details || [];
-        const pills = [];
-        if (arm && arm.captain_name) {
-          if (arm.switched_to_vice && arm.vice_name) {
-            pills.push(`<span class="cp-pill cp-pill-warn">©️ ${arm.captain_name} (0') ➔ VC <strong>${arm.vice_name}</strong> ได้ ×${arm.multiplier} แทน</span>`);
-          } else if (arm.captain_finished && !arm.captain_played) {
-            pills.push(`<span class="cp-pill cp-pill-warn">©️ ${arm.captain_name} ไม่ได้ลง (0')</span>`);
-          } else if (!arm.captain_played) {
-            pills.push(`<span class="cp-pill">©️ ${arm.captain_name} รอลงเตะ</span>`);
-          } else {
-            pills.push(`<span class="cp-pill">©️ ${arm.captain_name} ลง ${arm.captain_minutes}'</span>`);
-          }
-        }
-        if (subs.length) {
-          subs.forEach((s) => {
-            pills.push(`<span class="cp-pill cp-pill-warn">🔄 ${s.out_name} ➔ <strong>${s.in_name}</strong> (+${s.pts})</span>`);
-          });
-        } else if ((res.auto_subs || []).length) {
-          pills.push(`<span class="cp-pill cp-pill-warn">🔄 Auto-Sub: ${res.auto_subs.join(" • ")}</span>`);
-        }
-        return pills.length ? `<div class="live-tracker-strip cp-metrics">${pills.join("")}</div>` : "";
-      })()}`;
+      ${simHtml}
+      ${watchHtml}`;
     const sum1 = [
       `${liveNum} แต้ม`,
       diffVs !== null ? (diffVs >= 0 ? `ดีกว่าที่คาด +${diffVs.toFixed(1)}` : `ต่ำกว่าที่คาด ${diffVs.toFixed(1)}`) : "",
