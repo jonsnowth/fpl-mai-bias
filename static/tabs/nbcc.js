@@ -377,6 +377,9 @@
       gross_points: Number(r.live_points || 0),
       hit: 0,
       chip: r.chip || null,
+      captain: r.captain || null,
+      played: r.played ?? null,
+      starters: r.starters ?? null,
       prize: Number(r.projected_prize || 0),
     }));
     const podium = allScores.filter((r) => r.prize > 0);
@@ -541,33 +544,6 @@
         timeTxt = ` · อัปเดต ${dt.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", hour12: false })}`;
       }
     }
-    const wiPlayers = Array.isArray(live.what_if_players) ? live.what_if_players : [];
-    const wiHtml = wiPlayers.length
-      ? `
-      <div class="nbcc-whatif-bar">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-          <strong style="font-size:13px;">🎮 Live What-If Simulator</strong>
-          <span class="muted" style="font-size:11.5px;">จำลองเหตุการณ์สดแล้วดูอันดับ &amp; เงินรางวัล 60฿/40฿/20฿ เปลี่ยนทันที</span>
-        </div>
-        <div class="nbcc-whatif-controls">
-          <select class="nbcc-whatif-select" aria-label="เลือกนักเตะสำหรับจำลองเหตุการณ์">
-            ${wiPlayers
-              .map(
-                (p) =>
-                  `<option value="${Number(p.id)}">${esc(p.name)} (${esc(POS_LABEL[p.pos] || "?")} · ${(p.owners || []).length} คนมี)</option>`
-              )
-              .join("")}
-          </select>
-          <button type="button" class="btn btn-secondary btn-sm" data-wi-type="goal">⚽ +1 ประตู</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-wi-type="assist">🅰️ +1 แอสซิสต์</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-wi-type="cs_lost">💔 คลีนชีตแตก</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-wi-type="yellow">🟨 ใบเหลือง</button>
-          <button type="button" class="btn btn-ghost btn-sm" data-wi-reset>↺ รีเซ็ต</button>
-        </div>
-        <div class="nbcc-whatif-chips"></div>
-      </div>`
-      : "";
-
     const dcAlerts = Array.isArray(live.defcon_alerts) ? live.defcon_alerts : [];
     const dcHtml = dcAlerts.length
       ? `<div class="nbcc-defcon-strip"><strong>🛡️ DefCon Live Alert:</strong> ${dcAlerts
@@ -592,17 +568,16 @@
         ${bpsToggleHtml}
       </div>
       ${dcHtml}
-      ${wiHtml}
       <div class="table-wrap mt-8">
         <table id="nbccLiveTable" class="data-table compact">
           <thead>
             <tr>
-              <th>#</th>
-              <th>ทีม</th>
-              <th>กัปตัน</th>
-              <th class="num">ลงแล้ว</th>
+              <th class="nbcc-col-rank">#</th>
+              <th class="nbcc-col-team">ทีม</th>
+              <th class="nbcc-col-desktop">กัปตัน</th>
+              <th class="num nbcc-col-desktop">ลงแล้ว</th>
               <th class="num">คะแนนสด</th>
-              <th class="num">รางวัลคาดการณ์</th>
+              <th class="num nbcc-col-prize">รางวัลคาดการณ์</th>
             </tr>
           </thead>
           <tbody></tbody>
@@ -612,8 +587,8 @@
     const drawLiveRows = () => {
       const tbody = card.querySelector("#nbccLiveTable tbody");
       if (!tbody) return;
+      whatIfEvents = [];
       const simRows = computeWhatIfRows(baseRows, data.prizes);
-      const hasSim = whatIfEvents.length > 0;
       tbody.innerHTML = simRows
         .map((r) => {
           const isMine = Number(r.entry) === Number(state.teamId);
@@ -623,90 +598,43 @@
               ? `<strong class="nbcc-money">${fmtBaht(r.sim_prize)}</strong>${r.sim_tied ? ' <span class="muted" style="font-size:11px;">(เสมอ)</span>' : ""}`
               : `<span class="muted">–</span>`;
           const playedTxt = r.starters ? `${Number(r.played || 0)}/${Number(r.starters)}` : "–";
-          const rankDeltaHtml =
-            hasSim && r.rank_delta > 0
-              ? `<span class="nbcc-delta-up">▲${r.rank_delta}</span>`
-              : hasSim && r.rank_delta < 0
-              ? `<span class="nbcc-delta-down">▼${Math.abs(r.rank_delta)}</span>`
-              : "";
           const bpsPill =
             includeProvisionalBonus && Number(r.sim_bps || 0) > 0
               ? `<span class="nbcc-bps-pill" title="โบนัสคาดการณ์จาก BPS">+${Number(r.sim_bps)} BPS</span>`
               : "";
-          const ptsDeltaHtml =
-            hasSim && r.sim_delta !== 0
-              ? ` <span class="${r.sim_delta > 0 ? "nbcc-delta-up" : "nbcc-delta-down"}">(${r.sim_delta > 0 ? "+" : ""}${r.sim_delta})</span>`
-              : "";
           const badgeSrc =
             r.club_badge_src || (data?.standings || []).find((m) => Number(m.entry) === Number(r.entry))?.club_badge_src;
+          const mobileCapMeta = r.captain || r.starters
+            ? `<div class="nbcc-mobile-meta muted" style="font-size:11px;margin-top:2px;">${r.captain ? `© ${esc(r.captain)}` : ""}${r.captain && r.starters ? " · " : ""}${r.starters ? playedTxt : ""}</div>`
+            : "";
           return `
           <tr${isMine ? ' class="league-my-row"' : ""}>
-            <td class="num"><strong>#${r.sim_place}</strong>${rankDeltaHtml}${isMine ? ' <span title="ทีมของคุณ">⭐</span>' : ""}</td>
-            <td>
+            <td class="num nbcc-col-rank"><strong>#${r.sim_place}</strong>${isMine ? ' <span title="ทีมของคุณ">⭐</span>' : ""}</td>
+            <td class="nbcc-col-team">
               <div class="nbcc-team-wrap">
                 ${renderBadge(badgeSrc, r.entry_name)}
-                <div>
-                  <button type="button" class="nbcc-team-link" data-entry="${Number(r.entry)}" title="คลิกเพื่อส่องทีม">
-                    <strong>${esc(r.entry_name)}</strong>
-                  </button>
-                  <span class="muted">(${esc(r.player_name)})</span>${chipTag}
+                <div class="nbcc-team-text">
+                  <div class="nbcc-team-line">
+                    <button type="button" class="nbcc-team-link" data-entry="${Number(r.entry)}" title="คลิกเพื่อส่องทีม">
+                      <strong>${esc(r.entry_name)}</strong>
+                    </button>${chipTag}
+                  </div>
+                  <div class="nbcc-player-sub muted">${esc(r.player_name)}</div>
+                  ${mobileCapMeta}
                 </div>
               </div>
             </td>
-            <td>${r.captain ? esc(r.captain) : '<span class="muted">–</span>'}</td>
-            <td class="num muted">${playedTxt}</td>
-            <td class="num"><strong>${Number(r.sim_points || 0).toLocaleString("th-TH")}</strong>${bpsPill}${ptsDeltaHtml}</td>
-            <td class="num">${prizeTxt}</td>
+            <td class="nbcc-cap-cell nbcc-col-desktop">${r.captain ? esc(r.captain) : '<span class="muted">–</span>'}</td>
+            <td class="num muted nbcc-played-cell nbcc-col-desktop">${playedTxt}</td>
+            <td class="num"><strong>${Number(r.sim_points || 0).toLocaleString("th-TH")}</strong>${bpsPill}</td>
+            <td class="num nbcc-col-prize">${prizeTxt}</td>
           </tr>`;
         })
         .join("");
 
-      const chipsBox = card.querySelector(".nbcc-whatif-chips");
-      if (chipsBox) {
-        chipsBox.innerHTML = whatIfEvents
-          .map(
-            (ev) =>
-              `<span class="nbcc-whatif-chip">${esc(ev.name)} ${esc(WHATIF_META[ev.type]?.label || ev.type)} (${ev.ptsDelta > 0 ? "+" : ""}${ev.ptsDelta}) <button type="button" data-wi-rm="${ev.uid}" aria-label="ลบเหตุการณ์">×</button></span>`
-          )
-          .join("");
-        chipsBox.querySelectorAll("[data-wi-rm]").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            const uid = Number(btn.dataset.wiRm);
-            whatIfEvents = whatIfEvents.filter((e) => e.uid !== uid);
-            drawLiveRows();
-          });
-        });
-      }
-
       bindTeamLinks(card.querySelector("#nbccLiveTable"));
     };
 
-    const sel = card.querySelector(".nbcc-whatif-select");
-    card.querySelectorAll("[data-wi-type]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const pid = Number(sel?.value || 0);
-        const type = btn.dataset.wiType;
-        const player = wiPlayers.find((p) => Number(p.id) === pid);
-        const meta = WHATIF_META[type];
-        if (!player || !meta) return;
-        const ptsDelta = meta.ptsForPos(Number(player.pos || 0));
-        if (ptsDelta === 0) return;
-        whatIfEvents.push({
-          uid: whatIfUid++,
-          pid,
-          name: player.name,
-          pos: Number(player.pos || 0),
-          type,
-          ptsDelta,
-          owners: player.owners || [],
-        });
-        drawLiveRows();
-      });
-    });
-    card.querySelector("[data-wi-reset]")?.addEventListener("click", () => {
-      whatIfEvents = [];
-      drawLiveRows();
-    });
     card.querySelector("[data-bps-toggle]")?.addEventListener("change", (e) => {
       includeProvisionalBonus = Boolean(e.target.checked);
       drawLiveRows();
@@ -731,6 +659,10 @@
     }
     const sel = allGws.find((g) => Number(g.gw) === Number(selectedScoreGw)) || allGws[0];
     const scores = Array.isArray(sel.all_scores) ? sel.all_scores : [];
+    const liveByEntry = new Map();
+    if (Number(sel.gw) === Number(data?.live_gw?.gw) && Array.isArray(data?.live_gw?.rows)) {
+      for (const r of data.live_gw.rows) liveByEntry.set(Number(r.entry), r);
+    }
     const opts = allGws
       .map(
         (g) =>
@@ -741,11 +673,21 @@
       .map((s) => {
         const isMine = Number(s.entry) === Number(state.teamId);
         const medal = s.place === 1 ? "🥇" : s.place === 2 ? "🥈" : s.place === 3 ? "🥉" : `#${s.place}`;
+        const liveRow = liveByEntry.get(Number(s.entry));
+        const capName = s.captain || liveRow?.captain || "";
+        const starters = s.starters ?? liveRow?.starters;
+        const played = s.played ?? liveRow?.played;
+        const playedTxt = starters ? `${Number(played || 0)}/${Number(starters)}` : "–";
         const chipPill = s.chip ? `<span class="cp-pill">${esc(CHIP_LABEL[s.chip] || s.chip)}</span>` : "";
         const hitPill = s.hit > 0 ? `<span class="nbcc-hit-tag">-${Number(s.hit)}</span>` : "";
+        const capCell = capName ? esc(capName) : `<span class="muted">–</span>`;
         const chipTag = chipPill || `<span class="muted">–</span>`;
         const hitTag = hitPill || `<span class="muted">–</span>`;
         const mobileMeta = chipPill || hitPill ? `<span class="nbcc-mobile-meta">${chipPill}${hitPill}</span>` : "";
+        const mobileCapPlayed =
+          capName || starters
+            ? `<div class="nbcc-mobile-meta muted" style="font-size:11px;margin-top:2px;">${capName ? `© ${esc(capName)}` : ""}${capName && starters ? " · " : ""}${starters ? playedTxt : ""}</div>`
+            : "";
         const prizeTag =
           s.prize > 0
             ? `<strong class="nbcc-money">${fmtBaht(s.prize)}</strong>${s.tied ? ' <span class="muted" style="font-size:11px;">(เสมอ)</span>' : ""}`
@@ -767,9 +709,12 @@
                     </button>${mobileMeta}
                   </div>
                   <div class="nbcc-player-sub muted">${esc(s.player_name)}</div>
+                  ${mobileCapPlayed}
                 </div>
               </div>
             </td>
+            <td class="nbcc-cap-cell nbcc-col-desktop">${capCell}</td>
+            <td class="num muted nbcc-played-cell nbcc-col-desktop">${playedTxt}</td>
             <td class="num nbcc-col-desktop">${chipTag}</td>
             <td class="num nbcc-col-desktop">${hitTag}</td>
             <td class="num"><strong>${Number(s.net_points ?? 0).toLocaleString("th-TH")}</strong></td>
@@ -792,7 +737,9 @@
           <thead>
             <tr>
               <th class="nbcc-col-rank">#</th>
-              <th>ทีม</th>
+              <th class="nbcc-col-team">ทีม</th>
+              <th class="nbcc-col-desktop">กัปตัน</th>
+              <th class="num nbcc-col-desktop">ลงแล้ว</th>
               <th class="num nbcc-col-desktop">ชิป</th>
               <th class="num nbcc-col-desktop">Hit</th>
               <th class="num">คะแนน</th>

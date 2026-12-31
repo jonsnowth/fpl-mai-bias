@@ -643,12 +643,44 @@ td.chip-pick { font-weight: 700; background: var(--emerald-dim); }
   font-size: 11px;
   line-height: 1.25;
 }
+.nbcc-col-rank {
+  width: 56px;
+  text-align: center;
+  white-space: nowrap;
+}
+#nbccLiveTable th,
+#nbccLiveTable td,
+.nbcc-gw-score-table th,
+.nbcc-gw-score-table td {
+  vertical-align: middle;
+}
+#nbccLiveTable .nbcc-col-team,
+.nbcc-gw-score-table .nbcc-col-team {
+  width: auto;
+  text-align: left;
+}
+.nbcc-cap-cell {
+  white-space: nowrap;
+  font-weight: 600;
+}
+.nbcc-played-cell {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .nbcc-mobile-meta {
   display: none;
   align-items: center;
   gap: 3px;
 }
 @media (max-width: 640px) {
+  #nbccLiveTable .nbcc-col-desktop,
+  .nbcc-gw-score-table .nbcc-col-desktop {
+    display: none;
+  }
+  #nbccLiveTable .nbcc-mobile-meta,
+  .nbcc-gw-score-table .nbcc-mobile-meta {
+    display: inline-flex;
+  }
   .nbcc-gw-score-table {
     font-size: 12.5px;
     width: 100%;
