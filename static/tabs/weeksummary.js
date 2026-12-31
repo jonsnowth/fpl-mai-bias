@@ -8,7 +8,11 @@
   const modal = $("#weekModal");
   const body = $("#weekBody");
   if (!modal || !body) return;
-  const close = () => modal.classList.add("hidden");
+  let weekDlTimer = null;
+  const close = () => {
+    if (weekDlTimer) { clearInterval(weekDlTimer); weekDlTimer = null; }
+    modal.classList.add("hidden");
+  };
   $("#closeWeekBtn")?.addEventListener("click", close);
   modal.addEventListener("click", (e) => {
     if (e.target === modal) close();
@@ -17,11 +21,91 @@
     if (e.key === "Escape" && !modal.classList.contains("hidden")) close();
   });
   const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  const row = (icon, title, html, id = "") =>
-    `<div class="wk-row"${id ? ` id="${id}"` : ""}><div class="wk-ic">${icon}</div><div class="wk-main"><div class="wk-t">${title}</div><div class="wk-v">${html}</div></div>${
+  const srcBadge = (kind) =>
+    kind === "confirmed"
+      ? `<span class="wk-src wk-src-confirmed">ยืนยันแล้ว</span>`
+      : kind === "forecast"
+        ? `<span class="wk-src wk-src-forecast">คาดการณ์</span>`
+        : "";
+  const fixBtn = (label, key) =>
+    `<button type="button" class="btn btn-secondary btn-sm wk-fix-btn" data-wk-action="${esc(key)}">${label}</button>`;
+  const row = (icon, title, html, id = "", src = "", action = "") =>
+    `<div class="wk-row"${id ? ` id="${id}"` : ""}><div class="wk-ic">${icon}</div><div class="wk-main"><div class="wk-t">${title}${srcBadge(src)}</div><div class="wk-v">${html}</div>${
+      action ? `<div class="wk-fix">${action}</div>` : ""
+    }</div>${
       id ? `<label class="wk-tick-wrap" title="ทำข้อนี้แล้ว"><input type="checkbox" class="wk-tick" data-k="${id}" aria-label="ทำแล้ว: ${title}" /></label>` : ""
     }</div>`;
   const pending = `<span class="wk-load"><span class="load-spin"></span>กำลังคำนวณ…</span>`;
+
+  // P1.5: live Thai countdown banner + deadline notification preferences
+  const deadlineIso = () => state.overview?.gw_ctx?.deadline_time || state.overview?.gw_ctx?.deadline_utc || "";
+  const renderDlBanner = () => {
+    const el = $("#wkDlCount");
+    if (!el) return;
+    el.textContent = window.FPLDeadline?.formatCountdown ? window.FPLDeadline.formatCountdown(deadlineIso()) : "";
+  };
+  const prefsHtml = () => {
+    const p = window.FPLDeadline?.getPrefs ? window.FPLDeadline.getPrefs() : {};
+    const chk = (key, label) =>
+      `<label class="wk-pref-item"><input type="checkbox" data-pref="${key}"${p[key] ? " checked" : ""} /> <span>${label}</span></label>`;
+    const perm = typeof Notification !== "undefined" ? Notification.permission : "unsupported";
+    const permTxt = perm === "granted" ? "เปิดอยู่แล้ว" : perm === "denied" ? "ถูกปิดกั้นในเบราว์เซอร์" : "ยังไม่ได้เปิด";
+    return `
+      <details class="wk-prefs">
+        <summary>⚙️ ตั้งค่าการแจ้งเตือนก่อน Deadline</summary>
+        <div class="wk-prefs-body">
+          <div class="wk-pref-grid">
+            ${chk("h24", "แจ้งก่อน 24 ชม.")}
+            ${chk("h3", "แจ้งก่อน 3 ชม.")}
+            ${chk("h1", "แจ้งก่อน 1 ชม.")}
+            ${chk("injury", "ตัวเจ็บ / แบน")}
+            ${chk("captain", "กัปตัน")}
+            ${chk("ftCap", "FT เต็ม 5")}
+            ${chk("price", "ราคาเปลี่ยน")}
+          </div>
+          <div class="wk-pref-notify">
+            <button type="button" class="btn btn-secondary btn-sm" data-wk-notify>🔔 เปิดการแจ้งเตือนเบราว์เซอร์</button>
+            <span class="muted">${esc(permTxt)}</span>
+          </div>
+        </div>
+      </details>`;
+  };
+
+  modal.addEventListener("click", (e) => {
+    const act = e.target.closest?.("[data-wk-action]");
+    if (act) {
+      const key = act.dataset.wkAction;
+      close();
+      if (key === "pitch" || key === "captain") switchToTab("pitch");
+      else if (key === "bench") { switchToTab("pitch"); $("#autoBenchBtn")?.click(); }
+      else if (key === "transfers") switchToTab("transfers");
+      return;
+    }
+    const notify = e.target.closest?.("[data-wk-notify]");
+    if (notify) {
+      if (typeof Notification === "undefined") return showError("เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน");
+      Notification.requestPermission().then((perm) => {
+        if (perm === "granted") {
+          const p = window.FPLDeadline?.getPrefs ? window.FPLDeadline.getPrefs() : {};
+          p.enabled = true;
+          window.FPLDeadline?.savePrefs?.(p);
+          notify.textContent = "✅ เปิดการแจ้งเตือนแล้ว";
+          showQuickToast("เปิดการแจ้งเตือนก่อน Deadline แล้ว");
+        } else {
+          showError("กรุณาอนุญาตการแจ้งเตือนในเบราว์เซอร์");
+        }
+      });
+      return;
+    }
+    if (e.target === modal) close();
+  });
+  body.addEventListener("change", (e) => {
+    const cb = e.target.closest?.("[data-pref]");
+    if (!cb) return;
+    const p = window.FPLDeadline?.getPrefs ? window.FPLDeadline.getPrefs() : {};
+    $$("#weekBody [data-pref]").forEach((x) => { p[x.dataset.pref] = x.checked; });
+    window.FPLDeadline?.savePrefs?.(p);
+  });
 
   function transferHtml() {
     const w = state.trWinner;
@@ -104,7 +188,11 @@
         </div>
       </div>`;
     body.innerHTML = `
-      <div class="wk-sub">GW${lu.gw}${dl} • ${esc(td.manager?.team_name || "")} • FT ${esc($("#ftOverrideInput")?.value || td.manager?.available_ft)} • เงิน £${esc($("#bankOverrideInput")?.value || "")}m${sim ? ` • <span class="wk-hit">ทีมจำลอง ${sim} ดีล</span>` : ""}</div>
+      <div class="wk-dl-banner" role="status">
+        <span>⏰ Deadline GW${esc(lu.gw)} (${esc((gctx.deadline_thai || "-").replace(" (เวลาไทย)", ""))} น.)</span>
+        <strong id="wkDlCount"></strong>
+      </div>
+      <div class="wk-sub">${esc(td.manager?.team_name || "")} • FT ${esc($("#ftOverrideInput")?.value || td.manager?.available_ft)} • เงิน £${esc($("#bankOverrideInput")?.value || "")}m${sim ? ` • <span class="wk-hit">ทีมจำลอง ${sim} ดีล</span>` : ""}</div>
       ${readinessBox}
       <div id="wkProgress" class="wk-progress"></div>
       ${row(
@@ -113,7 +201,9 @@
         flagged.length
           ? flagged.map((p) => `<strong>${esc(p.web_name)}</strong>${lu.bench?.includes(p) ? ` <span class="muted">(สำรอง)</span>` : ""} <span class="muted">${esc((p.news ? translateInjuryNews(p.news) : "") || p.news || p.status)}</span>`).join("<br>")
           : `<span class="muted">ไม่มี ทุกคนพร้อมลงเล่น</span>`,
-        "wkInj"
+        "wkInj",
+        "confirmed",
+        fixBtn("ไปแก้ 11 ตัวจริง", "pitch")
       )}
       ${row(
         falling.length ? "📉" : "💰",
@@ -121,7 +211,9 @@
         falling.length
           ? `${falling.map((p) => `<strong>${esc(p.web_name)}</strong>`).join(", ")} <div class="muted">ถ้าคิดจะขายอยู่แล้ว ขายก่อนราคาลงจะได้เงินคืนมากกว่า</div>`
           : `<span class="muted">ไม่มีตัวในทีมที่ใกล้ลงราคา</span>${rising.length ? `<div class="muted">📈 ใกล้ขึ้น: ${rising.map((p) => esc(p.web_name)).join(", ")}</div>` : ""}`,
-        "wkPrice"
+        "wkPrice",
+        "forecast",
+        fixBtn("เช็กราคา", "transfers")
       )}
       ${row(
         "©️",
@@ -131,17 +223,23 @@
               capGap >= 0.5 ? `<div class="wk-hit">💡 ${esc(best.web_name)} คาดได้มากกว่า ${capGap.toFixed(1)} xPts ลองพิจารณาเปลี่ยนกัปตัน</div>` : ""
             }`
           : "-",
-        "wkCap"
+        "wkCap",
+        "confirmed",
+        fixBtn("ตั้งกัปตัน", "captain")
       )}
-      ${row("🔁", "4. ย้ายตัว", pending, "wkTr")}
-      ${row("🎯", "5. ชิป", pending, "wkChip")}
-      ${row("🪑", "6. ลำดับตัวสำรอง", bench || "-", "wkBench")}
-      <div class="wk-note muted">11 ตัวจริง กัปตัน และสำรอง ใช้ตามสนามที่จัดไว้ตอนนี้ • ย้ายตัวมองล่วงหน้า ${state.horizon} GW</div>
+      ${row("🔁", "4. ย้ายตัว", pending, "wkTr", "forecast", fixBtn("ไปหน้าย้ายตัว", "transfers"))}
+      ${row("🎯", "5. ชิป", pending, "wkChip", "forecast")}
+      ${row("🪑", "6. ลำดับตัวสำรอง", bench || "-", "wkBench", "confirmed", fixBtn("จัดสำรองอัตโนมัติ", "bench"))}
+      ${prefsHtml()}
+      <div class="wk-note muted">11 ตัวจริง กัปตัน และสำรอง ใช้ตามสนามที่จัดไว้ตอนนี้ • ย้ายตัวมองล่วงหน้า ${state.horizon} GW • ป้าย <span class="wk-src wk-src-confirmed">ยืนยันแล้ว</span> = ข้อมูลจริงจาก FPL, <span class="wk-src wk-src-forecast">คาดการณ์</span> = ค่าประมาณจากโมเดล</div>
       <div class="wk-actions">
         <button type="button" class="btn btn-secondary btn-sm" data-wk-go="transfers">🔁 ไปหน้าย้ายตัว</button>
         <a class="btn btn-primary btn-sm" href="https://fantasy.premierleague.com/transfers" target="_blank" rel="noopener">ไปทำใน FPL ↗</a>
       </div>`;
     modal.classList.remove("hidden");
+    renderDlBanner();
+    if (weekDlTimer) clearInterval(weekDlTimer);
+    weekDlTimer = setInterval(renderDlBanner, 60000);
     const ticks = getTicks();
     $$("#weekBody .wk-tick").forEach((b) => {
       b.checked = !!ticks[b.dataset.k];

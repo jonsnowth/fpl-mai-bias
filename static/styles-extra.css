@@ -5047,3 +5047,49 @@ body.dev-mode-on [data-dev-key]:hover {
   .mgw-compare-strip { grid-template-columns: 1fr; }
   .mgw-plan-topline { gap: 6px 12px; }
 }
+
+/* ==================== P1.5 DEADLINE ASSISTANT ==================== */
+.wk-dl-banner {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 6px 12px; padding: 8px 12px; margin-bottom: 8px; border-radius: 10px;
+  background: color-mix(in srgb, var(--brand) 12%, var(--bg-soft));
+  border: 1px solid color-mix(in srgb, var(--brand) 30%, var(--border));
+  font-size: 12.5px;
+}
+.wk-dl-banner strong { color: var(--brand); font-variant-numeric: tabular-nums; }
+.wk-src {
+  display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px;
+  font-size: 10px; font-weight: 700; vertical-align: middle; white-space: nowrap;
+}
+.wk-src-confirmed { background: color-mix(in srgb, var(--emerald) 16%, transparent); color: var(--emerald); }
+.wk-src-forecast { background: color-mix(in srgb, var(--amber, #f59e0b) 16%, transparent); color: var(--amber, #d97706); }
+.wk-fix { margin-top: 6px; }
+.wk-fix-btn { font-size: 11px; padding: 3px 9px; }
+.wk-prefs {
+  margin-top: 10px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--bg-soft); padding: 8px 10px;
+}
+.wk-prefs summary { cursor: pointer; font-size: 12.5px; font-weight: 700; }
+.wk-prefs-body { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+.wk-pref-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 6px; font-size: 12px; }
+.wk-pref-item { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.wk-pref-notify { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 11.5px; }
+
+/* ==================== P1.6 MINI LEAGUE STRATEGY ==================== */
+.rv-chips-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rv-tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 12px; }
+.rv-mode-switcher { display: flex; flex-wrap: wrap; gap: 6px; }
+.rv-mode-btn {
+  padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--bg-soft); color: var(--text); font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.rv-mode-btn.is-active {
+  background: color-mix(in srgb, var(--brand) 16%, var(--bg-card));
+  border-color: var(--brand); color: var(--brand);
+}
+.rv-chk-cell { width: 28px; text-align: center; }
+.rv-duel-row {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 6px 12px; padding: 5px 0; border-bottom: 1px solid var(--border); font-size: 12px;
+}
+.rv-duel-row:last-child { border-bottom: 0; }

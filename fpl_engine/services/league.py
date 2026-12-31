@@ -1036,17 +1036,32 @@ class LeagueMixin:
                 return None  # new or private team: skip it rather than fail the whole league
 
         my_data = self.client.get_entry_picks(team_id, current_gw)
-        def chips_left(entry_id: int) -> list[str] | None:
+        def chips_info(entry_id: int) -> dict[str, list[str]] | None:
             try:  # chips are extra info: any failure just hides them for that rival
                 hist = self.client.get_entry_history(entry_id)
-                chips = get_available_chips(bootstrap.get("chips", []), hist.get("chips", []), next_gw)
-                return [str(c.get("short") or c["name"]) for c in chips if c.get("available")]
+                hist_chips = hist.get("chips", []) or []
+                chips = get_available_chips(bootstrap.get("chips", []), hist_chips, next_gw)
+                short_map = {
+                    "wildcard": "WC",
+                    "freehit": "FH",
+                    "bboost": "BB",
+                    "3xc": "TC",
+                }
+                used = [
+                    f"{short_map.get(str(hc.get('name', '')).lower(), str(hc.get('name', '')))} (GW{hc.get('event', '?')})"
+                    for hc in hist_chips
+                    if hc.get("name")
+                ]
+                return {
+                    "left": [str(c.get("short") or c["name"]) for c in chips if c.get("available")],
+                    "used": used,
+                }
             except Exception:
                 return None
 
         with ThreadPoolExecutor(max_workers=8) as pool:
             rival_data = list(pool.map(picks_of, [int(r["entry"]) for r in chosen]))
-            rival_chips = list(pool.map(chips_left, [int(r["entry"]) for r in chosen]))
+            rival_chips = list(pool.map(chips_info, [int(r["entry"]) for r in chosen]))
 
         rivals = [
             {
@@ -1082,8 +1097,15 @@ class LeagueMixin:
         chips_by_entry = {int(r["entry"]): c for r, c in zip(chosen, rival_chips)}
         my_total = int(my_row.get("total") or 0) if my_row else None
         gws_left = max(0, 38 - current_gw)
+        gws_remaining = max(1, gws_left)
         for h in analysis["head_to_head"]:
-            h["chips_left"] = chips_by_entry.get(int(h["entry"]))
+            ci = chips_by_entry.get(int(h["entry"]))
+            if isinstance(ci, dict):
+                h["chips_left"] = ci.get("left")
+                h["chips_used"] = ci.get("used")
+            else:
+                h["chips_left"] = None
+                h["chips_used"] = None
             # positive = I'm ahead; per_gw = points per remaining GW needed to close it
             if my_total is not None:
                 gap = my_total - int(h.get("total") or 0)
@@ -1102,6 +1124,7 @@ class LeagueMixin:
             "my_active_chip": my_data.get("active_chip"),
             "skipped": sum(1 for r in rivals if not r["picks"]),
             "gws_left": gws_left,
+            "gws_remaining": gws_remaining,
             **analysis,
         }
 

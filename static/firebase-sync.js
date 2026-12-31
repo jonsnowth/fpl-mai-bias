@@ -34,7 +34,47 @@ const googleProvider = new GoogleAuthProvider();
 
 let currentUser = null;
 let saveTimer = null;
+let retryTimer = null;
+let retryAttempt = 0;
 let pendingSave = {}; // partial updates queued within the debounce window (merged, so none is dropped)
+const lastSyncedHashByUid = new Map();
+const MAX_DOC_WARN_BYTES = 800 * 1024;
+const QUEUE_KEY = (uid) => `fpl_cloud_queue_${uid}`;
+
+function readOfflineQueue(uid) {
+  if (!uid) return {};
+  try {
+    const raw = JSON.parse(localStorage.getItem(QUEUE_KEY(uid)) || "null");
+    return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeOfflineQueue(uid, data) {
+  if (!uid) return;
+  try {
+    if (!data || !Object.keys(data).length) {
+      localStorage.removeItem(QUEUE_KEY(uid));
+    } else {
+      localStorage.setItem(QUEUE_KEY(uid), JSON.stringify(data));
+    }
+  } catch {
+    // storage unavailable / full
+  }
+}
+
+function getOfflineQueueCount(uid = currentUser?.uid) {
+  return uid ? Object.keys(readOfflineQueue(uid)).length : 0;
+}
+
+function safePayloadHash(obj) {
+  try {
+    return JSON.stringify(obj, Object.keys(obj || {}).sort());
+  } catch {
+    return "";
+  }
+}
 
 function setSyncStatus(text, stateClass = "") {
   const el = document.getElementById("cloudSyncStatus");
@@ -224,15 +264,20 @@ function sanitizeSavedMap(raw) {
 }
 
 // Write only the selected team. Transactions re-check revision on competing tabs.
-async function saveTeamPlan(uid, teamId, payload, overrides) {
+async function saveTeamPlan(uid, teamId, payload, overrides, opts = {}) {
   const key = String(teamId);
   if (!uid || currentUser?.uid !== uid || !/^[1-9]\d*$/.test(key) || isOffline()) throw new Error("offline or account changed");
   const ref = doc(db, "users", uid);
   const plan = JSON.parse(JSON.stringify(payload));
+  const serializedSize = new Blob([JSON.stringify(plan)]).size;
+  if (serializedSize > MAX_DOC_WARN_BYTES) {
+    console.warn(`Firestore plan payload large (${Math.round(serializedSize / 1024)} KB)`);
+    window.showFplToast?.("คำเตือน: ขนาดแผนใกล้ขีดจำกัด Firestore (1 MB)");
+  }
   await withTimeout(runTransaction(db, async tx => {
     const prev = (await tx.get(ref)).data()?.savedSquads?.[key];
     if (currentUser?.uid !== uid) throw new Error("account changed");
-    if (prev?.savedAt >= plan.savedAt) {
+    if (!opts.force && prev?.savedAt >= plan.savedAt) {
       if (prev.revision === plan.revision) return;
       throw new Error("newer plan");
     }
@@ -242,43 +287,89 @@ async function saveTeamPlan(uid, teamId, payload, overrides) {
   }), 15000);
 }
 
+async function flushOfflineQueue(uid = currentUser?.uid) {
+  if (!uid || uid !== currentUser?.uid || isOffline()) return false;
+  const queued = readOfflineQueue(uid);
+  const merged = { ...queued, ...pendingSave };
+  const keys = Object.keys(merged);
+  if (!keys.length) return true;
+  pendingSave = {};
+  writeOfflineQueue(uid, merged);
+  const hash = safePayloadHash(merged);
+  if (hash && lastSyncedHashByUid.get(uid) === hash) {
+    writeOfflineQueue(uid, {});
+    setSyncStatus("☁️ บันทึกอัตโนมัติแล้ว", "saved");
+    return true;
+  }
+  try {
+    const bytes = new Blob([JSON.stringify(merged)]).size;
+    if (bytes > MAX_DOC_WARN_BYTES) {
+      window.showFplToast?.(`คำเตือน: ข้อมูลโปรไฟล์มีขนาด ${Math.round(bytes / 1024)} KB ใกล้ขีดจำกัดคลาวด์`);
+    }
+  } catch {}
+  setSyncStatus("⏳ กำลังบันทึก...", "saving");
+  try {
+    await withTimeout(
+      setDoc(doc(db, "users", uid), { ...merged, updatedAt: serverTimestamp() }, { merge: true }),
+      15000
+    );
+    if (uid !== currentUser?.uid) return false;
+    lastSyncedHashByUid.set(uid, hash);
+    writeOfflineQueue(uid, {});
+    retryAttempt = 0;
+    clearTimeout(retryTimer);
+    setSyncStatus("☁️ บันทึกอัตโนมัติแล้ว", "saved");
+    return true;
+  } catch (err) {
+    if (uid !== currentUser?.uid) return false;
+    const combined = { ...merged, ...pendingSave };
+    pendingSave = combined;
+    writeOfflineQueue(uid, combined);
+    const qCount = Object.keys(combined).length;
+    setSyncStatus(
+      err?.code === "timeout" || isOffline() ? `📴 คิวออฟไลน์ (${qCount})` : "⚠️ ซิงก์ไม่สำเร็จ",
+      "error"
+    );
+    if (!isOffline() && retryAttempt < 3) {
+      const delayMs = Math.min(30000, 2000 * Math.pow(2, retryAttempt));
+      retryAttempt += 1;
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(() => {
+        if (currentUser?.uid === uid && !isOffline()) flushOfflineQueue(uid);
+      }, delayMs);
+    } else {
+      window.showFplToast?.(`บันทึกการตั้งค่าขึ้นคลาวด์ไม่สำเร็จ: ${friendlyCloudError(err)}`);
+    }
+    console.error("Firestore save error:", err);
+    return false;
+  }
+}
+
 function saveUserProfile(partialData) {
   if (!currentUser) return;
   const uid = currentUser.uid;
   const clean = sanitizeProfile(partialData);
   if (Object.keys(clean).length === 0) return;
-  pendingSave = { ...pendingSave, ...clean };
+  pendingSave = { ...readOfflineQueue(uid), ...pendingSave, ...clean };
+  writeOfflineQueue(uid, pendingSave);
 
-  setSyncStatus(isOffline() ? `${OFFLINE_STATUS} — รอเชื่อมต่อเพื่อบันทึก` : "กำลังบันทึก...", isOffline() ? "error" : "saving");
+  if (isOffline()) {
+    setSyncStatus(`📴 คิวออฟไลน์ (${Object.keys(pendingSave).length})`, "error");
+    return;
+  }
+
+  setSyncStatus("⏳ กำลังบันทึก...", "saving");
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(async () => {
+  saveTimer = setTimeout(() => {
     if (uid !== currentUser?.uid) return;
-    const batch = pendingSave;
-    pendingSave = {};
-    // If the backend has not acknowledged after 10s (typical while offline), tell the user it is pending.
-    const pendingNote = setTimeout(() => {
-      setSyncStatus(`${OFFLINE_STATUS} — ยังบันทึกไม่เสร็จ รอการเชื่อมต่อ`, "error");
-    }, 10000);
-    try {
-      await withTimeout(
-        setDoc(doc(db, "users", uid), { ...batch, updatedAt: serverTimestamp() }, { merge: true }),
-        15000
-      );
-      setSyncStatus("☁️ บันทึกแล้ว", "saved");
-    } catch (err) {
-      if (uid !== currentUser?.uid) return;
-      pendingSave = { ...batch, ...pendingSave };
-      setSyncStatus(err?.code === "timeout" || isOffline() ? `${OFFLINE_STATUS} — บันทึกไม่สำเร็จ` : "⚠️ บันทึกไม่สำเร็จ", "error");
-      window.showFplToast?.(`บันทึกการตั้งค่าขึ้นคลาวด์ไม่สำเร็จ: ${friendlyCloudError(err)}`);
-      console.error("Firestore save error:", err);
-    } finally {
-      clearTimeout(pendingNote);
-    }
+    flushOfflineQueue(uid);
   }, 500);
 }
 
 onAuthStateChanged(auth, async (user) => {
   clearTimeout(saveTimer);
+  clearTimeout(retryTimer);
+  retryAttempt = 0;
   pendingSave = {};
   currentUser = user;
   renderAuthUI(user);
@@ -293,12 +384,22 @@ onAuthStateChanged(auth, async (user) => {
     const snap = await withTimeout(getDoc(doc(db, "users", user.uid)), 15000);
     if (currentUser?.uid !== user.uid) return;
     const saved = snap.exists() ? snap.data() : null;
-    setSyncStatus(saved ? "☁️ ซิงก์แล้ว" : "☁️ พร้อมบันทึก", "saved");
+    const queuedCount = getOfflineQueueCount(user.uid);
+    if (queuedCount > 0 && !isOffline()) {
+      setSyncStatus(`⏳ กำลังส่งคิวออฟไลน์ (${queuedCount})...`, "saving");
+      await flushOfflineQueue(user.uid);
+    } else {
+      setSyncStatus(queuedCount > 0 ? `📴 คิวออฟไลน์ (${queuedCount})` : saved ? "☁️ ซิงก์แล้ว" : "☁️ พร้อมบันทึก", queuedCount > 0 ? "error" : "saved");
+    }
     window.onFplCloudAuthChange?.(user, saved);
   } catch (err) {
     if (currentUser?.uid !== user?.uid) return;
     const offline = err?.code === "timeout" || isOffline();
-    setSyncStatus(offline ? `${OFFLINE_STATUS} — โหลดข้อมูลคลาวด์ไม่ได้` : "⚠️ โหลดข้อมูลคลาวด์ไม่ได้", "error");
+    const queuedCount = getOfflineQueueCount(user.uid);
+    setSyncStatus(
+      queuedCount > 0 ? `📴 คิวออฟไลน์ (${queuedCount})` : offline ? `${OFFLINE_STATUS} — โหลดข้อมูลคลาวด์ไม่ได้` : "⚠️ โหลดข้อมูลคลาวด์ไม่ได้",
+      "error"
+    );
     if (offline) {
       window.showFplToast?.("ออฟไลน์ — โหลดข้อมูลคลาวด์ไม่ได้ ระบบจะใช้ข้อมูลที่บันทึกในเครื่องแทน");
     }
@@ -310,11 +411,19 @@ onAuthStateChanged(auth, async (user) => {
 // Firestore's SDK only logs "Could not reach Cloud Firestore backend ... offline mode" to the console;
 // surface the same state in the UI.
 window.addEventListener("offline", () => {
-  if (currentUser) setSyncStatus(`${OFFLINE_STATUS} — ${OFFLINE_HINT}`, "error");
+  if (!currentUser) return;
+  const qCount = getOfflineQueueCount(currentUser.uid);
+  setSyncStatus(qCount > 0 ? `📴 คิวออฟไลน์ (${qCount})` : `${OFFLINE_STATUS} — ${OFFLINE_HINT}`, "error");
 });
 window.addEventListener("online", () => {
-  if (currentUser && Object.keys(pendingSave).length) saveUserProfile(pendingSave);
-  else if (currentUser) setSyncStatus("กลับมาออนไลน์แล้ว", "");
+  if (!currentUser) return;
+  const qCount = getOfflineQueueCount(currentUser.uid) + Object.keys(pendingSave).length;
+  if (qCount > 0) {
+    retryAttempt = 0;
+    flushOfflineQueue(currentUser.uid);
+  } else {
+    setSyncStatus("กลับมาออนไลน์แล้ว", "");
+  }
 });
 
 async function loadSharedCreators() {
@@ -439,6 +548,8 @@ window.FPLCloud = {
   signOutUser,
   saveUserProfile,
   saveTeamPlan,
+  getOfflineQueueCount,
+  flushOfflineQueue,
   loadSharedCreators,
   saveSharedCreators,
   loadUiTexts,

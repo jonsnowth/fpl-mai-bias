@@ -154,19 +154,113 @@ function deadlineAdviceTooltip(gwCtx) {
   return lines.join("\n");
 }
 
+/* ==================== P1.5 DEADLINE ASSISTANT ==================== */
+const DEADLINE_PREFS_KEY = "fpl_dl_prefs";
+const DEADLINE_FIRED_KEY = "fpl_dl_fired";
+const DEADLINE_DEFAULT_PREFS = { enabled: false, h24: true, h3: true, h1: true, injury: true, captain: true, ftCap: true, price: true };
+let deadlineReminderCtx = null;
+let deadlineReminderTimer = null;
+
+function getDeadlinePrefs() {
+  try {
+    const raw = localStorage.getItem(DEADLINE_PREFS_KEY);
+    if (raw) return { ...DEADLINE_DEFAULT_PREFS, ...JSON.parse(raw) };
+  } catch (_) {}
+  return { ...DEADLINE_DEFAULT_PREFS };
+}
+
+function saveDeadlinePrefs(p) {
+  const prefs = { ...DEADLINE_DEFAULT_PREFS, ...(p || {}) };
+  try { localStorage.setItem(DEADLINE_PREFS_KEY, JSON.stringify(prefs)); } catch (_) {}
+  return prefs;
+}
+
+function formatThaiCountdown(deadlineIso) {
+  if (!deadlineIso) return "ปิดตลาดแล้ว";
+  const d = new Date(deadlineIso);
+  if (isNaN(d.getTime())) return "ปิดตลาดแล้ว";
+  const ms = d.getTime() - Date.now();
+  if (ms <= 0) return "ปิดตลาดแล้ว";
+  const mins = Math.ceil(ms / 60000);
+  const hours = Math.floor(mins / 60);
+  const days = Math.floor(hours / 24);
+  if (days >= 1) return `เหลือ ${days} วัน ${hours % 24} ชม.`;
+  if (hours >= 1) return `เหลือ ${hours} ชม. ${mins % 60} นาที`;
+  return `เหลือ ${mins} นาที`;
+}
+
+function deadlineCountdownText(gwCtx) {
+  const iso = gwCtx.deadline_time || gwCtx.deadline_utc;
+  if (iso) return formatThaiCountdown(iso);
+  const hrs = Number(gwCtx.hours_until_deadline);
+  if (Number.isFinite(hrs) && hrs > 0) return formatThaiCountdown(new Date(Date.now() + hrs * 3600000).toISOString());
+  return "ปิดตลาดแล้ว";
+}
+
+function deadlineHoursLeft(gwCtx) {
+  const iso = gwCtx?.deadline_time || gwCtx?.deadline_utc;
+  if (iso) {
+    const ms = new Date(iso).getTime() - Date.now();
+    if (Number.isFinite(ms)) return ms / 3600000;
+  }
+  const h = Number(gwCtx?.hours_until_deadline);
+  return Number.isFinite(h) ? h : null;
+}
+
+function checkDeadlineReminders(gwCtx) {
+  if (!gwCtx) return;
+  const hours = deadlineHoursLeft(gwCtx);
+  if (hours === null) return;
+  const gw = gwCtx.next_gw ?? gwCtx.current_gw ?? "";
+  const prefs = getDeadlinePrefs();
+  let fired = {};
+  try { fired = JSON.parse(localStorage.getItem(DEADLINE_FIRED_KEY) || "{}"); } catch (_) {}
+  let changed = false;
+  for (const t of [24, 3, 1]) {
+    const key = `${gw}:${t}`;
+    if (fired[key] || hours > t || !prefs["h" + t]) continue;
+    fired[key] = true;
+    changed = true;
+    const label = t === 24 ? "24 ชั่วโมง" : t === 3 ? "3 ชั่วโมง" : "1 ชั่วโมง";
+    const msg = `⏰ เหลือเวลาถึง Deadline GW${escHtml(String(gw))} น้อยกว่า ${label}`;
+    if (typeof showQuickToast === "function") showQuickToast(msg);
+    else if (typeof showFplToast === "function") showFplToast(msg);
+    if (prefs.enabled && typeof Notification !== "undefined" && Notification.permission === "granted") {
+      try { new Notification("FPL NBA", { body: `Deadline GW${gw} ใกล้ถึงแล้ว (เหลือ < ${label})` }); } catch (_) {}
+    }
+  }
+  if (changed) {
+    try { localStorage.setItem(DEADLINE_FIRED_KEY, JSON.stringify(fired)); } catch (_) {}
+  }
+}
+
+window.FPLDeadline = {
+  getPrefs: getDeadlinePrefs,
+  savePrefs: saveDeadlinePrefs,
+  formatCountdown: formatThaiCountdown,
+  checkReminders: checkDeadlineReminders,
+};
+
 function renderHeaderContext(gwCtx) {
   if (!gwCtx) return;
-  const shortDl = (gwCtx.deadline_thai || "-").replace(" (เวลาไทย)", "");
-  const fetchedAt = gwCtx.fetched_at_thai ? ` • ดึงข้อมูล ${gwCtx.fetched_at_thai}` : "";
   const adviceTip = deadlineAdviceTooltip(gwCtx);
-  void fetchedAt;
-  const hrs = typeof gwCtx.hours_until_deadline === "number" && gwCtx.hours_until_deadline > 0 ? ` (เหลือ ${gwCtx.hours_until_deadline.toFixed(1)} ชม.)` : "";
   $("#deadlinePill").textContent = `GW${gwCtx.next_gw}`;
   $("#deadlinePill").title = adviceTip;
   const dt = $("#deadlineText");
-  if (dt) { dt.textContent = `ปิด ${shortDl.replace(/\/\d{4}/, "").replace(/\s*น\.$/, "")}${hrs}`; dt.title = gwCtx.timing_advice || adviceTip; }
+  deadlineReminderCtx = gwCtx;
+  if (dt) { dt.textContent = `⏰ ${deadlineCountdownText(gwCtx)}`; dt.title = gwCtx.timing_advice || adviceTip; }
   $("#gwSubtitle").textContent = gwCtx.fetched_at_thai ? `อัปเดต ${gwCtx.fetched_at_thai}` : "";
   $("#gwSubtitle").title = adviceTip;
+  checkDeadlineReminders(gwCtx);
+  if (!deadlineReminderTimer) {
+    deadlineReminderTimer = setInterval(() => {
+      const ctx = deadlineReminderCtx;
+      if (!ctx) return;
+      const d = $("#deadlineText");
+      if (d) { d.textContent = `⏰ ${deadlineCountdownText(ctx)}`; d.title = ctx.timing_advice || deadlineAdviceTooltip(ctx); }
+      checkDeadlineReminders(ctx);
+    }, 60000);
+  }
 
   const wcGwSel = $("#wcTargetGwSelect");
   if (wcGwSel && wcGwSel.options.length === 0) {

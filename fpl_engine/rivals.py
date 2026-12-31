@@ -177,6 +177,30 @@ def analyze_rivals(
             reverse=True,
         )[:6]
     strategy_modes = build_protect_chase_advice(players, xpts, meta)
+    template_sorted = sorted(
+        (p for p in players.values() if p.get("eo_pct", 0) > 0),
+        key=lambda p: (-float(p.get("eo_pct", 0) or 0), -float(p.get("xpts", 0) or 0)),
+    )[:11]
+    template_team = [
+        {
+            "id": int(p["id"]),
+            "web_name": p["web_name"],
+            "team_short": p["team_short"],
+            "pos": p["pos"],
+            "pos_name": p["pos_name"],
+            "eo_pct": p["eo_pct"],
+            "owned_pct": p["owned_pct"],
+            "xpts": p["xpts"],
+            "in_my_team": p["in_my_team"],
+            "my_multiplier": p["my_multiplier"],
+        }
+        for p in template_sorted
+    ]
+    template_coverage_pct = (
+        round(100.0 * sum(1 for p in template_team if p["my_multiplier"] > 0) / len(template_team), 1)
+        if template_team
+        else 0.0
+    )
     return {
         "rival_count": n,
         "expected_vs_average": round(expected_vs_avg, 1),
@@ -189,6 +213,8 @@ def analyze_rivals(
         "captain_options": cap_options,
         "head_to_head": h2h,
         "strategy_modes": strategy_modes,
+        "template_team": template_team,
+        "template_coverage_pct": template_coverage_pct,
     }
 
 
@@ -198,7 +224,7 @@ def build_protect_chase_advice(
     meta: dict[int, dict[str, Any]] | None = None,
     limit: int = 6,
 ) -> dict[str, list[dict[str, Any]]]:
-    """Recommend Protect-Rank (high EO) vs Chase-Rank (low EO, high xPts) targets."""
+    """Recommend Protect-Rank (high EO), Chase-Rank (low EO, high xPts), and High-Risk (<12% EO) targets."""
     vals = list((players or {}).values())
     protect = sorted(
         (p for p in vals if float(p.get("eo_pct", 0) or 0) >= 35.0 and float(p.get("xpts", 0) or 0) > 0),
@@ -207,6 +233,10 @@ def build_protect_chase_advice(
     chase = sorted(
         (p for p in vals if float(p.get("eo_pct", 0) or 0) < 20.0 and float(p.get("xpts", 0) or 0) >= 3.5),
         key=lambda p: -(float(p.get("xpts", 0) or 0) * (1.0 - float(p.get("eo_pct", 0) or 0) / 100.0)),
+    )[:limit]
+    high_risk = sorted(
+        (p for p in vals if float(p.get("eo_pct", 0) or 0) < 12.0 and float(p.get("xpts", 0) or 0) >= 3.0),
+        key=lambda p: -(float(p.get("xpts", 0) or 0) * (1.0 - float(p.get("eo_pct", 0) or 0) / 100.0) ** 1.5),
     )[:limit]
 
     def _slim(p: dict[str, Any]) -> dict[str, Any]:
@@ -224,6 +254,7 @@ def build_protect_chase_advice(
     return {
         "protect": [_slim(p) for p in protect],
         "chase": [_slim(p) for p in chase],
+        "high_risk": [_slim(p) for p in high_risk],
     }
 
 

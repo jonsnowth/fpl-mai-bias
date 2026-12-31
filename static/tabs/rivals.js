@@ -50,15 +50,25 @@ function render(box, r) {
     (r.rival_captains || []).map((c) => `<span class="rv-cap">${esc(c.web_name)} <strong>${c.pct.toFixed(0)}%</strong></span>`).join("") ||
     '<span class="muted">-</span>';
 
-  const h2hRows = (r.head_to_head || [])
+  const h2hList = r.head_to_head || [];
+  const defaultChecked = new Set(
+    [...h2hList]
+      .sort((a, b) => Math.abs(Number(a.gap ?? 999)) - Math.abs(Number(b.gap ?? 999)))
+      .slice(0, 3)
+      .map((h) => Number(h.entry))
+  );
+  const h2hRows = h2hList
     .map((h) => {
       const theirs = (h.only_theirs || []).map((p) => esc(p.web_name)).join(", ") || "-";
       const mine = (h.only_mine || []).map((p) => esc(p.web_name)).join(", ") || "-";
       const cap = h.captain ? `${esc(h.captain.web_name)}${h.same_captain ? " ✓" : ""}` : "-";
       const chip = h.active_chip ? ` <span class="chip-badge" title="ชิปที่ใช้ GW${r.picks_gw}">${esc(h.active_chip)}</span>` : "";
+      const usedTxt = Array.isArray(h.chips_used) && h.chips_used.length ? ` • ใช้แล้ว: ${h.chips_used.map(esc).join(", ")}` : "";
+      const checked = defaultChecked.has(Number(h.entry)) ? " checked" : "";
       return `
       <tr>
-        <td><strong>#${esc(h.rank)} ${esc(h.entry_name)}</strong>${chip}<div class="muted rv-sub">${esc(h.player_name)} • ${esc(h.total)} แต้ม</div>${h.chips_left ? `<div class="rv-sub" title="ชิปที่คู่แข่งยังเหลือ">${h.chips_left.length ? `🃏 เหลือ ${h.chips_left.map(esc).join(" ")}` : '<span class="muted">ใช้ชิปหมดแล้ว</span>'}</div>` : ""}</td>
+        <td class="rv-chk-cell"><input type="checkbox" class="rv-multi-chk" data-rv-entry="${Number(h.entry)}" aria-label="เลือกเทียบ ${esc(h.entry_name)}"${checked} /></td>
+        <td><strong>#${esc(h.rank)} ${esc(h.entry_name)}</strong>${chip}<div class="muted rv-sub">${esc(h.player_name)} • ${esc(h.total)} แต้ม</div>${h.chips_left ? `<div class="rv-sub" title="ชิปที่คู่แข่งยังเหลือ/ใช้ไป">${h.chips_left.length ? `🃏 เหลือ ${h.chips_left.map(esc).join(" ")}` : '<span class="muted">ใช้ชิปหมดแล้ว</span>'}${usedTxt}</div>` : ""}</td>
         <td class="num ${cls(h.gap ?? 0)}">${h.gap == null ? "-" : `<strong>${h.gap > 0 ? "+" : ""}${h.gap}</strong>${h.gap < 0 && h.gap_per_gw != null ? `<div class="muted rv-sub">${h.gap_per_gw}/GW</div>` : ""}`}</td>
         <td class="num ${cls(h.expected_diff)}"><strong>${signed(h.expected_diff)}</strong></td>
         <td class="num">${h.shared}/15</td>
@@ -68,11 +78,41 @@ function render(box, r) {
     })
     .join("");
 
+  const gwsLeft = Number(r.gws_left ?? r.gws_remaining ?? 0);
+  const gwsChip = gwsLeft > 0 ? ` • เหลืออีก <strong>${gwsLeft} GW</strong>` : "";
+  const tplTeam = r.template_team || [];
+  const tplCov = r.template_coverage_pct ?? 0;
+  const tplHtml = tplTeam.length
+    ? `<details class="tr-accordion mt-12 rv-tpl-card">
+        <summary>🧩 ทีม Template ของกลุ่มนี้ (EO สูงสุด 11 คน) • คุณมีตรง <strong>${Number(tplCov).toFixed(0)}%</strong></summary>
+        <div class="mt-8 rv-tpl-grid">
+          ${tplTeam.map((p) => `<div class="copy-diff-item"><span>${nameOf(p)}${p.my_multiplier > 0 ? " ✅" : p.in_my_team ? " (สำรอง)" : ""}</span><span class="num">EO <strong>${Number(p.eo_pct || 0).toFixed(0)}%</strong> • ${Number(p.xpts || 0).toFixed(1)}</span></div>`).join("")}
+        </div>
+      </details>`
+    : "";
+
+  const chipSummaryCounts = { WC: 0, FH: 0, BB: 0, TC: 0 };
+  let chipsTracked = 0;
+  h2hList.forEach((h) => {
+    if (!Array.isArray(h.chips_left)) return;
+    chipsTracked++;
+    h.chips_left.forEach((c) => {
+      const k = String(c).toUpperCase();
+      if (k in chipSummaryCounts) chipSummaryCounts[k]++;
+    });
+  });
+  const chipsTrackerHtml = chipsTracked
+    ? `<div class="rv-chips-bar mt-8">
+        <span class="muted rv-sub">🃏 คู่แข่งที่ยังเหลือชิป (${chipsTracked} ทีม):</span>
+        ${Object.entries(chipSummaryCounts).map(([k, v]) => `<span class="rv-cap">${k} <strong>${v}</strong></span>`).join("")}
+      </div>`
+    : "";
+
   box.innerHTML = `
     <div class="row-between" style="gap:8px;align-items:flex-start;">
       <div>
         <h3 style="margin:0;">🎯 วิเคราะห์คู่แข่ง: ${esc(r.league_name)}</h3>
-        <div class="muted rv-sub">เทียบกับ ${r.rival_count} ทีม (${scopeTh}) • ${myRank}${skipped}</div>
+        <div class="muted rv-sub">เทียบกับ ${r.rival_count} ทีม (${scopeTh}) • ${myRank}${gwsChip}${skipped}</div>
       </div>
       <button type="button" class="btn btn-ghost btn-sm" data-rv-close>✕ ปิด</button>
     </div>
@@ -86,6 +126,7 @@ function render(box, r) {
         ส่วนที่ขยับคือ (ตัวคูณของเรา − EO ในลีก) × xPts
       </div>
     </div>
+    ${chipsTrackerHtml}
     ${chipNote}
     ${(r.live_threats || []).length ? `
       <div class="rv-live-box">
@@ -130,62 +171,88 @@ function render(box, r) {
         ? `<div class="muted rv-sub mt-8">🛡️ มีเหมือนทุกคน (ไม่ขยับอันดับ): ${r.shields.map((p) => esc(p.web_name)).join(", ")}</div>`
         : ""
     }
+    ${tplHtml}
 
     <h4 class="rv-h mt-12">⚔️ ตัวต่อตัว: GW${r.next_gw} คาดว่าจะได้/เสียกี่แต้ม</h4>
     <div class="table-wrap">
       <table class="data-table compact">
-        <thead><tr><th>ทีม</th><th class="num" title="แต้มรวมที่คุณนำ (+) หรือตามหลัง (−) ทีมนี้ และต้องทำเพิ่มกี่แต้มต่อ GW ถึงไล่ทันภายในจบฤดูกาล">ห่าง</th><th class="num" title="แต้มที่คาดว่าคุณจะได้มากกว่า (+) หรือน้อยกว่า (−) ทีมนี้ใน GW ถัดไป">คาดการณ์</th><th class="num">เหมือน</th><th>กัปตัน</th><th>ตัวที่ต่างกัน</th></tr></thead>
-        <tbody>${h2hRows || '<tr><td colspan="5" class="muted">ไม่มีคู่แข่งให้เทียบ</td></tr>'}</tbody>
+        <thead><tr><th>เทียบ</th><th>ทีม</th><th class="num" title="แต้มรวมที่คุณนำ (+) หรือตามหลัง (−) ทีมนี้ และต้องทำเพิ่มกี่แต้มต่อ GW ถึงไล่ทันภายในจบฤดูกาล">ห่าง</th><th class="num" title="แต้มที่คาดว่าคุณจะได้มากกว่า (+) หรือน้อยกว่า (−) ทีมนี้ใน GW ถัดไป">คาดการณ์</th><th class="num">เหมือน</th><th>กัปตัน</th><th>ตัวที่ต่างกัน</th></tr></thead>
+        <tbody>${h2hRows || '<tr><td colspan="7" class="muted">ไม่มีคู่แข่งให้เทียบ</td></tr>'}</tbody>
       </table>
     </div>
     ${
       r.strategy_modes
-        ? `<div class="rv-mode-grid">
-            <div class="rv-mode-card">
-              <strong style="color:var(--brand);">🛡️ Protect Rank (กันโดนแซง • EO สูง)</strong>
-              <div class="mt-8">${playerList(r.strategy_modes.protect || [], (p) => `EO ${p.eo_pct.toFixed(0)}% • ${p.xpts.toFixed(1)} xPts${p.i_own ? " ✅" : ""}`, "ไม่มี")}</div>
-            </div>
-            <div class="rv-mode-card">
-              <strong style="color:var(--cyan);">🚀 Chase Mode (ตัวฉีกอันดับ • EO ต่ำ)</strong>
-              <div class="mt-8">${playerList(r.strategy_modes.chase || [], (p) => `EO ${p.eo_pct.toFixed(0)}% • ${p.xpts.toFixed(1)} xPts${p.i_own ? " ✅" : ""}`, "ไม่มี")}</div>
-            </div>
-          </div>`
+        ? `<div class="rv-mode-switcher mt-12" role="tablist" aria-label="โหมดกลยุทธ์มินิลีก">
+            <button type="button" class="rv-mode-btn is-active" data-rv-mode="protect">🛡️ รักษาอันดับ</button>
+            <button type="button" class="rv-mode-btn" data-rv-mode="chase">🚀 ไล่แซง</button>
+            <button type="button" class="rv-mode-btn" data-rv-mode="high_risk">🔥 เสี่ยงสูง</button>
+          </div>
+          <div id="rvModePanel" class="rv-mode-card mt-8"></div>`
         : ""
     }
     ${
-      (r.head_to_head || []).length
+      h2hList.length
         ? `<div class="rv-duel-box">
-            <strong>⚔️ 1v1 Rival Duel Simulator (3 GW ข้างหน้า)</strong>
+            <strong>⚔️ จำลองผลกระทบต่ออันดับ (เทียบหลายทีมพร้อมกัน • 3 GW ข้างหน้า)</strong>
             <div class="filter-row mt-8" style="flex-wrap:wrap;">
-              <select id="rvDuelTarget" aria-label="เลือกคู่แข่ง">
-                ${(r.head_to_head || []).map((h) => `<option value="${Number(h.entry)}">#${esc(h.rank)} ${esc(h.entry_name)} (ห่าง ${h.gap ?? 0})</option>`).join("")}
-              </select>
-              <label style="font-size:12px;">เพิ่มความต่าง/GW (xPts): <input id="rvDuelBoost" type="number" step="0.5" value="0" style="width:70px;" /></label>
-              <button type="button" class="btn btn-primary btn-sm" id="rvDuelRunBtn">จำลองดวล 3 GW</button>
+              <label style="font-size:12px;">เพิ่มความต่าง/GW (xPts จากกัปตัน/ย้ายตัว): <input id="rvDuelBoost" type="number" step="0.5" value="0" style="width:70px;" /></label>
+              <button type="button" class="btn btn-primary btn-sm" id="rvDuelRunBtn">จำลองเทียบทีมที่เลือก</button>
             </div>
-            <div id="rvDuelResult" class="muted rv-sub mt-8">เลือกคู่แข่งแล้วกดจำลองเพื่อดูโอกาสแซงหรือรักษาอันดับนำ</div>
+            <div id="rvDuelResult" class="muted rv-sub mt-8">ติ๊กเลือกคู่แข่งในตารางด้านบน (ค่าเริ่มต้น 3 ทีมที่ใกล้ที่สุด) แล้วกดจำลอง</div>
           </div>`
         : ""
     }`;
+
+  const renderMode = (modeKey) => {
+    const panel = box.querySelector("#rvModePanel");
+    if (!panel || !r.strategy_modes) return;
+    const meta = {
+      protect: { title: "🛡️ โหมดรักษาอันดับ (EO สูง กันโดนแซง)", color: "var(--brand)", empty: "ไม่มีตัว EO สูงเข้าเกณฑ์" },
+      chase: { title: "🚀 โหมดไล่แซง (EO ต่ำ <20% • xPts สูง)", color: "var(--cyan)", empty: "ไม่มีตัวฉีกเข้าเกณฑ์" },
+      high_risk: { title: "🔥 โหมดเสี่ยงสูง (EO ต่ำ <12% • ลุ้นก้าวกระโดด)", color: "var(--amber, #f59e0b)", empty: "ไม่มีตัวเสี่ยงสูงเข้าเกณฑ์" },
+    }[modeKey];
+    const items = r.strategy_modes[modeKey] || [];
+    panel.innerHTML = `<strong style="color:${meta.color};">${meta.title}</strong>
+      <div class="mt-8">${playerList(items, (p) => `EO ${Number(p.eo_pct || 0).toFixed(0)}% • ${Number(p.xpts || 0).toFixed(1)} xPts${p.i_own ? " ✅" : ""}`, meta.empty)}</div>`;
+    box.querySelectorAll("[data-rv-mode]").forEach((btn) => btn.classList.toggle("is-active", btn.dataset.rvMode === modeKey));
+  };
+  if (r.strategy_modes) {
+    renderMode("protect");
+    box.querySelectorAll("[data-rv-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => renderMode(btn.dataset.rvMode));
+    });
+  }
+
   box.querySelector("[data-rv-close]")?.addEventListener("click", () => box.classList.add("hidden"));
   box.querySelector("#rvDuelRunBtn")?.addEventListener("click", () => {
-    const eid = Number(box.querySelector("#rvDuelTarget")?.value || 0);
+    const selectedIds = [...box.querySelectorAll(".rv-multi-chk:checked")].map((cb) => Number(cb.dataset.rvEntry));
+    const targets = h2hList.filter((x) => selectedIds.includes(Number(x.entry)));
     const boost = Number(box.querySelector("#rvDuelBoost")?.value || 0);
-    const h = (r.head_to_head || []).find((x) => Number(x.entry) === eid);
     const out = box.querySelector("#rvDuelResult");
-    if (!h || !out) return;
-    const gap = Number(h.gap || 0);
-    const diffGw = Number(h.expected_diff || 0) + boost;
-    const mu3 = diffGw * 3;
-    const sd3 = 18.0; // realistic 3-GW differential SD
-    const z = (gap + mu3) / sd3;
-    // normal CDF approximation
-    const t = 1 / (1 + 0.2316419 * Math.abs(z));
-    const d = 0.3989423 * Math.exp((-z * z) / 2);
-    const pRaw = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
-    const prob = (z >= 0 ? 1 - pRaw : pRaw) * 100;
+    if (!out) return;
+    if (!targets.length) {
+      out.innerHTML = "กรุณาติ๊กเลือกคู่แข่งอย่างน้อย 1 ทีมในตารางด้านบนครับ";
+      return;
+    }
+    const sd3 = 18.0;
+    const rowsHtml = targets
+      .map((h) => {
+        const gap = Number(h.gap || 0);
+        const diffGw = Number(h.expected_diff || 0) + boost;
+        const mu3 = diffGw * 3;
+        const z = (gap + mu3) / sd3;
+        const t = 1 / (1 + 0.2316419 * Math.abs(z));
+        const d = 0.3989423 * Math.exp((-z * z) / 2);
+        const pRaw = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+        const prob = (z >= 0 ? 1 - pRaw : pRaw) * 100;
+        return `<div class="rv-duel-row">
+          <span><strong>#${esc(h.rank)} ${esc(h.entry_name)}</strong> <span class="muted">(ห่าง ${gap >= 0 ? "+" : ""}${gap})</span></span>
+          <span>3 GW: <strong class="${cls(mu3)}">${signed(mu3)}</strong> → <strong style="color:${prob >= 50 ? "var(--emerald)" : "var(--red)"};">${prob.toFixed(1)}%</strong></span>
+        </div>`;
+      })
+      .join("");
     out.classList.remove("muted");
-    out.innerHTML = `VS <strong>${esc(h.entry_name)}</strong>: ส่วนต่างคาดการณ์ 3 GW <strong class="${cls(mu3)}">${signed(mu3)}</strong> แต้ม → โอกาสอยู่เหนือกว่าหลังจบ 3 GW: <strong style="color:${prob >= 50 ? "var(--brand)" : "var(--red)"};">${prob.toFixed(1)}%</strong>`;
+    out.innerHTML = rowsHtml;
   });
 }
 
@@ -201,7 +268,8 @@ async function load() {
   box.classList.remove("hidden");
   box.innerHTML = `<span class="muted">⏳ กำลังดึงทีมคู่แข่งและคำนวณ EO... (ครั้งแรกอาจใช้เวลา 10–30 วินาที)</span>`;
   try {
-    const r = await apiGet(`/api/league/${leagueId}/rivals?team=${teamId}&scope=${scope}&mw=${encodeURIComponent(getModelWeightsParam())}`);
+    const url = `/api/league/${leagueId}/rivals?team=${teamId}&scope=${scope}&mw=${encodeURIComponent(getModelWeightsParam())}`;
+    const r = typeof cachedApiGet === "function" ? await cachedApiGet(url, 5 * 60 * 1000) : await apiGet(url);
     if (seq !== reqSeq) return;
     render(box, r);
   } catch (err) {

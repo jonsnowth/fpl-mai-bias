@@ -37,11 +37,33 @@ function getSavedSquad(tid) {
   const gw = state.teamData?.gw_ctx?.next_gw;
   return plan.overrides?.gw && gw && +plan.overrides.gw !== +gw ? null : plan.payload;
 }
-function planNotice(text, retry = false) {
+function planNotice(text, retry = false, conflictPlan = null) {
   const host = $("#planSyncStatus");
   if (!host) return;
   host.classList.toggle("hidden", !text);
   host.textContent = text ? text + " · ยืนยันทีมจริงในเว็บ FPL" : "";
+  if (conflictPlan) {
+    const loadBtn = document.createElement("button");
+    loadBtn.type = "button";
+    loadBtn.className = "btn btn-secondary btn-sm";
+    loadBtn.textContent = "โหลดเวอร์ชันล่าสุดจากคลาวด์";
+    loadBtn.addEventListener("click", () => {
+      if (state.teamId) {
+        try { localStorage.removeItem(planKey(state.teamId)); } catch {}
+        loadTeam(state.teamId, false, false);
+      }
+    });
+    const overBtn = document.createElement("button");
+    overBtn.type = "button";
+    overBtn.className = "btn btn-primary btn-sm";
+    overBtn.textContent = "บันทึกทับด้วยเวอร์ชันนี้";
+    overBtn.addEventListener("click", () => {
+      sendTeamPlan({ ...conflictPlan, payload: { ...conflictPlan.payload, savedAt: Date.now() } }, true, { force: true });
+    });
+    host.appendChild(loadBtn);
+    host.appendChild(overBtn);
+    return;
+  }
   if (retry) {
     const btn = document.createElement("button");
     btn.type = "button";
@@ -61,7 +83,7 @@ function storePlan(plan) {
   try { localStorage.setItem(planKey(plan.tid, plan.owner), JSON.stringify(plan)); return true; }
   catch { return false; }
 }
-async function sendTeamPlan(plan, local) {
+async function sendTeamPlan(plan, local, opts = {}) {
   const { tid, owner, payload, overrides } = plan;
   if (owner !== planOwner() || state.teamId !== tid || state.pendingTeamId) return;
   const seq = ++planSyncSeq;
@@ -70,13 +92,13 @@ async function sendTeamPlan(plan, local) {
   if (!owner) return planNotice(local ? "เก็บในเครื่องแล้ว" : "บันทึกไม่สำเร็จ · ตรวจพื้นที่จัดเก็บ");
   planNotice(local ? "เก็บในเครื่องแล้ว · กำลังซิงก์" : "พื้นที่ในเครื่องไม่พอ · กำลังซิงก์");
   try {
-    await window.FPLCloud.saveTeamPlan(owner, tid, payload, overrides);
+    await window.FPLCloud.saveTeamPlan(owner, tid, payload, overrides, opts);
     if (!current()) return;
     if (local) storePlan({ ...plan, pending: false });
     planNotice("ซิงก์แผนกับบัญชีแล้ว");
   } catch (err) {
     if (!current()) return;
-    if (err.message === "newer plan") return planNotice("บัญชีมีแผนใหม่กว่า · เปิดหน้าใหม่เพื่อตรวจสอบ");
+    if (err.message === "newer plan") return planNotice("บัญชีมีแผนใหม่กว่าจากอีกอุปกรณ์", false, plan);
     planNotice(local ? "เก็บในเครื่องแล้ว · ซิงก์ไม่สำเร็จ" : "บันทึกไม่สำเร็จ · ลองบันทึกใหม่", local);
   }
 }
@@ -92,15 +114,89 @@ window.addEventListener("storage", e => {
       planNotice("มีแผนจากอีกแท็บ · โหลดทีมอีกครั้งเพื่อดู");
   }
 });
-function persistTeamPlan(tid, payload, overrides) {
+function persistTeamPlan(tid, payload, overrides, opts = {}) {
   const owner = planOwner();
-  const plan = { tid, owner, pending: !!owner, overrides,
-    payload: { ...payload, savedAt: Date.now(), revision: crypto.randomUUID() } };
+  const prev = newestPlan(tid)?.payload || null;
+  const prevHistory = Array.isArray(prev?.history) ? prev.history : [];
+  const nextHistory = prev && !prev.cleared && prev.revision
+    ? [
+        {
+          savedAt: prev.savedAt,
+          revision: prev.revision,
+          label: prev.planName || prev.name || "แผนเดิม",
+          lineup: prev.lineup || null,
+          swaps: prev.swaps || [],
+          formation: prev.formation || null,
+        },
+        ...prevHistory.filter((h) => h && h.revision !== prev.revision),
+      ].slice(0, 5)
+    : prevHistory.slice(0, 5);
+  const existingPlans = Array.isArray(prev?.plans) ? prev.plans : [];
+  const activePlanId = opts.activePlanId || prev?.activePlanId || "default";
+  const planName = opts.planName || prev?.planName || "แผนหลัก";
+  const now = Date.now();
+  const revision = crypto.randomUUID();
+  const planEntry = {
+    id: activePlanId,
+    name: String(planName).slice(0, 40),
+    updatedAt: now,
+    revision,
+    lineup: payload.lineup || null,
+    swaps: payload.swaps || [],
+    formation: payload.formation || null,
+  };
+  const nextPlans = [
+    planEntry,
+    ...existingPlans.filter((p) => p && p.id !== activePlanId),
+  ].slice(0, 5);
+  const plan = {
+    tid,
+    owner,
+    pending: !!owner,
+    overrides,
+    payload: {
+      ...payload,
+      planName: planEntry.name,
+      activePlanId,
+      plans: nextPlans,
+      history: nextHistory,
+      savedAt: now,
+      revision,
+    },
+  };
   const local = storePlan(plan);
   state.cloudProfile = { ...(state.cloudProfile || {}),
     savedSquads: { ...state.cloudProfile?.savedSquads, [tid]: plan.payload },
     savedOverrides: { ...state.cloudProfile?.savedOverrides, [tid]: overrides } };
   return sendTeamPlan(plan, local);
+}
+
+// Cloud Sync 2.0 multi-plan helpers (up to 5 named plans + 5-version history per team)
+function getTeamPlans(tid = state.teamId) {
+  const p = newestPlan(tid)?.payload;
+  return Array.isArray(p?.plans) ? p.plans : [];
+}
+function getTeamPlanHistory(tid = state.teamId) {
+  const p = newestPlan(tid)?.payload;
+  return Array.isArray(p?.history) ? p.history : [];
+}
+function duplicateTeamPlan(name, tid = state.teamId) {
+  const cur = newestPlan(tid);
+  if (!cur?.payload) return null;
+  const newId = `plan_${Date.now()}`;
+  const label = String(name || `สำเนา ${new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}`).slice(0, 40);
+  return persistTeamPlan(tid, cur.payload, cur.overrides, { activePlanId: newId, planName: label });
+}
+function renameTeamPlan(newName, tid = state.teamId) {
+  const cur = newestPlan(tid);
+  if (!cur?.payload || !String(newName || "").trim()) return null;
+  return persistTeamPlan(tid, cur.payload, cur.overrides, { activePlanId: cur.payload.activePlanId || "default", planName: String(newName).trim().slice(0, 40) });
+}
+function restorePlanHistory(revision, tid = state.teamId) {
+  const cur = newestPlan(tid);
+  const snap = getTeamPlanHistory(tid).find((h) => h && h.revision === revision);
+  if (!cur || !snap) return null;
+  return persistTeamPlan(tid, { ...cur.payload, lineup: snap.lineup, swaps: snap.swaps, formation: snap.formation }, cur.overrides, { planName: snap.label || "กู้คืน" });
 }
 // Lineup edits (swaps, C/VC, auto-pick) are also kept on this device per team + GW, so a refresh
 // doesn't throw them away even when signed out. Only who starts / sits / wears the armband is stored.
@@ -2823,4 +2919,12 @@ function smReset() {
 }
 
 window.FPLTabs = window.FPLTabs || {};
-window.FPLTabs.pitch = { ...(window.FPLTabs.pitch || {}), refreshSmartManager: renderSmartManagerCard };
+window.FPLTabs.pitch = {
+  ...(window.FPLTabs.pitch || {}),
+  refreshSmartManager: renderSmartManagerCard,
+  getTeamPlans,
+  getTeamPlanHistory,
+  duplicateTeamPlan,
+  renameTeamPlan,
+  restorePlanHistory,
+};
