@@ -54,32 +54,74 @@ function gwSummaryFacts(mgr, lineup) {
   return { last, hist, avg, best, rankDelta, headline, lines, next, total: mgr.overall_points, team: mgr.team_name || "FPL" };
 }
 
-async function shareGwSummaryCard() {
-  const mgr = state.teamData?.manager;
-  const f = gwSummaryFacts(mgr, state.teamData?.lineup);
-  if (!f) return showError("โหลดทีมก่อน แล้วค่อยกดการ์ดสรุป GW ครับ");
+function getShareTheme(t) {
+  if (t === "dark" || t === "light") return t;
+  return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+}
+
+function sharePalette(t) {
+  return getShareTheme(t) === "dark"
+    ? {
+        bg1: "#0c0f14",
+        bg2: "#151922",
+        card: "rgba(255,255,255,0.06)",
+        border: "rgba(148,163,184,0.22)",
+        text: "#f1f5f9",
+        sub: "#94a3b8",
+        brand: "#f97316",
+        brandSoft: "rgba(249,115,22,0.16)",
+        pos: "#34d399",
+        posSoft: "rgba(52,211,153,0.14)",
+        neg: "#fb7185",
+        barBg: "rgba(148,163,184,0.32)",
+      }
+    : {
+        bg1: "#f5f7fa",
+        bg2: "#e8eef5",
+        card: "#ffffff",
+        border: "#cbd5e1",
+        text: "#0f172a",
+        sub: "#475569",
+        brand: "#c2410c",
+        brandSoft: "rgba(194,65,12,0.10)",
+        pos: "#047857",
+        posSoft: "rgba(5,150,105,0.10)",
+        neg: "#be123c",
+        barBg: "#cbd5e1",
+      };
+}
+
+function drawRoundedRect(x, rx, ry, rw, rh, rad) {
+  x.beginPath();
+  if (x.roundRect) x.roundRect(rx, ry, rw, rh, rad);
+  else x.rect(rx, ry, rw, rh);
+}
+
+async function renderGwSummaryCardBlob(f, theme) {
   try { await document.fonts?.ready; } catch {}
-  const W = 1080, H = 1350;
+  const pal = sharePalette(theme);
+  const W = 1080, H = 1350, P = 72;
   const c = document.createElement("canvas");
   c.width = W; c.height = H;
   const x = c.getContext("2d");
   const font = getComputedStyle(document.body).fontFamily || "sans-serif";
   const F = (w, px) => `${w} ${px}px ${font}`;
   const g = x.createLinearGradient(0, 0, W, H);
-  g.addColorStop(0, "#0f172a"); g.addColorStop(1, "#1e293b");
+  g.addColorStop(0, pal.bg1); g.addColorStop(1, pal.bg2);
   x.fillStyle = g; x.fillRect(0, 0, W, H);
-  const P = 72;
+  // Top editorial accent bar
+  x.fillStyle = pal.brand; x.fillRect(0, 0, W, 12);
   x.textBaseline = "top";
-  x.fillStyle = "#94a3b8"; x.font = F(600, 34);
-  x.fillText(`สรุป GW${f.last.gw} • ${f.team}`, P, 70);
-  x.fillStyle = "#ffffff"; x.font = F(800, 56);
-  x.fillText(f.headline, P, 125);
+  x.fillStyle = pal.sub; x.font = F(700, 32);
+  x.fillText(`สรุป GW${f.last.gw} • ${f.team}`, P, 68);
+  x.fillStyle = pal.text; x.font = F(800, 56);
+  x.fillText(f.headline, P, 122);
   // big score
-  x.fillStyle = "#34d399"; x.font = F(900, 220);
+  x.fillStyle = pal.pos; x.font = F(900, 212);
   x.fillText(String(f.last.pts), P - 8, 215);
   const sw = x.measureText(String(f.last.pts)).width;
-  x.fillStyle = "#cbd5e1"; x.font = F(700, 48);
-  x.fillText("แต้ม", P + sw + 10, 370);
+  x.fillStyle = pal.sub; x.font = F(700, 46);
+  x.fillText("แต้ม", P + sw + 12, 362);
   // stat tiles
   const tiles = [
     ["อันดับโลก", f.last.rank ? f.last.rank.toLocaleString() : "–"],
@@ -89,56 +131,174 @@ async function shareGwSummaryCard() {
   const tw = (W - P * 2 - 40) / 3;
   tiles.forEach(([k, v], i) => {
     const tx = P + i * (tw + 20), ty = 480;
-    x.fillStyle = "rgba(255,255,255,0.07)";
-    x.beginPath(); x.roundRect ? x.roundRect(tx, ty, tw, 130, 22) : x.rect(tx, ty, tw, 130); x.fill();
-    x.fillStyle = "#94a3b8"; x.font = F(600, 28); x.fillText(k, tx + 24, ty + 22);
-    x.fillStyle = "#ffffff"; x.font = F(800, 46); x.fillText(v, tx + 24, ty + 62);
+    x.fillStyle = pal.card; x.strokeStyle = pal.border; x.lineWidth = 2;
+    drawRoundedRect(x, tx, ty, tw, 130, 22); x.fill(); x.stroke();
+    x.fillStyle = pal.sub; x.font = F(600, 26); x.fillText(k, tx + 24, ty + 22);
+    x.fillStyle = pal.text; x.font = F(800, 44); x.fillText(v, tx + 24, ty + 62);
   });
   // points bars, last 10 GWs
   const bars = f.hist.slice(-10);
   const maxPts = Math.max(...bars.map((h) => h.pts), 1);
-  const bx = P, by = 660, bh = 190, bw = (W - P * 2) / bars.length;
+  const bx = P, by = 660, bh = 190, bw = (W - P * 2) / Math.max(1, bars.length);
   bars.forEach((h, i) => {
     const hgt = Math.max(4, (h.pts / maxPts) * (bh - 40));
-    x.fillStyle = h.gw === f.last.gw ? "#34d399" : "rgba(148,163,184,0.45)";
+    x.fillStyle = h.gw === f.last.gw ? pal.pos : pal.barBg;
     x.fillRect(bx + i * bw + 8, by + bh - 30 - hgt, bw - 16, hgt);
-    x.fillStyle = "#94a3b8"; x.font = F(600, 22);
+    x.fillStyle = pal.sub; x.font = F(600, 22);
     x.textAlign = "center"; x.fillText(String(h.gw), bx + i * bw + bw / 2, by + bh - 24); x.textAlign = "left";
   });
   // summary lines
-  x.fillStyle = "#e2e8f0"; x.font = F(600, 36);
+  x.fillStyle = pal.text; x.font = F(600, 34);
   let ly = 890;
-  f.lines.forEach((l) => { x.fillText(`• ${l}`.slice(0, 60), P, ly); ly += 58; });
+  f.lines.forEach((l) => { x.fillText(`• ${l}`.slice(0, 62), P, ly); ly += 56; });
   // next GW captain
   if (f.next) {
-    const cy = Math.max(ly + 20, 1090);
-    x.fillStyle = "rgba(52,211,153,0.12)";
-    x.beginPath(); x.roundRect ? x.roundRect(P, cy, W - P * 2, 120, 22) : x.rect(P, cy, W - P * 2, 120); x.fill();
-    x.fillStyle = "#34d399"; x.font = F(700, 28); x.fillText(`กัปตัน GW${f.next.gw}`, P + 28, cy + 20);
-    x.fillStyle = "#ffffff"; x.font = F(800, 40);
+    const cy = Math.max(ly + 20, 1086);
+    x.fillStyle = pal.posSoft; x.strokeStyle = pal.pos; x.lineWidth = 2;
+    drawRoundedRect(x, P, cy, W - P * 2, 124, 22); x.fill(); x.stroke();
+    x.fillStyle = pal.pos; x.font = F(700, 28); x.fillText(`กัปตัน GW${f.next.gw}`, P + 28, cy + 20);
+    x.fillStyle = pal.text; x.font = F(800, 38);
     x.fillText(`${f.next.name} ${f.next.fix} • ${Number(f.next.xpts || 0).toFixed(1)} xPts${f.next.p10 != null ? ` • 10+ ${Math.round(f.next.p10)}%` : ""}`, P + 28, cy + 62);
   }
-  x.fillStyle = "#64748b"; x.font = F(600, 28);
-  x.fillText("FPL ไร้อคติ (NO BIAS) • fplnba.web.app", P, H - 70);
-  const blob = await new Promise((r) => c.toBlob(r, "image/png"));
-  if (!blob) return showError("สร้างรูปไม่สำเร็จ กรุณาลองใหม่ครับ");
-  return deliverShareImage(blob, `fpl-gw${f.last.gw}-summary.png`);
+  x.fillStyle = pal.sub; x.font = F(600, 26);
+  x.fillText("FPL NBA NO BIAS • fplnba.web.app", P, H - 68);
+  return new Promise((r) => c.toBlob(r, "image/png"));
 }
 
-function deliverShareImage(blob, filename) {
+async function shareGwSummaryCard(theme) {
+  const mgr = state.teamData?.manager;
+  const f = gwSummaryFacts(mgr, state.teamData?.lineup);
+  if (!f) return showError("โหลดทีมก่อน แล้วค่อยกดการ์ดสรุป GW ครับ");
+  const initialTheme = getShareTheme(theme);
+  const blob = await renderGwSummaryCardBlob(f, initialTheme);
+  if (!blob) return showError("สร้างรูปไม่สำเร็จ กรุณาลองใหม่ครับ");
+  return deliverShareImage(blob, `fpl-gw${f.last.gw}-summary.png`, {
+    initialTheme,
+    onRenderTheme: (nextTheme) => renderGwSummaryCardBlob(f, nextTheme),
+  });
+}
+
+async function renderPostReviewCardBlob(r, theme) {
+  try { await document.fonts?.ready; } catch {}
+  const pal = sharePalette(theme);
+  const W = 1080, H = 1350, P = 72;
+  const c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const x = c.getContext("2d");
+  const font = getComputedStyle(document.body).fontFamily || "sans-serif";
+  const F = (w, px) => `${w} ${px}px ${font}`;
+  const g = x.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, pal.bg1); g.addColorStop(1, pal.bg2);
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.fillStyle = pal.brand; x.fillRect(0, 0, W, 12);
+  x.textBaseline = "top";
+  const s = r.summary || {};
+  const luck = r.luck || null;
+  const cap = r.captaincy || {};
+  const br = r.bench_regret || {};
+  const tr = r.transfers || {};
+  const v = r.verdict || {};
+  const isFull = r.mode === "full" && luck != null;
+  const teamName = state.teamData?.manager?.team_name || "FPL";
+  const signed = (n) => `${n >= 0 ? "+" : ""}${n}`;
+
+  x.fillStyle = pal.sub; x.font = F(700, 30);
+  x.fillText(`POST-GW REVIEW • GW${r.gw} • ${teamName}`, P, 68);
+  x.fillStyle = pal.text; x.font = F(800, 52);
+  x.fillText(String(v.label || "Luck vs Skill Scorecard").slice(0, 34), P, 120);
+
+  x.fillStyle = pal.pos; x.font = F(900, 188);
+  x.fillText(String(s.actual_net_pts ?? "-"), P - 6, 206);
+  const sw = x.measureText(String(s.actual_net_pts ?? "-")).width;
+  x.fillStyle = pal.sub; x.font = F(700, 42);
+  x.fillText(`แต้มสุทธิ (Gross ${s.actual_gross_pts ?? "-"})`, P + sw + 18, 326);
+
+  const tiles = [
+    ["Luck vs xPts", isFull ? signed(Number(luck.luck_delta).toFixed(1)) : "–", isFull ? Number(luck.luck_delta) >= 0 ? pal.pos : pal.neg : pal.sub],
+    ["Luck %ile", isFull ? `P${Math.round(Number(luck.luck_percentile))}` : "Audit", pal.brand],
+    ["เสียโอกาส", (Number(cap.cap_pts_lost || 0) + Number(br.bench_regret || 0)) ? `−${Number(cap.cap_pts_lost || 0) + Number(br.bench_regret || 0)}` : "0", (Number(cap.cap_pts_lost || 0) + Number(br.bench_regret || 0)) > 0 ? pal.neg : pal.pos],
+  ];
+  const tw = (W - P * 2 - 40) / 3;
+  tiles.forEach(([k, val, col], i) => {
+    const tx = P + i * (tw + 20), ty = 456;
+    x.fillStyle = pal.card; x.strokeStyle = pal.border; x.lineWidth = 2;
+    drawRoundedRect(x, tx, ty, tw, 138, 22); x.fill(); x.stroke();
+    x.fillStyle = pal.sub; x.font = F(600, 26); x.fillText(k, tx + 24, ty + 24);
+    x.fillStyle = col; x.font = F(800, 48); x.fillText(val, tx + 24, ty + 66);
+  });
+
+  // P10–P90 Range Bar (when pre-deadline snapshot exists)
+  let cy = 636;
+  if (isFull && luck.team_p10 != null && luck.team_p90 != null) {
+    const p10 = Number(luck.team_p10), p90 = Number(luck.team_p90), act = Number(s.actual_gross_pts ?? s.actual_net_pts ?? 0);
+    const lo = Math.min(p10, act) - 5, hi = Math.max(p90, act) + 5;
+    const span = Math.max(10, hi - lo);
+    const bx = P, bw = W - P * 2;
+    x.fillStyle = pal.card; x.strokeStyle = pal.border; x.lineWidth = 2;
+    drawRoundedRect(x, bx, cy, bw, 138, 22); x.fill(); x.stroke();
+    x.fillStyle = pal.sub; x.font = F(700, 26);
+    x.fillText(`ช่วงคะแนนคาดหวัง P10–P90 (${Math.round(p10)}–${Math.round(p90)}) vs จริง ${act}`, bx + 28, cy + 24);
+    const tx = bx + 28, ty = cy + 82, twBar = bw - 56;
+    x.fillStyle = pal.barBg;
+    drawRoundedRect(x, tx, ty, twBar, 18, 9); x.fill();
+    const x10 = tx + ((p10 - lo) / span) * twBar;
+    const x90 = tx + ((p90 - lo) / span) * twBar;
+    x.fillStyle = pal.brandSoft;
+    drawRoundedRect(x, x10, ty - 4, Math.max(8, x90 - x10), 26, 12); x.fill();
+    const xa = tx + ((act - lo) / span) * twBar;
+    x.fillStyle = Number(luck.luck_delta) >= 0 ? pal.pos : pal.neg;
+    x.beginPath(); x.arc(xa, ty + 9, 14, 0, Math.PI * 2); x.fill();
+    cy += 170;
+  }
+
+  // 3 decision rows
+  const items = [
+    ["กัปตัน", `${cap.cap_name || "-"} (${cap.cap_actual_pts ?? 0} แต้ม)`, Number(cap.cap_pts_lost || 0) ? `เสียโอกาส −${cap.cap_pts_lost}` : "เลือกถูก ✓", Number(cap.cap_pts_lost || 0) ? pal.neg : pal.pos],
+    ["ตัวจริง / สำรอง", r.active_chip === "bboost" ? "Bench Boost (นับ 15 คน)" : Number(br.bench_regret || 0) > 0 ? `Bench Regret ${br.bench_regret} แต้ม` : "จัด XI เหมาะสม", Number(br.bench_regret || 0) > 0 ? pal.neg : pal.pos],
+    ["การย้ายตัว", tr.count ? `${tr.count} ดีล${tr.hit_cost ? ` (hit −${tr.hit_cost})` : ""}` : "เก็บ FT", tr.count ? `${signed(Number(tr.net_pts || 0))} แต้ม` : "0", Number(tr.net_pts || 0) >= 0 ? pal.pos : pal.neg],
+  ];
+  items.forEach(([label, desc, badge, col]) => {
+    x.fillStyle = pal.card; x.strokeStyle = pal.border; x.lineWidth = 2;
+    drawRoundedRect(x, P, cy, W - P * 2, 118, 22); x.fill(); x.stroke();
+    x.fillStyle = pal.sub; x.font = F(700, 26); x.fillText(label, P + 28, cy + 20);
+    x.fillStyle = pal.text; x.font = F(700, 34); x.fillText(String(desc).slice(0, 36), P + 28, cy + 56);
+    x.textAlign = "right"; x.fillStyle = col; x.font = F(800, 34); x.fillText(badge, W - P - 28, cy + 44); x.textAlign = "left";
+    cy += 138;
+  });
+
+  x.fillStyle = pal.sub; x.font = F(600, 26);
+  x.fillText("FPL NBA NO BIAS • fplnba.web.app", P, H - 68);
+  return new Promise((res) => c.toBlob(res, "image/png"));
+}
+
+async function sharePostReviewCard(r, theme) {
+  if (!r || !r.gw) return showError("โหลดสรุปหลังจบ GW ก่อนครับ");
+  const initialTheme = getShareTheme(theme);
+  const blob = await renderPostReviewCardBlob(r, initialTheme);
+  if (!blob) return showError("สร้างรูปไม่สำเร็จ กรุณาลองใหม่ครับ");
+  return deliverShareImage(blob, `fpl-gw${r.gw}-review.png`, {
+    initialTheme,
+    onRenderTheme: (nextTheme) => renderPostReviewCardBlob(r, nextTheme),
+  });
+}
+
+function deliverShareImage(blob, filename, opts = {}) {
   return new Promise((resolve) => {
     document.getElementById("sharePreviewModal")?.classList.add("hidden");
     document.getElementById("sharePreviewOverlay")?.remove();
 
-    const url = URL.createObjectURL(blob);
+    let currentBlob = blob;
+    let currentUrl = URL.createObjectURL(currentBlob);
+    let currentTheme = getShareTheme(opts.initialTheme);
     let closed = false;
+    const uiPal = sharePalette(getShareTheme());
 
     const canShareFile = (() => {
       try {
         return (
           typeof File === "function" &&
           !!navigator.canShare &&
-          navigator.canShare({ files: [new File([blob], filename, { type: "image/png" })] })
+          navigator.canShare({ files: [new File([currentBlob], filename, { type: "image/png" })] })
         );
       } catch {
         return false;
@@ -155,13 +315,13 @@ function deliverShareImage(blob, filename) {
 
     const card = document.createElement("div");
     card.style.cssText =
-      "position:relative;width:100%;max-width:480px;max-height:100%;overflow:auto;box-sizing:border-box;padding:16px;border-radius:16px;background:#ffffff;color:#0f172a;display:flex;flex-direction:column;gap:12px;box-shadow:0 20px 50px rgba(0,0,0,0.35);";
+      `position:relative;width:100%;max-width:500px;max-height:100%;overflow:auto;box-sizing:border-box;padding:16px;border-radius:16px;background:${uiPal.bg1 === "#0c0f14" ? "#151922" : "#ffffff"};color:${uiPal.text};border:1px solid ${uiPal.border};display:flex;flex-direction:column;gap:12px;box-shadow:0 20px 50px rgba(0,0,0,0.35);`;
 
     const header = document.createElement("div");
     header.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;";
 
     const title = document.createElement("strong");
-    title.textContent = "พรีวิวรูปแชร์ทีม";
+    title.textContent = "พรีวิวรูปแชร์";
     title.style.cssText = "font-size:16px;";
 
     const closeX = document.createElement("button");
@@ -169,27 +329,67 @@ function deliverShareImage(blob, filename) {
     closeX.setAttribute("aria-label", "ปิด");
     closeX.textContent = "✕";
     closeX.style.cssText =
-      "border:none;background:#f1f5f9;color:#0f172a;width:32px;height:32px;border-radius:8px;font-size:16px;cursor:pointer;";
+      `border:1px solid ${uiPal.border};background:transparent;color:${uiPal.text};width:32px;height:32px;border-radius:8px;font-size:16px;cursor:pointer;`;
 
     header.append(title, closeX);
 
     const img = document.createElement("img");
-    img.src = url;
+    img.src = currentUrl;
     img.alt = filename;
     img.style.cssText =
-      "display:block;max-width:100%;max-height:68vh;object-fit:contain;border-radius:10px;margin:0 auto;";
+      "display:block;max-width:100%;max-height:64vh;object-fit:contain;border-radius:10px;margin:0 auto;";
+
+    let themeBar = null;
+    if (typeof opts.onRenderTheme === "function") {
+      themeBar = document.createElement("div");
+      themeBar.setAttribute("role", "group");
+      themeBar.setAttribute("aria-label", "เลือกธีมการ์ดแชร์");
+      themeBar.style.cssText =
+        `display:inline-flex;align-self:center;padding:3px;gap:3px;border-radius:10px;border:1px solid ${uiPal.border};background:${uiPal.bg1 === "#0c0f14" ? "#0c0f14" : "#f1f5f9"};`;
+      const mkBtn = (mode, label) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.dataset.shareTheme = mode;
+        b.textContent = label;
+        b.setAttribute("aria-pressed", String(currentTheme === mode));
+        b.style.cssText =
+          `border:none;padding:5px 12px;border-radius:7px;font-size:12.5px;font-weight:700;cursor:pointer;background:${currentTheme === mode ? (uiPal.bg1 === "#0c0f14" ? "#262f42" : "#ffffff") : "transparent"};color:${uiPal.text};`;
+        b.addEventListener("click", async () => {
+          if (currentTheme === mode) return;
+          currentTheme = mode;
+          themeBar.querySelectorAll("button").forEach((el) => {
+            const active = el.dataset.shareTheme === mode;
+            el.setAttribute("aria-pressed", String(active));
+            el.style.background = active ? (uiPal.bg1 === "#0c0f14" ? "#262f42" : "#ffffff") : "transparent";
+          });
+          try {
+            const nextBlob = await opts.onRenderTheme(mode);
+            if (!nextBlob || closed) return;
+            const prevUrl = currentUrl;
+            currentBlob = nextBlob;
+            currentUrl = URL.createObjectURL(currentBlob);
+            img.src = currentUrl;
+            URL.revokeObjectURL(prevUrl);
+          } catch (err) {
+            console.warn("theme re-render failed:", err);
+          }
+        });
+        return b;
+      };
+      themeBar.append(mkBtn("light", "☀️ สว่าง"), mkBtn("dark", "🌙 มืด"));
+    }
 
     const actions = document.createElement("div");
     actions.style.cssText = "display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;";
 
     const btnStyle =
-      "border:none;padding:10px 14px;border-radius:10px;font-size:14px;cursor:pointer;background:#e2e8f0;color:#0f172a;";
+      `border:1px solid ${uiPal.border};padding:10px 14px;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;background:transparent;color:${uiPal.text};`;
     const btnPrimaryStyle =
-      "border:none;padding:10px 14px;border-radius:10px;font-size:14px;cursor:pointer;background:#2563eb;color:#ffffff;";
+      "border:none;padding:10px 14px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;background:#c2410c;color:#ffffff;";
 
     const downloadFile = () => {
       const a = document.createElement("a");
-      a.href = url;
+      a.href = currentUrl;
       a.download = filename;
       a.rel = "noopener";
       document.body.appendChild(a);
@@ -212,7 +412,7 @@ function deliverShareImage(blob, filename) {
       shareBtn.style.cssText = btnPrimaryStyle;
       shareBtn.addEventListener("click", async () => {
         try {
-          const file = new File([blob], filename, { type: "image/png" });
+          const file = new File([currentBlob], filename, { type: "image/png" });
           await navigator.share({ files: [file], title: filename });
         } catch (err) {
           if (err?.name !== "AbortError") {
@@ -230,7 +430,9 @@ function deliverShareImage(blob, filename) {
     doneBtn.style.cssText = btnStyle;
     actions.append(doneBtn);
 
-    card.append(header, img, actions);
+    card.append(header);
+    if (themeBar) card.append(themeBar);
+    card.append(img, actions);
     overlay.append(card);
 
     const onKeyDown = (e) => {
@@ -242,7 +444,7 @@ function deliverShareImage(blob, filename) {
       closed = true;
       document.removeEventListener("keydown", onKeyDown);
       overlay.remove();
-      URL.revokeObjectURL(url);
+      URL.revokeObjectURL(currentUrl);
       resolve("previewed");
     }
 
@@ -553,5 +755,5 @@ function deliverShareImage(blob, filename) {
   };
 
 window.FPLTabs = window.FPLTabs || {};
-window.FPLTabs.sharecard = { shareGwSummaryCard, exportNodeAsPng, deliverShareImage };
+window.FPLTabs.sharecard = { shareGwSummaryCard, sharePostReviewCard, exportNodeAsPng, deliverShareImage, getShareTheme };
 })();

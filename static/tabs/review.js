@@ -73,6 +73,7 @@ function render(card, r, tid) {
       </div>
       <div class="ui-page-actions">
         ${opts ? `<select id="gwReviewSelect" aria-label="เลือก GW" class="rv-gw-select">${opts}</select>` : ""}
+        <button type="button" id="gwReviewShareBtn" class="btn btn-secondary btn-sm">📸 แชร์การ์ดสรุปผล</button>
         <button type="button" id="gwReviewOpenFullBtn" class="btn btn-secondary btn-sm">Scorecard เต็ม →</button>
       </div>
     </div>
@@ -88,6 +89,11 @@ function render(card, r, tid) {
     </div>`;
   card.classList.remove("hidden");
   card.querySelector("#gwReviewSelect")?.addEventListener("change", (e) => load(tid, Number(e.target.value)));
+  card.querySelector("#gwReviewShareBtn")?.addEventListener("click", () => {
+    loadTabModule("sharecard")
+      .then((m) => m.sharePostReviewCard?.(r))
+      .catch((err) => showError?.(`สร้างการ์ดแชร์ไม่สำเร็จ: ${err?.message || err}`));
+  });
   card.querySelector("#gwReviewOpenFullBtn")?.addEventListener("click", () => {
     if (typeof switchToTab === "function") switchToTab("postreview");
   });

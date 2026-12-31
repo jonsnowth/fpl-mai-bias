@@ -1351,7 +1351,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 3000);
   }
 
-  async function shareGwPrizeCardPng(data, sel, liveByEntry) {
+  async function shareGwPrizeCardPng(data, sel, liveByEntry, initialThemeArg) {
     if (!data || !sel) return;
     try {
       await document.fonts?.ready;
@@ -1375,154 +1375,171 @@
       })
     );
 
-    const W = 1080;
-    const rowH = 54;
-    const tblHeaderH = 106;
-    const tblH = tblHeaderH + Math.max(1, rows.length) * rowH + 22;
-    const H = Math.max(1220, 516 + tblH + 100);
-    const canvas = document.createElement("canvas");
-    canvas.width = W;
-    canvas.height = H;
-    const ctx = canvas.getContext("2d");
-    const FONT = (w, px) => `${w} ${px}px "Noto Sans Thai", system-ui, -apple-system, sans-serif`;
+    const renderPrizeBlob = async (themeMode) => {
+      const isDark = themeMode === "dark";
+      const pal = isDark
+        ? { bg0: "#0c0f14", bg1: "#151922", bg2: "#0a2e22", card: "rgba(15,23,42,0.8)", cardBorder: "rgba(148,163,184,0.28)", rowAlt: "rgba(255,255,255,0.04)", mineBg: "rgba(52,211,153,0.18)", mineBorder: "rgba(52,211,153,0.5)", text: "#f1f5f9", sub: "#94a3b8", accent: "#34d399", prize: "#fbbf24" }
+        : { bg0: "#f5f7fa", bg1: "#edf2f7", bg2: "#e2f5ee", card: "#ffffff", cardBorder: "#cbd5e1", rowAlt: "#f1f5f9", mineBg: "rgba(5,150,105,0.11)", mineBorder: "rgba(5,150,105,0.45)", text: "#0f172a", sub: "#475569", accent: "#047857", prize: "#c2410c" };
 
-    const grad = ctx.createLinearGradient(0, 0, W, H);
-    grad.addColorStop(0, "#0b1220");
-    grad.addColorStop(0.55, "#0f172a");
-    grad.addColorStop(1, "#064e3b");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, W, H);
+      const W = 1080;
+      const rowH = 54;
+      const tblHeaderH = 106;
+      const tblH = tblHeaderH + Math.max(1, rows.length) * rowH + 22;
+      const H = Math.max(1220, 516 + tblH + 100);
+      const canvas = document.createElement("canvas");
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext("2d");
+      const FONT = (w, px) => `${w} ${px}px "Noto Sans Thai", system-ui, -apple-system, sans-serif`;
 
-    const P = 64;
-    ctx.textBaseline = "top";
+      const grad = ctx.createLinearGradient(0, 0, W, H);
+      grad.addColorStop(0, pal.bg0);
+      grad.addColorStop(0.55, pal.bg1);
+      grad.addColorStop(1, pal.bg2);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = isDark ? "#f97316" : "#c2410c";
+      ctx.fillRect(0, 0, W, 12);
 
-    // Header
-    ctx.fillStyle = "#34d399";
-    ctx.font = FONT(700, 26);
-    ctx.fillText(`GW${gwNum} PRIZE SUMMARY • ${sel.provisional ? "ชั่วคราว" : "สรุปยอดแล้ว"}`, P, 54);
-    ctx.fillStyle = "#ffffff";
-    ctx.font = FONT(800, 44);
-    ctx.fillText(String(data.league_name || `League #${data.league_id}`).slice(0, 34), P, 94);
-    ctx.fillStyle = "#fbbf24";
-    ctx.font = FONT(700, 24);
-    ctx.fillText(`รวมรางวัล ${fmtBaht(totalPayout)}  ·  🥇 60฿  ·  🥈 40฿  ·  🥉 20฿`, P, 156);
+      const P = 64;
+      ctx.textBaseline = "top";
 
-    // Podium top 3
-    const cardGap = 20;
-    const cardW = (W - P * 2 - cardGap * 2) / 3;
-    const cardY = 212;
-    const cardH = 264;
-    const medals = ["🥇 อันดับ 1", "🥈 อันดับ 2", "🥉 อันดับ 3"];
-    const borders = ["#facc15", "#cbd5e1", "#f97316"];
-    const bgColors = ["#b45309", "#475569", "#9a3412"];
+      // Header
+      ctx.fillStyle = pal.accent;
+      ctx.font = FONT(700, 26);
+      ctx.fillText(`GW${gwNum} PRIZE SUMMARY • ${sel.provisional ? "ชั่วคราว" : "สรุปยอดแล้ว"}`, P, 54);
+      ctx.fillStyle = pal.text;
+      ctx.font = FONT(800, 44);
+      ctx.fillText(String(data.league_name || `League #${data.league_id}`).slice(0, 34), P, 94);
+      ctx.fillStyle = pal.prize;
+      ctx.font = FONT(700, 24);
+      ctx.fillText(`รวมรางวัล ${fmtBaht(totalPayout)}  ·  🥇 60฿  ·  🥈 40฿  ·  🥉 20฿`, P, 156);
 
-    for (let i = 0; i < 3; i += 1) {
-      const x = P + i * (cardW + cardGap);
-      roundRectFill(ctx, x, cardY, cardW, cardH, 20, "rgba(15,23,42,0.8)", borders[i]);
-      const p = podium[i];
-      ctx.fillStyle = borders[i];
-      ctx.font = FONT(800, 24);
-      ctx.textAlign = "center";
-      ctx.fillText(medals[i], x + cardW / 2, cardY + 18);
-      if (p) {
-        drawBadgeOrInitials(ctx, loadedBadges.get(Number(p.entry)), x + cardW / 2, cardY + 96, 38, p.entry_name, bgColors[i]);
+      // Podium top 3
+      const cardGap = 20;
+      const cardW = (W - P * 2 - cardGap * 2) / 3;
+      const cardY = 212;
+      const cardH = 264;
+      const medals = ["🥇 อันดับ 1", "🥈 อันดับ 2", "🥉 อันดับ 3"];
+      const borders = isDark ? ["#facc15", "#cbd5e1", "#f97316"] : ["#d97706", "#64748b", "#c2410c"];
+      const bgColors = ["#b45309", "#475569", "#9a3412"];
+
+      for (let i = 0; i < 3; i += 1) {
+        const x = P + i * (cardW + cardGap);
+        roundRectFill(ctx, x, cardY, cardW, cardH, 20, pal.card, borders[i]);
+        const p = podium[i];
+        ctx.fillStyle = borders[i];
+        ctx.font = FONT(800, 24);
         ctx.textAlign = "center";
-        ctx.fillStyle = "#ffffff";
-        ctx.font = FONT(800, 23);
-        ctx.fillText(String(p.entry_name || "").slice(0, 16), x + cardW / 2, cardY + 148);
-        ctx.fillStyle = "#94a3b8";
-        ctx.font = FONT(500, 18);
-        ctx.fillText(String(p.player_name || "").slice(0, 18), x + cardW / 2, cardY + 178);
-        ctx.fillStyle = "#34d399";
-        ctx.font = FONT(900, 26);
-        ctx.fillText(`${Number(p.net_points || 0)} แต้ม · ${fmtBaht(p.prize)}`, x + cardW / 2, cardY + 212);
-      } else {
-        ctx.fillStyle = "#64748b";
-        ctx.font = FONT(600, 22);
-        ctx.fillText("ยังไม่มีข้อมูล", x + cardW / 2, cardY + 124);
+        ctx.fillText(medals[i], x + cardW / 2, cardY + 18);
+        if (p) {
+          drawBadgeOrInitials(ctx, loadedBadges.get(Number(p.entry)), x + cardW / 2, cardY + 96, 38, p.entry_name, bgColors[i]);
+          ctx.textAlign = "center";
+          ctx.fillStyle = pal.text;
+          ctx.font = FONT(800, 23);
+          ctx.fillText(String(p.entry_name || "").slice(0, 16), x + cardW / 2, cardY + 148);
+          ctx.fillStyle = pal.sub;
+          ctx.font = FONT(500, 18);
+          ctx.fillText(String(p.player_name || "").slice(0, 18), x + cardW / 2, cardY + 178);
+          ctx.fillStyle = pal.accent;
+          ctx.font = FONT(900, 26);
+          ctx.fillText(`${Number(p.net_points || 0)} แต้ม · ${fmtBaht(p.prize)}`, x + cardW / 2, cardY + 212);
+        } else {
+          ctx.fillStyle = pal.sub;
+          ctx.font = FONT(600, 22);
+          ctx.fillText("ยังไม่มีข้อมูล", x + cardW / 2, cardY + 124);
+        }
+        ctx.textAlign = "left";
       }
-      ctx.textAlign = "left";
-    }
 
-    // GW scores table
-    const tblY = 510;
-    roundRectFill(ctx, P, tblY, W - P * 2, tblH, 22, "rgba(15,23,42,0.74)", "rgba(148,163,184,0.28)");
-    ctx.fillStyle = "#e2e8f0";
-    ctx.font = FONT(800, 26);
-    ctx.fillText(`📊 ตารางคะแนนเฉพาะ GW${gwNum}`, P + 28, tblY + 22);
+      // GW scores table
+      const tblY = 510;
+      roundRectFill(ctx, P, tblY, W - P * 2, tblH, 22, pal.card, pal.cardBorder);
+      ctx.fillStyle = pal.text;
+      ctx.font = FONT(800, 26);
+      ctx.fillText(`📊 ตารางคะแนนเฉพาะ GW${gwNum}`, P + 28, tblY + 22);
 
-    const colRank = P + 30;
-    const colTeam = P + 96;
-    const colCap = W - P - 390;
-    const colPlay = W - P - 270;
-    const colPts = W - P - 150;
-    const colPrize = W - P - 32;
+      const colRank = P + 30;
+      const colTeam = P + 96;
+      const colCap = W - P - 390;
+      const colPlay = W - P - 270;
+      const colPts = W - P - 150;
+      const colPrize = W - P - 32;
 
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = FONT(700, 20);
-    ctx.fillText("#", colRank, tblY + 68);
-    ctx.fillText("ทีม / ผู้จัดการ", colTeam, tblY + 68);
-    ctx.fillText("กัปตัน", colCap, tblY + 68);
-    ctx.textAlign = "right";
-    ctx.fillText("ลง", colPlay, tblY + 68);
-    ctx.fillText("คะแนน", colPts, tblY + 68);
-    ctx.fillText("รางวัล", colPrize, tblY + 68);
-    ctx.textAlign = "left";
-
-    rows.forEach((s, idx) => {
-      const ry = tblY + tblHeaderH + idx * rowH;
-      const isMine = Number(s.entry) === Number(state.teamId);
-      if (isMine) {
-        roundRectFill(ctx, P + 16, ry - 4, W - P * 2 - 32, 46, 10, "rgba(16,185,129,0.2)", "rgba(16,185,129,0.5)");
-      } else if (idx % 2 === 0) {
-        roundRectFill(ctx, P + 16, ry - 4, W - P * 2 - 32, 46, 10, "rgba(255,255,255,0.04)");
-      }
-      const liveRow = liveByEntry?.get(Number(s.entry));
-      const capName = s.captain || liveRow?.captain || "–";
-      const starters = s.starters ?? liveRow?.starters;
-      const played = s.played ?? liveRow?.played;
-      const playedTxt = starters ? `${Number(played || 0)}/${Number(starters)}` : "–";
-      const chipTag = s.chip ? ` [${CHIP_LABEL[s.chip] || s.chip}]` : "";
-      const hitTag = s.hit > 0 ? ` (-${Number(s.hit)})` : "";
-
-      ctx.fillStyle = s.place <= 3 ? "#facc15" : "#e2e8f0";
-      ctx.font = FONT(800, 22);
-      ctx.fillText(`#${s.place ?? idx + 1}`, colRank, ry + 7);
-      ctx.fillStyle = "#ffffff";
-      ctx.font = FONT(700, 21);
-      ctx.fillText(`${String(s.entry_name || "").slice(0, 22)}${chipTag}${isMine ? " ⭐" : ""}`, colTeam, ry + 7);
-      ctx.fillStyle = "#cbd5e1";
-      ctx.font = FONT(600, 19);
-      ctx.fillText(String(capName).slice(0, 12), colCap, ry + 8);
+      ctx.fillStyle = pal.sub;
+      ctx.font = FONT(700, 20);
+      ctx.fillText("#", colRank, tblY + 68);
+      ctx.fillText("ทีม / ผู้จัดการ", colTeam, tblY + 68);
+      ctx.fillText("กัปตัน", colCap, tblY + 68);
       ctx.textAlign = "right";
-      ctx.fillStyle = "#94a3b8";
-      ctx.font = FONT(600, 19);
-      ctx.fillText(playedTxt, colPlay, ry + 8);
-      ctx.fillStyle = "#ffffff";
-      ctx.font = FONT(800, 22);
-      ctx.fillText(`${Number(s.net_points ?? 0)}${hitTag}`, colPts, ry + 7);
-      ctx.fillStyle = Number(s.prize || 0) > 0 ? "#fbbf24" : "#64748b";
-      ctx.font = FONT(800, 21);
-      ctx.fillText(Number(s.prize || 0) > 0 ? fmtBaht(s.prize) : "–", colPrize, ry + 7);
+      ctx.fillText("ลง", colPlay, tblY + 68);
+      ctx.fillText("คะแนน", colPts, tblY + 68);
+      ctx.fillText("รางวัล", colPrize, tblY + 68);
       ctx.textAlign = "left";
-    });
 
-    // Footer
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = FONT(600, 22);
-    ctx.fillText("FPL ไร้อคติ (NO BIAS) • fplnba.web.app", P, H - 62);
-    ctx.textAlign = "right";
-    ctx.fillStyle = "#64748b";
-    ctx.font = FONT(500, 20);
-    ctx.fillText(new Date().toLocaleDateString("th-TH"), W - P, H - 62);
+      rows.forEach((s, idx) => {
+        const ry = tblY + tblHeaderH + idx * rowH;
+        const isMine = Number(s.entry) === Number(state.teamId);
+        if (isMine) {
+          roundRectFill(ctx, P + 16, ry - 4, W - P * 2 - 32, 46, 10, pal.mineBg, pal.mineBorder);
+        } else if (idx % 2 === 0) {
+          roundRectFill(ctx, P + 16, ry - 4, W - P * 2 - 32, 46, 10, pal.rowAlt);
+        }
+        const liveRow = liveByEntry?.get(Number(s.entry));
+        const capName = s.captain || liveRow?.captain || "–";
+        const starters = s.starters ?? liveRow?.starters;
+        const played = s.played ?? liveRow?.played;
+        const playedTxt = starters ? `${Number(played || 0)}/${Number(starters)}` : "–";
+        const chipTag = s.chip ? ` [${CHIP_LABEL[s.chip] || s.chip}]` : "";
+        const hitTag = s.hit > 0 ? ` (-${Number(s.hit)})` : "";
 
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+        ctx.fillStyle = s.place <= 3 ? pal.prize : pal.text;
+        ctx.font = FONT(800, 22);
+        ctx.fillText(`#${s.place ?? idx + 1}`, colRank, ry + 7);
+        ctx.fillStyle = pal.text;
+        ctx.font = FONT(700, 21);
+        ctx.fillText(`${String(s.entry_name || "").slice(0, 22)}${chipTag}${isMine ? " ⭐" : ""}`, colTeam, ry + 7);
+        ctx.fillStyle = pal.sub;
+        ctx.font = FONT(600, 19);
+        ctx.fillText(String(capName).slice(0, 12), colCap, ry + 8);
+        ctx.textAlign = "right";
+        ctx.fillStyle = pal.sub;
+        ctx.font = FONT(600, 19);
+        ctx.fillText(playedTxt, colPlay, ry + 8);
+        ctx.fillStyle = pal.text;
+        ctx.font = FONT(800, 22);
+        ctx.fillText(`${Number(s.net_points ?? 0)}${hitTag}`, colPts, ry + 7);
+        ctx.fillStyle = Number(s.prize || 0) > 0 ? pal.prize : pal.sub;
+        ctx.font = FONT(800, 21);
+        ctx.fillText(Number(s.prize || 0) > 0 ? fmtBaht(s.prize) : "–", colPrize, ry + 7);
+        ctx.textAlign = "left";
+      });
+
+      // Footer
+      ctx.fillStyle = pal.sub;
+      ctx.font = FONT(600, 22);
+      ctx.fillText("FPL NBA NO BIAS • fplnba.web.app", P, H - 62);
+      ctx.textAlign = "right";
+      ctx.fillStyle = pal.sub;
+      ctx.font = FONT(500, 20);
+      ctx.fillText(new Date().toLocaleDateString("th-TH"), W - P, H - 62);
+
+      return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    };
+
+    const initialTheme = initialThemeArg === "dark" || initialThemeArg === "light"
+      ? initialThemeArg
+      : document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+    const blob = await renderPrizeBlob(initialTheme);
     if (!blob) return showError("สร้างรูปสรุปรางวัล GW ไม่สำเร็จ กรุณาลองใหม่ครับ");
     const filename = `gw${gwNum}-prize-${data.league_id}.png`;
     try {
       const shareMod = await loadTabModule("sharecard");
       if (shareMod && typeof shareMod.deliverShareImage === "function") {
-        return await shareMod.deliverShareImage(blob, filename);
+        return await shareMod.deliverShareImage(blob, filename, {
+          initialTheme,
+          onRenderTheme: (nextTheme) => renderPrizeBlob(nextTheme),
+        });
       }
     } catch {
       // fallback to direct download
