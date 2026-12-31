@@ -5093,3 +5093,27 @@ body.dev-mode-on [data-dev-key]:hover {
   gap: 6px 12px; padding: 5px 0; border-bottom: 1px solid var(--border); font-size: 12px;
 }
 .rv-duel-row:last-child { border-bottom: 0; }
+
+/* ==================== P2.8 PREMIUM UX/UI 2.0 ==================== */
+html, body { overflow-x: clip; max-width: 100%; }
+.table-wrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring, 0 0 0 2px rgba(242, 109, 22, 0.45));
+}
+.card, .tab-panel, .modal-card { min-width: 0; overflow-wrap: anywhere; }
+.skeleton-box, .skel-row, .skel-card {
+  border-radius: var(--radius-sm, 8px);
+}
+@media (max-width: 768px) {
+  :root { --tap-min: 40px; }
+  .btn, .btn-sm, .rv-mode-btn, .mgw-pill-btn, .sub-tab-btn, .gc-chip, .fplr-side-tab {
+    min-height: 36px;
+  }
+}
+@media (max-width: 360px) {
+  .app-shell { padding-left: 8px; padding-right: 8px; }
+  .card { padding: 10px; }
+  .topbar { gap: 6px; }
+  .topbar-page-text h1 { font-size: 1rem; }
+}

@@ -17,6 +17,18 @@
   --purple: #7c3aed;
   --shadow: 0 2px 14px rgba(15, 36, 71, 0.08);
   --radius: 14px;
+  /* P2.8 Central Design Tokens (Pitch = Design Master) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+  --tap-min: 34px;
+  --focus-ring: 0 0 0 2px color-mix(in srgb, var(--emerald) 45%, transparent);
   /* Shared on-pitch / bench card width so bench cards match pitch proportions */
   --card-w: 104px;
 }

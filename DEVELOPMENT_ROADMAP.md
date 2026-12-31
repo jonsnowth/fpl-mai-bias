@@ -93,9 +93,9 @@ python -m unittest discover -s tests -q   → 260 tests, OK
 | **P1-5. Deadline Assistant** (ผู้ช่วยก่อนเดดไลน์) | `live.js` (557), `injuries.js` (428), `fixtures.js` (581), `client.py` (616) ดึงข่าว/บาดเจ็บ/ราคาได้ | ยังไม่มี notification/reminder ก่อนเดดไลน์ (web push หรือ in-app countdown + checklist), ไม่มี "last-minute check" สรุปสิ่งที่ต้องตัดสินใจภายใน X ชั่วโมง | Phase 2 | DONE |
 | **P1-6. Mini League Strategy** (กลยุทธ์มินิลีก) | `rivals.py` (280) + `rivals.js` (215) + `league.js` (186) วิเคราะห์คู่แข่งในลีกและ differential ได้ | ขาด strategy engine ที่แนะนำ "โอนตามคู่แข่ง vs ตามค่าคาดหมาย" ตามอันดับ/ระยะห่าง, ไม่มี simulation ความน่าจะเป็นในการแซง/รักษาอันดับ, ไม่มี per-rival threat board | Phase 2 | DONE |
 | **P1-7. Cloud Sync 2.0** (ซิงก์คลาวด์) | `firebase-sync.js` (460) + `auth-sync.js` + `firestore.rules` (owner-only users/{uid}) + `sw.js` (77) ออฟไลน์ cached shell | ยังไม่มี conflict resolution / multi-device merge, ไม่มี offline write queue + replay, ไม่มี versioned schema migration และไม่มี sync status indicator ที่ชัดเจน | Phase 2 | DONE |
-| **P2-8. Premium UX/UI 2.0** (ยกระดับประสบการณ์) | `index.html`, `app.js` (1,044), `core/ui-helpers.js`, `core/modals.js`, `cmdpalette.js` (206), `sharecard.js` (557) — UI ใช้งานได้ครบทุก tab | ยังไม่มี design token system, dark/light theme ที่สมบูรณ์, responsive/mobile-first tuning, accessibility (ARIA, keyboard nav, contrast), motion/perf budget, และ component library ที่ reuse ได้ | Phase 3 | PLANNED |
+| **P2-8. Premium UX/UI 2.0** (ยกระดับประสบการณ์) | `index.html`, `app.js` (1,044), `core/ui-helpers.js`, `core/modals.js`, `cmdpalette.js` (206), `sharecard.js` (557) — UI ใช้งานได้ครบทุก tab | ยังไม่มี design token system, dark/light theme ที่สมบูรณ์, responsive/mobile-first tuning, accessibility (ARIA, keyboard nav, contrast), motion/perf budget, และ component library ที่ reuse ได้ | Phase 3 | DONE |
 
-**สรุปสถานะ**: P0 ทั้ง 4 ข้อ = `DONE` · P1 ทั้ง 3 ข้อ = `DONE` · P2 ข้อ 8 = `PLANNED`
+**สรุปสถานะ**: P0 ทั้ง 4 ข้อ = `DONE` · P1 ทั้ง 3 ข้อ = `DONE` · P2 ข้อ 8 = `DONE`
 
 ---
 

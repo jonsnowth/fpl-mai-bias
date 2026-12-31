@@ -214,6 +214,8 @@ function runPendingLeagueLoad() {
   $("#loadLeagueBtn")?.click();
 }
 
+const tabScrollPos = new Map();
+
 function switchToTab(tabName, updateUrl = true, requestedSub = "") {
   const hash = parseHashRoute();
   // A sub-page belongs only to its own parent. Explicit links override saved preferences.
@@ -221,6 +223,10 @@ function switchToTab(tabName, updateUrl = true, requestedSub = "") {
     (updateUrl && tabName === "transfers" ? savedSubTab("transfers") : ""));
   const { tab: target, sub: activeSub } = resolvePage(tabName, sub);
   const previous = document.querySelector(".tab-panel.active");
+  const prevTab = previous?.id?.startsWith("tab-") ? previous.id.slice(4) : "";
+  if (prevTab && prevTab !== target) {
+    tabScrollPos.set(prevTab, window.scrollY || 0);
+  }
   if (previous && previous.id !== `tab-${target}`) showError("");
   if (target === "league") setTimeout(runPendingLeagueLoad, 0);
   $$(".tab-panel").forEach((p) => {
@@ -241,7 +247,10 @@ function switchToTab(tabName, updateUrl = true, requestedSub = "") {
   if (updateUrl && window.location.hash !== nextHash) {
     history.pushState(null, "", nextHash);
   }
-  if (updateUrl && previous && previous.id !== `tab-${target}`) window.scrollTo(0, 0);
+  if (updateUrl && previous && previous.id !== `tab-${target}`) {
+    const restoreY = tabScrollPos.get(target) || 0;
+    requestAnimationFrame(() => window.scrollTo(0, restoreY));
+  }
   const group = SUB_PAGES[target];
   if (group) activateSubTab(group.attr, activeSub, group.prefix, false);
   if (target === "fixtures") {
