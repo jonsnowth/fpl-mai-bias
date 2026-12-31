@@ -373,7 +373,10 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
     const note = $("#teamLoadMessage");
     if (note) note.textContent = `โหลดทีม #${teamId} ไม่สำเร็จ${state.teamId ? ` · ยังแสดงทีม #${state.teamId}` : ""}`;
     $("#teamLoadNotice")?.classList.remove("hidden");
-    if (!state.teamData) $$(".demo-trigger-btn").forEach((b) => b.classList.remove("hidden"));
+    if (!state.teamData) {
+      document.documentElement.classList.remove("has-initial-team");
+      $$(".demo-trigger-btn").forEach((b) => b.classList.remove("hidden"));
+    }
     // FPL answers 503 for a while after each deadline while it updates the game
     const fplBusy = /FPL API ไม่ว่าง \(5\d\d\)/.test(err.message || "");
     showError(

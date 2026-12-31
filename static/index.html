@@ -50,9 +50,9 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=a3846d30" />
-  <link rel="stylesheet" href="/styles-extra.css?v=6cd13ced" media="print" onload="this.media='all'" />
-  <noscript><link rel="stylesheet" href="/styles-extra.css?v=6cd13ced" /></noscript>
+  <link rel="stylesheet" href="/styles.css?v=a10bdc84" />
+  <link rel="stylesheet" href="/styles-extra.css?v=7548c6af" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="/styles-extra.css?v=7548c6af" /></noscript>
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -63,6 +63,7 @@
       if (localStorage.getItem("fpl_density") === "compact") document.documentElement.classList.add("density-compact");
       var savedScale = localStorage.getItem("fpl_font_scale") || "1.12";
       document.documentElement.style.setProperty("--ui-scale", savedScale);
+      try { if (new URLSearchParams(location.search).get("team") || localStorage.getItem("fpl_last_team")) document.documentElement.classList.add("has-initial-team"); } catch (e) {}
     })();
   </script>
 </head>
@@ -1650,7 +1651,7 @@
   <script src="/core/api-swr.js?v=1cf8c49f" defer></script>
   <script src="/core/auth-sync.js?v=356f2c10" defer></script>
   <script src="/core/modals.js?v=b51ce516" defer></script>
-  <script src="/core/team-loader.js?v=74150888" defer></script>
+  <script src="/core/team-loader.js?v=bd39ae48" defer></script>
   <script src="/core/router.js?v=64a1b145" defer></script>
   <script src="/tabs/pitch.js?v=db2b8de1" defer></script>
   <script src="/app.js?v=c2ef2eb9" defer></script>

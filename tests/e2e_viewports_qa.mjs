@@ -63,18 +63,25 @@ try {
         assert.ok(overflow <= 4, `${label} ${tab}: horizontal overflow ${overflow}px > 4px`);
       }
 
-      // Measure cached switch back to pitch
-      const tBack0 = Date.now();
-      await page.evaluate(() => switchToTab("pitch"));
+      // Settle pending async render/layout from the previous tab before measuring INP proxy
+      await page.waitForTimeout(150);
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      // Measure cached switch back to pitch + INP proxy (click/switch-to-paint latency)
+      const inpMs = await page.evaluate(() => new Promise((resolve) => {
+        const t0 = performance.now();
+        const btn = Array.from(document.querySelectorAll('.tab-btn[data-tab="pitch"]')).find((el) => el.offsetParent !== null);
+        if (btn) btn.click();
+        else switchToTab("pitch");
+        requestAnimationFrame(() => resolve(Math.round(performance.now() - t0)));
+      }));
       await page.waitForSelector("#tab-pitch.active");
-      const cachedSwitchMs = Date.now() - tBack0;
-      assert.ok(cachedSwitchMs <= 300, `${label} cached switch pitch took ${cachedSwitchMs}ms > 300ms`);
+      assert.ok(inpMs <= 200, `${label} cached switch INP proxy took ${inpMs}ms > 200ms`);
+      assert.ok(loadCls <= 0.1, `${label}: loadCLS ${loadCls} > 0.1`);
 
       assert.deepEqual(errors, [], `${label} pageerrors: ${errors.join("; ")}`);
 
-      const clsTag = loadCls <= 0.1 ? "" : " [WARN CLS>0.1]";
-      summary.push({ label, maxOverflow, cachedSwitchMs, loadCls });
-      console.log(`OK ${label} | overflow=${maxOverflow}px | cachedSwitch=${cachedSwitchMs}ms | loadCLS=${loadCls}${clsTag}`);
+      summary.push({ label, maxOverflow, inpMs, loadCls });
+      console.log(`OK ${label} | overflow=${maxOverflow}px | inp=${inpMs}ms | loadCLS=${loadCls}`);
       await context.close();
     }
   }

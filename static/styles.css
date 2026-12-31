@@ -1557,6 +1557,18 @@ input:focus, select:focus {
   display: none !important;
 }
 
+/* Loading Overlay (kept in critical CSS to prevent CLS when styles-extra.css loads) */
+.loading-overlay{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(340px,calc(100vw - 24px));padding:10px 14px;border-radius:14px;background:rgba(15,23,42,.92);border:1px solid rgba(255,255,255,.14);box-shadow:0 10px 28px rgba(2,6,23,.35);backdrop-filter:blur(8px);display:flex;flex-direction:column;align-items:stretch;gap:6px;z-index:999;color:#fff;pointer-events:none}
+.loading-overlay .skeleton-card-box{display:none}
+.loading-overlay #loadingText{margin:0;font-size:12.5px;font-weight:700;color:#f8fafc;text-align:left}
+.spinner{width:40px;height:40px;border:3px solid rgba(255,255,255,.2);border-top-color:#00e68a;border-radius:50%;animation:spin .75s linear infinite}
+.loading-progress-wrap{width:100%;display:flex;align-items:center;gap:8px}
+.loading-progress-track{flex:1;height:7px;background:rgba(255,255,255,.16);border-radius:999px;overflow:hidden}
+.loading-progress-bar{width:0%;height:100%;background:linear-gradient(90deg,#00e68a,#38bdf8);border-radius:999px;transition:width .18s ease}
+.loading-percent{font-size:13px;font-weight:800;color:#00e68a;min-width:38px;text-align:right}
+@media (max-width:768px){.loading-overlay{bottom:calc(74px + env(safe-area-inset-bottom,0px))}}
+@keyframes spin{to{transform:rotate(360deg)}}
+
 /* Mobile 390px accessibility & overflow polish */
 html, body {
   overflow-x: clip;
@@ -2677,6 +2689,7 @@ body {
 
 /* ---- Global shell: header ---- */
 body:has(#tab-live.active #welcomeCard:not(.hidden)) #topbarSearchBox{display:none}
+html.has-initial-team .topbar > #topbarSearchBox{display:none}
 #loadTeamBtn{background:var(--surface)!important;color:var(--text)!important;border:1px solid var(--line-strong)!important}
 @media (max-width:560px){
   .topbar{padding:8px 10px!important;gap:6px!important;flex-wrap:wrap}

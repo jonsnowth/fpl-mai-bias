@@ -119,3 +119,10 @@ python -m unittest discover -s tests -q   → 260 tests, OK
 3. **Phase 3 (P2)** — design tokens, theme, a11y, responsive, component library
 
 ทุก Phase ต้องผ่านเกณฑ์: เทสต์ ≥ 260 ผ่านครบ → deploy ด้วย `deploy.bat` → ตรวจบน https://fplnba.web.app
+
+---
+
+## 5. บันทึกการปิดงานเพิ่มเติม (Polish & Resilience QA)
+
+- **Mobile CLS ≤ 0.1**: ย้าย `.loading-overlay` มาอยู่ใน critical CSS (`static/styles.css`), เอา `.btn, .btn-sm` ออกจากกฎ `min-height: 36px` ใน `styles-extra.css` เพื่อไม่ให้ปุ่มหดหลังโหลด async CSS และเพิ่มคลาส `has-initial-team` เพื่อซ่อน `#topbarSearchBox` ล่วงหน้าเมื่อมีทีมที่โหลดอยู่ (และเอาออกเมื่อโหลดทีมไม่สำเร็จ)
+- **Strict QA & Resilience E2E**: อัปเดต `tests/e2e_viewports_qa.mjs` ให้บังคับ `CLS <= 0.1` และ `INP proxy <= 200ms` ครบทั้ง 16 combinations พร้อมเพิ่ม `tests/e2e_resilience.mjs` ทดสอบ Guest, Team Reload, Slow API, API Failure/Empty Payload และ Multi-tab
