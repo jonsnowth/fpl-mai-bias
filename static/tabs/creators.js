@@ -228,7 +228,7 @@ function renderCreatorConsensus() {
       return `
         <div class="consensus-row">
           <span class="consensus-rank">#${i + 1}</span>
-          <span class="consensus-name"><span class="pos-pill pos-${p.pos}">${p.pos_name}</span> <strong>${p.web_name}</strong> <span class="muted">${p.team_short}</span>${tag}</span>
+          <span class="consensus-name"><span class="pos-pill pos-${p.pos}">${escHtml(p.pos_name)}</span> <strong>${escHtml(p.web_name)}</strong> <span class="muted">${escHtml(p.team_short)}</span>${tag}</span>
           <span class="consensus-meta">${fmtCost(p.now_cost)}</span>
           <span class="consensus-meta">ถือ ${r.owners}/${n} • C ${r.caps}</span>
           <span class="consensus-bar-wrap">

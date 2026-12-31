@@ -93,7 +93,7 @@ async function openPlayerDetail(pid, nodeEl = null) {
   const ex = playerDetailExtras(p, liveRow);
   body.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-      <h3 style="margin:0;">${p.full_name || p.web_name} <span class="muted">(${p.team_short})</span></h3>
+      <h3 style="margin:0;">${escHtml(p.full_name || p.web_name)} <span class="muted">(${escHtml(p.team_short)})</span></h3>
       <button type="button" class="btn btn-secondary btn-sm" data-close-el="playerDetailModal">✕ ปิด</button>
     </div>
     <div id="pdExplain" style="margin:10px 0;"></div>
@@ -502,6 +502,10 @@ function setupAccessibleDialog(modalEl, { panelSelector = ".card, .team-sheet-pa
     const back = returnFocus;
     returnFocus = null;
     if (back && document.contains(back)) back.focus();
+    else if (back?.dataset?.pid) {
+      const pid = Number(back.dataset.pid);
+      document.querySelector(`main.active .player-node[data-pid="${pid}"]`)?.focus();
+    }
   };
   const open = () => {
     if (isOpen()) return;

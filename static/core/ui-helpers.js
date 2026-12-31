@@ -358,7 +358,7 @@ function populateDatalist(players) {
   const dl = $("#playersDatalist");
   if (!dl) return;
   dl.innerHTML = players
-    .map((p) => `<option value="${p.web_name} (${p.team_short}) - ${fmtCost(p.now_cost)} [#${p.id}]"></option>`)
+    .map((p) => `<option value="${escHtml(p.web_name)} (${escHtml(p.team_short)}) - ${fmtCost(p.now_cost)} [#${p.id}]"></option>`)
     .join("");
 }
 
@@ -407,10 +407,40 @@ function wirePlayerAutocomplete(inputId, listId) {
   if (!input || !list || input.dataset.acWired) return;
   input.dataset.acWired = "1";
 
-  const hide = () => list.classList.add("hidden");
+  let active = -1;
+  input.setAttribute("role", "combobox");
+  input.setAttribute("aria-controls", listId);
+  input.setAttribute("aria-autocomplete", "list");
+  const hide = () => {
+    active = -1;
+    input.removeAttribute("aria-activedescendant");
+    input.setAttribute("aria-expanded","false");
+    list.classList.add("hidden");
+  };
+  hide();
+  input.addEventListener("keydown", e => {
+    if (e.key === "Escape") { hide(); return; }
+    if (!["ArrowDown","ArrowUp","Enter"].includes(e.key)) return;
+    if (list.classList.contains("hidden")) {
+      if (e.key === "Enter") return;
+      render();
+    }
+    const items = [...list.querySelectorAll(".cmp-ac-item")];
+    if (!items.length) return;
+    e.preventDefault();
+    if (e.key === "Enter") { items[Math.max(0,active)].click(); return; }
+    active = (active < 0 && e.key === "ArrowUp") ? items.length-1 :
+      (active + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+    items.forEach((item,i)=>item.setAttribute("aria-selected",String(i===active)));
+    input.setAttribute("aria-activedescendant",items[active].id);
+    items[active].scrollIntoView({block:"nearest"});
+  });
   const escAc = (v) =>
     String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const render = () => {
+    active = -1;
+    input.setAttribute("aria-expanded","true");
+    input.removeAttribute("aria-activedescendant");
     const raw = (input.value || "").trim();
     const q = raw.includes("[#") ? "" : normSearch(raw);
     const pool = Array.isArray(state.playersIndex) ? state.playersIndex : [];
@@ -437,8 +467,8 @@ function wirePlayerAutocomplete(inputId, listId) {
     }
     list.innerHTML = matches
       .map(
-        (p) =>
-          `<button type="button" class="cmp-ac-item" data-id="${p.id}" data-name="${escAc(p.web_name)}" data-val="${escAc(
+        (p,i) =>
+          `<button type="button" class="cmp-ac-item" role="option" id="${listId}-${i}" tabindex="-1" data-id="${p.id}" data-name="${escAc(p.web_name)}" data-val="${escAc(
             `${p.web_name} (${p.team_short}) - ${fmtCost(p.now_cost)} [#${p.id}]`
           )}"><span><strong>${escAc(p.web_name)}</strong> <span class="muted">${escAc(p.team_short)}</span></span><span class="muted">${fmtCost(p.now_cost)}</span></button>`
       )
@@ -475,7 +505,8 @@ function wirePlayerAutocomplete(inputId, listId) {
     input.value = btn.dataset.name || btn.dataset.val || "";
     hide();
     input.dispatchEvent(new Event("change", { bubbles: true }));
-    input.blur();
+    input.focus();
+    hide();
   });
 }
 

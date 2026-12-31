@@ -22,9 +22,9 @@ function renderPlanCardHtml(item, idx, nextGwLabel, horizon) {
           .map(
             (s) => `
           <div class="swap-line">
-            <span>❌ <span class="pos-pill pos-${s.out.pos}">${s.out.pos_name || ""}</span> <strong>${s.out.web_name}</strong> <span class="muted">(${fmtCost(s.out.selling_cost)})</span> ${priceRiskBadge(s.out.id, "out")} ${lockBanBtn(s.out.id, "out")}</span>
+            <span>❌ <span class="pos-pill pos-${s.out.pos}">${s.out.pos_name || ""}</span> <strong>${escHtml(s.out.web_name)}</strong> <span class="muted">(${fmtCost(s.out.selling_cost)})</span> ${priceRiskBadge(s.out.id, "out")} ${lockBanBtn(s.out.id, "out")}</span>
             <span>➔</span>
-            <span>✅ <span class="pos-pill pos-${s.in.pos}">${s.in.pos_name || ""}</span> <strong>${s.in.web_name}</strong> <span class="muted">(${fmtCost(s.in.now_cost)})</span> ${priceRiskBadge(s.in.id, "in")} ${lockBanBtn(s.in.id, "in")}</span>
+            <span>✅ <span class="pos-pill pos-${s.in.pos}">${s.in.pos_name || ""}</span> <strong>${escHtml(s.in.web_name)}</strong> <span class="muted">(${fmtCost(s.in.now_cost)})</span> ${priceRiskBadge(s.in.id, "in")} ${lockBanBtn(s.in.id, "in")}</span>
           </div>`
           )
           .join("")
@@ -219,7 +219,7 @@ function renderReplacementPanel(tr) {
 
   const opts = [...squad]
     .sort((a, b) => a.pos - b.pos || a.web_name.localeCompare(b.web_name))
-    .map((p) => `<option value="${p.id}" ${p.id === out.id ? "selected" : ""}>${p.pos_name} • ${p.web_name} (ขาย ${fmtCost(p.selling_cost)})</option>`)
+    .map((p) => `<option value="${p.id}" ${p.id === out.id ? "selected" : ""}>${escHtml(p.pos_name)} • ${escHtml(p.web_name)} (ขาย ${fmtCost(p.selling_cost)})</option>`)
     .join("");
   const rowsHtml = cands.length
     ? cands
@@ -227,7 +227,7 @@ function renderReplacementPanel(tr) {
           const d = Number(c.horizon_xpts) - Number(out.horizon_xpts);
           const left = budget - c.now_cost;
           return `<tr>
-            <td><span class="pos-pill pos-${c.pos}">${c.pos_name}</span> <strong>${c.web_name}</strong> <span class="muted">${c.team_short}</span> ${priceRiskBadge(c.id, "in")}</td>
+            <td><span class="pos-pill pos-${c.pos}">${escHtml(c.pos_name)}</span> <strong>${escHtml(c.web_name)}</strong> <span class="muted">${escHtml(c.team_short)}</span> ${priceRiskBadge(c.id, "in")}</td>
             <td>${fmtCost(c.now_cost)}</td>
             <td class="${left < 0 ? "gain-neg" : "muted"}">${fmtCost(left)}</td>
             <td><strong>${Number(c.horizon_xpts).toFixed(1)}</strong></td>
@@ -244,7 +244,7 @@ function renderReplacementPanel(tr) {
   box.innerHTML = `
     <div class="repl-head">
       <strong>🔁 ตัวแทนแทนนักเตะที่เลือก (Replacement)</strong>
-      <span class="muted">งบรวมถ้าขาย ${out.web_name}: ${fmtCost(budget)} (ITB ${fmtCost(tr.bank)} + ราคาขาย ${fmtCost(out.selling_cost)})</span>
+      <span class="muted">งบรวมถ้าขาย ${escHtml(out.web_name)}: ${fmtCost(budget)} (ITB ${fmtCost(tr.bank)} + ราคาขาย ${fmtCost(out.selling_cost)})</span>
     </div>
     <div class="repl-controls">
       <select id="replOutSelect" aria-label="เลือกนักเตะที่จะขาย">${opts}</select>
@@ -254,7 +254,7 @@ function renderReplacementPanel(tr) {
     </div>
     <div class="table-wrap">
       <table class="data-table compact">
-        <thead><tr><th>ตัวแทน</th><th>ราคา</th><th>เงินเหลือ</th><th>xPts ${tr.horizon} GW</th><th>Δ vs ${out.web_name}</th><th></th></tr></thead>
+        <thead><tr><th>ตัวแทน</th><th>ราคา</th><th>เงินเหลือ</th><th>xPts ${tr.horizon} GW</th><th>Δ vs ${escHtml(out.web_name)}</th><th></th></tr></thead>
         <tbody>${rowsHtml}</tbody>
       </table>
     </div>`;
@@ -304,7 +304,7 @@ function trMatchupHtml(plan) {
       const side = (p, cost, kind) => `
         <div class="trm-card trm-${kind}">
           <div class="trm-tag">${kind === "out" ? "ขายออก (OUT)" : "ซื้อเข้า (IN)"}</div>
-          <div class="trm-name"><span class="pos-pill pos-${p.pos}">${p.pos_name || ""}</span> <strong>${p.web_name}</strong></div>
+          <div class="trm-name"><span class="pos-pill pos-${p.pos}">${p.pos_name || ""}</span> <strong>${escHtml(p.web_name)}</strong></div>
           <div class="trm-meta"><span class="trm-cost">${fmtCost(cost)}</span> ${priceRiskBadge(p.id, kind)}</div>
           <div class="trm-act">${lockBanBtn(p.id, kind, true)}</div>
         </div>`;
@@ -341,9 +341,9 @@ function trSwapLinesHtml(plan) {
     .map(
       (s) => `
       <div class="tr-swap">
-        <span class="tr-swap-out"><span class="pos-pill pos-${s.out.pos}">${s.out.pos_name || ""}</span> <strong>${s.out.web_name}</strong> <span class="muted">${fmtCost(s.out.selling_cost)}</span> ${priceRiskBadge(s.out.id, "out")} ${lockBanBtn(s.out.id, "out")}</span>
+        <span class="tr-swap-out"><span class="pos-pill pos-${s.out.pos}">${s.out.pos_name || ""}</span> <strong>${escHtml(s.out.web_name)}</strong> <span class="muted">${fmtCost(s.out.selling_cost)}</span> ${priceRiskBadge(s.out.id, "out")} ${lockBanBtn(s.out.id, "out")}</span>
         <span class="tr-swap-arrow" aria-hidden="true">➔</span>
-        <span class="tr-swap-in"><span class="pos-pill pos-${s.in.pos}">${s.in.pos_name || ""}</span> <strong>${s.in.web_name}</strong> <span class="muted">${fmtCost(s.in.now_cost)}</span> ${priceRiskBadge(s.in.id, "in")} ${trInCalPills(s.in)} ${lockBanBtn(s.in.id, "in")}</span>
+        <span class="tr-swap-in"><span class="pos-pill pos-${s.in.pos}">${s.in.pos_name || ""}</span> <strong>${escHtml(s.in.web_name)}</strong> <span class="muted">${fmtCost(s.in.now_cost)}</span> ${priceRiskBadge(s.in.id, "in")} ${trInCalPills(s.in)} ${lockBanBtn(s.in.id, "in")}</span>
       </div>`
     )
     .join("");
@@ -355,7 +355,7 @@ function renderTrVerdict(tr, opts, winner) {
   if (!el) return;
   const roll = opts.find((o) => o.key === "roll");
   const hz = `${tr.horizon} GW`;
-  const names = (plan) => plan.swaps.map((s) => `${s.out.web_name} ➔ <strong>${s.in.web_name}</strong>`).join(", ");
+  const names = (plan) => plan.swaps.map((s) => `${escHtml(s.out.web_name)} ➔ <strong>${escHtml(s.in.web_name)}</strong>`).join(", ");
   const margin = winner.plan && roll ? Number(winner.gain) - Number(roll.gain || 0) : 0;
   let cls = "is-no";
   let html;
@@ -427,7 +427,7 @@ function renderTrDecision(tr, pool, roll, nextGwLabel) {
   } else {
     const p = cur.plan;
     const n = p.swaps.length;
-    title = n === 1 ? `${cur.label}: ${p.swaps[0].out.web_name} ➔ ${p.swaps[0].in.web_name}` : `${cur.label}: เปลี่ยน ${n} ตัว`;
+    title = n === 1 ? `${cur.label}: ${escHtml(p.swaps[0].out.web_name)} ➔ ${escHtml(p.swaps[0].in.web_name)}` : `${cur.label}: เปลี่ยน ${n} ตัว`;
     body = `<div class="trm-list">${trMatchupHtml(p)}</div>`;
     metrics = [
       metric(`สุทธิ ${tr.horizon} GW${p.hit_cost ? ` (หัก -${p.hit_cost})` : ""}`, fmtGain(p.net_horizon_gain), gainCls(Number(p.net_horizon_gain))),
@@ -449,7 +449,7 @@ function renderTrDecision(tr, pool, roll, nextGwLabel) {
           .map(
             (p, i) => `<div class="tr-alt-row">
               <span class="tr-alt-rank">#${i + 2}</span>
-              <span class="tr-alt-deal">${p.swaps.map((s) => `${s.out.web_name} <span class="muted">➔</span> <strong>${s.in.web_name}</strong>`).join("<br>")}</span>
+              <span class="tr-alt-deal">${p.swaps.map((s) => `${escHtml(s.out.web_name)} <span class="muted">➔</span> <strong>${escHtml(s.in.web_name)}</strong>`).join("<br>")}</span>
               <span class="tr-alt-gain ${gainCls(Number(p.net_horizon_gain))}">${fmtGain(p.net_horizon_gain)}</span>
               <button type="button" class="btn btn-ghost btn-sm" data-tr-alt-sim="${i}">ลองใน Sandbox</button>
             </div>`
@@ -603,7 +603,7 @@ function renderTransfersTab(tr = state.transferData) {
       const dealStr = p.swaps
         .map(
           (s) =>
-            `<span class="tr-deal-pair"><strong>${s.out.web_name}</strong> ${priceRiskBadge(s.out.id, "out")} ${lockBanBtn(s.out.id, "out")} ➔ <strong>${s.in.web_name}</strong> ${priceRiskBadge(s.in.id, "in")} ${lockBanBtn(s.in.id, "in")}</span>`
+            `<span class="tr-deal-pair"><strong>${escHtml(s.out.web_name)}</strong> ${priceRiskBadge(s.out.id, "out")} ${lockBanBtn(s.out.id, "out")} ➔ <strong>${escHtml(s.in.web_name)}</strong> ${priceRiskBadge(s.in.id, "in")} ${lockBanBtn(s.in.id, "in")}</span>`
         )
         .join("");
       const hitStr = p.hit_cost > 0 ? `<span class="gain-neg">-${p.hit_cost}</span>` : `${p.ft_used} FT`;
@@ -630,7 +630,7 @@ function renderTransfersTab(tr = state.transferData) {
   renderSandbox();
   renderMultiGwJointOptimizer();
   renderMultiGwPlanner();
-  if (state.teamId && (!mgwJoint.data || mgwJoint.teamId !== state.teamId) && !mgwJoint.loading) {
+  if ($("#tr-sub-plan.active") && state.teamId && (!mgwJoint.data || mgwJoint.teamId !== state.teamId) && !mgwJoint.loading) {
     fetchMultiGwJointPlan(state.teamId);
   }
 }
@@ -819,8 +819,8 @@ function renderSandbox() {
 
       return `
         <tr style="${isOut ? "background:rgba(244,63,94,0.07)" : ""}">
-          <td><span class="pos-pill pos-${p.pos}">${p.pos_name}</span></td>
-          <td><strong>${p.web_name}</strong> <span class="muted">${p.team_short}</span> ${priceRiskBadge(p.id, "out")}${subLine}</td>
+          <td><span class="pos-pill pos-${p.pos}">${escHtml(p.pos_name)}</span></td>
+          <td><strong>${escHtml(p.web_name)}</strong> <span class="muted">${escHtml(p.team_short)}</span> ${priceRiskBadge(p.id, "out")}${subLine}</td>
           <td class="muted">${fmtCost(p.purchase_cost)}</td>
           <td><strong>${fmtCost(p.selling_cost)}</strong></td>
           <td>${p.horizon_xpts.toFixed(1)}</td>
@@ -924,7 +924,7 @@ function renderSandbox() {
       const fxStr = rich?.upcoming_fixtures ? rich.upcoming_fixtures.map((f) => f.label).join(", ") : "-";
       return `
         <tr>
-          <td><span class="pos-pill pos-${p.pos}">${p.pos_name}</span> <strong>${p.web_name}</strong> <span class="muted">${p.team_short}</span> ${priceRiskBadge(p.id, "in")}</td>
+          <td><span class="pos-pill pos-${p.pos}">${escHtml(p.pos_name)}</span> <strong>${escHtml(p.web_name)}</strong> <span class="muted">${escHtml(p.team_short)}</span> ${priceRiskBadge(p.id, "in")}</td>
           <td>${fmtCost(p.now_cost)}</td>
           <td><strong>${p.horizon_xpts.toFixed(1)}</strong></td>
           <td class="muted">${fxStr}</td>
@@ -973,7 +973,7 @@ async function runSandboxSimulation() {
     const box = $("#sandboxSimResult");
     box.classList.remove("hidden");
     if (!res.valid) {
-      box.innerHTML = `<strong class="gain-neg">ดีลไม่ผ่านกฎ FPL:</strong> ${(res.errors || []).join(" • ")}`;
+      box.innerHTML = `<strong class="gain-neg">ดีลไม่ผ่านกฎ FPL:</strong> ${escHtml((res.errors || []).join(" • "))}`;
       return;
     }
     const p = res.plan;
@@ -1360,7 +1360,7 @@ function renderMultiGwJointOptimizer() {
           .slice(0, 3)
           .map(
             (w) =>
-              `<div class="mgw-price-warn${w.urgent ? " is-urgent" : ""}">${w.message}</div>`
+              `<div class="mgw-price-warn${w.urgent ? " is-urgent" : ""}">${escHtml(w.message)}</div>`
           )
           .join("");
         bodyHtml =
@@ -1369,7 +1369,7 @@ function renderMultiGwJointOptimizer() {
             .slice(0, s.chip === "wildcard" ? 6 : s.swaps.length)
             .map(
               (sw) =>
-                `<div class="mgw-tl-swap"><span>❌ <strong>${sw.out.web_name}</strong> <span class="muted">(${fmtCost(sw.out.selling_cost)})</span> ${priceRiskBadge(sw.out.id, "out")}</span><span class="mgw-tl-swap-arrow">➔</span><span>✅ <strong>${sw.in.web_name}</strong> <span class="muted">(${fmtCost(sw.in.now_cost)})</span> ${priceRiskBadge(sw.in.id, "in")}</span></div>`
+                `<div class="mgw-tl-swap"><span>❌ <strong>${escHtml(sw.out.web_name)}</strong> <span class="muted">(${fmtCost(sw.out.selling_cost)})</span> ${priceRiskBadge(sw.out.id, "out")}</span><span class="mgw-tl-swap-arrow">➔</span><span>✅ <strong>${escHtml(sw.in.web_name)}</strong> <span class="muted">(${fmtCost(sw.in.now_cost)})</span> ${priceRiskBadge(sw.in.id, "in")}</span></div>`
             )
             .join("") +
           urgHtml +
@@ -1558,13 +1558,13 @@ function renderMultiGwPlanner() {
       const outOpts = st.squadBefore
         .map(
           (s) =>
-            `<option value="${s.id}" ${draft.outId === s.id ? "selected" : ""}>${MGW_POS_LABEL[s.pos]} ${s.web_name} (${s.team_short}) ${fmtCost(s.sell)}</option>`
+            `<option value="${s.id}" ${draft.outId === s.id ? "selected" : ""}>${MGW_POS_LABEL[s.pos]} ${escHtml(s.web_name)} (${escHtml(s.team_short)}) ${fmtCost(s.sell)}</option>`
         )
         .join("");
       const inOpts = inList
         .map(
           (p) =>
-            `<option value="${p.id}" ${draft.inId === Number(p.id) ? "selected" : ""}>${p.web_name} (${p.team_short}) ${fmtCost(p.now_cost)} • ${Number(p.horizon_xpts || 0).toFixed(1)}</option>`
+            `<option value="${p.id}" ${draft.inId === Number(p.id) ? "selected" : ""}>${escHtml(p.web_name)} (${escHtml(p.team_short)}) ${fmtCost(p.now_cost)} • ${Number(p.horizon_xpts || 0).toFixed(1)}</option>`
         )
         .join("");
 
@@ -1651,10 +1651,10 @@ function renderMultiGwPlanner() {
 
 function renderWcTags() {
   $("#wcLockedTags").innerHTML = state.wcLocked
-    .map((x) => `<span class="tag-chip lock">🔒 ${x.label} <button data-rm-lock="${x.id}">×</button></span>`)
+    .map((x) => `<span class="tag-chip lock">🔒 ${escHtml(x.label)} <button data-rm-lock="${x.id}">×</button></span>`)
     .join("");
   $("#wcExcludedTags").innerHTML = state.wcExcluded
-    .map((x) => `<span class="tag-chip excl">🚫 ${x.label} <button data-rm-excl="${x.id}">×</button></span>`)
+    .map((x) => `<span class="tag-chip excl">🚫 ${escHtml(x.label)} <button data-rm-excl="${x.id}">×</button></span>`)
     .join("");
 
   $$("[data-rm-lock]").forEach((b) =>
@@ -1766,7 +1766,7 @@ async function runWildcardOptimizer() {
       .map(
         (p) => `
       <div class="swap-line" style="margin-bottom:5px;">
-        <span><span class="pos-pill pos-${p.pos}">${p.pos_name}</span> <strong>${p.web_name}</strong> <span class="muted">${p.team_short}</span></span>
+        <span><span class="pos-pill pos-${p.pos}">${escHtml(p.pos_name)}</span> <strong>${escHtml(p.web_name)}</strong> <span class="muted">${escHtml(p.team_short)}</span></span>
         <span>${fmtCost(p.now_cost)} • <strong>${p.xpts.toFixed(1)}</strong></span>
       </div>`
       )
@@ -2033,4 +2033,5 @@ function resetTeam() {
   $("#undoSandboxBtn")?.classList.add("hidden");
   $("#sandboxSimResult")?.classList.add("hidden");
 }
-window.FPLTabs.transfers = { transferComparison, undoSandbox, resetTeam, renderTransfersTab, renderSandbox, syncWcModeUi, renderWcTags };
+function openPlan() { if (!mgwJoint.loading && !mgwJoint.data) fetchMultiGwJointPlan(); }
+window.FPLTabs.transfers = { openPlan, transferComparison, undoSandbox, resetTeam, renderTransfersTab, renderSandbox, syncWcModeUi, renderWcTags };

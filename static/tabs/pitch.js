@@ -348,7 +348,7 @@ function renderBenchWhy(lu, getGwXpts, gwOffset = 0) {
       if (!w) head = "ติดแผนการเล่น (ต้องมีกองหลัง ≥3 • กลาง ≥2 • หน้า ≥1)";
       else {
         const gap = xb - xp(w);
-        head = gap > 0.05 ? `💡 น่าสลับกับ ${w.web_name} (+${gap.toFixed(1)} xPts)` : Math.abs(gap) <= 0.05 ? `สูสีกับ ${w.web_name} — สลับกันได้` : `แพ้ ${w.web_name} (ตัวจริงที่อ่อนสุดที่สลับได้)`;
+        head = gap > 0.05 ? `💡 น่าสลับกับ ${escHtml(w.web_name)} (+${gap.toFixed(1)} xPts)` : Math.abs(gap) <= 0.05 ? `สูสีกับ ${escHtml(w.web_name)} — สลับกันได้` : `แพ้ ${escHtml(w.web_name)} (ตัวจริงที่อ่อนสุดที่สลับได้)`;
         if (!fb?.is_blank && xb > 0.05) {
           const r = benchReasons(b, w, off, xp);
           minus.push(...r.minus);
@@ -357,7 +357,7 @@ function renderBenchWhy(lu, getGwXpts, gwOffset = 0) {
       }
     }
     const li = (arr, cls) => arr.map((t) => `<li class="${cls}">${t}</li>`).join("");
-    return `<li><div><strong>${b.web_name}</strong> <span class="muted">${POS[pos] || ""}${fb && !fb.is_blank ? ` • vs ${fb.label}` : ""}</span></div>
+    return `<li><div><strong>${escHtml(b.web_name)}</strong> <span class="muted">${POS[pos] || ""}${fb && !fb.is_blank ? ` • vs ${fb.label}` : ""}</span></div>
       <div class="bench-why-head">${head}</div>
       <ul class="bench-why-pts">${li(minus, "neg")}${li(plus, "pos")}</ul></li>`;
   });
@@ -379,7 +379,7 @@ function renderDcOutlook(lu, off) {
   const rows = defs
     .map((p) => ({ p, best: Math.max(0, ...(p.upcoming_fixtures || []).slice(off, off + 3).map((f) => Number(f.dc_prob || 0))) }))
     .sort((a, c) => c.best - a.best)
-    .map(({ p, best }) => `<li><strong>${p.web_name}</strong> <span class="muted">DC/90 ${Number(p.rolling?.rolling_defcon90 || 0).toFixed(1)}${best >= 0.3 ? " • มีลุ้น" : best < 0.15 ? " • ลุ้นยาก" : ""}</span>
+    .map(({ p, best }) => `<li><strong>${escHtml(p.web_name)}</strong> <span class="muted">DC/90 ${Number(p.rolling?.rolling_defcon90 || 0).toFixed(1)}${best >= 0.3 ? " • มีลุ้น" : best < 0.15 ? " • ลุ้นยาก" : ""}</span>
       <div class="dc-row">${(p.upcoming_fixtures || []).slice(off, off + 3).map(cell).join("")}</div></li>`)
     .join("");
   return `<div class="bench-why-title mt-8">🛡️ กองหลังคนไหนลุ้นแต้ม DC (+2)</div>
@@ -675,7 +675,7 @@ function xptsBreakdownHtml(p) {
   const xgi = Number(p.last3_xgi ?? p.rolling?.last3_xgi ?? 0).toFixed(2);
   const cs = Number(p.cs_prob ?? 0);
   return `
-    <div class="xpts-pop-head"><strong>${p.web_name}</strong><span class="muted">${p.team_short || ""} • ${p.pos_name || ""}</span></div>
+    <div class="xpts-pop-head"><strong>${escHtml(p.web_name)}</strong><span class="muted">${p.team_short || ""} • ${p.pos_name || ""}</span></div>
     <div class="xpts-pop-total">${xpts.toFixed(2)} xPts${isCap ? ` <span class="muted">(×2 = ${(xpts * 2).toFixed(1)})</span>` : ""}</div>
     <div class="xpts-pop-stack"><span style="width:${appShare}%"></span></div>
     ${rowsHtml}
@@ -1079,7 +1079,7 @@ function renderSuspensionStrip(data) {
   box.innerHTML =
     `<span class="susp-title">🟨 Suspension Watch</span>` +
     rows
-      .map((p) => `<span class="susp-chip"><strong>${p.web_name}</strong> <span class="muted">${p.team_short}</span> • ${p.yellow_cards} เหลือง • อีก 1 ใบโดนแบน</span>`)
+      .map((p) => `<span class="susp-chip"><strong>${escHtml(p.web_name)}</strong> <span class="muted">${escHtml(p.team_short)}</span> • ${p.yellow_cards} เหลือง • อีก 1 ใบโดนแบน</span>`)
       .join("");
 }
 
@@ -1101,7 +1101,7 @@ function renderCaptaincyPoll() {
       <div class="cap-poll-row">
         <span class="cap-poll-label">${label}</span>
         <div class="cap-poll-main">
-          <div><strong>${p.web_name}</strong> <span class="muted">${p.team_short} • EO ${eoOf(p).toFixed(1)}% • ${xpOf(p).toFixed(1)} xPts</span></div>
+          <div><strong>${escHtml(p.web_name)}</strong> <span class="muted">${escHtml(p.team_short)} • EO ${eoOf(p).toFixed(1)}% • ${xpOf(p).toFixed(1)} xPts</span></div>
           <div class="cap-poll-bar"><span class="${cls}" style="width:${((xpOf(p) / maxX) * 100).toFixed(1)}%"></span></div>
         </div>
       </div>`;
@@ -1111,7 +1111,7 @@ function renderCaptaincyPoll() {
     <div class="cap-poll-head"><strong>🗳️ Captaincy Poll: ชุมชน vs โมเดล</strong><span class="muted">GW ถัดไป</span></div>
     ${
       favourite.id === modelPick.id
-        ? `<div class="cap-poll-same">✅ ชุมชนและโมเดลเลือกตรงกัน: <strong>${modelPick.web_name}</strong> (EO ${eoOf(modelPick).toFixed(1)}% • ${xpOf(modelPick).toFixed(1)} xPts)</div>`
+        ? `<div class="cap-poll-same">✅ ชุมชนและโมเดลเลือกตรงกัน: <strong>${escHtml(modelPick.web_name)}</strong> (EO ${eoOf(modelPick).toFixed(1)}% • ${xpOf(modelPick).toFixed(1)} xPts)</div>`
         : barRow("👥 ชุมชน", favourite, "is-community") + barRow("🧠 โมเดล", modelPick, "is-model")
     }
     <div class="muted cap-poll-foot">แถบ = xPts GW ถัดไป (สเกลเดียวกัน) • ชุมชน = EO สูงสุด • โมเดล = xPts สูงสุด</div>`;
@@ -1148,7 +1148,7 @@ async function renderClubXgCard() {
         .map(
           (r) => `
         <div class="xg-club-row">
-          <strong class="xg-club-name">${r.team_short}</strong>
+          <strong class="xg-club-name">${escHtml(r.team_short)}</strong>
           <div class="xg-club-bars">
             <div class="xg-bar-line"><span class="xg-bar is-att" style="width:${((Number(r.xg || 0) / maxXg) * 100).toFixed(1)}%"></span><em>xG ${Number(r.xg || 0).toFixed(1)}</em></div>
             <div class="xg-bar-line"><span class="xg-bar is-def" style="width:${((Number(r.xga || 0) / maxXga) * 100).toFixed(1)}%"></span><em>xGA ${Number(r.xga || 0).toFixed(1)}</em></div>
@@ -1318,7 +1318,7 @@ function renderBest11FormCard() {
       (p) => `
         <tr${owned.has(Number(p.id)) ? ' class="is-owned"' : ""}>
           <td><span class="pos-pill pos-${p.pos}">${BEST11_POS_NAMES[Number(p.pos)]}</span></td>
-          <td><strong>${p.web_name}</strong>${p.id === captain.id ? ' <span class="cap-tag">C</span>' : ""}${owned.has(Number(p.id)) ? ' <span class="owned-badge">ในทีม</span>' : ""}${doubt(p)}<div class="muted b11-team">${p.team_short}</div></td>
+          <td><strong>${escHtml(p.web_name)}</strong>${p.id === captain.id ? ' <span class="cap-tag">C</span>' : ""}${owned.has(Number(p.id)) ? ' <span class="owned-badge">ในทีม</span>' : ""}${doubt(p)}<div class="muted b11-team">${escHtml(p.team_short)}</div></td>
           <td>${fxPill(p)}</td>
           <td class="num">${fmtCost(p.now_cost)}</td>
           <td class="num b11-xp"><span class="b11-bar" style="width:${Math.round((xp(p) / maxXp) * 100)}%"></span><strong>${xp(p).toFixed(1)}</strong></td>
@@ -1597,7 +1597,7 @@ function renderCaptainCompareStrip(lu) {
       }
       const rangeStr = rg ? `${Number(rg.p10).toFixed(1)}–${Number(rg.p90).toFixed(1)}` : "–";
       return `<tr>
-        <td><strong>${p.web_name}</strong>${badges.length ? `<div class="cap-cmp-badges">${badges.join("")}</div>` : ""}</td>
+        <td><strong>${escHtml(p.web_name)}</strong>${badges.length ? `<div class="cap-cmp-badges">${badges.join("")}</div>` : ""}</td>
         <td class="num"><strong>${xp.toFixed(1)}</strong></td>
         <td class="num">${rangeStr}</td>
         <td class="num">${p10 != null ? _pctOf(p10) : "–"}</td>
@@ -1614,7 +1614,7 @@ function renderCaptainCompareStrip(lu) {
         <tbody>${rowsHtml}</tbody>
       </table>
     </div>
-    <div class="cap-cmp-summary">ช่องว่างอันดับ 1 กับ 2: <strong>+${gap} xPts</strong> (${top3[0].web_name} นำ ${top3[1].web_name})</div>`;
+    <div class="cap-cmp-summary">ช่องว่างอันดับ 1 กับ 2: <strong>+${gap} xPts</strong> (${escHtml(top3[0].web_name)} นำ ${escHtml(top3[1].web_name)})</div>`;
   box.classList.remove("hidden");
 }
 
@@ -1727,7 +1727,7 @@ function renderPitchTab(data) {
         <div class="cap-card">
           <div>
             <span class="cap-tag-label">${s.badge} • <span class="muted" style="font-weight:600;">${risk}</span></span>
-            <div><strong>${c.web_name}</strong> <span class="muted">${c.team_short} • ${c.fixture} • ถือ ${c.selected_by_percent}%</span></div>
+            <div><strong>${escHtml(c.web_name)}</strong> <span class="muted">${escHtml(c.team_short)} • ${c.fixture} • ถือ ${c.selected_by_percent}%</span></div>
             ${xptsRangeHtml(c.range, true)}
           </div>
           <div class="node-xpts" style="font-size:15px">${c.xpts.toFixed(1)}</div>
@@ -1787,7 +1787,7 @@ function renderPitchTab(data) {
                       const fx = fxFor(c.p, gw);
                       return `
               <div class="cmx-pick${k === 0 ? " is-top" : ""}">
-                <div class="cmx-name">${medal[k]} <strong>${c.p.web_name}</strong></div>
+                <div class="cmx-name">${medal[k]} <strong>${escHtml(c.p.web_name)}</strong></div>
                 <div class="cmx-meta"><span class="node-fx ${fx.cls}">${fx.label}</span>${fx.dbl ? ' <b class="cmx-dgw">DGW</b>' : ""}</div>
                 <div class="cmx-x">${c.x.toFixed(1)} <small>xPts • C ${(c.x * 2).toFixed(1)}</small></div>
               </div>`;
@@ -1803,7 +1803,7 @@ function renderPitchTab(data) {
               return `<div class="cmx-out"><div class="cmx-out-h">🔭 นอกทีมคุณ</div>${outs
                 .map((o) => {
                   const diff = o.xpts - myTop;
-                  return `<div class="cmx-out-row" title="${o.team_short} • ถือ ${o.eo}%"><span><strong>${o.web_name}</strong> <span class="node-fx ${fdrClass(o.fdr, o.fx === "ไม่มีแข่ง")}">${o.fx}</span>${o.dbl ? ' <b class="cmx-dgw">DGW</b>' : ""}</span><span class="cmx-out-x">${o.xpts.toFixed(1)}${
+                  return `<div class="cmx-out-row" title="${escHtml(o.team_short)} • ถือ ${o.eo}%"><span><strong>${escHtml(o.web_name)}</strong> <span class="node-fx ${fdrClass(o.fdr, o.fx === "ไม่มีแข่ง")}">${o.fx}</span>${o.dbl ? ' <b class="cmx-dgw">DGW</b>' : ""}</span><span class="cmx-out-x">${o.xpts.toFixed(1)}${
                     myTop && diff > 0.05 ? ` <em class="up">+${diff.toFixed(1)}</em>` : ""
                   }</span></div>`;
                 })
@@ -1826,7 +1826,7 @@ function renderPitchTab(data) {
       .filter((p) => Number(p.selected_by_percent || 0) >= 30 && !myIds.has(Number(p.id)))
       .slice(0, 4);
     tgList.innerHTML = gaps.length
-      ? gaps.map((p) => `<span style="display:inline-block;margin:2px 6px 2px 0;padding:2px 8px;border-radius:99px;background:#fff;border:1px solid var(--border);">⚠️ <strong>${p.web_name}</strong> (${p.selected_by_percent}%)</span>`).join("")
+      ? gaps.map((p) => `<span style="display:inline-block;margin:2px 6px 2px 0;padding:2px 8px;border-radius:99px;background:#fff;border:1px solid var(--border);">⚠️ <strong>${escHtml(p.web_name)}</strong> (${p.selected_by_percent}%)</span>`).join("")
       : `<span style="color:#059669;font-weight:700;">✅ ทีมคุณมีตัว Template หลักครบแล้ว</span>`;
   }
 
@@ -1974,9 +1974,9 @@ function renderPitchNodes(lu, prefix) {
           ${p.is_captain ? '<span class="fplr-cap-dot is-c" title="กัปตัน">C</span>' : p.is_vice_captain ? '<span class="fplr-cap-dot is-v" title="รองกัปตัน">V</span>' : ""}
         </div>
         <div class="fplr-plate">
-          <div class="fplr-name">${nameCounts[p.web_name] > 1 ? `${p.web_name} (${p.team_short})` : p.web_name}</div>
+          <div class="fplr-name">${escHtml(nameCounts[p.web_name] > 1 ? `${escHtml(p.web_name)} (${escHtml(p.team_short)})` : p.web_name)}</div>
           ${benchRole ? `<div class="fplr-bench-role">${benchRole}</div>` : ""}
-          ${subFor ? `<div class="autosub-badge" title="ประมาณการก่อนแมตช์: ${subFor} มีโอกาสไม่ได้ลงเล่น">🔄 Auto-Sub ลงแทน ${subFor}</div>` : ""}
+          ${subFor ? `<div class="autosub-badge" title="ประมาณการก่อนแมตช์: ${escHtml(subFor)} มีโอกาสไม่ได้ลงเล่น">🔄 Auto-Sub ลงแทน ${escHtml(subFor)}</div>` : ""}
           <div class="fplr-meta-bar">
             ${statHtml}
             <span class="fplr-opp ${fdrCls}">${fplrOppShort(fx)}</span>
@@ -1994,9 +1994,9 @@ function renderPitchNodes(lu, prefix) {
           <div class="kit-wrap">${renderKitSvg(p.team_short, p.pos)}</div>
         </div>
         <div class="fplr-plate">
-          <div class="node-name">${nameCounts[p.web_name] > 1 ? `${p.web_name} (${p.team_short})` : p.web_name}</div>
+          <div class="node-name">${escHtml(nameCounts[p.web_name] > 1 ? `${escHtml(p.web_name)} (${escHtml(p.team_short)})` : p.web_name)}</div>
           ${benchRole ? `<div class="muted" style="font-size:11px;font-weight:700;color:var(--text-2);text-align:center;">${benchRole}</div>` : ""}
-          ${subFor ? `<div class="autosub-badge" title="ประมาณการก่อนแมตช์: ${subFor} มีโอกาสไม่ได้ลงเล่น">🔄 Auto-Sub ลงแทน ${subFor}</div>` : ""}
+          ${subFor ? `<div class="autosub-badge" title="ประมาณการก่อนแมตช์: ${escHtml(subFor)} มีโอกาสไม่ได้ลงเล่น">🔄 Auto-Sub ลงแทน ${escHtml(subFor)}</div>` : ""}
           <div class="node-footer" style="flex-direction:column;align-items:center;gap:3px;">
             <span class="node-fx ${fdrCls}">${venueIcon}${fx.label || "-"}</span>
             ${prefix === "creator" && p.live_pts != null
@@ -2154,7 +2154,7 @@ function renderCaptainH2hMatrix(lu) {
       return `
         <div class="cap-h2h-row">
           <div class="cap-h2h-head">
-            <span><strong>${c.web_name}</strong> <span class="muted">vs ${m.b_name} (EO ${m.b_eo}%)</span></span>
+            <span><strong>${escHtml(c.web_name)}</strong> <span class="muted">vs ${m.b_name} (EO ${m.b_eo}%)</span></span>
             <span class="cap-h2h-ev ${evCls}">${evSign}${Number(m.ev_diff).toFixed(2)} pts</span>
           </div>
           <div class="cap-h2h-bar" role="img" aria-label="โอกาสชนะ ${m.p_win}% เสมอ ${m.p_draw}% แพ้ ${m.p_loss}%">
@@ -2183,7 +2183,7 @@ function renderCaptainH2hMatrix(lu) {
   box.innerHTML = `
     <div class="cap-h2h-title">
       <strong>⚔️ Head-to-Head Captaincy (PMF ×2)</strong>
-      <span class="muted">เทียบกัปตัน EO สูงสุดในทีม: ${tpl.web_name} (${tpl.selected_by_percent}%)</span>
+      <span class="muted">เทียบกัปตัน EO สูงสุดในทีม: ${escHtml(tpl.web_name)} (${tpl.selected_by_percent}%)</span>
     </div>
     <div class="cap-h2h-list">${rows}</div>`;
 }
@@ -2234,7 +2234,7 @@ function lineupActionsHtml(pid) {
   const inXI = lu.starters.includes(me);
   const partners = legalSwapPartners(pid);
   const opt = (o, i) =>
-    `<button type="button" class="swap-opt${i === 0 ? " is-best" : ""}" data-with="${o.id}"><span class="pos-pill pos-${o.pos}">${BEST11_POS_NAMES[o.pos] || ""}</span> <strong>${o.web_name}</strong><span class="swap-xp">${Number(o.xpts || 0).toFixed(1)} xPts</span>${i === 0 ? `<span class="swap-tag">${inXI ? "ดีสุดบนม้านั่ง" : "แต้มน้อยสุด"}</span>` : ""}</button>`;
+    `<button type="button" class="swap-opt${i === 0 ? " is-best" : ""}" data-with="${o.id}"><span class="pos-pill pos-${o.pos}">${BEST11_POS_NAMES[o.pos] || ""}</span> <strong>${escHtml(o.web_name)}</strong><span class="swap-xp">${Number(o.xpts || 0).toFixed(1)} xPts</span>${i === 0 ? `<span class="swap-tag">${inXI ? "ดีสุดบนม้านั่ง" : "แต้มน้อยสุด"}</span>` : ""}</button>`;
   const sorted = inXI ? [...partners].sort((a, b) => Number(b.xpts || 0) - Number(a.xpts || 0)) : partners;
   const swapBlock = sorted.length
     ? `<div class="swap-pick"><div class="swap-pick-head">🔄 ${inXI ? "สลับลงสำรอง — เลือกคนที่จะขึ้นแทน" : "สลับขึ้นตัวจริง — เลือกคนที่จะลงสำรอง"}</div>${sorted.map(opt).join("")}</div>`

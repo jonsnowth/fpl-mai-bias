@@ -212,7 +212,7 @@ function renderStandingsTable(mode = standingsMode) {
       (r) => `
       <tr>
         <td class="std-fix std-fix-1"><strong>${r.rank}</strong></td>
-        <td class="std-fix std-fix-2"><strong>${r.team_short}</strong> <span class="muted std-full">${r.team_name}</span></td>
+        <td class="std-fix std-fix-2"><strong>${escHtml(r.team_short)}</strong> <span class="muted std-full">${escHtml(r.team_name)}</span></td>
         ${cols.map((c) => `<td class="num ${c.cls || ""}"${c.csv ? ` data-csv="${escHtml(c.csv(r))}"` : ""}>${c.cell(r)}</td>`).join("")}
       </tr>`
     )

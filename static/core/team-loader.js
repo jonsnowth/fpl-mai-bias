@@ -13,7 +13,13 @@ function resetTeamPanels() {
   state.trWinner = null;
   state.savedSquadTid = null;
   state.sandboxUndo = null;
-  state.mgwPlan = null;
+  ++chipPlanSeq;
+  $("#trChipPill")?.classList.add("hidden");
+  $(".sandbox-grid")?.classList.add("hidden");
+  for (const selector of ["#trStats","#mgwPlanner","#mgwJointOptimizer","#trHistory","#replacementBox","#rollSimBox","#altPlansTable tbody","#sandboxBanner"]) {
+    const node = $(selector);
+    if (node) node.textContent = "";
+  }
   state.xptsSnapshots = {};
   state.pitchGwOffset = 0;
   state.pitchFormation = null;
@@ -106,6 +112,13 @@ function fetchTransfers(teamId, { forceRefresh = false } = {}) {
     .finally(() => { if (seq === transferSeq) setTransfersPending(false); });
 }
 
+function ensureTransferPanel() {
+  if (!state.teamId || state.pendingTeamId || state.transferData || $("#calcTransfersBtn")?.disabled) return;
+  const epoch = teamEpoch;
+  fetchTransfers(state.teamId).then(tr => {
+    if (tr && epoch === teamEpoch && $("#tab-transfers.active") && !$("#tr-sub-chips.active")) renderChipPlannerLazy();
+  }).catch(err => showError(err.message));
+}
 async function loadTransfersForTeam(teamId) {
   if (!teamId) return;
   try {
@@ -224,6 +237,8 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
     $("#transfersContent")?.classList.add("hidden");
     $("#transfersEmptyState")?.classList.remove("hidden");
     transfersLoadedForTeam = null;
+    state.sandboxUndo = null;
+    $("#undoSandboxBtn")?.classList.add("hidden");
     state.sandboxOutIds = [];
     state.sandboxSwaps = [];
     state.appliedSim = [];
@@ -341,7 +356,7 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
     renderPitchTab(teamData);
     if ($("#tab-scout.active #sc-sub-xi.active")) renderBest11FormCard();
     loadSquadInjuryNewsBanner(teamData);
-    renderChipPlannerLazy();
+    if ($("#tab-transfers.active #tr-sub-chips.active")) renderChipPlannerLazy();
     try { window.FPLTabs?.transfers?.renderSandbox(); } catch {}
     if ($("#tab-live")?.classList.contains("active")) {
       loadLivePoints(teamId);
@@ -350,11 +365,7 @@ async function loadTeam(teamId, useOverrides = false, saveCloud = true, forceRef
     if ($("#tab-postreview")?.classList.contains("active")) {
       loadPostGwReview(teamId);
     }
-    setTimeout(() => {
-      if (state.teamId === teamId && !state.transferData && seq === teamLoadSeq) {
-        fetchTransfers(teamId, { forceRefresh }).catch(() => {}); // the button still works if this fails
-      }
-    }, 1500);
+    if ($("#tab-transfers.active")) ensureTransferPanel();
   } catch (err) {
     if (seq !== teamLoadSeq) return;
     retryTeamId = teamId;

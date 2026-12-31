@@ -58,6 +58,11 @@ function activateSubTab(attrName, targetVal, panelPrefix, updateUrl = true) {
       panel.classList.toggle("active", selected);
     }
   });
+  if (tab === "transfers" && state.teamId) {
+    ensureTransferPanel();
+    if (targetVal === "chips") renderChipPlannerLazy();
+    if (targetVal === "plan") window.FPLTabs?.transfers?.openPlan?.();
+  }
   if (targetVal === "scout" && !window.FPLTabs?.scout?.hasCache?.()) loadScoutTable();
   if (targetVal === "price") loadPriceWatch();
   if (targetVal === "form") { syncOverviewWeights(); renderFormFixtureMatrix(); ensureFixturesLoaded(); }

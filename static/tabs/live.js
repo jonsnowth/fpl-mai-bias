@@ -362,7 +362,7 @@ async function loadLivePoints(tid, { force = false, preset = null } = {}) {
             ${badge}
           </div>
           <div class="fplr-plate">
-            <div class="node-name">${nameCounts[p.web_name] > 1 ? `${p.web_name} (${p.team_short})` : p.web_name}</div>
+            <div class="node-name">${escHtml(nameCounts[p.web_name] > 1 ? `${escHtml(p.web_name)} (${escHtml(p.team_short)})` : p.web_name)}</div>
             <div class="node-footer">
               <span class="live-pts live-pts-${tier}${capRing}">${ptsShown}</span>
             </div>
@@ -461,7 +461,7 @@ async function loadLivePoints(tid, { force = false, preset = null } = {}) {
       .sort((a, b) => a.v - b.v);
     const row = (x, pos) => `
       <div class="why-row">
-        <span class="why-name">${x.p.web_name}${x.p.mult >= 2 ? ' <span class="cap-mini">C</span>' : ""}<small class="muted"> ${x.p.team_short || ""} • ถือ ${eoPct(x.p).toFixed(0)}%</small></span>
+        <span class="why-name">${escHtml(x.p.web_name)}${x.p.mult >= 2 ? ' <span class="cap-mini">C</span>' : ""}<small class="muted"> ${x.p.team_short || ""} • ถือ ${eoPct(x.p).toFixed(0)}%</small></span>
         <span class="num why-pts">${shownPts(x.p)}</span>
         <span class="num why-v ${pos ? "t-pos" : "t-neg"}">${pos ? "+" : ""}${x.v.toFixed(1)}</span>
       </div>`;
@@ -478,7 +478,7 @@ async function loadLivePoints(tid, { force = false, preset = null } = {}) {
       const ex = helpers.find((x) => eoPct(x.p) > 0) || top;
       const how = ex
         ? window.howToRead(
-            `<b>${ex.p.web_name}</b> ทำ ${ex.p.pts} แต้ม${ex.p.mult >= 2 ? ` (เป็นกัปตัน ×${ex.p.mult})` : ""} คนทั้งเกมถือ ${eoPct(ex.p).toFixed(0)}% ` +
+            `<b>${escHtml(ex.p.web_name)}</b> ทำ ${ex.p.pts} แต้ม${ex.p.mult >= 2 ? ` (เป็นกัปตัน ×${ex.p.mult})` : ""} คนทั้งเกมถือ ${eoPct(ex.p).toFixed(0)}% ` +
               `แปลว่าคุณได้แต้มนำคนอื่นราว <b>${ex.p.pts} × (${Math.max(1, ex.p.mult)} − ${(eoPct(ex.p) / 100).toFixed(2)}) = +${ex.v.toFixed(1)}</b><br>` +
               `ฝั่งแดงคือคนที่ทำได้ต่ำกว่าที่โมเดลคาด (${sameGw ? "เทียบ xPts สัปดาห์นี้" : "ยังไม่มี xPts สัปดาห์นี้ จึงนับเฉพาะคนที่ได้ ≤ 2 แต้ม"})`
           )
@@ -501,7 +501,7 @@ async function loadLivePoints(tid, { force = false, preset = null } = {}) {
       const flop = [...playedXi].sort((a, b) => shownPts(a) - shownPts(b) || eoPct(b) - eoPct(a))[0];
       window.setStorySub?.(sq, star ? `${star.web_name} แบกทีม ${shownPts(star)} แต้ม${flop && flop !== star ? ` • ${flop.web_name} เงียบ` : ""}` : "ยังไม่มีใครลงสนาม");
       const mini = (icon, label, p, extra) =>
-        p ? `<div class="sq-mini"><span class="sq-mini-l">${icon} ${label}</span><strong>${p.web_name}</strong><span class="num">${extra}</span></div>` : "";
+        p ? `<div class="sq-mini"><span class="sq-mini-l">${icon} ${label}</span><strong>${escHtml(p.web_name)}</strong><span class="num">${extra}</span></div>` : "";
       sq.querySelector(".sq-body").innerHTML = `
         <div class="ms-legend"><span><i class="ms-dot ms-live"></i>ลงสนามแล้ว</span><span><i class="ms-dot ms-todo"></i>ยังไม่ได้ลง</span>
           <span>⚽ ประตู</span><span>🅰️ แอสซิสต์</span><span>🧤 คลีนชีต</span><span>🛡️ DefCon</span><span>+B โบนัส</span></div>

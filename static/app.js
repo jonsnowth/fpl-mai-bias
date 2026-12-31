@@ -79,7 +79,8 @@ async function initApp() {
         .finally(() => setRefreshing("overview", false));
     }
     const urlTeamEarly = urlTeamId();
-    if (!urlTeamEarly && lastTeam && !state.teamId) loadTeam(lastTeam, false, false);
+    if (urlTeamEarly) loadTeam(urlTeamEarly);
+    else if (lastTeam && !state.teamId) loadTeam(lastTeam, false, false);
     if (!ovSnap) {
       // No copy on this device: race Render against the CDN copy (same weights only); the live
       // answer replaces the CDN one when it lands.
@@ -124,16 +125,10 @@ async function initApp() {
       initDevMode();
       initModelWeights();
     });
-    const urlTeam = urlTeamId();
-    if (urlTeam && urlTeam !== state.teamId) {
-      loadTeam(urlTeam);
-    }
   } catch (err) {
     showError(err.message);
   } finally {
     hideLoading();
-    // Transfers tab code is needed right after any team load: fetch it once the page is idle.
-    (window.requestIdleCallback || ((fn) => setTimeout(fn, 1500)))(() => loadTabModule("transfers").catch(() => {}));
   }
 }
 
@@ -403,7 +398,7 @@ function renderBacktestChartLazy(res) {
   loadLazyExtras()
     .then((x) => x.renderBacktestChart(host, res))
     .catch((err) => {
-      host.innerHTML = `<span class="muted">โหลดกราฟไม่สำเร็จ: ${err.message}</span>`;
+      host.innerHTML = `<span class="muted">โหลดกราฟไม่สำเร็จ: ${escHtml(err.message)}</span>`;
     });
 }
 

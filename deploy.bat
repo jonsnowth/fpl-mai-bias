@@ -26,6 +26,8 @@ if not exist node_modules\playwright\package.json (
 )
 node tests\e2e_candidate.mjs
 if errorlevel 1 goto fail
+node tests\e2e_actions.mjs
+if errorlevel 1 goto fail
 python -m unittest discover -s tests -q
 if errorlevel 1 goto fail
 

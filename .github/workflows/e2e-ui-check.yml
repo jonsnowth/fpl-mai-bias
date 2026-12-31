@@ -24,6 +24,7 @@ jobs:
       - run: node tests/test_ui_e2e_contract.mjs
       - run: node tests/frontend_runtime.mjs
       - run: node tests/e2e_candidate.mjs
+      - run: node tests/e2e_actions.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

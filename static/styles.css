@@ -4520,3 +4520,12 @@ body :is(button, a, input, select, summary, [tabindex]):focus-visible {
   gap:8px; padding:8px 12px; margin:8px 0; font-size:13px;
   border:1px solid var(--line); border-radius:12px; background:var(--bg-card); color:var(--brand-ink);
 }
+
+.cmp-ac-item[aria-selected="true"] { background:var(--surface-2); box-shadow:inset 3px 0 var(--action); color:var(--brand-ink); }
+:where(.player-node, .cmp-ac-item, .btn, summary, .sub-tab-btn):focus-visible { outline:3px solid var(--brand-ink); outline-offset:2px; }
+.ui-clickable { cursor:pointer; }
+.ui-block-gap { margin-top:14px; }
+.ui-no-margin { margin:0; }
+.ui-small-text { font-size:12px; }
+.ui-body-text { font-size:13px; }
+.ui-section-heading { margin:0 0 8px;font-size:15px; }

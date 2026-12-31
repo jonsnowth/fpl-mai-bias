@@ -143,7 +143,7 @@ async function loadModelBacktest() {
     if (host) host.innerHTML = "";
     loadModelGwEval();
   } catch (err) {
-    box.innerHTML = `<span class="muted">โหลดผล Backtest ไม่สำเร็จ: ${err.message}</span>`;
+    box.innerHTML = `<span class="muted">โหลดผล Backtest ไม่สำเร็จ: ${escHtml(err.message)}</span>`;
   }
 }
 
@@ -192,7 +192,7 @@ async function loadModelGwEval(gw) {
       </div>` : ""}`;
     body.querySelector("#modelEvalGwSel")?.addEventListener("change", (e) => loadModelGwEval(Number(e.target.value)));
   } catch (err) {
-    body.innerHTML = `<span class="muted">โหลด Model Scorecard ไม่สำเร็จ: ${err.message}</span>`;
+    body.innerHTML = `<span class="muted">โหลด Model Scorecard ไม่สำเร็จ: ${escHtml(err.message)}</span>`;
   }
 }
 

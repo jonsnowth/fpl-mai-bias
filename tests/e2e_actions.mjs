@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import {launch,localSite,isolatedPage} from "./ui_fixture.mjs";
+const site=await localSite(), browser=await launch();
+try {
+  const ctx=await browser.newContext({serviceWorkers:"block",viewport:{width:1280,height:900}});
+  const {page:p}=await isolatedPage(ctx);
+  const errors=[];
+  p.on("pageerror",e=>errors.push(e.message));
+  await p.goto(site.origin+"/?team=100#pitch");
+  await p.waitForSelector("#pitchRowGK .player-node");
+  assert.equal(site.metrics.requests.filter(x=>x.startsWith("/api/transfers/")||x.startsWith("/api/chip-plan/")).length,0);
+  await p.evaluate(()=>{
+    window.testUid="first";
+    window.FPLCloud={getCurrentUser:()=>({uid:window.testUid}),saveTeamPlan:async()=>{throw new Error("offline")}};
+  });
+  await p.click("#saveSquadBtn");
+  await p.waitForSelector("#planSyncStatus button");
+  assert.equal(await p.evaluate(()=>storedPlan(100).pending),true);
+  assert.equal(await p.evaluate(()=>{window.testUid="other";return storedPlan(100)}),null);
+  await p.evaluate(()=>{window.testUid="first";window.FPLCloud.saveTeamPlan=async()=>{}});
+  await p.click("#planSyncStatus button");
+  assert.equal(await p.evaluate(()=>storedPlan(100).pending),false);
+  await p.click(".sidebar-item[data-tab=compare]");
+  await p.fill("#cmpSearch1","Player 9");
+  await p.press("#cmpSearch1","ArrowDown");
+  await p.press("#cmpSearch1","Enter");
+  assert.equal(await p.getAttribute("#cmpSearch1","data-player-id"),"9");
+  await p.click(".sidebar-item[data-tab=transfers]");
+  await p.waitForSelector("#trHero .decision-note");
+  const diff=await p.evaluate(()=>FPLTabs.transfers.transferComparison({available_ft:1},{ft_used:1,bank_after:0,hit_cost:4,net_horizon_gain:3},{value:1}));
+  assert.equal(diff.difference,2);
+  assert.equal(diff.ft,0);
+  const snapshot=()=>p.evaluate(()=>JSON.stringify([state.teamData.lineup.starters.map(p=>p.id),state.trLocked,document.querySelector("#ftOverrideInput").value,document.querySelector("#bankOverrideInput").value]));
+  const before=await snapshot();
+  await p.click("[data-tr-hero-sim]");
+  await p.waitForSelector("#undoSandboxBtn");
+  assert.notEqual(await snapshot(),before);
+  await p.click("#undoSandboxBtn");
+  assert.equal(await snapshot(),before);
+  assert.deepEqual(errors,[]);
+  console.log("Plan recovery, account isolation, keyboard, transfer economics and undo OK");
+}finally{await browser.close();site.close()}

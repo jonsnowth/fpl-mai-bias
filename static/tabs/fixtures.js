@@ -399,7 +399,7 @@ async function runCompare() {
     const pills = (p) =>
       (p.upcoming_fixtures || []).slice(0, 5).map((f) => `<span class="h2h-fx h2h-fx-${fdrCls(f)}" title="GW${f.gw} • FDR ${Number(f.fdr || 0).toFixed(1)}">${f.label || "ว่าง"}</span>`).join("") || `<span class="muted">—</span>`;
     const head = (p, side) => `<div class="h2h-player h2h-${side}${res.winner_id === p.id ? " win" : ""}">
-        <strong>${p.web_name}</strong><span class="muted">${p.team_short} • ${p.pos_name} • ${fmtCost(p.now_cost)}</span></div>`;
+        <strong>${escHtml(p.web_name)}</strong><span class="muted">${escHtml(p.team_short)} • ${escHtml(p.pos_name)} • ${fmtCost(p.now_cost)}</span></div>`;
     const box = $("#compareResult");
     box.classList.remove("hidden");
     box.innerHTML = `
@@ -446,7 +446,7 @@ async function showFdrTeamPlayers(teamId, teamName) {
       .map(
         (p, i) => `<tr>
           <td>${i + 1}</td>
-          <td><span class="pos-pill pos-${p.pos}">${p.pos_name}</span> <strong>${p.web_name}</strong>${p.status && p.status !== "a" ? ` <span title="${p.news || ""}">⚠️</span>` : ""}</td>
+          <td><span class="pos-pill pos-${p.pos}">${escHtml(p.pos_name)}</span> <strong>${escHtml(p.web_name)}</strong>${p.status && p.status !== "a" ? ` <span title="${p.news || ""}">⚠️</span>` : ""}</td>
           <td>${fmtCost(p.now_cost)}</td>
           <td><strong>${Number(p.horizon_xpts).toFixed(1)}</strong></td>
           <td>${Number(p.pts_per_m).toFixed(2)}</td>
@@ -468,7 +468,7 @@ async function showFdrTeamPlayers(teamId, teamName) {
       $$("#fdrTable .fdr-team-btn").forEach((b) => b.classList.remove("active"));
     });
   } catch (err) {
-    if (seq === fdrTeamSeq) panel.innerHTML = `<span class="muted">โหลดไม่สำเร็จ: ${err.message}</span>`;
+    if (seq === fdrTeamSeq) panel.innerHTML = `<span class="muted">โหลดไม่สำเร็จ: ${escHtml(err.message)}</span>`;
   }
 }
 

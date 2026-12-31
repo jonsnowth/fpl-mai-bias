@@ -211,7 +211,7 @@ function cachedApiGet(url, ttlMs) {
     return p;
   };
   if (hit && "data" in hit) {
-    if (now - hit.at < ttlMs) return Promise.resolve(tagResponse(hit.data, hit.at));
+    if (now - hit.at < ttlMs) return Promise.resolve(tagResponse(hit.data, hit.at, url.startsWith("/api/live/") && !responseInfo.has(hit.data)));
     if (/^\/api\/(live|transfers|chip-plan|team|fixtures)\b/.test(url)) {
       // Decision-critical views wait for revalidation instead of silently retaining a stale DOM.
       const promise = fetchAndStore();
@@ -424,7 +424,7 @@ function qrDataUrl(text, cellSize = 6) {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = "1bb01918";
+  const TAB_MODULE_V = "2b4b39ab";
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);

@@ -50,7 +50,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=d537af0f" />
+  <link rel="stylesheet" href="/styles.css?v=97ccd0de" />
   <link rel="stylesheet" href="/styles-extra.css?v=13dcad19" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="/styles-extra.css?v=13dcad19" /></noscript>
   <script>
@@ -460,19 +460,19 @@
             <button id="exportLiveBtn" class="btn btn-secondary btn-sm" type="button">📸 แชร์รูป</button>
           </div>
         </div>
-        <div id="livePointsStrip" class="mt-12" style="font-size:13px;">กรุณาโหลดทีมก่อนเพื่อดูคะแนนสด</div>
+        <div id="livePointsStrip" class="ui-body-text mt-12">กรุณาโหลดทีมก่อนเพื่อดูคะแนนสด</div>
         <div id="gwReviewCard" class="hidden" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border, #e5e7eb);"></div>
       </div>
-      <div id="liveSquadCard" class="card hidden" style="margin-top:14px;" data-story="สนาม 11 ตัวจริง" data-story-short="สนาม"><div class="sq-body"></div></div>
-      <div id="liveWhyCard" class="card hidden" style="margin-top:14px;" data-story="ทำไมแต้มเป็นแบบนี้" data-story-short="ตัวช่วย/ตัวฉุด"><div class="why-body"></div></div>
-      <div id="liveXptsActualCard" class="card hidden" style="margin-top:14px;" data-story="คาดการณ์ vs ของจริง" data-story-short="xPts vs จริง" data-story-sub="นักเตะแต่ละคนทำได้มากหรือน้อยกว่าที่โมเดลคาดไว้">
+      <div id="liveSquadCard" class="ui-block-gap card hidden" data-story="สนาม 11 ตัวจริง" data-story-short="สนาม"><div class="sq-body"></div></div>
+      <div id="liveWhyCard" class="ui-block-gap card hidden" data-story="ทำไมแต้มเป็นแบบนี้" data-story-short="ตัวช่วย/ตัวฉุด"><div class="why-body"></div></div>
+      <div id="liveXptsActualCard" class="ui-block-gap card hidden" data-story="คาดการณ์ vs ของจริง" data-story-short="xPts vs จริง" data-story-sub="นักเตะแต่ละคนทำได้มากหรือน้อยกว่าที่โมเดลคาดไว้">
         <div class="section-toolbar">
           <h2>📊 เทียบ xPts vs คะแนนจริงรายตัว</h2>
         </div>
-        <div id="liveXptsActualBody" class="mt-12" style="font-size:13px;"></div>
+        <div id="liveXptsActualBody" class="ui-body-text mt-12"></div>
       </div>
-      <div id="liveFixturesCard" class="card hidden" style="margin-top:14px;" data-story="ผลบอล GW นี้" data-story-short="ผลบอล">
-        <div class="card-head"><h3 style="margin:0;font-size:16px;">⚽ ตารางแข่ง & ผลสด</h3><span id="liveFixturesSub" class="muted" style="font-size:12px;"></span></div>
+      <div id="liveFixturesCard" class="ui-block-gap card hidden" data-story="ผลบอล GW นี้" data-story-short="ผลบอล">
+        <div class="card-head"><h3 style="margin:0;font-size:16px;">⚽ ตารางแข่ง & ผลสด</h3><span id="liveFixturesSub" class="ui-small-text muted"></span></div>
         <div id="liveFixturesBody" class="lf-list mt-12"></div>
         <div class="lf-legend">⚽ ประตู · 🅰️ แอสซิสต์ (ตามระบบ FPL) · 🟨🟥 ใบเหลือง/แดง · 🛡️ ได้แต้ม DC แล้ว · ⏳ ใกล้ได้ DC (กองหลังต้อง 10 · กองกลาง/กองหน้าต้อง 12) · <b style="color:#059669">สีเขียว</b> = นักเตะในทีมคุณ</div>
       </div>
@@ -534,7 +534,7 @@
           <summary>📋 ดีลทั้งหมดทุกกลยุทธ์ &amp; เครื่องมือเพิ่มเติม</summary>
           <div class="mt-8">
         <div class="card">
-          <h3 style="margin:0;">ดีลทั้งหมด เรียงตามแต้มสุทธิ</h3>
+          <h3 class="ui-no-margin">ดีลทั้งหมด เรียงตามแต้มสุทธิ</h3>
           <p class="muted to-tip" style="margin:4px 0 0;font-size:12px;">รวมดีลติดลบ -4 / -8 / -12 แล้ว • กด 🔒 / 🚫 เพื่อล็อกหรือแบนนักเตะ</p>
           <div class="table-wrap mt-8">
             <table class="data-table" id="altPlansTable">
@@ -860,27 +860,27 @@
             <thead>
               <tr>
                 <th>นักเตะ</th>
-                <th class="sortable" data-sort="now_cost" style="cursor:pointer;">ราคา ⇅</th>
-                <th class="sortable" data-sort="xmins" style="cursor:pointer;">xMin ⇅</th>
-                <th class="sortable" data-sort="next_gw_xpts" style="cursor:pointer;">GW ถัดไป ⇅</th>
-                <th class="sortable" data-sort="xpts_3gw" style="cursor:pointer;">รวม 3 GW ⇅</th>
-                <th id="scoutHorizonTh" class="sortable" data-sort="horizon_xpts" style="cursor:pointer;">รวม 6 GW ⇅</th>
-                <th class="sortable" data-sort="xg90" style="cursor:pointer;">xG/90 ⇅</th>
-                <th class="sortable" data-sort="xg90_home" style="cursor:pointer;" title="xG/90 ใน 5 นัดเหย้าล่าสุด">xG/90 เหย้า ⇅</th>
-                <th class="sortable" data-sort="xg90_away" style="cursor:pointer;" title="xG/90 ใน 5 นัดเยือนล่าสุด">xG/90 เยือน ⇅</th>
-                <th class="sortable" data-sort="xa90" style="cursor:pointer;">xA/90 ⇅</th>
-                <th class="sortable" data-sort="eff_xgi90" style="cursor:pointer;">xGI/90 ⇅</th>
-                <th class="sortable" data-sort="sh_shots90" style="cursor:pointer;" title="โอกาสยิงต่อ 90 นาที (Sofascore)">Shots/90 ⇅</th>
-                <th class="sortable" data-sort="sh_sot90" style="cursor:pointer;" title="ยิงตรงกรอบต่อ 90 นาที (Sofascore)">SoT/90 ⇅</th>
-                <th class="sortable" data-sort="sh_kp90" style="cursor:pointer;" title="จ่ายสร้างโอกาส (Key Passes) ต่อ 90 นาที">KP/90 ⇅</th>
-                <th class="sortable" data-sort="bps90" style="cursor:pointer;">BPS/90 ⇅</th>
-                <th class="sortable" data-sort="pts_per_m" style="cursor:pointer;">Pts/£m ⇅</th>
-                <th class="sortable" data-sort="form" style="cursor:pointer;">Form ⇅</th>
-                <th class="sortable" data-sort="ga" style="cursor:pointer;">G/A ⇅</th>
-                <th class="sortable" data-sort="eff_defcon90" style="cursor:pointer;">DefCon/90 ⇅</th>
-                <th class="sortable" data-sort="selected_by_percent" style="cursor:pointer;">ถือครอง ⇅</th>
+                <th class="ui-clickable sortable" data-sort="now_cost">ราคา ⇅</th>
+                <th class="ui-clickable sortable" data-sort="xmins">xMin ⇅</th>
+                <th class="ui-clickable sortable" data-sort="next_gw_xpts">GW ถัดไป ⇅</th>
+                <th class="ui-clickable sortable" data-sort="xpts_3gw">รวม 3 GW ⇅</th>
+                <th id="scoutHorizonTh" class="ui-clickable sortable" data-sort="horizon_xpts">รวม 6 GW ⇅</th>
+                <th class="ui-clickable sortable" data-sort="xg90">xG/90 ⇅</th>
+                <th class="ui-clickable sortable" data-sort="xg90_home" title="xG/90 ใน 5 นัดเหย้าล่าสุด">xG/90 เหย้า ⇅</th>
+                <th class="ui-clickable sortable" data-sort="xg90_away" title="xG/90 ใน 5 นัดเยือนล่าสุด">xG/90 เยือน ⇅</th>
+                <th class="ui-clickable sortable" data-sort="xa90">xA/90 ⇅</th>
+                <th class="ui-clickable sortable" data-sort="eff_xgi90">xGI/90 ⇅</th>
+                <th class="ui-clickable sortable" data-sort="sh_shots90" title="โอกาสยิงต่อ 90 นาที (Sofascore)">Shots/90 ⇅</th>
+                <th class="ui-clickable sortable" data-sort="sh_sot90" title="ยิงตรงกรอบต่อ 90 นาที (Sofascore)">SoT/90 ⇅</th>
+                <th class="ui-clickable sortable" data-sort="sh_kp90" title="จ่ายสร้างโอกาส (Key Passes) ต่อ 90 นาที">KP/90 ⇅</th>
+                <th class="ui-clickable sortable" data-sort="bps90">BPS/90 ⇅</th>
+                <th class="ui-clickable sortable" data-sort="pts_per_m">Pts/£m ⇅</th>
+                <th class="ui-clickable sortable" data-sort="form">Form ⇅</th>
+                <th class="ui-clickable sortable" data-sort="ga">G/A ⇅</th>
+                <th class="ui-clickable sortable" data-sort="eff_defcon90">DefCon/90 ⇅</th>
+                <th class="ui-clickable sortable" data-sort="selected_by_percent">ถือครอง ⇅</th>
                 <th>3 นัดหน้า</th>
-                <th class="sortable" data-sort="points_per_game" style="cursor:pointer;" title="แต้มเฉลี่ยต่อนัด (Points per Match)">PPM ⇅</th>
+                <th class="ui-clickable sortable" data-sort="points_per_game" title="แต้มเฉลี่ยต่อนัด (Points per Match)">PPM ⇅</th>
               </tr>
             </thead>
             <tbody></tbody>
@@ -956,7 +956,7 @@
       <!-- Head-to-Head Compare -->
       <div id="fx-sub-compare" class="card fplr-header-card">
         <div class="section-toolbar" style="margin-bottom:8px;">
-          <h2 style="margin:0;">เลือกนักเตะ 2 คนเพื่อเทียบสถิติ</h2>
+          <h2 class="ui-no-margin">เลือกนักเตะ 2 คนเพื่อเทียบสถิติ</h2>
           <select id="cmpHorizonSelect" aria-label="เทียบ xPts กี่นัด">
             <option value="1">เทียบ 1 นัด</option>
             <option value="2">เทียบ 2 นัด</option>
@@ -1006,7 +1006,7 @@
               </div>
             </div>
             <div style="display:flex;align-items:center;gap:6px;">
-              <span class="muted" style="font-size:12px;">โหมด FDR</span>
+              <span class="ui-small-text muted">โหมด FDR</span>
               <div class="mode-pills" id="fdrModePills" role="group" aria-label="โหมด FDR">
               <button class="pill-btn active" data-fdr="overall" type="button">ภาพรวม</button>
               <button class="pill-btn" data-fdr="attacking" type="button" title="Attack FDR: ความยากในการยิงประตูของทีมเรา">เกมรุก</button>
@@ -1034,7 +1034,7 @@
       <div id="clubXgCard" class="card mt-12 hidden"></div>
           <div id="teamStrengthCard" class="card mt-16">
         <div class="section-toolbar">
-          <h2 style="margin:0;">💪 ความแข็งแกร่งทีม (บุก vs รับ)</h2>
+          <h2 class="ui-no-margin">💪 ความแข็งแกร่งทีม (บุก vs รับ)</h2>
           <select id="tsTeamSelect" aria-label="เลือกทีม"></select>
         </div>
         <div id="tsInfo" class="ts-info muted"></div>
@@ -1061,14 +1061,14 @@
           </div>
         </div>
         <div class="filter-row mt-8" style="align-items:center;flex-wrap:wrap;gap:6px;">
-          <span class="muted" style="font-size:12px;">ช่วงนัด:</span>
+          <span class="ui-small-text muted">ช่วงนัด:</span>
           <select id="standingsFromGw" aria-label="เริ่มจาก GW" style="width:auto;min-width:86px;"></select>
           <span class="muted">–</span>
           <select id="standingsToGw" aria-label="ถึง GW" style="width:auto;min-width:86px;"></select>
           <button class="btn btn-primary btn-sm standings-gw-preset" data-gw-preset="all" type="button">ทั้งฤดูกาล</button>
           <button class="btn btn-secondary btn-sm standings-gw-preset" data-gw-preset="last5" type="button">5 นัดล่าสุด</button>
           <button class="btn btn-secondary btn-sm standings-gw-preset" data-gw-preset="last10" type="button">10 นัดล่าสุด</button>
-          <span id="standingsRangeBadge" class="muted" style="font-size:12px;"></span>
+          <span id="standingsRangeBadge" class="ui-small-text muted"></span>
         </div>
         <div class="table-wrap mt-12 std-wrap">
           <table class="data-table compact" id="standingsTable">
@@ -1114,7 +1114,7 @@
         <div id="leagueDiffBox" class="card mt-12 hidden" style="padding:12px 14px;font-size:12.5px;"></div>
         <div id="leagueIntelBox" class="mt-12 hidden"></div>
         <div class="row-between mt-12" style="gap:8px;align-items:center;">
-          <span class="muted" style="font-size:12px;">แสดงอันดับของคุณ ±10 อันดับ (ถ้าอยู่ในรายการ)</span>
+          <span class="ui-small-text muted">แสดงอันดับของคุณ ±10 อันดับ (ถ้าอยู่ในรายการ)</span>
           <button type="button" id="leagueShowAll" class="btn btn-secondary btn-sm" data-all="0">แสดงทั้งหมด</button>
         </div>
         <div class="table-wrap mt-8">
@@ -1182,7 +1182,7 @@
         </section>
 
         <section class="mt-12" id="injuriesSection">
-          <h3 style="margin:0 0 8px;font-size:15px;">🏥 นักเตะบาดเจ็บ (Injuries) <span class="muted" id="injInjuriesCount" style="font-size:12px;font-weight:600;"></span></h3>
+          <h3 class="ui-section-heading">🏥 นักเตะบาดเจ็บ (Injuries) <span class="muted" id="injInjuriesCount" style="font-size:12px;font-weight:600;"></span></h3>
           <div class="table-wrap">
             <table class="data-table compact" id="injuriesTable">
               <thead>
@@ -1201,7 +1201,7 @@
         </section>
 
         <section class="mt-20" id="suspensionsSection">
-          <h3 style="margin:0 0 8px;font-size:15px;">🟨🟥 ติดโทษแบน / เสี่ยงใบเหลือง (Suspensions &amp; Yellow Cards) <span class="muted" id="injSuspensionsCount" style="font-size:12px;font-weight:600;"></span></h3>
+          <h3 class="ui-section-heading">🟨🟥 ติดโทษแบน / เสี่ยงใบเหลือง (Suspensions &amp; Yellow Cards) <span class="muted" id="injSuspensionsCount" style="font-size:12px;font-weight:600;"></span></h3>
           <div class="table-wrap">
             <table class="data-table compact" id="suspensionsTable">
               <thead>
@@ -1220,7 +1220,7 @@
         </section>
 
         <section class="mt-20 hidden" id="fitPlayersSection">
-          <h3 style="margin:0 0 8px;font-size:15px;">✅ นักเตะที่พร้อมลงสนาม / ไม่เจ็บ <span class="muted" id="injFitCount" style="font-size:12px;font-weight:600;"></span></h3>
+          <h3 class="ui-section-heading">✅ นักเตะที่พร้อมลงสนาม / ไม่เจ็บ <span class="muted" id="injFitCount" style="font-size:12px;font-weight:600;"></span></h3>
           <div class="table-wrap">
             <table class="data-table compact" id="fitPlayersTable">
               <thead>
@@ -1299,7 +1299,7 @@
         <div class="section-toolbar">
           <div>
             <h3>🏆 ตารางสรุปเงินรางวัลสะสม &amp; อันดับลีก</h3>
-            <p class="muted">คลิกชื่อทีมเพื่อส่องตัวผู้เล่นล่าสุด · หากคะแนนประจำวีคเท่ากันจะหารเงินรางวัลในอันดับนั้น <span id="nbccLeaderboardGwMeta" class="muted" style="font-size:12px;"></span></p>
+            <p class="muted">คลิกชื่อทีมเพื่อส่องตัวผู้เล่นล่าสุด · หากคะแนนประจำวีคเท่ากันจะหารเงินรางวัลในอันดับนั้น <span id="nbccLeaderboardGwMeta" class="ui-small-text muted"></span></p>
           </div>
           <div class="filter-row">
             <button id="nbccSortPrizeBtn" class="btn btn-primary btn-sm" type="button">💰 เรียงตามเงินรางวัล</button>
@@ -1413,7 +1413,7 @@
 
       <!-- Phase 5 (item 26): creator consensus / effective ownership across loaded creators -->
       <div id="creatorConsensusCard" class="card mt-12">
-        <p class="muted" style="margin:0;">กำลังรอโหลดทีมคนดัง... (ระบบจะรวมข้อมูลอัตโนมัติเมื่อมีทีมที่โหลดแล้ว)</p>
+        <p class="ui-no-margin muted">กำลังรอโหลดทีมคนดัง... (ระบบจะรวมข้อมูลอัตโนมัติเมื่อมีทีมที่โหลดแล้ว)</p>
       </div>
 
       <div id="creatorResultArea" class="pitch-column mt-12 hidden">
@@ -1531,13 +1531,13 @@
 
             <section class="mwx-card" id="backtestCard">
               <h3>📊 ความแม่นยำของโมเดล (Backtest)</h3>
-              <div id="backtestBody" class="muted" style="font-size:13px;">กำลังโหลดผลทดสอบย้อนหลัง...</div>
+              <div id="backtestBody" class="ui-body-text muted">กำลังโหลดผลทดสอบย้อนหลัง...</div>
               <div id="backtestChartHost"></div>
             </section>
 
             <section class="mwx-card" id="modelGwEvalCard">
               <h3>🏆 Model Scorecard รายสัปดาห์ (Pre-Deadline vs จริง)</h3>
-              <div id="modelGwEvalBody" class="muted" style="font-size:13px;">กำลังโหลดผลเทียบโมเดล...</div>
+              <div id="modelGwEvalBody" class="ui-body-text muted">กำลังโหลดผลเทียบโมเดล...</div>
             </section>
           </aside>
         </div>
@@ -1572,7 +1572,7 @@
   <div id="sharePreviewModal" class="hidden" role="dialog" aria-modal="true" style="position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.68);display:flex;align-items:center;justify-content:center;padding:16px;">
     <div class="card" style="max-width:680px;width:100%;padding:18px 20px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <h3 style="margin:0;">📸 พรีวิวรูปแชร์ทีม</h3>
+        <h3 class="ui-no-margin">📸 พรีวิวรูปแชร์ทีม</h3>
         <button id="closeSharePreviewBtn" class="btn btn-secondary btn-sm" type="button">✕ ปิด</button>
       </div>
       <img id="sharePreviewImg" alt="Preview" style="width:100%;max-height:66vh;object-fit:contain;border-radius:12px;border:1px solid var(--border);background:#fff;" />
@@ -1598,7 +1598,7 @@
   <div id="guideModal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="guideTitle" style="position:fixed;inset:0;z-index:9998;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;padding:16px;">
     <div class="card" style="max-width:760px;width:100%;max-height:85vh;overflow-y:auto;padding:20px 22px;">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">
-        <h2 id="guideTitle" style="margin:0;">📖 คู่มือการใช้งาน FPL ไร้อคติ (NO BIAS)</h2>
+        <h2 id="guideTitle" class="ui-no-margin">📖 คู่มือการใช้งาน FPL ไร้อคติ (NO BIAS)</h2>
         <button id="closeGuideBtn" class="btn btn-secondary btn-sm" type="button" aria-label="ปิดคู่มือการใช้งาน">✕ ปิด</button>
       </div>
       <div style="display:grid;gap:10px;font-size:13px;line-height:1.6;">
@@ -1644,14 +1644,14 @@
     </div>
   </div>
 
-  <script src="/core/ui-helpers.js?v=5f356ee9" defer></script>
-  <script src="/core/api-swr.js?v=978b222e" defer></script>
+  <script src="/core/ui-helpers.js?v=fea00c62" defer></script>
+  <script src="/core/api-swr.js?v=32c2f4ec" defer></script>
   <script src="/core/auth-sync.js?v=356f2c10" defer></script>
-  <script src="/core/modals.js?v=e15a8e85" defer></script>
-  <script src="/core/team-loader.js?v=46017824" defer></script>
-  <script src="/core/router.js?v=7f7f625d" defer></script>
-  <script src="/tabs/pitch.js?v=6caa482a" defer></script>
-  <script src="/app.js?v=f0e2ce07" defer></script>
+  <script src="/core/modals.js?v=b51ce516" defer></script>
+  <script src="/core/team-loader.js?v=74150888" defer></script>
+  <script src="/core/router.js?v=c3d7219b" defer></script>
+  <script src="/tabs/pitch.js?v=d9d20bff" defer></script>
+  <script src="/app.js?v=af8060c7" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.
