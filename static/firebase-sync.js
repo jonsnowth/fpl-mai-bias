@@ -16,7 +16,7 @@ import {
   runTransaction,
   FieldPath,
   setDoc,
-} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore-lite.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBYwA3fDTKbq5IbkMNPtC3-N4kn4JjuQNo",
@@ -266,6 +266,8 @@ function saveUserProfile(partialData) {
       );
       setSyncStatus("☁️ บันทึกแล้ว", "saved");
     } catch (err) {
+      if (uid !== currentUser?.uid) return;
+      pendingSave = { ...batch, ...pendingSave };
       setSyncStatus(err?.code === "timeout" || isOffline() ? `${OFFLINE_STATUS} — บันทึกไม่สำเร็จ` : "⚠️ บันทึกไม่สำเร็จ", "error");
       window.showFplToast?.(`บันทึกการตั้งค่าขึ้นคลาวด์ไม่สำเร็จ: ${friendlyCloudError(err)}`);
       console.error("Firestore save error:", err);
@@ -311,7 +313,8 @@ window.addEventListener("offline", () => {
   if (currentUser) setSyncStatus(`${OFFLINE_STATUS} — ${OFFLINE_HINT}`, "error");
 });
 window.addEventListener("online", () => {
-  if (currentUser) setSyncStatus("กลับมาออนไลน์แล้ว", "");
+  if (currentUser && Object.keys(pendingSave).length) saveUserProfile(pendingSave);
+  else if (currentUser) setSyncStatus("กลับมาออนไลน์แล้ว", "");
 });
 
 async function loadSharedCreators() {
