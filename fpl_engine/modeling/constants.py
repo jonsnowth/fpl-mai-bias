@@ -133,3 +133,38 @@ _FORM_LABELS: dict[str, str] = {
     "venue": "เหย้า / เยือน",
 }
 
+# Modular accuracy-upgrade feature flags (defaults reflect walk-forward ablation winners)
+MODEL_FEATURE_FLAGS: dict[str, bool] = {
+    "opp_adj_rolling": True,
+    "congestion_mins": False,
+    "news_signal_mins": False,
+    "finishing_skill": True,
+    "match_script_bps_saves": False,
+    "pos_calibration": False,
+}
+
+# Empirical Bayes finishing skill prior (cumulative xG pseudo-count shrinking Goals/xG -> 1.0)
+FINISHING_PRIOR_XG = 40.0
+FINISHING_MULT_MIN = 0.88
+FINISHING_MULT_MAX = 1.15
+
+# Live injury-news signal multipliers / probability floors for expected minutes (GW+0 only)
+NEWS_SIGNAL_CAPS: dict[str, float] = {
+    "RULED_OUT": 0.05,
+    "MAJOR_DOUBT": 0.35,
+    "LATE_FITNESS_TEST": 0.65,
+    "INDIVIDUAL_TRAINING": 0.78,
+}
+NEWS_SIGNAL_FLOORS: dict[str, float] = {
+    "FULL_TRAINING": 0.88,
+    "CONFIRMED_FIT": 0.95,
+}
+
+# Default walk-forward position-specific calibration (identity until validated by ablation)
+DEFAULT_POS_CALIBRATION: dict[int, dict[str, float]] = {
+    1: {"slope": 1.0, "intercept": 0.0},
+    2: {"slope": 1.0, "intercept": 0.0},
+    3: {"slope": 1.0, "intercept": 0.0},
+    4: {"slope": 1.0, "intercept": 0.0},
+}
+

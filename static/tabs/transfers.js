@@ -658,7 +658,11 @@ function renderTrHistory() {
   if (!box) return;
   const list = state.teamData?.manager?.transfer_history || [];
   if (!list.length) {
-    box.innerHTML = `<span class="muted">ยังไม่มีประวัติการเปลี่ยนตัวในฤดูกาลนี้</span>`;
+    if (typeof window.renderEmptyStateHtml === "function") {
+      box.innerHTML = window.renderEmptyStateHtml();
+    } else {
+      box.innerHTML = `<span class="muted">ยังไม่มีประวัติการเปลี่ยนตัวในฤดูกาลนี้</span>`;
+    }
     return;
   }
   const shown = trHistoryShowAll ? list : list.slice(0, 8);

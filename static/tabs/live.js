@@ -125,31 +125,29 @@ async function renderLiveXptsVsActual(res) {
           ⚠️ ไม่มี xPts สำหรับ GW${resGw} (การคาดการณ์เริ่มตั้งแต่ GW${lu?.gw ?? "-"}) จึงแสดง "-" ในคอลัมน์ xPts และ Diff
         </div>`;
 
-    const tone = (v) => (v >= 0 ? "#16a34a" : "#dc2626");
-    const signed = (v) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}`;
-    const cell = "padding:6px 8px;border-bottom:1px solid var(--border);";
     const bodyRows = rows
       .map((r) => {
+        const diffClass = r.diff >= 0 ? "t-pos" : "t-neg";
         const diffHtml =
           r.diff === null
             ? `<span class="muted">-</span>`
-            : `<strong style="color:${tone(r.diff)};">${signed(r.diff)}</strong>`;
+            : `<strong class="${diffClass}">${signed(r.diff)}</strong>`;
         return `<tr>
-          <td style="${cell}">${r.name}</td>
-          <td style="${cell}text-align:right;">${r.actual}</td>
-          <td style="${cell}text-align:right;">${r.xpts === null ? "-" : r.xpts.toFixed(1)}</td>
-          <td style="${cell}text-align:right;">${diffHtml}</td>
+          <td class="num">${r.name}</td>
+          <td class="num" style="text-align:right;">${r.actual}</td>
+          <td class="num" style="text-align:right;">${r.xpts === null ? "-" : r.xpts.toFixed(1)}</td>
+          <td class="num" style="text-align:right;">${diffHtml}</td>
         </tr>`;
       })
       .join("");
 
     const summaryHtml = hasXp
-      ? `รวม Actual <strong style="color:var(--text);">${totalActual}</strong> vs xPts
-        <strong style="color:var(--text);">${totalXp.toFixed(1)}</strong>
-        (Diff <strong style="color:${tone(totalDiff)};">${signed(totalDiff)}</strong>)
-        • MAE <strong style="color:var(--text);">${mae === null ? "-" : mae.toFixed(2)}</strong>
+      ? `รวม Actual <strong class="num" style="color:var(--text);">${totalActual}</strong> vs xPts
+        <strong class="num" style="color:var(--text);">${totalXp.toFixed(1)}</strong>
+        (Diff <strong class="${totalDiff >= 0 ? "t-pos" : "t-neg"}">${signed(totalDiff)}</strong>)
+        • MAE <strong class="num" style="color:var(--text);">${mae === null ? "-" : mae.toFixed(2)}</strong>
         ${noXp ? `• ไม่มี xPts ${noXp} คน` : ""}`
-      : `รวม Actual <strong style="color:var(--text);">${totalActual}</strong> vs xPts <strong>-</strong> (Diff <strong>-</strong>)`;
+      : `รวม Actual <strong class="num" style="color:var(--text);">${totalActual}</strong> vs xPts <strong>-</strong> (Diff <strong>-</strong>)`;
 
     body.innerHTML = `
       ${notice}
@@ -157,25 +155,27 @@ async function renderLiveXptsVsActual(res) {
         ${summaryHtml}
       </div>
       <div style="overflow-x:auto;">
-        <table style="width:100%;border-collapse:collapse;font-size:13px;">
-          <thead>
-            <tr style="color:var(--muted);font-size:12px;">
-              <th style="padding:6px 8px;text-align:left;border-bottom:1px solid var(--border);">ผู้เล่น (ตัวจริง)</th>
-              <th style="padding:6px 8px;text-align:right;border-bottom:1px solid var(--border);">Actual</th>
-              <th style="padding:6px 8px;text-align:right;border-bottom:1px solid var(--border);">xPts</th>
-              <th style="padding:6px 8px;text-align:right;border-bottom:1px solid var(--border);">Diff</th>
-            </tr>
-          </thead>
-          <tbody>${bodyRows}</tbody>
-          <tfoot>
-            <tr style="font-weight:800;">
-              <td style="padding:6px 8px;">รวม</td>
-              <td style="padding:6px 8px;text-align:right;">${totalActual}</td>
-              <td style="padding:6px 8px;text-align:right;">${hasXp ? totalXp.toFixed(1) : "-"}</td>
-              <td style="padding:6px 8px;text-align:right;${hasXp ? `color:${tone(totalDiff)};` : ""}">${hasXp ? signed(totalDiff) : "-"}</td>
-            </tr>
-          </tfoot>
-        </table>
+        <div class="table-wrap">
+          <table class="data-table compact ui-table">
+            <thead>
+              <tr class="num" style="color:var(--muted);font-size:12px;">
+                <th style="padding:6px 8px;text-align:left;border-bottom:1px solid var(--border);">ผู้เล่น (ตัวจริง)</th>
+                <th style="padding:6px 8px;text-align:right;border-bottom:1px solid var(--border);">Actual</th>
+                <th style="padding:6px 8px;text-align:right;border-bottom:1px solid var(--border);">xPts</th>
+                <th style="padding:6px 8px;text-align:right;border-bottom:1px solid var(--border);">Diff</th>
+              </tr>
+            </thead>
+            <tbody>${bodyRows}</tbody>
+            <tfoot>
+              <tr style="font-weight:800;">
+                <td style="padding:6px 8px;">รวม</td>
+                <td style="padding:6px 8px;text-align:right;">${totalActual}</td>
+                <td style="padding:6px 8px;text-align:right;">${hasXp ? totalXp.toFixed(1) : "-"}</td>
+                <td style="padding:6px 8px;text-align:right;">${hasXp ? signed(totalDiff) : "-"}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
       </div>
       <div class="muted" style="font-size:11.5px;margin-top:8px;">xPts = ค่าคาดการณ์นัดถัดไป (โดยประมาณ) เทียบกับแต้มสด GW ปัจจุบัน • Actual รวมตัวคูณกัปตัน • ไม่รวมตัวสำรองที่ขึ้นแทนอัตโนมัติ</div>`;
     card.classList.remove("hidden");

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
+from datetime import datetime
 from typing import Any
 
 from .constants import (
@@ -14,6 +15,8 @@ from .constants import (
     DEFCON_NB_R,
     EARLY_OFF_MINS,
     LEAGUE_PENS_PER_TEAM_MATCH,
+    NEWS_SIGNAL_CAPS,
+    NEWS_SIGNAL_FLOORS,
     PEN_SHARE_BY_ORDER,
     PEN_XG,
     POS_DC_PRIOR,
@@ -100,8 +103,77 @@ def _is_completed_history_row(
     return True
 
 
+def _parse_kickoff_ts(raw: Any) -> float | None:
+    if not raw:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+        return dt.timestamp()
+    except (ValueError, TypeError, OverflowError):
+        return None
+
+
+def compute_fixture_congestion(
+    fixtures: list[dict[str, Any]] | None,
+) -> dict[tuple[int, int], dict[str, float]]:
+    """Compute per-(team_id, gw) rest days since prior match and fixture density in an 8-day window."""
+    if not fixtures:
+        return {}
+    by_team: dict[int, list[tuple[float, int]]] = defaultdict(list)
+    for fx in fixtures:
+        ev = fx.get("event")
+        ts = _parse_kickoff_ts(fx.get("kickoff_time"))
+        if ev is None or ts is None:
+            continue
+        gw = int(ev)
+        th = fx.get("team_h")
+        ta = fx.get("team_a")
+        if th is not None:
+            by_team[int(th)].append((ts, gw))
+        if ta is not None:
+            by_team[int(ta)].append((ts, gw))
+
+    out: dict[tuple[int, int], dict[str, float]] = {}
+    for tid, items in by_team.items():
+        items.sort(key=lambda x: x[0])
+        for i, (ts, gw) in enumerate(items):
+            days_rest = (ts - items[i - 1][0]) / 86400.0 if i > 0 else 7.0
+            window_matches = sum(1 for other_ts, _ in items if abs(other_ts - ts) <= 4.0 * 86400.0)
+            key = (tid, gw)
+            prev = out.get(key)
+            if prev is None or days_rest < prev["days_rest"]:
+                out[key] = {
+                    "days_rest": round(max(0.0, days_rest), 2),
+                    "matches_in_8d": float(window_matches),
+                }
+    return out
+
+
+def _opp_adj_factors(
+    h: dict[str, Any],
+    ratings: dict[int, dict[str, Any]] | None,
+) -> tuple[float, float]:
+    """Return (attack_adj, defcon_adj) factors to neutralize opponent difficulty in a past match."""
+    if not ratings:
+        return 1.0, 1.0
+    opp_id = int(h.get("opponent_team", 0) or 0)
+    opp = ratings.get(opp_id)
+    if not opp:
+        return 1.0, 1.0
+    l_avg = float(opp.get("league_avg", 1.35) or 1.35)
+    was_home = bool(h.get("was_home"))
+    opp_def = float(opp.get("def_away" if was_home else "def_home", l_avg) or l_avg)
+    opp_atk = float(opp.get("atk_away" if was_home else "atk_home", l_avg) or l_avg)
+    att_adj = _clamp((l_avg / max(0.7, opp_def)) ** 0.55, 0.78, 1.28)
+    dc_adj = _clamp((l_avg / max(0.7, opp_atk)) ** 0.40, 0.85, 1.18)
+    return att_adj, dc_adj
+
+
 def compute_rolling_stats(
-    el: dict[str, Any], summary: dict[str, Any] | None = None
+    el: dict[str, Any],
+    summary: dict[str, Any] | None = None,
+    ratings: dict[int, dict[str, Any]] | None = None,
+    opp_adj: bool = False,
 ) -> dict[str, Any]:
     """Compute last-5-match rolling per-90 stats blended with season baseline."""
     season_mins = float(el.get("minutes", 0) or 0)
@@ -118,13 +190,40 @@ def compute_rolling_stats(
     history_past = (summary or {}).get("history_past", [])
     prev_mins = float(history_past[-1].get("minutes", 0) or 0) if history_past else 0.0
     completed_hist = [h for h in history if _is_completed_history_row(h)]
-    hist_yc = sum(float(h.get("yellow_cards", 0) or 0) for h in completed_hist)
-    hist_mins_yc = sum(float(h.get("minutes", 0) or 0) for h in completed_hist)
+
+    # Cumulative career Goals & xG (current season + prior seasons with xG data) for finishing skill
+    career_goals = float(el.get("goals_scored", 0) or 0)
+    career_xg = float(el.get("expected_goals", 0) or 0)
+    for hp in history_past:
+        pxg = float(hp.get("expected_goals", 0) or 0)
+        if pxg > 0:
+            career_xg += pxg
+            career_goals += float(hp.get("goals_scored", 0) or 0)
+
+    # Opponent-adjusted copy of completed_hist when flag is enabled
+    if opp_adj and ratings and completed_hist:
+        adj_hist: list[dict[str, Any]] = []
+        for h in completed_hist:
+            att_adj, dc_adj = _opp_adj_factors(h, ratings)
+            h2 = dict(h)
+            xg_v = float(h.get("expected_goals", 0) or 0) * att_adj
+            xa_v = float(h.get("expected_assists", 0) or 0) * att_adj
+            h2["expected_goals"] = xg_v
+            h2["expected_assists"] = xa_v
+            h2["expected_goal_involvements"] = xg_v + xa_v
+            h2["defensive_contribution"] = float(h.get("defensive_contribution", 0) or 0) * dc_adj
+            adj_hist.append(h2)
+        work_hist = adj_hist
+    else:
+        work_hist = completed_hist
+
+    hist_yc = sum(float(h.get("yellow_cards", 0) or 0) for h in work_hist)
+    hist_mins_yc = sum(float(h.get("minutes", 0) or 0) for h in work_hist)
     prev_yc = float(history_past[-1].get("yellow_cards", 0) or 0) if history_past else 0.0
-    recent = completed_hist[-5:]
-    last1 = completed_hist[-1:]
-    last3 = completed_hist[-3:]
-    last10 = completed_hist[-10:]
+    recent = work_hist[-5:]
+    last1 = work_hist[-1:]
+    last3 = work_hist[-3:]
+    last10 = work_hist[-10:]
     last3_xg = round(sum(float(h.get("expected_goals", 0) or 0) for h in last3), 2)
     last3_xgi = round(sum(float(h.get("expected_goal_involvements", 0) or 0) for h in last3), 2)
 
@@ -215,14 +314,14 @@ def compute_rolling_stats(
 
         # Home vs Away player-level form split (last 5 home / last 5 away matches)
         h_mins, h_xg90, h_xa90, h_dc90, h_sv90, h_bps90 = _window_rates(
-            [h for h in completed_hist if h.get("was_home")][-5:]
+            [h for h in work_hist if h.get("was_home")][-5:]
         )
         a_mins, a_xg90, a_xa90, a_dc90, a_sv90, a_bps90 = _window_rates(
-            [h for h in completed_hist if not h.get("was_home")][-5:]
+            [h for h in work_hist if not h.get("was_home")][-5:]
         )
 
         window_index = _form_window_index(
-            el, completed_hist, recent, last1, last3, last10, history_past[-1] if has_prev else None
+            el, work_hist, recent, last1, last3, last10, history_past[-1] if has_prev else None
         )
 
         return {
@@ -230,6 +329,8 @@ def compute_rolling_stats(
             "window_index": window_index,
             "matches_sampled": n_matches,
             "prev_mins": prev_mins,
+            "career_goals": round(career_goals, 2),
+            "career_xg": round(career_xg, 2),
             "hist_yc": hist_yc,
             "hist_mins_yc": hist_mins_yc,
             "prev_yc": prev_yc,
@@ -264,6 +365,8 @@ def compute_rolling_stats(
         "has_rolling": False,
         "matches_sampled": 0,
         "prev_mins": prev_mins,
+        "career_goals": round(career_goals, 2),
+        "career_xg": round(career_xg, 2),
         "hist_yc": 0.0,
         "hist_mins_yc": 0.0,
         "prev_yc": prev_yc,
@@ -290,6 +393,8 @@ def compute_expected_minutes(
     rolling: dict[str, Any],
     team_played: int,
     gw_offset: int = 0,
+    congestion: dict[str, float] | None = None,
+    news_signal: str | None = None,
 ) -> tuple[float, list[str]]:
     """Estimate expected minutes for a fixture at gw_offset (0 = next GW) and return risk warnings."""
     warnings: list[str] = []
@@ -297,6 +402,7 @@ def compute_expected_minutes(
     chance = el.get("chance_of_playing_next_round")
     season_mins = float(el.get("minutes", 0) or 0)
     starts = float(el.get("starts", 0) or 0)
+    pos = int(el.get("element_type", 3) or 3)
 
     if rolling["has_rolling"]:
         base_mins = rolling["rolling_mins_avg"]
@@ -314,6 +420,42 @@ def compute_expected_minutes(
             base_mins = 75.0 if float(el.get("now_cost", 45)) >= 55 else 40.0
 
     base_mins = _clamp(base_mins, 0.0, 90.0)
+
+    # Optional Fixture Congestion penalty (outfield players on short turnaround / dense schedule)
+    if congestion and pos != 1 and base_mins > 0:
+        days_rest = float(congestion.get("days_rest", 7.0))
+        m8 = float(congestion.get("matches_in_8d", 1.0))
+        min_prof = rolling.get("min_profile") or {}
+        start_m = float(min_prof.get("start_mins", DEFAULT_START_MINS))
+        rot_risk = 1.0 if start_m < 84.0 else 0.5
+        cong_mult = 1.0
+        if days_rest <= 3.2:
+            cong_mult *= 1.0 - 0.05 * rot_risk
+        if m8 >= 3.0:
+            cong_mult *= 1.0 - 0.04 * rot_risk
+        if cong_mult < 0.995:
+            base_mins = _clamp(base_mins * cong_mult, 0.0, 90.0)
+            if gw_offset == 0 and days_rest <= 3.2:
+                warnings.append(f"โปรแกรมถี่ (พัก {days_rest:.1f} วัน): เสี่ยงโรเตชั่นเล็กน้อย")
+
+    # Optional Live News Signal adjustment (GW+0 only; safe fallback if signal unknown/None)
+    sig = str(news_signal or "").upper().strip()
+    if gw_offset == 0 and sig:
+        if sig in NEWS_SIGNAL_CAPS:
+            cap_p = NEWS_SIGNAL_CAPS[sig]
+            base_p = (int(chance) / 100.0) if chance is not None else (0.0 if status in ("i", "s", "u", "n") else 1.0)
+            eff_p = min(base_p, cap_p)
+            if sig == "RULED_OUT":
+                warnings.append(el.get("news") or "ข่าวล่าสุด: หมดสิทธิ์ลงสนาม (RULED_OUT)")
+                return round(base_mins * eff_p, 1), warnings
+            if sig in ("MAJOR_DOUBT", "LATE_FITNESS_TEST", "INDIVIDUAL_TRAINING"):
+                warnings.append(el.get("news") or f"ข่าวล่าสุด: {sig} ({int(eff_p * 100)}%)")
+                return round(base_mins * eff_p, 1), warnings
+        elif sig in NEWS_SIGNAL_FLOORS and status == "d":
+            floor_p = NEWS_SIGNAL_FLOORS[sig]
+            cur_p = (int(chance) / 100.0) if chance is not None else 0.5
+            eff_p = max(cur_p, floor_p)
+            return round(base_mins * eff_p, 1), warnings
 
     if status in ("i", "s", "u", "n"):
         if chance is None or int(chance) == 0:

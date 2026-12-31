@@ -58,6 +58,13 @@ def dc_conceded_pmf(exp_gf: float, exp_ga: float, rho: float = DC_RHO) -> list[f
     return [sum(m[x][y] for x in range(len(m))) for y in range(len(m))]
 
 
+def dc_win_prob(exp_gf: float, exp_ga: float, rho: float = DC_RHO) -> float:
+    """Probability that the team expecting exp_gf for / exp_ga against wins the match."""
+    m = dixon_coles_matrix(exp_gf, exp_ga, rho)
+    n = len(m)
+    return sum(m[x][y] for x in range(n) for y in range(n) if x > y)
+
+
 def _clamp(val: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, val))
 

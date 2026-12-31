@@ -525,6 +525,34 @@ function renderSkeletonHtml(kind = "rows", count = 5) {
 }
 window.renderSkeletonHtml = renderSkeletonHtml;
 
+// Unified Empty State & Error State HTML helpers (FotMob-clean Design System)
+function renderEmptyStateHtml(opts = {}) {
+  const icon = escHtml(opts.icon || "📭");
+  const title = escHtml(opts.title || "ยังไม่มีข้อมูล");
+  const desc = opts.desc ? `<p class="ui-state-desc">${escHtml(opts.desc)}</p>` : "";
+  const ctaText = opts.ctaText ? escHtml(opts.ctaText) : "";
+  const ctaId = opts.ctaId ? ` id="${escapeHtmlAttr(opts.ctaId)}"` : "";
+  const ctaAttr = opts.ctaAttr ? ` ${opts.ctaAttr}` : "";
+  const ctaBtn = ctaText
+    ? `<button type="button"${ctaId} class="btn btn-primary btn-sm ui-state-cta"${ctaAttr}>${ctaText}</button>`
+    : "";
+  return `<div class="ui-empty-state" role="status"><span class="ui-state-icon" aria-hidden="true">${icon}</span><p class="ui-state-title">${title}</p>${desc}${ctaBtn}</div>`;
+}
+window.renderEmptyStateHtml = renderEmptyStateHtml;
+
+function renderErrorStateHtml(opts = {}) {
+  const title = escHtml(opts.title || "โหลดข้อมูลไม่สำเร็จ");
+  const desc = opts.desc ? `<p class="ui-state-desc">${escHtml(opts.desc)}</p>` : "";
+  const retryText = escHtml(opts.retryText || "ลองใหม่");
+  const retryId = opts.retryId ? ` id="${escapeHtmlAttr(opts.retryId)}"` : "";
+  const retryAttr = opts.retryAttr ? ` ${opts.retryAttr}` : "";
+  const retryBtn = opts.hideRetry
+    ? ""
+    : `<button type="button"${retryId} class="btn btn-secondary btn-sm ui-state-cta"${retryAttr}>${retryText}</button>`;
+  return `<div class="ui-error-state" role="alert"><span class="ui-state-icon" aria-hidden="true">⚠️</span><p class="ui-state-title">${title}</p>${desc}${retryBtn}</div>`;
+}
+window.renderErrorStateHtml = renderErrorStateHtml;
+
 // PWA Install App button inside #settingsPopover (Android/Desktop beforeinstallprompt + iOS Safari tip)
 function initPwaInstallButton() {
   const row = document.getElementById("pwaInstallRow");

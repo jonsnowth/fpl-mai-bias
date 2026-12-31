@@ -536,7 +536,7 @@ def walk_forward_blend(snapshots, actual_by_gw, deadlines, *, results_at=None) -
                 continue
             if minutes == 0 and max(m, f) < 2:
                 continue
-            pairs.append((m, f, pts, int(pred.get("pos") or 0)))
+            pairs.append((m, f, pts, int(pred.get("pos") or 0), str(pred.get("web_name") or pid)))
         if not pairs:
             skipped.append({"gw": gw, "reason": "no_pairs"})
             continue
@@ -546,16 +546,44 @@ def walk_forward_blend(snapshots, actual_by_gw, deadlines, *, results_at=None) -
             # Error sums are additive. Prefer the incumbent model on ties.
             best = min(range(20, -1, -1), key=lambda k: sum(history[g][k] for g in train))
             alpha = best / 20
-            rows = [(m, f, alpha*m + (1-alpha)*f, pts, pos) for m, f, pts, pos in pairs]
-            folds.append({"gw": gw, "train_gws": train, "alpha": alpha, **report(rows)})
+            rows = [(m, f, alpha*m + (1-alpha)*f, pts, pos, name) for m, f, pts, pos, name in pairs]
+            fold_fpl = {}
+            for i, name_k in enumerate(("model", "fpl", "blend")):
+                cap = compute_captain_regret([{"pred": r[i], "actual": r[3], "name": r[5]} for r in rows])
+                p_pairs = [(r[i], r[3]) for r in rows]
+                fold_fpl[name_k] = {
+                    "captain_regret": cap["regret"],
+                    "captain_pick_actual": cap["pick_actual"],
+                    "captain_best_top10": cap["best_top10_actual"],
+                    "captain_hit_top3": cap["hit_top3"],
+                    "ndcg_at_15": compute_ndcg_at_k(p_pairs, k=15),
+                    "top15_spearman": compute_top_k_spearman(p_pairs, k=15),
+                }
+            folds.append({"gw": gw, "train_gws": train, "alpha": alpha, **report(rows), "fpl_metrics": fold_fpl})
             scored.extend(rows)
         else:
             skipped.append({"gw": gw, "reason": "no_prior_results"})
-        history[gw] = [sum(abs(k/20*m + (1-k/20)*f - pts) for m, f, pts, _ in pairs)
+        history[gw] = [sum(abs(k/20*m + (1-k/20)*f - pts) for m, f, pts, _, _ in pairs)
                        for k in range(21)]
+
+    def _agg_fpl(name_k: str) -> dict[str, Any]:
+        if not folds:
+            return {"captain_pick_regret": None, "captain_top3_rate": None, "ndcg_at_15": None, "top15_spearman": None}
+        regs = [fl["fpl_metrics"][name_k]["captain_regret"] for fl in folds if fl["fpl_metrics"][name_k]["captain_regret"] is not None]
+        hits = [1.0 if fl["fpl_metrics"][name_k]["captain_hit_top3"] else 0.0 for fl in folds if fl["fpl_metrics"][name_k]["captain_regret"] is not None]
+        ndcgs = [fl["fpl_metrics"][name_k]["ndcg_at_15"] for fl in folds if fl["fpl_metrics"][name_k]["ndcg_at_15"] is not None]
+        sps = [fl["fpl_metrics"][name_k]["top15_spearman"] for fl in folds if fl["fpl_metrics"][name_k]["top15_spearman"] is not None]
+        return {
+            "captain_pick_regret": round(sum(regs) / len(regs), 2) if regs else None,
+            "captain_top3_rate": round(100.0 * sum(hits) / len(hits), 1) if hits else None,
+            "ndcg_at_15": round(sum(ndcgs) / len(ndcgs), 4) if ndcgs else None,
+            "top15_spearman": round(sum(sps) / len(sps), 3) if sps else None,
+        }
+
     return {
         "available": bool(scored), "by_gw": folds, "overall": report(scored),
         "by_position": {label: report([r for r in scored if r[4] == pos]) for pos, label in POS.items()},
+        "fpl_metrics": {k: _agg_fpl(k) for k in ("model", "fpl", "blend")},
         "skipped": skipped, "missing_pairs": missing, "verified_results_at": results_at is not None,
     }
 
@@ -857,3 +885,218 @@ def format_gw_evaluation_report(res: dict[str, Any]) -> str:
         lines.append("Player xPts: ไม่มีข้อมูลผู้เล่นที่ลงสนาม")
 
     return "\n".join(lines)
+
+
+# ==================== FPL-SPECIFIC EVALUATION METRICS & POSITION CALIBRATION ====================
+
+def compute_captain_regret(gw_rows: list[dict[str, Any]], top_n: int = 10) -> dict[str, Any]:
+    """Compute captain pick regret for one GW: best actual among top-N predicted vs #1 predicted."""
+    if not gw_rows:
+        return {
+            "pick_name": None,
+            "pick_pred": None,
+            "pick_actual": None,
+            "best_top10_actual": None,
+            "regret": None,
+            "hit_top3": False,
+        }
+    ranked = sorted(gw_rows, key=lambda r: float(r.get("pred", 0.0)), reverse=True)
+    pick = ranked[0]
+    pool = ranked[: max(1, min(top_n, len(ranked)))]
+    pick_actual = float(pick.get("actual", 0.0))
+    best_actual = max(float(r.get("actual", 0.0)) for r in pool)
+    top3_sorted = sorted((float(r.get("actual", 0.0)) for r in pool), reverse=True)
+    top3_cutoff = top3_sorted[min(2, len(top3_sorted) - 1)]
+    return {
+        "pick_name": pick.get("name"),
+        "pick_pred": round(float(pick.get("pred", 0.0)), 2),
+        "pick_actual": round(pick_actual, 2),
+        "best_top10_actual": round(best_actual, 2),
+        "regret": round(max(0.0, best_actual - pick_actual), 2),
+        "hit_top3": pick_actual >= top3_cutoff,
+    }
+
+
+def compute_ndcg_at_k(pairs: list[tuple[float, float]], k: int = 15) -> float | None:
+    """Compute NDCG@k ranking players by predicted xPts descending against actual points."""
+    if len(pairs) < 2 or k <= 0:
+        return None
+    k_eff = min(k, len(pairs))
+    by_pred = sorted(pairs, key=lambda t: float(t[0]), reverse=True)[:k_eff]
+    by_actual = sorted(pairs, key=lambda t: float(t[1]), reverse=True)[:k_eff]
+
+    def _dcg(seq: list[tuple[float, float]]) -> float:
+        return sum(max(0.0, float(act)) / math.log2(rank + 2) for rank, (_, act) in enumerate(seq))
+
+    idcg = _dcg(by_actual)
+    if idcg <= 0.0:
+        return None
+    return round(_dcg(by_pred) / idcg, 4)
+
+
+def compute_top_k_spearman(pairs: list[tuple[float, float]], k: int = 15) -> float | None:
+    """Spearman rank correlation within the top-k predicted players."""
+    if len(pairs) < 3 or k < 3:
+        return None
+    top_k = sorted(pairs, key=lambda t: float(t[0]), reverse=True)[: min(k, len(pairs))]
+    return _spearman_corr(top_k)
+
+
+def compute_calibration_ece(
+    probs: list[float], actuals: list[int], n_bins: int = 10
+) -> dict[str, Any]:
+    """Compute binary Brier score and Expected Calibration Error (ECE)."""
+    n = len(probs)
+    if not n or len(actuals) != n:
+        return {"n": 0, "brier": None, "ece": None, "pred_mean": None, "actual_mean": None}
+    clamped = [min(max(float(p), 0.0), 1.0) for p in probs]
+    acts = [1 if int(a) else 0 for a in actuals]
+    bins: list[list[tuple[float, int]]] = [[] for _ in range(max(1, n_bins))]
+    for p, a in zip(clamped, acts):
+        idx = min(n_bins - 1, int(p * n_bins))
+        bins[idx].append((p, a))
+    ece = 0.0
+    for b in bins:
+        if not b:
+            continue
+        avg_p = sum(x[0] for x in b) / len(b)
+        avg_a = sum(x[1] for x in b) / len(b)
+        ece += (len(b) / n) * abs(avg_p - avg_a)
+    return {
+        "n": n,
+        "brier": _binary_brier(clamped, acts),
+        "ece": round(ece, 4),
+        "pred_mean": round(sum(clamped) / n, 4),
+        "actual_mean": round(sum(acts) / n, 4),
+    }
+
+
+def evaluate_fpl_metrics(gw_records: dict[int, list[dict[str, Any]]]) -> dict[str, Any]:
+    """Aggregate FPL-specific accuracy, ranking, captain regret, and calibration metrics across GWs.
+
+    Each item in gw_records[gw] should have keys: 'pred', 'actual', 'pos', and optional
+    'name', 'p_60', 'actual_60', 'cs_prob', 'actual_cs', 'p_ge10', 'actual_ge10', 'p_blank', 'actual_blank'.
+    """
+    all_pairs: list[tuple[float, float]] = []
+    pos_pairs: dict[int, list[tuple[float, float]]] = {p: [] for p in POS}
+    cap_per_gw: list[dict[str, Any]] = []
+    ndcg_vals: list[float] = []
+    top15_sp_vals: list[float] = []
+    cal_buckets: dict[str, tuple[list[float], list[int]]] = {
+        "p_60": ([], []),
+        "cs_prob": ([], []),
+        "p_ge10": ([], []),
+        "p_blank": ([], []),
+    }
+    cal_keys = (
+        ("p_60", "actual_60"),
+        ("cs_prob", "actual_cs"),
+        ("p_ge10", "actual_ge10"),
+        ("p_blank", "actual_blank"),
+    )
+
+    for gw in sorted(gw_records):
+        rows = gw_records[gw] or []
+        if not rows:
+            continue
+        gw_pairs = [(float(r["pred"]), float(r["actual"])) for r in rows]
+        all_pairs.extend(gw_pairs)
+        for r in rows:
+            p_i = int(r.get("pos") or 0)
+            if p_i in pos_pairs:
+                pos_pairs[p_i].append((float(r["pred"]), float(r["actual"])))
+            for pk, ak in cal_keys:
+                if r.get(pk) is not None and r.get(ak) is not None:
+                    pv = float(r[pk])
+                    if pv > 1.0:
+                        pv /= 100.0
+                    cal_buckets[pk][0].append(pv)
+                    cal_buckets[pk][1].append(1 if int(r[ak]) else 0)
+        cap = compute_captain_regret(rows)
+        cap["gw"] = gw
+        cap_per_gw.append(cap)
+        nd = compute_ndcg_at_k(gw_pairs, k=15)
+        if nd is not None:
+            ndcg_vals.append(nd)
+        sp15 = compute_top_k_spearman(gw_pairs, k=15)
+        if sp15 is not None:
+            top15_sp_vals.append(sp15)
+
+    regrets = [c["regret"] for c in cap_per_gw if c.get("regret") is not None]
+    hits = [1.0 if c.get("hit_top3") else 0.0 for c in cap_per_gw if c.get("regret") is not None]
+    return {
+        "gws": len(cap_per_gw),
+        "overall": _stats(all_pairs),
+        "by_position": {label: _stats(pos_pairs[pos]) for pos, label in POS.items()},
+        "captain_pick_regret": round(sum(regrets) / len(regrets), 2) if regrets else None,
+        "captain_top3_rate": round(100.0 * sum(hits) / len(hits), 1) if hits else None,
+        "captain_by_gw": cap_per_gw,
+        "ndcg_at_15": round(sum(ndcg_vals) / len(ndcg_vals), 4) if ndcg_vals else None,
+        "top15_spearman": round(sum(top15_sp_vals) / len(top15_sp_vals), 3) if top15_sp_vals else None,
+        "calibration": {
+            k: compute_calibration_ece(ps, acts)
+            for k, (ps, acts) in cal_buckets.items()
+            if ps
+        },
+    }
+
+
+def fit_position_calibration(
+    train_rows: list[tuple[float, float, int]],
+    shrink_n: float = 120.0,
+) -> dict[int, dict[str, float]]:
+    """Fit out-of-sample linear shrinkage calibration (slope, intercept) per position (1..4).
+
+    Shrunk toward identity (slope=1.0, intercept=0.0) with weight w = n / (n + shrink_n)
+    to prevent overfitting on small sample sizes.
+    """
+    by_pos: dict[int, list[tuple[float, float]]] = {p: [] for p in POS}
+    for pred, actual, pos in train_rows:
+        pi = int(pos)
+        if pi in by_pos:
+            by_pos[pi].append((float(pred), float(actual)))
+
+    out: dict[int, dict[str, float]] = {}
+    for pos in POS:
+        rows = by_pos[pos]
+        n = len(rows)
+        if n < 10:
+            out[pos] = {"slope": 1.0, "intercept": 0.0, "n": n}
+            continue
+        mx = sum(p for p, _ in rows) / n
+        my = sum(a for _, a in rows) / n
+        var_x = sum((p - mx) ** 2 for p, _ in rows)
+        if var_x < 1e-6:
+            raw_slope = 1.0
+            raw_intercept = my - mx
+        else:
+            cov_xy = sum((p - mx) * (a - my) for p, a in rows)
+            raw_slope = cov_xy / var_x
+            raw_intercept = my - raw_slope * mx
+        w = n / (n + max(1.0, float(shrink_n)))
+        slope = 1.0 + w * (raw_slope - 1.0)
+        intercept = w * raw_intercept
+        slope = min(1.25, max(0.75, slope))
+        intercept = min(0.80, max(-0.80, intercept))
+        out[pos] = {
+            "slope": round(slope, 4),
+            "intercept": round(intercept, 4),
+            "n": n,
+        }
+    return out
+
+
+def apply_position_calibration(
+    xpts: float,
+    pos: int,
+    cal_map: dict[int, dict[str, float]] | None,
+) -> float:
+    """Apply position-specific linear calibration clamped to >= 0."""
+    if not cal_map:
+        return max(0.0, float(xpts))
+    params = cal_map.get(int(pos))
+    if not params:
+        return max(0.0, float(xpts))
+    slope = float(params.get("slope", 1.0))
+    intercept = float(params.get("intercept", 0.0))
+    return max(0.0, slope * float(xpts) + intercept)
