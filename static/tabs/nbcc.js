@@ -310,7 +310,7 @@
           const displayRank = sortMode === "pts" ? r.rank || idx + 1 : idx + 1;
           const leagueRankHint =
             sortMode === "prize" && r.rank
-              ? ` <span class="muted" style="font-size:11px;">(ลีก #${r.rank})</span>`
+              ? ` <span class="muted ui-fs-11">(ลีก #${r.rank})</span>`
               : "";
           const orHtml = r.overall_rank
             ? `<div class="muted" style="font-size:11px;font-weight:400;">OR #${Number(r.overall_rank).toLocaleString("th-TH")}</div>`
@@ -432,7 +432,7 @@
 
         return `
           <tr class="nbcc-gw-row" data-gw="${Number(g.gw)}" title="คลิกเพื่อดูคะแนนทุกคนใน GW${Number(g.gw)}">
-            <td class="num"><strong>GW${Number(g.gw)}</strong>${g.provisional ? ' <span class="cp-pill" style="font-size:10px;">ชั่วคราว</span>' : ""}<div class="nbcc-money" style="font-size:11px;">รวม ${fmtBaht(g.total_payout || 0)}</div><div class="muted" style="font-size:11px;">${isOpen ? "▲ ซ่อน" : "▼ ดูทั้งหมด"}</div></td>
+            <td class="num"><strong>GW${Number(g.gw)}</strong>${g.provisional ? ' <span class="cp-pill ui-fs-10">ชั่วคราว</span>' : ""}<div class="nbcc-money" style="font-size:11px;">รวม ${fmtBaht(g.total_payout || 0)}</div><div class="muted ui-fs-11">${isOpen ? "▲ ซ่อน" : "▼ ดูทั้งหมด"}</div></td>
             <td class="nbcc-podium-cell">${renderPodiumSlot(podium, 1)}</td>
             <td class="nbcc-podium-cell">${renderPodiumSlot(podium, 2)}</td>
             <td class="nbcc-podium-cell">${renderPodiumSlot(podium, 3)}</td>
@@ -560,10 +560,10 @@
       : "";
 
     card.innerHTML = `
-      <div class="section-toolbar" style="flex-wrap:wrap;gap:8px;">
+      <div class="section-toolbar ui-wrap-gap">
         <div>
-          <h3 style="margin:0;">🔴 คะแนนสด GW${Number(live.gw)}</h3>
-          <p class="muted" style="font-size:12px;margin:2px 0 0;">คะแนนสดประจำวีค (ยังไม่จบวีค • ไม่หักแต้ม Hit)${esc(timeTxt)}</p>
+          <h3 class="ui-m0">🔴 คะแนนสด GW${Number(live.gw)}</h3>
+          <p class="muted ui-sub-line">คะแนนสดประจำวีค (ยังไม่จบวีค • ไม่หักแต้ม Hit)${esc(timeTxt)}</p>
         </div>
         ${bpsToggleHtml}
       </div>
@@ -595,7 +595,7 @@
           const chipTag = r.chip ? ` <span class="cp-pill">${esc(CHIP_LABEL[r.chip] || r.chip)}</span>` : "";
           const prizeTxt =
             r.sim_prize > 0
-              ? `<strong class="nbcc-money">${fmtBaht(r.sim_prize)}</strong>${r.sim_tied ? ' <span class="muted" style="font-size:11px;">(เสมอ)</span>' : ""}`
+              ? `<strong class="nbcc-money">${fmtBaht(r.sim_prize)}</strong>${r.sim_tied ? ' <span class="muted ui-fs-11">(เสมอ)</span>' : ""}`
               : `<span class="muted">–</span>`;
           const playedTxt = r.starters ? `${Number(r.played || 0)}/${Number(r.starters)}` : "–";
           const bpsPill =
@@ -605,7 +605,7 @@
           const badgeSrc =
             r.club_badge_src || (data?.standings || []).find((m) => Number(m.entry) === Number(r.entry))?.club_badge_src;
           const mobileCapMeta = r.captain || r.starters
-            ? `<div class="nbcc-mobile-meta muted" style="font-size:11px;margin-top:2px;">${r.captain ? `© ${esc(r.captain)}` : ""}${r.captain && r.starters ? " · " : ""}${r.starters ? playedTxt : ""}</div>`
+            ? `<div class="nbcc-mobile-meta muted ui-sub-11">${r.captain ? `© ${esc(r.captain)}` : ""}${r.captain && r.starters ? " · " : ""}${r.starters ? playedTxt : ""}</div>`
             : "";
           return `
           <tr${isMine ? ' class="league-my-row"' : ""}>
@@ -686,11 +686,11 @@
         const mobileMeta = chipPill || hitPill ? `<span class="nbcc-mobile-meta">${chipPill}${hitPill}</span>` : "";
         const mobileCapPlayed =
           capName || starters
-            ? `<div class="nbcc-mobile-meta muted" style="font-size:11px;margin-top:2px;">${capName ? `© ${esc(capName)}` : ""}${capName && starters ? " · " : ""}${starters ? playedTxt : ""}</div>`
+            ? `<div class="nbcc-mobile-meta muted ui-sub-11">${capName ? `© ${esc(capName)}` : ""}${capName && starters ? " · " : ""}${starters ? playedTxt : ""}</div>`
             : "";
         const prizeTag =
           s.prize > 0
-            ? `<strong class="nbcc-money">${fmtBaht(s.prize)}</strong>${s.tied ? ' <span class="muted" style="font-size:11px;">(เสมอ)</span>' : ""}`
+            ? `<strong class="nbcc-money">${fmtBaht(s.prize)}</strong>${s.tied ? ' <span class="muted ui-fs-11">(เสมอ)</span>' : ""}`
             : `<span class="muted">–</span>`;
         const badge = renderBadge(
           s.club_badge_src || (data?.standings || []).find((m) => Number(m.entry) === Number(s.entry))?.club_badge_src,
@@ -725,10 +725,10 @@
 
     card.classList.remove("hidden");
     card.innerHTML = `
-      <div class="section-toolbar" style="flex-wrap:wrap;gap:8px;">
+      <div class="section-toolbar ui-wrap-gap">
         <div>
-          <h3 style="margin:0;">📊 ตารางคะแนนเฉพาะ GW${Number(sel.gw)}${sel.provisional ? ' <span class="cp-pill">ชั่วคราว</span>' : ""}</h3>
-          <p class="muted" style="font-size:12px;margin:2px 0 0;">${sel.provisional ? "คะแนนชั่วคราวระหว่างรอ FPL ปิดยอด" : `สรุปยอดแล้ว • รวมรางวัล ${fmtBaht(sel.total_payout || 0)}`}</p>
+          <h3 class="ui-m0">📊 ตารางคะแนนเฉพาะ GW${Number(sel.gw)}${sel.provisional ? ' <span class="cp-pill">ชั่วคราว</span>' : ""}</h3>
+          <p class="muted ui-sub-line">${sel.provisional ? "คะแนนชั่วคราวระหว่างรอ FPL ปิดยอด" : `สรุปยอดแล้ว • รวมรางวัล ${fmtBaht(sel.total_payout || 0)}`}</p>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <button type="button" id="nbccShareGwBtn" class="btn btn-primary btn-sm">📸 แชร์การ์ดรางวัล GW${Number(sel.gw)}</button>
@@ -849,8 +849,8 @@
     container.innerHTML = `
       <div class="section-toolbar">
         <div>
-          <h3 style="margin:0;">📈 อันดับราย GW ตลอดฤดูกาล (Bump Chart)</h3>
-          <p class="muted" style="font-size:12px;margin:2px 0 0;">ชี้หรือคลิกที่จุด/เส้น หรือกดชื่อทีมด้านล่างเพื่อไฮไลต์ทีมเดียว (⭐ = ทีมของคุณ)</p>
+          <h3 class="ui-m0">📈 อันดับราย GW ตลอดฤดูกาล (Bump Chart)</h3>
+          <p class="muted ui-sub-line">ชี้หรือคลิกที่จุด/เส้น หรือกดชื่อทีมด้านล่างเพื่อไฮไลต์ทีมเดียว (⭐ = ทีมของคุณ)</p>
         </div>
       </div>
       <div class="nbcc-bump-wrap">
@@ -959,10 +959,10 @@
             <button type="button" class="nbcc-team-link" data-entry="${Number(r.entry)}" title="คลิกเพื่อส่องทีม">
               <strong>${esc(r.entry_name)}</strong>
             </button>
-            <div class="muted" style="font-size:11px;">${esc(r.player_name)} · ลีก #${Number(r.current_rank || "-")}</div>
+            <div class="muted ui-fs-11">${esc(r.player_name)} · ลีก #${Number(r.current_rank || "-")}</div>
           </td>
           <td class="num">${Number(r.current_total || 0).toLocaleString("th-TH")}</td>
-          <td class="num"><strong>${Number(r.next_gw_xpts || 0).toFixed(1)}</strong><div class="muted" style="font-size:11px;">${Number(r.next_gw_p10 || 0).toFixed(0)}–${Number(r.next_gw_p90 || 0).toFixed(0)}</div></td>
+          <td class="num"><strong>${Number(r.next_gw_xpts || 0).toFixed(1)}</strong><div class="muted ui-fs-11">${Number(r.next_gw_p10 || 0).toFixed(0)}–${Number(r.next_gw_p90 || 0).toFixed(0)}</div></td>
           <td class="num">
             <div class="nbcc-mc-bar-wrap">
               <span class="nbcc-mc-bar nbcc-mc-bar-win"><i style="width:${Math.min(100, winPct)}%"></i></span>
@@ -975,7 +975,7 @@
               <strong>${t3Pct.toFixed(1)}%</strong>
             </div>
           </td>
-          <td class="num"><strong>${Number(r.expected_final_pts || 0).toFixed(0)}</strong><div class="muted" style="font-size:11px;">เฉลี่ย #${Number(r.expected_final_rank || 0).toFixed(1)}</div></td>
+          <td class="num"><strong>${Number(r.expected_final_pts || 0).toFixed(0)}</strong><div class="muted ui-fs-11">เฉลี่ย #${Number(r.expected_final_rank || 0).toFixed(1)}</div></td>
         </tr>`;
       })
       .join("");
@@ -984,8 +984,8 @@
     container.innerHTML = `
       <div class="section-toolbar">
         <div>
-          <h3 style="margin:0;">🎲 Monte Carlo Season &amp; Weekly Win Simulator</h3>
-          <p class="muted" style="font-size:12px;margin:2px 0 0;">จำลอง ${sims} รอบจาก xPts + P10/P90 • เหลือ ${gwsLeft} GW</p>
+          <h3 class="ui-m0">🎲 Monte Carlo Season &amp; Weekly Win Simulator</h3>
+          <p class="muted ui-sub-line">จำลอง ${sims} รอบจาก xPts + P10/P90 • เหลือ ${gwsLeft} GW</p>
         </div>
       </div>
       <div class="table-wrap mt-8">
@@ -1073,7 +1073,7 @@
               <button type="button" class="nbcc-team-link" data-entry="${Number(m.entry)}" title="คลิกเพื่อส่องทีม">
                 <strong>${esc(m.entry_name)}</strong>
               </button>
-              <div class="muted" style="font-size:11px;">${esc(m.player_name)}</div>
+              <div class="muted ui-fs-11">${esc(m.player_name)}</div>
             </td>
             <td class="num"><strong>${Number(m.captaincy_efficiency_pct || 0).toFixed(1)}%</strong>${capTag}</td>
             <td class="num">${Number(m.bench_points_left || 0)}</td>
@@ -1091,8 +1091,8 @@
     container.innerHTML = `
       <div class="section-toolbar">
         <div>
-          <h3 style="margin:0;">🏅 Manager Awards &amp; Hall of Shame</h3>
-          <p class="muted" style="font-size:12px;margin:2px 0 0;">สรุปสกิลผู้จัดการทั้งฤดูกาลจากประวัติ GW (ไม่ต้องยิง API เพิ่ม)</p>
+          <h3 class="ui-m0">🏅 Manager Awards &amp; Hall of Shame</h3>
+          <p class="muted ui-sub-line">สรุปสกิลผู้จัดการทั้งฤดูกาลจากประวัติ GW (ไม่ต้องยิง API เพิ่ม)</p>
         </div>
       </div>
       <div class="nbcc-awards-grid">${awardCards}</div>
@@ -1557,7 +1557,7 @@
               <button type="button" class="nbcc-team-link" data-entry="${Number(r.entry)}" title="คลิกเพื่อส่องทีม">
                 <strong>${esc(r.entry_name)}</strong>
               </button>
-              <div class="muted" style="font-size:11px;">${esc(r.player_name)}</div>
+              <div class="muted ui-fs-11">${esc(r.player_name)}</div>
             </td>
             <td class="num gain-pos">${Number(r.wins || 0)}</td>
             <td class="num muted">${Number(r.draws || 0)}</td>
@@ -1571,8 +1571,8 @@
     container.innerHTML = `
       <div class="section-toolbar">
         <div>
-          <h3 style="margin:0;">⚔️ ตาราง H2H สมมติ (พบกันหมดทุก GW)</h3>
-          <p class="muted" style="font-size:12px;margin:2px 0 0;">จำลองแข่งตัวต่อตัวทุกคู่ตลอด ${Number(h2h.gws_count || 0)} GW (ชนะ 3 · เสมอ 1 · แพ้ 0)</p>
+          <h3 class="ui-m0">⚔️ ตาราง H2H สมมติ (พบกันหมดทุก GW)</h3>
+          <p class="muted ui-sub-line">จำลองแข่งตัวต่อตัวทุกคู่ตลอด ${Number(h2h.gws_count || 0)} GW (ชนะ 3 · เสมอ 1 · แพ้ 0)</p>
         </div>
       </div>
       <div class="table-wrap mt-8">
@@ -1619,7 +1619,7 @@
                 <button type="button" class="nbcc-team-link" data-entry="${Number(r.entry)}" title="คลิกเพื่อส่องทีม">
                   <strong>${esc(r.entry_name)}</strong>
                 </button>
-                <div class="muted" style="font-size:11px;">${esc(r.player_name)}</div>
+                <div class="muted ui-fs-11">${esc(r.player_name)}</div>
               </td>
               <td class="num"><strong>${Number(r.exact_captaincy_efficiency_pct || 0).toFixed(1)}%</strong></td>
               <td class="num">${Number(r.cap_pts_total || 0)} / ${Number(r.best_possible_cap_pts || 0)}</td>
@@ -1632,8 +1632,8 @@
       container.innerHTML = `
         <div class="section-toolbar">
           <div>
-            <h3 style="margin:0;">🔍 วิเคราะห์กัปตันทั้งซีซั่น</h3>
-            <p class="muted" style="font-size:12px;margin:2px 0 0;">ดึงทีมจริงย้อนหลัง ${gws.length} GW (${gws.length ? `GW${gws[0]}–GW${gws[gws.length - 1]}` : ""}) • คำนวณแม่น 100% จากทีมจริง</p>
+            <h3 class="ui-m0">🔍 วิเคราะห์กัปตันทั้งซีซั่น</h3>
+            <p class="muted ui-sub-line">ดึงทีมจริงย้อนหลัง ${gws.length} GW (${gws.length ? `GW${gws[0]}–GW${gws[gws.length - 1]}` : ""}) • คำนวณแม่น 100% จากทีมจริง</p>
           </div>
         </div>
         <div class="table-wrap mt-8">
@@ -1744,8 +1744,8 @@
     container.innerHTML = `
       <div class="section-toolbar">
         <div>
-          <h3 style="margin:0;">🏛️ Hall of Fame, Streaks &amp; 5-GW Form</h3>
-          <p class="muted" style="font-size:12px;margin:2px 0 0;">สถิติสตรีค ตารางฟอร์ม 5 GW ล่าสุด และ All-Time Records ประจำลีก</p>
+          <h3 class="ui-m0">🏛️ Hall of Fame, Streaks &amp; 5-GW Form</h3>
+          <p class="muted ui-sub-line">สถิติสตรีค ตารางฟอร์ม 5 GW ล่าสุด และ All-Time Records ประจำลีก</p>
         </div>
       </div>
       <div class="hof-grid">${cardsHtml}</div>
@@ -1820,8 +1820,8 @@
         <div class="card">
           <div class="nbcc-intel-header">
             <div>
-              <h3 style="margin:0;">🧠 วิเคราะห์ลีกเชิงลึก: ${esc(data.league_name || `League #${lid}`)}</h3>
-              <p class="muted" style="font-size:12px;margin:2px 0 0;">Bump Chart • Monte Carlo 5,000 รอบ • Manager Awards &amp; Hall of Shame</p>
+              <h3 class="ui-m0">🧠 วิเคราะห์ลีกเชิงลึก: ${esc(data.league_name || `League #${lid}`)}</h3>
+              <p class="muted ui-sub-line">Bump Chart • Monte Carlo 5,000 รอบ • Manager Awards &amp; Hall of Shame</p>
             </div>
             <div class="filter-row">
               <button type="button" class="btn btn-secondary btn-sm" data-intel-deepscan>🔍 วิเคราะห์กัปตันทั้งซีซั่น</button>

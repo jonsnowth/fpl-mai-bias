@@ -116,8 +116,8 @@
   --brand-hover: #c2410c;
   --brand-soft: rgba(234, 88, 12, 0.10);
   --brand-ink: #c2410c;
-  --action: #ea580c;
-  --action-hover: #c2410c;
+  --action: #c2410c;
+  --action-hover: #9a3412;
   --on-action: #ffffff;
 
   --positive: #059669;
@@ -699,3 +699,14 @@ select {
   position: fixed; left: 50%; transform: translateX(-50%); top: 66px; z-index: 80;
   width: min(calc(100% - 24px), 480px); margin: 0; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
 }
+.ui-modal-backdrop { position: fixed; inset: 0; z-index: 9998; background: rgba(15, 23, 42, 0.58); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.ui-modal-backdrop--top { z-index: 9999; background: rgba(15, 23, 42, 0.68); }
+.ui-modal-card { width: 100%; max-width: 680px; padding: 18px 20px; max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; background: var(--surface-card); border: 1px solid var(--border-subtle); border-radius: var(--rad-lg); }
+.ui-modal-card--sm { max-width: 440px; }
+.ui-modal-card--lg { max-width: 760px; max-height: 85vh; padding: 20px 22px; }
+.ui-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.ui-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.ui-preview-img { width: 100%; max-height: 66vh; object-fit: contain; border-radius: var(--rad-md); border: 1px solid var(--border-subtle); background: #fff; }
+.ui-guide-list { display: grid; gap: 10px; font-size: 13px; line-height: 1.6; }
+.ui-guide-list--compact { gap: 8px; }
+.ui-guide-subhead { margin: 16px 0 6px; font-size: 15px; }

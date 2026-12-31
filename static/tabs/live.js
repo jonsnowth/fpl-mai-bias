@@ -121,7 +121,7 @@ async function renderLiveXptsVsActual(res) {
     const mae = hasXp ? matched.reduce((s, r) => s + Math.abs(r.diff), 0) / matched.length : null;
     const notice = hasXp
       ? ""
-      : `<div style="padding:8px 10px;margin-bottom:8px;border-radius:8px;background:var(--bg-soft);font-size:12.5px;">
+      : `<div class="ui-notice-soft">
           ⚠️ ไม่มี xPts สำหรับ GW${resGw} (การคาดการณ์เริ่มตั้งแต่ GW${lu?.gw ?? "-"}) จึงแสดง "-" ในคอลัมน์ xPts และ Diff
         </div>`;
 

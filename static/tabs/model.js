@@ -79,7 +79,7 @@ async function loadModelBacktest() {
           )
           .join("");
         return rows
-          ? `<p class="muted" style="font-weight:700;margin:10px 0 4px;font-size:12.5px;">${escHtml(title)}</p>
+          ? `<p class="muted ui-sec-subhead">${escHtml(title)}</p>
             <div class="table-wrap"><table class="data-table compact">
               <thead><tr><th>กลุ่ม</th><th>MAE</th><th>RMSE</th><th>Bias</th><th>n</th></tr></thead>
               <tbody>${rows}</tbody></table></div>`
@@ -127,7 +127,7 @@ async function loadModelBacktest() {
       if (pb && (pb.top_overpredicted?.length || pb.top_underpredicted?.length)) {
         const biasRows = (title, list) =>
           list?.length
-            ? `<p class="muted" style="font-weight:700;margin:10px 0 4px;font-size:12.5px;">${escHtml(title)}</p>
+            ? `<p class="muted ui-sec-subhead">${escHtml(title)}</p>
               <div class="table-wrap"><table class="data-table compact">
                 <thead><tr><th>ผู้เล่น</th><th>n</th><th>avg_pred</th><th>avg_actual</th><th>mean_error</th></tr></thead>
                 <tbody>${list.map((r) => `<tr><td>${escHtml(r.name ?? "–")}</td><td>${r.n}</td><td>${fmt(r.avg_pred)}</td><td>${fmt(r.avg_actual)}</td><td>${signed(r.mean_error)}</td></tr>`).join("")}</tbody></table></div>`
@@ -152,7 +152,7 @@ async function loadModelBacktest() {
 
       honest = `
         <div class="bt-honest-kpis">
-          <span>📏 MAE โมเดลเรา <strong style="color:var(--emerald);">±${o.model.mae}</strong> vs FPL ep_next <strong>±${fmt(o.fpl.mae)}</strong></span>
+          <span>📏 MAE โมเดลเรา <strong class="ui-text-pos">±${o.model.mae}</strong> vs FPL ep_next <strong>±${fmt(o.fpl.mae)}</strong></span>
           <span>📏 RMSE โมเดลเรา: <strong>±${fmt(o.model.rmse)}</strong></span>
           <span>🎯 Bias (pred−act): <strong>${signed(o.model.bias)}</strong></span>
           <span>📈 Spearman ρ: <strong>${o.model.rank_corr ?? "–"}</strong></span>
@@ -186,14 +186,14 @@ async function loadModelBacktest() {
           <div class="row-between" style="flex-wrap:wrap;gap:8px;">
             <div>
               <strong>ผลปรับน้ำหนักบนชุดฝึกเดิม</strong>
-              <div class="muted" style="font-size:12px;">${esc(calib.summary_th || "")}</div>
+              <div class="muted ui-fs-12">${esc(calib.summary_th || "")}</div>
             </div>
             <button type="button" class="btn btn-primary btn-sm" id="applyCalibWeightsBtn">ดูน้ำหนักจากชุดฝึก</button>
           </div>
           <div class="bt-calib-grid">
             <span>MAE โมเดลเดิม: <strong>±${Number(calib.current_model_mae || 0).toFixed(3)}</strong></span>
             <span>MAE FPL: <strong>±${Number(calib.fpl_mae || 0).toFixed(3)}</strong></span>
-            <span>MAE หลังปรับจูน: <strong style="color:var(--emerald);">±${Number(calib.best_mae || 0).toFixed(3)}</strong></span>
+            <span>MAE หลังปรับจูน: <strong class="ui-text-pos">±${Number(calib.best_mae || 0).toFixed(3)}</strong></span>
             <span>Bias: <strong>${Number(calib.bias || 0) >= 0 ? "+" : ""}${Number(calib.bias || 0).toFixed(3)}</strong></span>
             <span class="muted">xGI ${rw.xgi}% • Form ${rw.form}% • FDR ${rw.fdr}% • Mins ${rw.mins}%</span>
           </div>
@@ -289,7 +289,7 @@ async function loadModelGwEval(gw) {
     const pl = ev.players || {};
     body.innerHTML = `
       <div class="row-between" style="gap:8px;margin-bottom:8px;">
-        <span class="muted" style="font-size:12px;">เทียบคำทำนายก่อนเดดไลน์กับสกอร์จริง (${ev.matches?.length || 0} นัด)</span>
+        <span class="muted ui-fs-12">เทียบคำทำนายก่อนเดดไลน์กับสกอร์จริง (${ev.matches?.length || 0} นัด)</span>
         ${opts ? `<select id="modelEvalGwSel" style="max-width:96px;">${opts}</select>` : ""}
       </div>
       <div class="table-wrap">
@@ -336,7 +336,7 @@ function walkforwardHtml(wf, goal) {
     <h4 class="bt-h4">🧪 ทดสอบย้อนหลังทุกสัปดาห์ GW${wf.gws}${upd}</h4>
     <p class="muted bt-note">ทุก GW ให้โมเดลทำนายจากข้อมูล <strong>ก่อน</strong> GW นั้นเท่านั้น แล้วเทียบกับแต้มจริง • ${wf.n} คน-นัด (นักเตะที่ลงเล่น 2 ใน 3 นัดล่าสุด)</p>
     <div class="bt-honest-kpis">
-      <span>📏 MAE โมเดลเรา <strong style="color:var(--emerald);">±${m.mae.toFixed(2)}</strong></span>
+      <span>📏 MAE โมเดลเรา <strong class="ui-text-pos">±${m.mae.toFixed(2)}</strong></span>
       <span>📏 ค่าเฉลี่ย 4 นัดล่าสุด ±${l4.mae.toFixed(2)}</span>
       <span>📏 แต้มต่อนัดทั้งฤดู ±${ppg.mae.toFixed(2)}</span>
       <span>🎯 คลาดน้อยกว่าค่าเฉลี่ย 4 นัด <strong>${pct}%</strong></span>

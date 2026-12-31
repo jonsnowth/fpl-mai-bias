@@ -1351,7 +1351,7 @@ function renderMgwSvgChart(data, activeKey) {
     <div class="mgw-chart-box">
       <div class="mgw-chart-head">
         <strong>📈 กราฟเปรียบเทียบแต้มสะสมสุทธิ (Net Cumulative xPts)</strong>
-        <span class="muted" style="font-size:11px;">หักค่าปรับ Hit แล้ว • เส้นประ = ไม่ย้าย/ไม่ใช้ชิป</span>
+        <span class="muted ui-fs-11">หักค่าปรับ Hit แล้ว • เส้นประ = ไม่ย้าย/ไม่ใช้ชิป</span>
       </div>
       <svg viewBox="0 0 ${W} ${H}" class="mgw-svg-chart" role="img" aria-label="กราฟเปรียบเทียบแต้มคาดหวังสะสมของทั้ง 3 แผน">
         ${gridLines.join("")}
@@ -1522,7 +1522,7 @@ function renderMultiGwJointOptimizer() {
             .join("") +
           urgHtml +
           (s.chip === "wildcard" && s.swaps.length > 6
-            ? `<div class="muted" style="font-size:11px;">+ อีก ${s.swaps.length - 6} ดีลใน Wildcard</div>`
+            ? `<div class="muted ui-fs-11">+ อีก ${s.swaps.length - 6} ดีลใน Wildcard</div>`
             : "");
       } else {
         bodyHtml = `<div class="mgw-tl-note">🏦 เก็บ FT (Roll) • GW ถัดไปมี <strong>${s.ft_after} FT</strong></div>`;
@@ -1553,7 +1553,7 @@ function renderMultiGwJointOptimizer() {
     <div class="mgw-tl-section">
       <div class="mgw-tl-head">
         <strong>🗓️ Timeline รายสัปดาห์: ${activePath.label}</strong>
-        <span class="muted" style="font-size:11.5px;">เริ่มต้น ${data.starting_ft} FT • ITB ${fmtCost(data.starting_bank)} • GW${data.gws[0]}–GW${data.gws[data.gws.length - 1]}</span>
+        <span class="muted ui-fs-115">เริ่มต้น ${data.starting_ft} FT • ITB ${fmtCost(data.starting_bank)} • GW${data.gws[0]}–GW${data.gws[data.gws.length - 1]}</span>
       </div>
       <div class="mgw-tl-grid">${timelineCards}</div>
     </div>`;
@@ -1878,7 +1878,7 @@ function mgwPlanChart(slotsSummary, holdSteps, startGw) {
   ).join("");
 
   return `<div class="mgw-chart-box mgw-plan-chart">
-    <div class="mgw-chart-head"><strong>📈 Cumulative Net xPts (แผน A/B/C vs Hold)</strong><span class="muted" style="font-size:11px;">หัก Hit แล้ว • เส้นประ = ไม่ย้าย/ไม่ใช้ชิป</span></div>
+    <div class="mgw-chart-head"><strong>📈 Cumulative Net xPts (แผน A/B/C vs Hold)</strong><span class="muted ui-fs-11">หัก Hit แล้ว • เส้นประ = ไม่ย้าย/ไม่ใช้ชิป</span></div>
     <svg viewBox="0 0 ${W} ${H}" class="mgw-svg-chart" role="img" aria-label="กราฟแต้มสะสมแผน A B C เทียบ Hold">
       ${grid.join("")}${xLabels}${series.map(lineOf).join("")}${series.map(dotsOf).join("")}
     </svg>
@@ -1981,7 +1981,7 @@ function renderMultiGwPlanner() {
         const inM = src.idx.get(d.inId);
         return `<div class="mgw-deal"><span>❌ ${escHtml(o?.web_name || "?")} ➔ ✅ <strong>${escHtml(inM?.web_name || "?")}</strong> <span class="muted">${fmtCost(o?.sell ?? 0)} → ${fmtCost(inM?.now_cost ?? 0)}</span></span><button type="button" class="mgw-rm" data-g="${g}" data-i="${i}" title="ลบดีลนี้">×</button></div>`;
       })
-      .join("") || `<div class="muted" style="font-size:11.5px;">ยังไม่มีดีล</div>`;
+      .join("") || `<div class="muted ui-fs-115">ยังไม่มีดีล</div>`;
 
     const riskHtml = st.risk.length
       ? `<div class="mgw-risk-list">${st.risk.slice(0, 4).map((r) => `<span class="mgw-risk-item" title="${escHtml(r.reason)}">⚠️ ${escHtml(r.web_name)}${r.xmins > 0 ? ` (${Math.round(r.xmins)}′)` : ""}</span>`).join("")}${st.risk.length > 4 ? `<span class="mgw-risk-item muted">+${st.risk.length - 4}</span>` : ""}</div>`
@@ -2007,16 +2007,16 @@ function renderMultiGwPlanner() {
       </div>
       <div class="mgw-result">
         <div>XI ≈ <strong>${st.xi.toFixed(1)}</strong> ${st.chip === "bboost" ? `<span class="muted">(+BB ${st.benchPts.toFixed(1)})</span>` : st.chip === "3xc" ? `<span class="muted">(+TC ×3)</span>` : ""} ${st.hits ? `<span class="gain-neg">-${st.hits}</span>` : `<span class="muted">ฟรี</span>`}</div>
-        <div>สุทธิ <strong style="color:var(--emerald);">${st.net.toFixed(1)}</strong></div>
-        <div class="muted" style="font-size:11px;">FT เหลือ ${st.ftEnd} • ITB เหลือ ${fmtCost(st.bankEnd)}</div>
+        <div>สุทธิ <strong class="ui-text-pos">${st.net.toFixed(1)}</strong></div>
+        <div class="muted ui-fs-11">FT เหลือ ${st.ftEnd} • ITB เหลือ ${fmtCost(st.bankEnd)}</div>
       </div>
     </div>`;
   }).join("");
 
   box.innerHTML = `
-    <div class="section-toolbar" style="margin-bottom:8px;">
+    <div class="section-toolbar ui-mb-8">
       <div>
-        <h3 style="margin:0;">🗓️ Multi-GW Transfer Planner (${mgwPlan.horizon} GW)</h3>
+        <h3 class="ui-m0">🗓️ Multi-GW Transfer Planner (${mgwPlan.horizon} GW)</h3>
         <p class="muted" style="font-size:11.5px;margin:2px 0 0;">GW${startGw}–GW${startGw + mgwPlan.horizon - 1} • ชิปใช้ได้ครั้งเดียว/แผน • WC/FH ฟรีไม่เสีย Hit • FH กลับทีมเดิม • BB บวกสำรอง • TC ×3 กัปตัน</p>
       </div>
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">

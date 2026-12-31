@@ -251,12 +251,12 @@ function renderCreatorConsensus() {
     .join("");
 
   card.innerHTML = `
-    <div class="section-toolbar" style="margin-bottom:8px;">
+    <div class="section-toolbar ui-mb-8">
       <div>
-        <h3 style="margin:0;">🧭 Creator Consensus / Effective Ownership</h3>
+        <h3 class="ui-m0">🧭 Creator Consensus / Effective Ownership</h3>
         <p class="muted" style="margin:4px 0 0;font-size:12px;">รวมจาก ${n} ทีมคนดังที่โหลดแล้ว (ไม่รวมที่ซ่อน) • EO = % ถือ + % เป็นกัปตัน</p>
       </div>
-      <div class="muted" style="font-size:12px;">ถือครบทุกทีม: <strong>${templateCount}</strong> คน</div>
+      <div class="muted ui-fs-12">ถือครบทุกทีม: <strong>${templateCount}</strong> คน</div>
     </div>
     <div class="consensus-list">${rowsHtml}</div>`;
 }

@@ -51,9 +51,9 @@
     })();
   </script>
   <link rel="stylesheet" href="/styles.css?v=a10bdc84" />
-  <link rel="stylesheet" href="/styles-extra.css?v=a9e2c9ad" media="print" onload="this.media='all'" />
-  <noscript><link rel="stylesheet" href="/styles-extra.css?v=a9e2c9ad" /></noscript>
-  <link rel="stylesheet" href="/compact-ui.css?v=f50ffeb1" />
+  <link rel="stylesheet" href="/styles-extra.css?v=e3159318" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="/styles-extra.css?v=e3159318" /></noscript>
+  <link rel="stylesheet" href="/compact-ui.css?v=b4bfaf02" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -1573,21 +1573,21 @@
     </div>
   </div>
 
-  <div id="sharePreviewModal" class="hidden" role="dialog" aria-modal="true" style="position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.68);display:flex;align-items:center;justify-content:center;padding:16px;">
-    <div class="card" style="max-width:680px;width:100%;padding:18px 20px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+  <div id="sharePreviewModal" class="hidden ui-modal-backdrop ui-modal-backdrop--top" role="dialog" aria-modal="true">
+    <div class="card ui-modal-card">
+      <div class="ui-modal-head">
         <h3 class="ui-no-margin">📸 พรีวิวรูปแชร์ทีม</h3>
         <button id="closeSharePreviewBtn" class="btn btn-secondary btn-sm" type="button">✕ ปิด</button>
       </div>
-      <img id="sharePreviewImg" alt="Preview" style="width:100%;max-height:66vh;object-fit:contain;border-radius:12px;border:1px solid var(--border);background:#fff;" />
-      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+      <img id="sharePreviewImg" alt="Preview" class="ui-preview-img" />
+      <div class="ui-modal-actions">
         <a id="downloadShareImgBtn" class="btn btn-primary" download="fpl-nba.png">⬇️ บันทึกรูปลงเครื่อง (.png)</a>
       </div>
     </div>
   </div>
 
-  <div id="playerDetailModal" class="hidden" role="dialog" aria-modal="true" style="position:fixed;inset:0;z-index:9998;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;padding:16px;">
-    <div class="card" id="playerDetailBody" style="max-width:440px;width:100%;padding:18px 20px;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;"></div>
+  <div id="playerDetailModal" class="hidden ui-modal-backdrop" role="dialog" aria-modal="true">
+    <div class="card ui-modal-card ui-modal-card--sm" id="playerDetailBody"></div>
   </div>
 
   <div id="weekModal" class="hidden wk-backdrop" role="dialog" aria-modal="true" aria-labelledby="weekTitle">
@@ -1599,13 +1599,13 @@
       <div id="weekBody"></div>
     </div>
   </div>
-  <div id="guideModal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="guideTitle" style="position:fixed;inset:0;z-index:9998;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;padding:16px;">
-    <div class="card" style="max-width:760px;width:100%;max-height:85vh;overflow-y:auto;padding:20px 22px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">
+  <div id="guideModal" class="hidden ui-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+    <div class="card ui-modal-card ui-modal-card--lg">
+      <div class="ui-modal-head">
         <h2 id="guideTitle" class="ui-no-margin">📖 คู่มือการใช้งาน FPL ไร้อคติ (NO BIAS)</h2>
         <button id="closeGuideBtn" class="btn btn-secondary btn-sm" type="button" aria-label="ปิดคู่มือการใช้งาน">✕ ปิด</button>
       </div>
-      <div style="display:grid;gap:10px;font-size:13px;line-height:1.6;">
+      <div class="ui-guide-list">
         <div><strong>1. 🔴 แต้มสด:</strong> ใส่ Team ID → <strong>โหลดทีม</strong> ดูแต้มสด โบนัสคาดการณ์ Auto-Sub อันดับ มูลค่าทีม/เงินสด และ <strong>📸 แชร์รูป</strong></div>
         <div><strong>2. ⚽ ทีม:</strong> สลับค่าบนการ์ด (xPts / xGI / xMin / ฟอร์ม), ดูโปรแกรมถึง GW38, <strong>🎯 Captain Matrix</strong>, <strong>🔥 โหมด BIAS</strong> และ <strong>บันทึกทีม</strong> (จำ FT/เงิน/ดีลจำลอง) • แตะนักเตะดู <strong>ที่มาของ xPts</strong> แยกตามน้ำหนักแต่ละช่วง</div>
         <div><strong>3. 🔄 ย้ายตัว:</strong> ดีลแนะนำสัปดาห์นี้, Hit (-4) Break-even, Template Gap Radar, Wildcard/Free Hit • <strong>🛠️ Sandbox</strong> ลองซื้อ-ขาย → <strong>คำนวณผลจำลอง</strong> แล้ว FT/เงินเหลือ และดีลแนะนำจะคิดใหม่จากทีมจำลอง กด <strong>↺ รีเซ็ตจำลอง</strong> เพื่อกลับทีมจริง</div>
@@ -1616,8 +1616,8 @@
         <div><strong>8. 🧮 สไตล์ xPts:</strong> เลือกพรีเซ็ต (ฟอร์มสด / สถิติระยะยาว) แล้ว xPts ทั้งเว็บคำนวณใหม่ทันที</div>
         <div><strong>9. 📋 สรุปสัปดาห์นี้:</strong> ปุ่มบนหน้าทีม รวมย้ายใคร กัปตัน ลำดับสำรอง ชิป และตัวจริงที่เจ็บ ไว้ในหน้าเดียว • ป้าย <strong>🧪 ทีมจำลอง</strong> บนสนาม = ทีมที่เซฟไว้ยังไม่ใช่ทีมจริงใน FPL</div>
       </div>
-      <h3 style="margin:16px 0 6px;font-size:15px;">🆕 ฟีเจอร์อัปเดตใหม่ (สรุปวิธีใช้ง่ายๆ)</h3>
-      <div style="display:grid;gap:8px;font-size:13px;line-height:1.6;">
+      <h3 class="ui-guide-subhead">🆕 ฟีเจอร์อัปเดตใหม่ (สรุปวิธีใช้ง่ายๆ)</h3>
+      <div class="ui-guide-list ui-guide-list--compact">
         <div><strong>1. 🎯 Post-GW Review (Luck vs Skill Scorecard):</strong> แท็บ <em>ทีมของฉัน → Post-GW Review</em> แยกฝีมือออกจากดวง (P10–P50–P90 Range Bar, Luck Percentile, Bench Regret, Captaincy Efficiency, 1-GW Transfer Audit) ดูย้อนหลังได้ตั้งแต่ GW1 (GW1–15 = Audit Only, GW16+ = Full)</div>
         <div><strong>2. 📈 Season Luck vs Skill Trend:</strong> กราฟเส้นสะสมในหน้า Post-GW Review ดูแนวโน้มดวงสะสมตลอดฤดูกาล (เริ่มเก็บตั้งแต่ GW16+)</div>
         <div><strong>3. 📊 Pre-GW Team Score Range:</strong> บน XI Readiness Bar หน้า <em>จัด 11 ตัวจริง</em> แสดงช่วงแต้ม P10–P90 และโอกาสทำ 60+ / 80+ แต้ม</div>
@@ -1630,7 +1630,7 @@
         <div><strong>10. 🔥 Rival Threat Alert:</strong> ในแท็บ <em>ลีกเพื่อน → วิเคราะห์คู่แข่ง</em> แสดงนักเตะที่กำลังทำแต้มกระทบอันดับลีกแบบเรียลไทม์</div>
         <div><strong>11. 🛡️ Deadline 10-Point Readiness Score:</strong> ในปุ่ม <strong>เช็กลิสต์</strong> คิดคะแนนความพร้อมเต็ม 10 (FT ไม่ล้น, XI ไร้ตัวเจ็บ, กัปตันปลอดภัย, สำรองพร้อมลง, ข่าวด่วน XI)</div>
       </div>
-      <h3 style="margin:16px 0 6px;font-size:15px;">📚 คำศัพท์</h3>
+      <h3 class="ui-guide-subhead">📚 คำศัพท์</h3>
       <dl class="gloss">
         <dt>xPts</dt><dd>แต้มที่คาดว่าจะได้ (Expected Points) คำนวณจากสถิติและความยากของคู่แข่ง</dd>
         <dt>xG / xA / xGI</dt><dd>โอกาสยิง / โอกาสแอสซิสต์ / รวมสองอย่าง จากคุณภาพการได้ยิงจริง</dd>
@@ -1649,7 +1649,7 @@
   </div>
 
   <script src="/core/ui-helpers.js?v=22eac7b1" defer></script>
-  <script src="/core/api-swr.js?v=0c551182" defer></script>
+  <script src="/core/api-swr.js?v=3b2d5cfd" defer></script>
   <script src="/core/auth-sync.js?v=356f2c10" defer></script>
   <script src="/core/modals.js?v=b51ce516" defer></script>
   <script src="/core/team-loader.js?v=bd39ae48" defer></script>

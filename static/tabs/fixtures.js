@@ -67,8 +67,8 @@ function renderMarketOddsBoard(data) {
   card.innerHTML = `
     <div class="section-toolbar" style="flex-wrap:wrap;gap:6px;margin-bottom:8px;">
       <div>
-        <h2 style="margin:0;font-size:16px;">🎯 Projected Goals &amp; CS% · GW${esc(gw)}</h2>
-        <span class="muted" style="font-size:11.5px;">เทียบประตูคาดหวัง &amp; โอกาสคลีนชีตจาก Dixon-Coles (${mktCount > 0 ? "65% Sharp Market + 35% FPL, CS×0.958" : "FPL-only, CS×0.88"})</span>
+        <h2 class="ui-card-title-16">🎯 Projected Goals &amp; CS% · GW${esc(gw)}</h2>
+        <span class="muted ui-fs-115">เทียบประตูคาดหวัง &amp; โอกาสคลีนชีตจาก Dixon-Coles (${mktCount > 0 ? "65% Sharp Market + 35% FPL, CS×0.958" : "FPL-only, CS×0.88"})</span>
       </div>
       ${srcPill}
     </div>
@@ -95,7 +95,7 @@ function renderFixturePivotRadar(radar) {
       <span class="gain-pos">${Number(b.before_fdr).toFixed(1)} ➔ ${Number(b.after_fdr).toFixed(1)}</span>
       ${names ? `<div class="fx-pr-players">🎯 เป้าหมาย: ${names}</div>` : ""}
     </div>`;
-  }).join("") || `<div class="muted" style="font-size:11.5px;">ยังไม่พบทีมเปลี่ยนจากแดงเป็นเขียว</div>`;
+  }).join("") || `<div class="muted ui-fs-115">ยังไม่พบทีมเปลี่ยนจากแดงเป็นเขียว</div>`;
 
   const sellHtml = sells.slice(0, 4).map((s) => {
     const names = (s.top_players || []).map((p) => `${esc(p.web_name)}`).join(", ");
@@ -104,7 +104,7 @@ function renderFixturePivotRadar(radar) {
       <span class="gain-neg">${Number(s.before_fdr).toFixed(1)} ➔ ${Number(s.after_fdr).toFixed(1)}</span>
       ${names ? `<div class="fx-pr-players">⚠️ จับตา/ปล่อย: ${names}</div>` : ""}
     </div>`;
-  }).join("") || `<div class="muted" style="font-size:11.5px;">ยังไม่พบทีมเปลี่ยนจากเขียวเป็นแดง</div>`;
+  }).join("") || `<div class="muted ui-fs-115">ยังไม่พบทีมเปลี่ยนจากเขียวเป็นแดง</div>`;
 
   const pivotHtml = pivots.length
     ? `<div class="fx-pr-pivots">
@@ -129,7 +129,7 @@ function renderFixturePivotRadar(radar) {
   box.innerHTML = `
     <div class="fx-pr-head">
       <strong>📡 Fixture Swing &amp; Pivot Radar</strong>
-      <span class="muted" style="font-size:11px;">สแกนหน้าต่าง Buy / Sell และคู่สลับอัตโนมัติ (window ${radar.window || 4} GW)</span>
+      <span class="muted ui-fs-11">สแกนหน้าต่าง Buy / Sell และคู่สลับอัตโนมัติ (window ${radar.window || 4} GW)</span>
     </div>
     <div class="fx-pr-grid">
       <div class="fx-pr-col"><div class="fx-pr-col-title is-buy">🟢 Buy Window (แดง ➔ เขียว)</div>${buyHtml}</div>
@@ -186,8 +186,8 @@ function renderDgwBgwRadar(data) {
   card.innerHTML = `
     <div class="section-toolbar" style="flex-wrap:wrap;gap:6px;margin-bottom:4px;">
       <div>
-        <h2 style="margin:0;font-size:16px;">📡 DGW / BGW Radar &amp; Chip Window</h2>
-        <span class="muted" style="font-size:11.5px;">ตรวจจับสัปดาห์เตะเบิ้ล/ว่าง และหน้าต่างแนะนำกด WC / FH / BB / TC (${gws.length} GW ข้างหน้า)</span>
+        <h2 class="ui-card-title-16">📡 DGW / BGW Radar &amp; Chip Window</h2>
+        <span class="muted ui-fs-115">ตรวจจับสัปดาห์เตะเบิ้ล/ว่าง และหน้าต่างแนะนำกด WC / FH / BB / TC (${gws.length} GW ข้างหน้า)</span>
       </div>
       ${tbd > 0 ? `<span class="cp-pill cp-pill-warn">TBD ${tbd} นัด</span>` : `<span class="cp-act cp-act-play">ครบทุกคู่</span>`}
     </div>

@@ -101,7 +101,7 @@ function renderLiveInjuryNews() {
 
   sec?.classList.remove("hidden");
   if (!filtered.length) {
-    list.innerHTML = `<div class="muted" style="font-size:12.5px;">ยังไม่มีข่าวสดในช่วง 72 ชม. ล่าสุด</div>`;
+    list.innerHTML = `<div class="muted ui-fs-125">ยังไม่มีข่าวสดในช่วง 72 ชม. ล่าสุด</div>`;
     return 0;
   }
 
@@ -148,7 +148,7 @@ async function loadLiveInjuryNews() {
     _liveNewsData = res || { items: [], summary: {} };
     renderLiveInjuryNews();
   } catch {
-    if (list) list.innerHTML = `<div class="muted" style="font-size:12.5px;">โหลดข่าวสดไม่สำเร็จ</div>`;
+    if (list) list.innerHTML = `<div class="muted ui-fs-125">โหลดข่าวสดไม่สำเร็จ</div>`;
   }
 }
 
@@ -337,7 +337,7 @@ function renderInjuriesRows() {
               <td><span class="pos-pill pos-${Number(p.pos || 0)}">${_escHtml(p.pos_name || "")}</span> <strong class="inj-player-link" data-pid="${Number(p.id)}" role="button" tabindex="0" title="ดูรายละเอียดนักเตะ">${_escHtml(p.web_name || "")}</strong> <span class="muted">${_escHtml(p.team_short || "")}</span>${tags}</td>
               <td>${fmtCost(p.now_cost)}</td>
               <td><span class="cp-pill" style="color:#059669;border-color:rgba(16,185,129,0.45);background:rgba(16,185,129,0.08);">✅ ฟิต 100%</span></td>
-              <td class="inj-news-cell"><div>ไม่เจ็บ${ycTxt}</div><div class="muted" style="font-size:11px;">พร้อมลงสนาม (FPL Official)</div></td>
+              <td class="inj-news-cell"><div>ไม่เจ็บ${ycTxt}</div><div class="muted ui-fs-11">พร้อมลงสนาม (FPL Official)</div></td>
               <td class="muted">${_escHtml(p.next_fx || "-")}</td>
             </tr>`;
         })
@@ -417,7 +417,7 @@ function renderInjuryRow(p, myIds = new Set(), watchSet = new Set()) {
       <td>${chHtml}</td>
       <td class="inj-news-cell">
         <div>${_escHtml(translateInjuryNews(p.news))}</div>
-        <div class="muted" style="font-size:11px;">${timeInfo}${sourceHtml}</div>
+        <div class="muted ui-fs-11">${timeInfo}${sourceHtml}</div>
       </td>
       <td class="muted">${_escHtml(p.next_fixture || "")}</td>
     </tr>`;
