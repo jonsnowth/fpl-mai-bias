@@ -5069,3 +5069,512 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
   .topbar { gap: 6px; }
   .topbar-page-text h1 { font-size: 1rem; }
 }
+
+/* ==================== PHASE 2: MY TEAM UNIFIED POLISH ==================== */
+.mb-8 { margin-bottom: 8px; }
+
+/* #tab-pitch: Smart Manager & sidebar secondary cards (preserve core pitch layout) */
+.sm-card {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--rad-lg, 14px);
+}
+.sm-score.is-hi,
+.sm-conf.is-hi {
+  background: var(--positive-soft);
+  color: var(--positive-ink);
+}
+.sm-score.is-mid,
+.sm-conf.is-mid {
+  background: var(--warning-soft);
+  color: var(--warning-ink);
+}
+.sm-score.is-lo,
+.sm-conf.is-lo {
+  background: var(--negative-soft);
+  color: var(--negative-ink);
+}
+.sm-out { color: var(--negative-ink); }
+.sm-in,
+.sm-okline { color: var(--positive-ink); }
+.sm-warn { color: var(--warning-ink); }
+.sm-issues {
+  background: var(--negative-soft);
+  border-color: color-mix(in srgb, var(--negative) 28%, transparent);
+}
+.sm-bar { background: var(--border-subtle); }
+.sm-bar span { background: var(--brand); }
+.copy-creator-card {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--rad-lg, 14px);
+  box-shadow: none;
+}
+
+/* #tab-live: KPI tiles, review card, fixtures & xPts vs Actual table */
+#tab-live .live-hero {
+  align-items: center;
+  gap: var(--sp-2, 8px);
+}
+#tab-live .live-hero-title {
+  font-size: var(--fs-page, 17px);
+  font-weight: 800;
+  color: var(--text-primary);
+}
+#tab-live .live-kpis .lk,
+#liveManagerStats .manager-stat {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--rad-md, 12px);
+}
+.rv-gw-select { max-width: 136px; }
+.rv-kpi {
+  background: var(--surface-subtle);
+  border-color: var(--border-subtle);
+  border-radius: var(--rad-md, 12px);
+}
+.rv-item {
+  background: var(--surface-card);
+  border-color: var(--border-subtle);
+  border-radius: var(--rad-md, 12px);
+}
+.rv-ok { color: var(--positive-ink); }
+.rv-bad { color: var(--negative-ink); }
+#liveXptsActualCard tfoot .lv-xpts-total td {
+  font-weight: 800;
+  border-top: 1px solid var(--border-strong);
+  border-bottom: 0;
+  background: var(--surface-subtle);
+}
+#liveFixturesCard .lf-row {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+}
+#liveFixturesCard .lf-row.is-mine {
+  box-shadow: inset 3px 0 0 var(--positive);
+}
+#liveFixturesCard .lf-scorer.is-mine {
+  color: var(--positive-ink);
+  background: var(--positive-soft);
+}
+
+/* #tab-transfers (+4 sub-tabs: rec, chips, plan, sandbox) */
+#tab-transfers .tr-statusbar {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--rad-lg, 14px);
+}
+#tab-transfers .tr-verdict {
+  border-radius: var(--rad-md, 12px);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-subtle);
+}
+#tab-transfers .tr-opt {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--rad-md, 12px);
+  box-shadow: none;
+}
+#tab-transfers .tr-opt.is-selected {
+  border-color: var(--brand) !important;
+  box-shadow: 0 0 0 1px var(--brand) inset;
+  background: color-mix(in srgb, var(--brand) 5%, var(--surface-card));
+}
+#tab-transfers .tr-hero {
+  border-radius: var(--rad-lg, 14px);
+  border: 1px solid var(--border-subtle);
+}
+#tab-transfers .tr-dm-profile {
+  background: var(--surface-subtle);
+  border-color: var(--border-subtle);
+}
+#tab-transfers .tr-dm-badge {
+  background: var(--positive-soft);
+  color: var(--positive-ink);
+}
+#tab-transfers .tr-row-out td {
+  background: var(--negative-soft);
+}
+.tr-sb-sub { font-size: 11px; font-weight: 600; margin-top: 2px; }
+.tr-sb-wait { color: var(--warning-ink); }
+#tab-transfers .cp-tile {
+  background: var(--surface-card);
+  border-color: var(--border-subtle);
+}
+#tab-transfers .cp-tl {
+  background: var(--surface-subtle);
+  border-color: var(--border-subtle);
+}
+#tab-transfers .wcx-mode-btn {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--rad-md, 12px);
+}
+#tab-transfers .wcx-mode-btn.is-active {
+  background: var(--surface-card) !important;
+  border-color: var(--brand) !important;
+  box-shadow: 0 0 0 1px var(--brand) inset !important;
+}
+#tab-transfers .mgw-cmp-item {
+  background: var(--surface-subtle);
+  border-color: var(--border-subtle);
+}
+#tab-transfers .mgw-cmp-item.is-active {
+  border-color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 6%, var(--surface-card));
+  box-shadow: none;
+}
+
+/* #tab-postreview: Luck vs Skill Scorecard */
+#tab-postreview .pgr-header,
+#tab-postreview .pgr-hero,
+#tab-postreview .pgr-panel {
+  background: var(--surface-card);
+  border-color: var(--border-subtle);
+  border-radius: var(--rad-lg, 14px);
+  box-shadow: none;
+}
+#tab-postreview .pgr-pos { color: var(--positive-ink); }
+#tab-postreview .pgr-neg { color: var(--negative-ink); }
+#tab-postreview .pgr-warn { color: var(--warning-ink); }
+#tab-postreview .pgr-pill-pos {
+  background: var(--positive-soft);
+  color: var(--positive-ink);
+  border-color: color-mix(in srgb, var(--positive) 28%, transparent);
+}
+#tab-postreview .pgr-pill-neg {
+  background: var(--negative-soft);
+  color: var(--negative-ink);
+  border-color: color-mix(in srgb, var(--negative) 28%, transparent);
+}
+
+/* ==================== PHASE 3: ANALYZE & SCOUT UNIFIED POLISH ==================== */
+
+/* #tab-compare: 1v1 Head-to-Head */
+#tab-compare .cmp-swap {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  border-radius: var(--rad-pill, 999px);
+}
+#tab-compare .cmp-swap:hover {
+  background: var(--surface-card);
+  border-color: var(--brand);
+  color: var(--brand-ink);
+}
+#tab-compare .cmp-ac-list {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--rad-md, 12px);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+}
+#tab-compare .compare-result {
+  font-variant-numeric: tabular-nums;
+}
+
+/* #tab-scout: Scout, Best XI, Price Watch, Form vs Fixture */
+#tab-scout .scout-accordion {
+  border-top: 1px solid var(--border-subtle);
+}
+#tab-scout .scout-qf-btn.btn-primary,
+#tab-scout .scout-colset-btn.btn-primary {
+  background: var(--text-primary) !important;
+  border-color: var(--text-primary) !important;
+  color: var(--surface-card) !important;
+}
+#tab-scout .wl-alerts-bar {
+  background: var(--warning-soft);
+  border-color: color-mix(in srgb, var(--warning) 30%, var(--border-subtle));
+}
+#tab-scout .wl-alert-pill {
+  background: var(--surface-card);
+  border-color: var(--border-subtle);
+}
+#tab-scout .wl-alert-pill.is-up {
+  background: var(--positive-soft);
+  border-color: color-mix(in srgb, var(--positive) 35%, transparent);
+  color: var(--positive-ink);
+}
+#tab-scout .wl-alert-pill.is-down {
+  background: var(--negative-soft);
+  border-color: color-mix(in srgb, var(--negative) 35%, transparent);
+  color: var(--negative-ink);
+}
+#tab-scout .wl-alert-pill.is-inj {
+  background: var(--warning-soft);
+  border-color: color-mix(in srgb, var(--warning) 35%, transparent);
+  color: var(--warning-ink);
+}
+#tab-scout .b11-kpi {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--rad-md, 12px);
+}
+#tab-scout .b11-switch {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--rad-md, 12px);
+}
+#tab-scout .b11-table th {
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+}
+#tab-scout .b11-table tr.is-owned td:first-child {
+  box-shadow: inset 3px 0 0 var(--brand);
+}
+#tab-scout .pw-card {
+  --pw-up: var(--positive);
+  --pw-up-dim: var(--positive-soft);
+  --pw-down: var(--negative);
+  --pw-down-dim: var(--negative-soft);
+}
+#tab-scout .pw-countdown,
+#tab-scout .pw-strip {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--rad-md, 12px);
+}
+#tab-scout .pw-col {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--rad-md, 12px);
+}
+#tab-scout #formFixtureCard .fxm-tabs {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--rad-md, 12px);
+  padding: 3px;
+}
+
+/* #tab-fixtures: FDR Matrix, Odds Board, Team Strength */
+#tab-fixtures #fdrTable {
+  font-variant-numeric: tabular-nums;
+  border-color: var(--border-subtle);
+}
+#tab-fixtures #marketOddsBoardCard .mob-match {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--rad-md, 12px);
+}
+#tab-fixtures #marketOddsBoardCard .mob-val {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+}
+#tab-fixtures #marketOddsBoardCard .mob-cs.mob-cs-hi {
+  color: var(--positive-ink);
+}
+#tab-fixtures #marketOddsBoardCard .mob-cs.mob-cs-mid {
+  color: var(--warning-ink);
+}
+
+/* #tab-injuries: Injuries & Set Pieces */
+#tab-injuries .inj-my-row td {
+  background: var(--warning-soft);
+}
+#tab-injuries .inj-mine-tag {
+  background: var(--warning-soft);
+  color: var(--warning-ink);
+  border-color: color-mix(in srgb, var(--warning) 35%, transparent);
+}
+#tab-injuries .sp-pri-1 {
+  background: var(--positive-soft);
+  color: var(--positive-ink);
+}
+#tab-injuries .sp-pri-2 {
+  background: var(--info-soft);
+  color: var(--info-ink);
+}
+#tab-injuries .sp-pri-3 {
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+  border-color: var(--border-subtle);
+}
+
+/* #tab-standings: Premier League Table */
+#tab-standings .std-cols-panel {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--rad-md, 12px);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+}
+#tab-standings #standingsTable {
+  font-variant-numeric: tabular-nums;
+}
+
+/* #tab-model: xPts Model Weights & Backtest */
+#tab-model .mwx-card {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--rad-md, 12px);
+}
+#tab-model .mwx-preset {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--rad-md, 12px);
+}
+#tab-model .mwx-save {
+  background: var(--action) !important;
+  border-color: var(--action) !important;
+  color: var(--on-action) !important;
+}
+#tab-model .mwx-save:hover {
+  background: var(--action-hover) !important;
+  border-color: var(--action-hover) !important;
+}
+#tab-model .mwx-badge.is-admin {
+  background: var(--positive-soft);
+  border-color: color-mix(in srgb, var(--positive) 30%, transparent);
+  color: var(--positive-ink);
+}
+#tab-model .mwx-fgroup.plus {
+  background: var(--positive-soft);
+  border-color: color-mix(in srgb, var(--positive) 25%, transparent);
+}
+#tab-model .mwx-fgroup.minus {
+  background: var(--negative-soft);
+  border-color: color-mix(in srgb, var(--negative) 25%, transparent);
+}
+#tab-model .mwx-row input[type="range"] {
+  accent-color: var(--brand);
+}
+
+@media (max-width: 640px) {
+  #tab-scout .pw-filter-bar {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  #tab-injuries #liveInjuryNewsList {
+    grid-template-columns: 1fr !important;
+  }
+  #tab-model .mwx-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+/* ==================== PHASE 4: LEAGUE & COMMUNITY UNIFIED POLISH ==================== */
+
+/* ===== #tab-league ===== */
+#tab-league .rv-bar {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--rad-md);
+  padding: 10px 12px;
+}
+#tab-league .rv-mode-switcher {
+  display: inline-flex;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--rad-md);
+  padding: 3px;
+  gap: 3px;
+}
+#tab-league .rv-mode-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-secondary);
+  border-radius: var(--rad-md);
+  padding: 6px 12px;
+  cursor: pointer;
+}
+#tab-league .rv-mode-btn.is-active {
+  background: var(--surface-card);
+  color: var(--brand-ink);
+  border-color: color-mix(in srgb, var(--brand) 30%, var(--border-subtle));
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+#tab-league #leagueTable th:first-child,
+#tab-league #leagueTable td:first-child {
+  width: 56px;
+  text-align: center;
+  white-space: nowrap;
+}
+#tab-league #leagueTable th:nth-child(3),
+#tab-league #leagueTable td:nth-child(3),
+#tab-league #leagueTable th:nth-child(4),
+#tab-league #leagueTable td:nth-child(4) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#tab-league #leagueDiffBox,
+#tab-league #rivalsBox {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--rad-md);
+}
+
+/* ===== #tab-nbcc ===== */
+#tab-nbcc .nbcc-kpi-card {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--rad-md);
+}
+#tab-nbcc .nbcc-kpi-label {
+  color: var(--text-muted);
+}
+#tab-nbcc .nbcc-money {
+  color: var(--brand-ink);
+  font-variant-numeric: tabular-nums;
+}
+#tab-nbcc .nbcc-podium-item {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--rad-sm, 8px);
+}
+#tab-nbcc .nbcc-podium-item.is-mine {
+  background: var(--positive-soft);
+  border-color: color-mix(in srgb, var(--positive) 45%, transparent);
+}
+#tab-nbcc #nbccLeaderboardTable th:first-child,
+#tab-nbcc #nbccLeaderboardTable td:first-child {
+  width: 52px;
+  text-align: center;
+  white-space: nowrap;
+}
+#tab-nbcc .badge-pill {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  border-radius: var(--rad-pill);
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* ===== #tab-creators ===== */
+#tab-creators .creator-presets .pill-btn {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  border-radius: var(--rad-pill);
+  font-weight: 600;
+}
+#tab-creators .creator-presets .pill-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+#tab-creators .creator-presets .pill-btn.active {
+  background: var(--text-primary) !important;
+  border-color: var(--text-primary) !important;
+  color: var(--surface-card) !important;
+}
+#tab-creators #creatorResultArea .xpts-total-box {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--rad-md);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ===== Responsive: 0px horizontal overflow (max-width: 640px) ===== */
+@media (max-width: 640px) {
+  #tab-league,
+  #tab-nbcc,
+  #tab-creators {
+    overflow-x: hidden;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+}

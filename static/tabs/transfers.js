@@ -658,21 +658,20 @@ function renderTrHistory() {
   if (!box) return;
   const list = state.teamData?.manager?.transfer_history || [];
   if (!list.length) {
-    if (typeof window.renderEmptyStateHtml === "function") {
-      box.innerHTML = window.renderEmptyStateHtml();
-    } else {
-      box.innerHTML = `<span class="muted">ยังไม่มีประวัติการเปลี่ยนตัวในฤดูกาลนี้</span>`;
-    }
+    box.innerHTML =
+      typeof window.renderEmptyStateHtml === "function"
+        ? window.renderEmptyStateHtml({ icon: "📜", title: "ยังไม่มีประวัติการเปลี่ยนตัวในฤดูกาลนี้" })
+        : `<span class="muted">ยังไม่มีประวัติการเปลี่ยนตัวในฤดูกาลนี้</span>`;
     return;
   }
   const shown = trHistoryShowAll ? list : list.slice(0, 8);
   const toggleBtn =
     list.length > 8
-      ? `<button type="button" id="trHistoryToggleBtn" class="btn btn-ghost btn-sm" style="margin-top:8px;">${trHistoryShowAll ? "ย่อเหลือ 8 รายการล่าสุด" : `ดูทั้งหมด (${list.length} รายการ)`}</button>`
+      ? `<button type="button" id="trHistoryToggleBtn" class="btn btn-ghost btn-sm mt-8">${trHistoryShowAll ? "ย่อเหลือ 8 รายการล่าสุด" : `ดูทั้งหมด (${list.length} รายการ)`}</button>`
       : "";
-  box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px;">
-      <h3 style="margin:0;">📜 เปลี่ยนตัวล่าสุด</h3>
-      <span class="muted" style="font-size:11.5px;">แสดง ${shown.length} / ${list.length} รายการ (ใหม่สุดอยู่บน)</span>
+  box.innerHTML = `<div class="ui-card-head">
+      <h3>📜 เปลี่ยนตัวล่าสุด</h3>
+      <span class="ui-page-sub">แสดง ${shown.length} / ${list.length} รายการ (ใหม่สุดอยู่บน)</span>
     </div>
     <div class="tr-history">${shown
       .map((t) => `<div class="swap-line"><span class="muted">GW${t.gw}</span><span>${t.out_name} ➔ <strong>${t.in_name}</strong></span></div>`)
@@ -942,13 +941,13 @@ function renderSandbox() {
         ? `<button class="btn btn-danger-outline btn-sm sb-toggle-out" data-id="${p.id}">ยกเลิก</button>`
         : `<button class="btn btn-secondary btn-sm sb-toggle-out" data-id="${p.id}">ขายออก</button>`;
       const subLine = inName
-        ? `<div style="font-size:11px;color:var(--emerald)">➔ ${inName}</div>`
+        ? `<div class="tr-sb-sub t-pos">➔ ${inName}</div>`
         : isOut
-        ? `<div style="font-size:11px;color:var(--amber)">รอเลือกตัวเข้า...</div>`
+        ? `<div class="tr-sb-sub tr-sb-wait">รอเลือกตัวเข้า...</div>`
         : "";
 
       return `
-        <tr style="${isOut ? "background:rgba(244,63,94,0.07)" : ""}">
+        <tr class="${isOut ? "tr-row-out" : ""}">
           <td><span class="pos-pill pos-${p.pos}">${escHtml(p.pos_name)}</span></td>
           <td><strong>${escHtml(p.web_name)}</strong> <span class="muted">${escHtml(p.team_short)}</span> ${priceRiskBadge(p.id, "out")}${subLine}</td>
           <td class="muted">${fmtCost(p.purchase_cost)}</td>

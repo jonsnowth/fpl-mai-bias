@@ -62,17 +62,17 @@ function render(card, r, tid) {
   }
 
   const luckChip = isFull
-    ? `<span class="cp-pill ui-badge ui-badge--positive ${Number(luck.luck_delta) >= 0 ? "pgr-pill-pos" : "pgr-pill-neg"}">P${Math.round(Number(luck.luck_percentile))} • ${esc(luck.luck_label || "")}</span>`
+    ? `<span class="cp-pill ui-badge ${Number(luck.luck_delta) >= 0 ? "ui-badge--positive pgr-pill-pos" : "ui-badge--negative pgr-pill-neg"}">P${Math.round(Number(luck.luck_percentile))} • ${esc(luck.luck_label || "")}</span>`
     : `<span class="cp-pill ui-badge ui-badge--neutral">Audit Only</span>`;
 
   card.innerHTML = `
-    <div class="ui-card-head" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;">
+    <div class="ui-card-head">
       <div>
         <h2>📋 สรุปการตัดสินใจ GW${esc(r.gw)} ${luckChip}</h2>
-        <p class="muted" style="font-size:11.5px;margin:2px 0 0;">${esc(v.label || "")}${r.active_chip ? ` • ชิป ${esc(CHIP_TH[r.active_chip] || r.active_chip)}` : ""}</p>
+        <p class="ui-page-sub">${esc(v.label || "")}${r.active_chip ? ` • ชิป ${esc(CHIP_TH[r.active_chip] || r.active_chip)}` : ""}</p>
       </div>
       <div class="ui-page-actions">
-        ${opts ? `<select id="gwReviewSelect" aria-label="เลือก GW" style="max-width:130px;">${opts}</select>` : ""}
+        ${opts ? `<select id="gwReviewSelect" aria-label="เลือก GW" class="rv-gw-select">${opts}</select>` : ""}
         <button type="button" id="gwReviewOpenFullBtn" class="btn btn-secondary btn-sm">Scorecard เต็ม →</button>
       </div>
     </div>
@@ -108,7 +108,11 @@ async function load(tid, gw) {
     if (seq !== reqSeq || !isTeamContext(tid, epoch)) return;
     card.classList.remove("hidden");
     if (typeof window.renderErrorStateHtml === "function") {
-      card.innerHTML = window.renderErrorStateHtml(err);
+      card.innerHTML = window.renderErrorStateHtml({
+        title: "โหลดสรุปการตัดสินใจไม่สำเร็จ",
+        desc: err.message,
+        hideRetry: true,
+      });
     } else {
       card.innerHTML = `<h2>📋 สรุปการตัดสินใจ</h2><span class="muted">โหลดไม่สำเร็จ: ${esc(err.message)}</span>`;
     }
