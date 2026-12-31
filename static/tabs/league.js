@@ -121,7 +121,7 @@ async function loadLeague() {
     }
     try {
       showLoading(`กำลังโหลดตารางลีก #${lid}...`);
-      const res = await apiGet(`/api/league/${lid}`);
+      const res = await cachedApiGet(`/api/league/${lid}`, 60 * 1000);
       if ($("#leagueTitle")) $("#leagueTitle").textContent = `🏅 ${res.league_name}`;
       syncProfileToCloud({ lastLeagueId: lid });
       const tbody = $("#leagueTable tbody");

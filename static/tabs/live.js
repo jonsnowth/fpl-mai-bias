@@ -207,16 +207,26 @@ function loadPostGwReview(tid, gw) {
   }
   host.innerHTML = `<div class="card"><div class="muted">⏳ กำลังวิเคราะห์ Luck vs Skill Scorecard...</div></div>`;
   const qs = `team_id=${encodeURIComponent(tid)}${gw ? `&gw=${encodeURIComponent(gw)}` : ""}`;
-  return Promise.all([
-    loadLazyExtras(),
-    cachedApiGet(`/api/post-gw-review?${qs}`, 5 * 60 * 1000),
-    cachedApiGet(`/api/post-gw-trend?team_id=${encodeURIComponent(tid)}`, 5 * 60 * 1000).catch(() => null),
-  ])
-    .then(([, data, trend]) => {
+  const trend = cachedApiGet(`/api/post-gw-trend?team_id=${encodeURIComponent(tid)}`, 5 * 60 * 1000).catch(() => null);
+  return Promise.all([loadLazyExtras(), cachedApiGet(`/api/post-gw-review?${qs}`, 5 * 60 * 1000)])
+    .then(([, data]) => {
       if (seq !== postSeq || !isTeamContext(tid, epoch)) return;
-      if (window.FPLLazyExtras && typeof window.FPLLazyExtras.renderPostGwReview === "function") {
-        window.FPLLazyExtras.renderPostGwReview(host, data, (nextGw) => loadPostGwReview(tid, nextGw), trend);
-      }
+      const render = (value) => window.FPLLazyExtras?.renderPostGwReview(host, data, (nextGw) => loadPostGwReview(tid, nextGw), value);
+      render(null);
+      const placeholder = host.querySelector('.pgr-trend-card');
+      if (placeholder) placeholder.textContent = 'กำลังโหลดกราฟย้อนหลัง…';
+      trend.then(value => {
+        if (seq !== postSeq || !isTeamContext(tid, epoch)) return;
+        if (!value) {
+          if (placeholder) placeholder.textContent = 'โหลดกราฟย้อนหลังไม่สำเร็จ ลองเปิดหน้านี้อีกครั้ง';
+          return;
+        }
+        // Render the graph separately so a late response never resets the selected GW.
+        const temporary = document.createElement('div');
+        window.FPLLazyExtras.renderPostGwReview(temporary, data, (nextGw) => loadPostGwReview(tid, nextGw), value);
+        const graph = temporary.querySelector('.pgr-trend-card');
+        if (placeholder && graph) placeholder.replaceWith(graph);
+      });
     })
     .catch((err) => {
       if (seq !== postSeq || !isTeamContext(tid, epoch)) return;

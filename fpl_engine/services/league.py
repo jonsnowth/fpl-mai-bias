@@ -977,8 +977,10 @@ class LeagueMixin:
 
         entry_ids = [int(r.get("entry", 0) or 0) for r in results]
         with ThreadPoolExecutor(max_workers=8) as pool:
-            hist_info_by_entry = dict(zip(entry_ids, pool.map(fetch_hist_info, entry_ids)))
-            captain_by_entry = dict(zip(entry_ids, pool.map(fetch_captain, entry_ids)))
+            hist_futures = {entry: pool.submit(fetch_hist_info, entry) for entry in entry_ids}
+            captain_futures = {entry: pool.submit(fetch_captain, entry) for entry in entry_ids}
+            hist_info_by_entry = {entry: future.result() for entry, future in hist_futures.items()}
+            captain_by_entry = {entry: future.result() for entry, future in captain_futures.items()}
 
         return {
             "league_id": league_id,
