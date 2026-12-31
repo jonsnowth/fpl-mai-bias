@@ -41,7 +41,7 @@ class TransfersMixin:
             team_id,
             ft_override,
             bank_override,
-            horizon=horizon,
+            horizon=max(8, horizon),
             include_candidates=True,
             team_goal_bias=team_goal_bias,
             model_weights=model_weights,
@@ -56,6 +56,7 @@ class TransfersMixin:
             gws=ctx["proj"]["gws"],
             horizon=horizon,
             max_ft=ctx["gw_ctx"]["max_ft"],
+            available_chips=ctx.get("available_chips"),
         )
         # Also include current squad summary for the interactive Sandbox
         squad_table = []

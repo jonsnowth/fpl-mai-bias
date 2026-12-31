@@ -58,6 +58,48 @@ def _player_diff_bonus(p: dict[str, Any], gw: int) -> float:
     return round(0.35 * ((15.0 - max(0.0, eo)) / 15.0) * (xpts / 5.0), 4)
 
 
+_STATUS_RISK_REASON = {
+    "s": "ติดโทษแบน",
+    "i": "เจ็บ (บาดเจ็บ)",
+    "u": "ไม่พร้อมลงเล่น",
+    "n": "ไม่พร้อมลงเล่น",
+    "d": "เช็กฟิต (ลุ้นลง)",
+    "m": "อยู่ในกลุ่มเสี่ยง (เช็กฟิต)",
+}
+
+
+def _starter_risk_flags(
+    starters: list[dict[str, Any]], gw: int
+) -> tuple[list[dict[str, Any]], int]:
+    """Flag starters whose status != 'a' or expected minutes (gw_xmins[gw]) < 60.
+
+    Returns (risk_flags capped to 5 sorted by ascending xmins, risk_count uncapped).
+    """
+    flagged: list[dict[str, Any]] = []
+    for p in starters:
+        status = str(p.get("status", "a") or "a")
+        xmins = float((p.get("gw_xmins") or {}).get(gw, 0.0))
+        if status == "a" and xmins >= 60.0:
+            continue
+        if status != "a":
+            reason = _STATUS_RISK_REASON.get(status, "สถานะไม่พร้อมลงเล่น")
+            if xmins < 60.0:
+                reason = f"{reason} • ~{xmins:.0f} นาที"
+        else:
+            reason = f"เสี่ยงได้ลงไม่ครบ (~{xmins:.0f} นาที)"
+        flagged.append(
+            {
+                "id": int(p["id"]),
+                "web_name": str(p.get("web_name") or ""),
+                "status": status,
+                "xmins": round(xmins, 2),
+                "reason_th": reason,
+            }
+        )
+    flagged.sort(key=lambda x: x["xmins"])
+    return flagged[:5], len(flagged)
+
+
 def _gw_fixture_tags(
     players_map: dict[int, dict[str, Any]],
     squad_ids: tuple[int, ...] | list[int],
@@ -184,6 +226,7 @@ def _evaluate_lineup_metrics(
 
     starters = lu.get("starters") or []
     bench = lu.get("bench") or []
+    risk_flags, risk_count = _starter_risk_flags(starters, gw)
     base_xpts = float(lu["starting_xpts_with_captain"])
     bench_xpts = float(lu["bench_xpts"])
     base_p90 = sum(_player_p90_gw(p, gw, first_gw) for p in starters) + cap_p90
@@ -211,6 +254,8 @@ def _evaluate_lineup_metrics(
         "captain_id": cap_id,
         "captain_name": cap.get("web_name") if cap else None,
         "starters_count": len(starters),
+        "risk_flags": risk_flags,
+        "risk_count": risk_count,
     }
     if memo is not None:
         memo[cache_key] = res
@@ -437,6 +482,8 @@ def _build_step_record(
         "dgw_count": int(fx_tags["dgw_players"]),
         "bgw_count": int(fx_tags["bgw_players"]),
         "price_warnings": list(price_warnings or []),
+        "risk_flags": list(metrics.get("risk_flags") or []),
+        "risk_count": int(metrics.get("risk_count") or 0),
     }
 
 

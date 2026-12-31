@@ -1842,6 +1842,9 @@ function renderPitchTab(data) {
       .map((a) => `<div class="alert-item ${a.type || "info"}"><strong>${a.title}</strong><span>${a.detail}</span></div>`)
       .join("");
   }
+
+  // P0.1 Smart Manager summary card (compact, never blocks the pitch render).
+  renderSmartManagerCard();
 }
 
 function renderPitchNodes(lu, prefix) {
@@ -2428,3 +2431,396 @@ updateHitCalc(); // populate result from default input values
 $("#pitchStatSelect")?.addEventListener("change", () => {
   if (state.teamData?.lineup) renderPitchNodes(effectivePitchLineup(state.teamData.lineup), "pitch");
 });
+
+/* ==================== P0.1 SMART MANAGER SUMMARY CARD ==================== */
+// One compact, always-real-data summary of the key pre-deadline decisions, rendered above the
+// sidebar tabs. Every number is derived from live team / transfer / chip data — never invented.
+const SM_CHIP_NAMES = { "3xc": "Triple Captain", bboost: "Bench Boost", freehit: "Free Hit", wildcard: "Wildcard" };
+
+let smartChipPlanData = null;
+let smartChipPlanTeamId = null;
+let smartChipPlanLoading = false;
+let smartLineupSnapshot = null;
+
+const smClamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number(v) || 0));
+
+// The plan the Smart Manager acts on: recommended decision row first, then best free plan,
+// then the balanced strategy profile. Returns { plan, row, netVsRoll }.
+function smartRecommendedRow() {
+  const tr = state.transferData;
+  if (!tr) return { plan: null, row: null, netVsRoll: null };
+  const dm = Array.isArray(tr.decision_matrix) ? tr.decision_matrix : [];
+  const rec = dm.find((r) => r.is_recommended) || null;
+  if (rec?.plan) return { plan: rec.plan, row: rec, netVsRoll: rec.net_gain_vs_roll ?? null };
+  if (tr.best_free_plan) return { plan: tr.best_free_plan, row: null, netVsRoll: tr.best_free_plan.net_gain_vs_roll ?? null };
+  const bal = tr.strategy_profiles?.balanced;
+  if (bal?.plan) return { plan: bal.plan, row: null, netVsRoll: bal.net_gain_vs_roll ?? null };
+  return { plan: tr.best_hit_plan || null, row: null, netVsRoll: null };
+}
+
+function computeSmartManagerReport(teamData, transferData, chipPlan) {
+  const lu = teamData?.lineup;
+  const starters = Array.isArray(lu?.starters) ? lu.starters : [];
+  const bench = Array.isArray(lu?.bench) ? lu.bench : [];
+  const mgr = teamData?.manager || {};
+  const nextGw = Number(lu?.gw || teamData?.gw_ctx?.next_gw || 1);
+  const ft = Number(mgr.available_ft ?? mgr.free_transfers ?? mgr.inferred_ft ?? 1);
+  const xp = (p) => Number(p.xpts || 0);
+
+  // --- Pillar 1: fitness & minutes (0-30) ---
+  const fitStarters = starters.filter((p) => String(p.status) === "a" && Number(p.xmins || 0) >= 60);
+  const playableBench = bench.filter((p) => String(p.status) === "a" && Number(p.xmins || 0) >= 45).length;
+  const p1 = smClamp(Math.round((fitStarters.length / Math.max(1, starters.length)) * 30), 0, 30);
+
+  // --- Pillar 2: expected XI+Captain power (0-30) — 60 xPts => 27/30 ---
+  const xiC = Number(lu.starting_xpts_with_captain || 0);
+  const p2 = smClamp(Math.round((xiC / 60) * 27), 0, 30);
+
+  // --- Pillar 3: form & fixtures over 3 GWs (0-20) ---
+  let threeGwTotal = 0;
+  starters.forEach((p) => { threeGwTotal += estGwXpts(p, 0) + estGwXpts(p, 1) + estGwXpts(p, 2); });
+  const avgPerGw = starters.length ? threeGwTotal / 3 : 0;
+  const p3 = smClamp(Math.round((avgPerGw / 55) * 20), 0, 20);
+
+  // --- Captain / vice analysis (feeds pillar 4, confidence and expected gain) ---
+  const activePool = starters.filter((p) => !OUT_STATUSES.has(String(p.status)));
+  const byXp = [...activePool].sort((a, b) => xp(b) - xp(a));
+  const optCap = byXp[0] || null;
+  const optVice = byXp[1] || null;
+  const curCap = starters.find((p) => p.is_captain) || null;
+  const suboptimalCap = !!(optCap && curCap && Number(optCap.id) !== Number(curCap.id));
+  const capDelta = suboptimalCap ? xp(optCap) - xp(curCap) : 0;
+
+  const falling = starters.filter((p) => p.price_alert === "falling");
+  const ftAtCap = ft >= 5;
+
+  // --- Pillar 4: FT discipline / captain / price (0-20) ---
+  const p4 = (ft < 5 ? 7 : 0) + (optCap && !suboptimalCap ? 8 : 0) + (falling.length === 0 ? 5 : 0);
+
+  const pillars = [
+    { label: "ความฟิต & โอกาสลงเล่น", score: p1, max: 30,
+      reason: `${fitStarters.length}/${starters.length} ตัวจริงฟิต+ลง 60' • สำรองลงได้ ${playableBench}/${bench.length} คน` },
+    { label: "พลังแต้มคาดหวัง XI+C", score: p2, max: 30,
+      reason: `${xiC.toFixed(1)} xPts (baseline 60 → 27/30)` },
+    { label: "ฟอร์ม & โปรแกรม 3 GW", score: p3, max: 20,
+      reason: `เฉลี่ย ${avgPerGw.toFixed(1)} xPts/GW ใน 3 นัด (baseline 55 → 20/20)` },
+    { label: "วินัย FT / กัปตัน / ราคา", score: p4, max: 20,
+      reason: `${ft < 5 ? `เหลือ ${ft} FT (ยังไม่เต็ม)` : "FT เต็ม 5 — ควรใช้"} • ${optCap && !suboptimalCap ? "กัปตันเหมาะสมแล้ว" : "กัปตันยังไม่ใช่ตัวที่ดีสุด"} • ${falling.length ? `ราคาจะลง: ${falling.map((p) => p.web_name).join(", ")}` : "ไม่มีตัวจริงราคาจะลง"}` },
+  ];
+
+  const total = smClamp(p1 + p2 + p3 + p4, 0, 100);
+
+  // --- Urgent issues ---
+  const issues = [];
+  const push = (s) => { if (s) issues.push(s); };
+  for (const p of starters) {
+    const av = availabilityIndex?.get(Number(p.id));
+    const status = String(av?.status ?? p.status ?? "a");
+    const yc = Number(av?.yellow_cards ?? p.yellow_cards ?? 0);
+    if (status === "s") push(`${p.web_name} 🚫 ติดโทษแบน`);
+    else if (status === "i" || status === "u" || status === "n") push(`${p.web_name} 🔴 ไม่พร้อมลง`);
+    else if (status === "d") push(`${p.web_name} 🟡 เช็กฟิต (${av?.news || p.news || "ไม่แน่ใจได้ลง"})`);
+    if (yc === 4 || yc === 9) push(`${p.web_name} 🟨 ${yc} ใบเหลือง เสี่ยงแบน`);
+    if (status === "a" && Number(p.xmins || 0) < 45) push(`${p.web_name} ⏳ แค่ ~${Math.round(Number(p.xmins || 0))}'`);
+    if (p.price_alert === "falling") push(`${p.web_name} 📉 ราคากำลังจะลง`);
+  }
+  if (ftAtCap) push(`💼 มี ${ft} FT เต็ม — ควรใช้ก่อนเสียสิทธิ์ (สูงสุด 5)`);
+
+  // --- sell / buy / keep ---
+  let sellBuyKeep;
+  if (!transferData) {
+    sellBuyKeep = { state: "pending", sell: [], buy: [], keep: [], note: "กำลังคำนวณแผนย้าย..." };
+  } else {
+    const rec = smartRecommendedRow();
+    const plan = rec.plan;
+    const swaps = Array.isArray(plan?.swaps) ? plan.swaps : [];
+    if (swaps.length) {
+      const sellIds = new Set(swaps.map((s) => Number(s.out?.id)));
+      sellBuyKeep = {
+        state: "ready",
+        sell: swaps.map((s) => s.out?.web_name || "").filter(Boolean),
+        buy: swaps.map((s) => s.in?.web_name || "").filter(Boolean),
+        keep: starters.filter((p) => !sellIds.has(Number(p.id))).sort((a, b) => xp(b) - xp(a)).slice(0, 3).map((p) => p.web_name),
+        note: "",
+      };
+    } else {
+      sellBuyKeep = {
+        state: "ready", sell: [], buy: [],
+        keep: starters.slice().sort((a, b) => xp(b) - xp(a)).slice(0, 3).map((p) => p.web_name),
+        note: "ไม่ต้องย้าย — เก็บ FT ไว้",
+      };
+    }
+  }
+
+  // --- Captain advice ---
+  const captainAdvice = optCap
+    ? {
+        optimal: optCap.web_name, optimalXpts: xp(optCap),
+        optimalP60: optCap.p_60 != null ? Math.round(Number(optCap.p_60) * 100) : null,
+        vice: optVice?.web_name || "", viceXpts: optVice ? xp(optVice) : null,
+        current: curCap?.web_name || "", currentXpts: curCap ? xp(curCap) : null,
+        suboptimal: suboptimalCap, delta: capDelta,
+      }
+    : null;
+
+  // --- Bench order ---
+  const benchOut = bench.filter((p) => Number(p.pos) !== 1);
+  const sortedBench = [...benchOut].sort((a, b) => xp(b) - xp(a));
+  const benchSuboptimal = benchOut.length > 0 && benchOut.some((p, i) => Number(p.id) !== Number(sortedBench[i]?.id));
+  const benchAdvice = {
+    suboptimal: benchSuboptimal,
+    topSub: sortedBench[0]?.web_name || "",
+    topSubXpts: sortedBench[0] ? xp(sortedBench[0]) : null,
+    currentFirst: benchOut[0]?.web_name || "",
+  };
+
+  // --- FT advice ---
+  let ftAdvice;
+  if (!transferData) {
+    ftAdvice = { state: "pending", text: "กำลังคำนวณแผนย้าย...", reason: "" };
+  } else {
+    const rec = smartRecommendedRow();
+    const plan = rec.plan;
+    const swaps = Array.isArray(plan?.swaps) ? plan.swaps : [];
+    if (!plan || !swaps.length) {
+      ftAdvice = { state: "ready", text: "📥 เก็บ FT (Roll)", reason: "ยังไม่มีดีลที่คุ้มกว่ามูลค่าเก็บ FT" };
+    } else {
+      const hit = Number(plan.hit_cost || 0) > 0 ? ` (หัก −${Number(plan.hit_cost)})` : "";
+      ftAdvice = { state: "ready", text: `🔁 ใช้ ${Number(plan.ft_used ?? 0)} FT ย้าย${hit}`, reason: rec.row?.reason_th || plan.reason_th || "" };
+    }
+  }
+
+  // --- Chip advice ---
+  let chipAdvice;
+  if (!chipPlan) {
+    chipAdvice = { state: "pending", text: "⏳ กำลังโหลดแผนใช้ชิป..." };
+  } else {
+    const planArr = Array.isArray(chipPlan.plan) ? chipPlan.plan.filter((p) => p?.gw != null) : [];
+    if (planArr.length) {
+      const entry = planArr.find((p) => Number(p.gw) === nextGw) || planArr.slice().sort((a, b) => Number(a.gw) - Number(b.gw))[0];
+      chipAdvice = { state: "ready", text: `🎯 ${SM_CHIP_NAMES[entry.chip] || entry.chip} ใน GW${Number(entry.gw)} (+${Number(entry.value || 0).toFixed(1)} xPts)` };
+    } else {
+      chipAdvice = { state: "ready", text: "🎯 ยังไม่ต้องใช้ชิป (รอดูจังหวะ DGW/BGW)" };
+    }
+  }
+
+  // --- Expected gain (exact numeric delta) ---
+  let expectedGain = null;
+  if (transferData) {
+    const rec = smartRecommendedRow();
+    const plan = rec.plan;
+    if (plan) {
+      const raw = rec.netVsRoll ?? plan.net_gain_vs_roll ?? plan.net_horizon_gain;
+      const n = Number(raw);
+      if (Number.isFinite(n)) expectedGain = n + (suboptimalCap ? capDelta : 0);
+    }
+  }
+
+  // --- Confidence ---
+  const injured = starters.filter((p) => { const av = availabilityIndex?.get(Number(p.id)); return String(av?.status ?? p.status ?? "a") !== "a"; }).length;
+  const lowP60 = starters.filter((p) => p.p_60 != null && Number(p.p_60) < 0.75).length;
+  const complete = !!transferData && !!chipPlan;
+  let level = "ต่ำ";
+  if (complete && injured === 0 && lowP60 <= 1) level = "สูง";
+  else if (complete && injured <= 1 && lowP60 <= 3) level = "ปานกลาง";
+  const confBits = [];
+  if (injured) confBits.push(`ตัวจริงมีปัญหา ${injured} คน`);
+  if (lowP60) confBits.push(`เสี่ยงโรเตชัน ${lowP60} คน`);
+  if (!transferData) confBits.push("ยังไม่มีแผนย้าย");
+  if (!chipPlan) confBits.push("ยังไม่มีแผนชิป");
+  const confReason = confBits.length ? confBits.join(" • ") : "ข้อมูลครบ มั่นใจได้";
+
+  return {
+    score: total, pillars, urgentIssues: issues, sellBuyKeep, captainAdvice, benchAdvice,
+    ftAdvice, chipAdvice, expectedGain, confidence: { level, reason_th: confReason },
+    ft, nextGw,
+  };
+}
+
+function smartManagerHtml(rep) {
+  const esc = (v) => escHtml(v);
+  const gainCls = rep.expectedGain == null ? "muted" : rep.expectedGain > 0 ? "gain-pos" : rep.expectedGain < 0 ? "gain-neg" : "muted";
+  const gainTxt = rep.expectedGain == null ? "—" : `${rep.expectedGain > 0 ? "+" : ""}${rep.expectedGain.toFixed(1)}`;
+  const scoreCls = rep.score >= 70 ? "is-hi" : rep.score >= 45 ? "is-mid" : "is-lo";
+  const confCls = rep.confidence.level === "สูง" ? "is-hi" : rep.confidence.level === "ปานกลาง" ? "is-mid" : "is-lo";
+
+  const cap = rep.captainAdvice;
+  const capLine = cap
+    ? `<div class="sm-row">
+        <span class="sm-ic">©️</span>
+        <div class="sm-grow">
+          <div><strong>${esc(cap.optimal)}</strong> <span class="muted">${cap.optimalXpts.toFixed(1)} xPts${cap.optimalP60 != null ? ` • 60m+ ${cap.optimalP60}%` : ""}</span></div>
+          ${cap.vice ? `<div class="muted">รอง: ${esc(cap.vice)} (${cap.viceXpts.toFixed(1)})</div>` : ""}
+          ${cap.suboptimal ? `<div class="sm-warn">ต่างจากกัปตันปัจจุบัน ${esc(cap.current)} — เปลี่ยนได้ +${cap.delta.toFixed(1)} xPts</div>` : `<div class="sm-okline">กัปตันปัจจุบันเหมาะสมแล้ว</div>`}
+        </div>
+      </div>`
+    : "";
+
+  const chipLine = `<div class="sm-row"><span class="sm-ic">🎯</span><span class="sm-grow">${esc(rep.chipAdvice.text)}</span></div>`;
+
+  const ftLine = `<div class="sm-row"><span class="sm-ic">💼</span><div class="sm-grow"><strong>${esc(rep.ftAdvice.text)}</strong>${rep.ftAdvice.reason ? `<div class="muted sm-block">${esc(rep.ftAdvice.reason)}</div>` : ""}</div></div>`;
+
+  const sbk = rep.sellBuyKeep;
+  let sbkLine;
+  if (sbk.state === "pending") {
+    sbkLine = `<div class="sm-row"><span class="sm-ic">🔁</span><span class="muted sm-grow">${esc(sbk.note)}</span></div>`;
+  } else if (sbk.sell.length) {
+    sbkLine = `<div class="sm-row"><span class="sm-ic">🔁</span><div class="sm-grow">
+      <div><span class="sm-out">ขาย</span> ${sbk.sell.map(esc).join(" • ")}</div>
+      <div><span class="sm-in">ซื้อ</span> ${sbk.buy.map(esc).join(" • ")}</div>
+      <div class="muted sm-block">เก็บ: ${sbk.keep.map(esc).join(" • ")}</div>
+    </div></div>`;
+  } else {
+    sbkLine = `<div class="sm-row"><span class="sm-ic">🔁</span><span class="sm-grow">ไม่ต้องย้าย — เก็บ FT ไว้</span></div>`;
+  }
+
+  const bench = rep.benchAdvice;
+  const benchLine = bench.suboptimal
+    ? `<div class="sm-row"><span class="sm-ic">🪑</span><div class="sm-grow"><span class="sm-warn">ลำดับสำรองยังไม่ดีสุด</span> <span class="muted">ควรเรียง <strong>${esc(bench.topSub)}</strong> (${bench.topSubXpts.toFixed(1)} xPts) เป็นสำรอง #1</span></div></div>`
+    : "";
+
+  const pillars = rep.pillars
+    .map((p) => `
+      <li class="sm-pillar">
+        <div class="sm-pillar-top"><span>${esc(p.label)}</span><strong>${p.score}<i>/${p.max}</i></strong></div>
+        <div class="sm-bar"><span style="width:${((p.score / p.max) * 100).toFixed(1)}%"></span></div>
+        <div class="sm-reason">${esc(p.reason)}</div>
+      </li>`)
+    .join("");
+
+  const issues = rep.urgentIssues.length
+    ? `<ul class="sm-issues">${rep.urgentIssues.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`
+    : `<div class="sm-okline">✅ 11 ตัวจริงไม่มีปัญหาเร่งด่วน</div>`;
+
+  return `
+    <div class="sm-head">
+      <div class="sm-title"><strong>🧠 Smart Manager</strong> <span class="muted">GW${rep.nextGw}</span></div>
+      <div class="sm-score ${scoreCls}" title="คะแนนทีม 0–100 จาก 4 เสาหลัก"><b>${rep.score}</b><i>/100</i></div>
+    </div>
+    <div class="sm-verdict">
+      <span class="sm-conf ${confCls}" title="${esc(rep.confidence.reason_th)}">ความเชื่อมั่น ${esc(rep.confidence.level)}</span>
+      <span class="${gainCls}" title="คะแนนสุทธิคาดหวังจากแผนย้าย + การปรับกัปตัน">กำไรคาดหวัง ${gainTxt} xPts</span>
+    </div>
+    <div class="sm-list">${capLine}${benchLine}${chipLine}${ftLine}${sbkLine}</div>
+    ${issues}
+    <details class="sm-pillars">
+      <summary>📊 คะแนน 4 เสาหลัก <span class="muted">(${rep.score}/100)</span></summary>
+      <ul>${pillars}</ul>
+    </details>
+    <div class="sm-actions">
+      <button type="button" id="smTrySandboxBtn" class="btn btn-primary btn-sm">🧪 ทดลองใน Sandbox</button>
+      <button type="button" id="smUndoBtn" class="btn btn-secondary btn-sm">↩️ Undo</button>
+      <button type="button" id="smResetBtn" class="btn btn-ghost btn-sm">🔄 Reset</button>
+    </div>`;
+}
+
+function renderSmartManagerCard() {
+  const card = $("#smartManagerCard");
+  if (!card) return;
+  const data = state.teamData;
+  if (!data?.lineup?.starters?.length) {
+    card.classList.add("hidden");
+    return;
+  }
+  const rep = computeSmartManagerReport(data, state.transferData, smartChipPlanData);
+  card.innerHTML = smartManagerHtml(rep);
+  card.classList.remove("hidden");
+  $("#smTrySandboxBtn")?.addEventListener("click", smTrySandbox);
+  $("#smUndoBtn")?.addEventListener("click", smUndo);
+  $("#smResetBtn")?.addEventListener("click", smReset);
+}
+
+// Lazy /api/chip-plan read: cached per team, never blocks the initial pitch render.
+function ensureSmartChipPlan() {
+  const teamId = Number(state.teamId);
+  if (!teamId) return;
+  if (smartChipPlanTeamId === teamId && smartChipPlanData) return;
+  if (smartChipPlanTeamId !== teamId) {
+    smartChipPlanData = null;
+    smartChipPlanTeamId = teamId;
+  }
+  if (smartChipPlanLoading) return;
+  smartChipPlanLoading = true;
+  const url = `/api/chip-plan/${teamId}?mw=${encodeURIComponent(getModelWeightsParam())}`;
+  cachedApiGet(url, 10 * 60 * 1000)
+    .then((plan) => {
+      smartChipPlanData = plan;
+      if (Number(state.teamId) === teamId) {
+        try { renderSmartManagerCard(); } catch {}
+      }
+    })
+    .catch(() => {
+      if (Number(state.teamId) === teamId) {
+        try { renderSmartManagerCard(); } catch {}
+      }
+    })
+    .finally(() => { smartChipPlanLoading = false; });
+}
+
+async function smTrySandbox() {
+  const rec = smartRecommendedRow();
+  const plan = rec.plan;
+  const hasSwaps = Array.isArray(plan?.swaps) && plan.swaps.length > 0;
+  if (!hasSwaps) {
+    // No recommended transfer yet: apply the optimal XI + captain directly on the pitch instead.
+    const lu = state.teamData?.lineup;
+    if (!lu?.starters || !lu?.bench) return;
+    smartLineupSnapshot = { teamId: Number(state.teamId), formation: state.pitchFormation, data: JSON.parse(JSON.stringify(lu)) };
+    if (typeof autoPickLineup === "function" && autoPickLineup()) {
+      state.pitchFormation = null;
+      renderPitchTab(state.teamData);
+      showQuickToast("จัด 11 ตัวจริง + ตั้งกัปตัน/รองอัตโนมัติแล้ว (แผนย้ายยังไม่พร้อม)");
+    }
+    return;
+  }
+  try {
+    await loadTabModule("transfers");
+  } catch (err) {
+    return showError(err.message);
+  }
+  switchToTab("transfers");
+  if (typeof applyPlanToSandbox === "function") {
+    applyPlanToSandbox(plan);
+  } else {
+    state.sandboxOutIds = plan.swaps.map((s) => s.out.id);
+    state.sandboxSwaps = plan.swaps.map((s) => ({ out_id: s.out.id, in_id: s.in.id }));
+    activateSubTab("data-tr-sub", "sandbox", "tr-sub-");
+    if (typeof renderSandbox === "function") renderSandbox();
+  }
+}
+
+function smUndo() {
+  if (state.sandboxUndo && window.FPLTabs?.transfers?.undoSandbox) {
+    return window.FPLTabs.transfers.undoSandbox();
+  }
+  if (smartLineupSnapshot && smartLineupSnapshot.teamId === Number(state.teamId) && state.teamData) {
+    state.teamData.lineup = smartLineupSnapshot.data;
+    state.pitchFormation = smartLineupSnapshot.formation ?? null;
+    smartLineupSnapshot = null;
+    renderPitchTab(state.teamData);
+    showQuickToast("คืน 11 ตัวจริง + กัปตันก่อน Smart Manager แล้ว");
+    return;
+  }
+  showQuickToast("ยังไม่มีการแก้ไขที่ต้องย้อน");
+}
+
+function smReset() {
+  smartLineupSnapshot = null;
+  if (state.sandboxUndo) {
+    return window.FPLTabs?.transfers?.undoSandbox?.();
+  }
+  const r = $("#resetSavedSquadBtn");
+  if (r && !r.classList.contains("hidden")) {
+    r.click();
+    return;
+  }
+  state.appliedSim = [];
+  state.sandboxSwaps = [];
+  state.sandboxOutIds = [];
+  state.sandboxSimStatus = null;
+  if (state.teamId) loadTeam(state.teamId, false, false, true);
+  else if (state.teamData) renderPitchTab(state.teamData);
+}
+
+window.FPLTabs = window.FPLTabs || {};
+window.FPLTabs.pitch = { ...(window.FPLTabs.pitch || {}), refreshSmartManager: renderSmartManagerCard };

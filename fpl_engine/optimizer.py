@@ -21,6 +21,8 @@ HORIZON_DECAY = 0.95
 OUT_BAD_XMINS = 45.0
 OUT_BAD_HXPTS = 10.0
 HIT_MIN_IN_XMINS = 75.0
+# Option value (xPts) of banking a free transfer instead of spending it now.
+FT_OPTION_VALUE = 1.6
 
 
 def validate_squad(
@@ -416,6 +418,130 @@ def _build_plan_record(
     }
 
 
+def _enrich_plan_metrics(
+    plan: dict[str, Any],
+    players_map: dict[int, dict[str, Any]],
+    all_gws: list[int],
+    squad_ids: list[int],
+    available_ft: int,
+    max_ft: int,
+    baseline_breakdown: list[dict[str, Any]],
+    baseline_horizons: dict[int, float],
+) -> None:
+    """Enrich a plan dict IN PLACE with P0.3 decision metrics (all existing keys are preserved)."""
+    next_gw = all_gws[0] if all_gws else None
+    num_transfers = int(plan.get("num_transfers", 0) or 0)
+    hit_cost = int(plan.get("hit_cost", 0) or 0)
+
+    # 1) Horizon snapshot: xPts / net gain at 1, 3, 5, 8 GW (clipped to available GWs).
+    new_ids = plan.get("new_squad_ids", squad_ids)
+    horizon_xpts_map: dict[str, dict[str, Any]] = {}
+    for k in (1, 3, 5, 8):
+        n = min(k, len(all_gws))
+        if n <= 0:
+            horizon_xpts_map[str(k)] = {"xpts": 0.0, "net_gain": 0.0, "gws": 0}
+            continue
+        xpts = _evaluate_horizon_score(new_ids, players_map, all_gws[:n])[0]
+        horizon_xpts_map[str(k)] = {
+            "xpts": round(xpts, 2),
+            "net_gain": round(xpts - baseline_horizons[n], 2),
+            "gws": n,
+        }
+    plan["horizon_xpts_map"] = horizon_xpts_map
+
+    # 2) Option value of the free transfers spent vs rolling them.
+    if num_transfers == 0:
+        ft_value_cost = 0.0
+    else:
+        spent_ft = int(plan.get("ft_used", 0) or 0)
+        # At the FT cap the first spent FT would be lost on a roll anyway -> no option cost.
+        if spent_ft > 0 and available_ft >= max_ft:
+            spent_ft -= 1
+        ft_value_cost = round(spent_ft * FT_OPTION_VALUE, 2)
+    plan["ft_value_cost"] = ft_value_cost
+
+    # 3) Net gain relative to simply rolling the free transfer(s).
+    net_gain_vs_roll = (
+        0.0 if num_transfers == 0 else round(float(plan.get("net_horizon_gain", 0.0) or 0.0) - ft_value_cost, 2)
+    )
+    plan["net_gain_vs_roll"] = net_gain_vs_roll
+
+    # 4) Earliest GW where cumulative xPts delta repays the hit cost.
+    if hit_cost == 0:
+        plan["hit_breakeven_gws"] = 0
+    else:
+        breakeven: int | None = None
+        cum = 0.0
+        for idx, row in enumerate(plan.get("gw_breakdown", []) or []):
+            base_x = baseline_breakdown[idx]["xpts"] if idx < len(baseline_breakdown) else 0.0
+            cum += float(row.get("xpts", 0.0)) - base_x
+            if cum >= hit_cost:
+                breakeven = idx + 1
+                break
+        plan["hit_breakeven_gws"] = breakeven
+
+    # 5) Rotation risk from the incoming players.
+    swaps = plan.get("swaps", []) or []
+    if not swaps:
+        plan["rotation_risk"] = {
+            "level": "low",
+            "min_p60": 1.0,
+            "min_xmins": 90.0,
+            "label_th": "ไม่มีความเสี่ยงตัวใหม่",
+        }
+    else:
+        p60s: list[float] = []
+        xmins: list[float] = []
+        for s in swaps:
+            in_p = s.get("in") or {}
+            if in_p.get("p_60") is not None:
+                p60s.append(float(in_p["p_60"]))
+            if next_gw is not None and in_p.get("id") in players_map:
+                xmins.append(float(players_map[in_p["id"]]["gw_xmins"].get(next_gw, 0.0)))
+        min_p60 = min(p60s) if p60s else 1.0
+        min_xmins = min(xmins) if xmins else 90.0
+        if min_p60 < 0.5 or min_xmins < 60.0:
+            level = "high"
+            label_th = f"เสี่ยงโรเทชันสูง (60 นาที+ ต่ำสุด {min_p60:.0%}, ลงสนามคาด {min_xmins:.0f} นาที)"
+        elif min_p60 < 0.8 or min_xmins < 75.0:
+            level = "medium"
+            label_th = f"เสี่ยงโรเทชันปานกลาง (60 นาที+ ต่ำสุด {min_p60:.0%}, ลงสนามคาด {min_xmins:.0f} นาที)"
+        else:
+            level = "low"
+            label_th = "เสี่ยงโรเทชันต่ำ (ตัวใหม่น่าลงสนามเต็ม)"
+        plan["rotation_risk"] = {
+            "level": level,
+            "min_p60": round(min_p60, 4),
+            "min_xmins": round(min_xmins, 1),
+            "label_th": label_th,
+        }
+
+    # 6) Budget flexibility.
+    bank_after = int(plan.get("bank_after", 0) or 0)
+    locked_lost = int(plan.get("locked_value_lost", 0) or 0)
+    if bank_after >= 10:
+        budget_label = f"คล่องตัวดี (£{bank_after / 10:.1f}m)"
+    elif bank_after >= 5:
+        budget_label = "พอดีงบ"
+    else:
+        budget_label = "ตึงงบ"
+    plan["budget_flex"] = {"bank_after": bank_after, "locked_value_lost": locked_lost, "label_th": budget_label}
+
+    # 7) Concise Thai rationale comparing vs Roll FT.
+    plan["reason_th"] = _plan_reason_th(num_transfers, net_gain_vs_roll, hit_cost)
+
+
+def _plan_reason_th(num_transfers: int, net_gain_vs_roll: float, hit_cost: int) -> str:
+    if num_transfers == 0:
+        return "ไม่เปลี่ยนตัว เก็บ FT ไว้รอจังหวะที่คุ้มกว่า"
+    if net_gain_vs_roll > 0:
+        tail = f" แม้ติดลบ -{hit_cost}" if hit_cost > 0 else " โดยไม่เสีย Hit"
+        return f"คุ้มกว่าเก็บ FT +{net_gain_vs_roll:.1f} แต้ม{tail}"
+    if net_gain_vs_roll < 0:
+        return f"เก็บ FT ดีกว่า (ดีลนี้ยังขาด {-net_gain_vs_roll:.1f} แต้ม)"
+    return "พอ ๆ กับการเก็บ FT (คุ้มเท่ากัน)"
+
+
 def recommend_transfers(
     squad_ids: list[int],
     valuations_by_id: dict[int, dict[str, Any]],
@@ -425,6 +551,7 @@ def recommend_transfers(
     gws: list[int],
     horizon: int = 5,
     max_ft: int = 5,
+    available_chips: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Search 1, 2, and 3-transfer plans and evaluate Free vs Roll FT vs -4 Hit economics."""
     use_gws = gws[:horizon]
@@ -648,6 +775,121 @@ def recommend_transfers(
     # Build top alternatives (clean serialized without raw huge lists)
     top_alternatives = unique_plans[:6]
 
+    # Canonical decision rows: roll, t1 (best 1 FT), t2_3 (best 2-3 FT), hit_4, hit_8, chip.
+    t1_plan = max(
+        (p for p in free_plans if p["num_transfers"] == 1),
+        key=lambda p: p["net_horizon_gain"],
+        default=None,
+    )
+    t2_3_plan = max(
+        (p for p in free_plans if 2 <= p["num_transfers"] <= 3),
+        key=lambda p: p["net_horizon_gain"],
+        default=None,
+    )
+
+    # P0.3 decision engine: enrich every surfaced plan with comparison metrics in place.
+    baseline_horizons = {
+        k: _evaluate_horizon_score(squad_ids, players_map, gws[:min(k, len(gws))])[0]
+        for k in (1, 3, 5, 8)
+    }
+    _enriched: set[int] = set()
+    for p in [best_free, best_hit, best_hit_8, best_hit_12, roll_plan, t1_plan, t2_3_plan] + top_alternatives:
+        if p is not None and id(p) not in _enriched:
+            _enriched.add(id(p))
+            _enrich_plan_metrics(
+                p, players_map, gws, squad_ids, available_ft, max_ft, baseline_breakdown, baseline_horizons
+            )
+
+    chip_avail = {str(c.get("name")): bool(c.get("available")) for c in (available_chips or [])}
+    chip_trigger = (
+        baseline_playable <= 8
+        or (best_free is None and best_hit is not None and best_hit["net_horizon_gain"] > 0)
+        or (best_hit_8 is not None and best_hit_8["net_horizon_gain"] >= 4.0)
+    )
+    include_chip = chip_trigger and (chip_avail.get("wildcard") or chip_avail.get("freehit"))
+
+    def _row(key: str, label_th: str, plan: dict[str, Any] | None) -> dict[str, Any]:
+        return {
+            "key": key,
+            "label_th": label_th,
+            "plan": plan,
+            "is_recommended": False,
+            "net_gain_vs_roll": plan.get("net_gain_vs_roll") if plan is not None else None,
+            "reason_th": plan.get("reason_th") if plan is not None else "",
+        }
+
+    rows: list[dict[str, Any]] = [_row("roll", "เก็บ FT ไว้", roll_plan)]
+    if t1_plan is not None:
+        rows.append(_row("t1", "ใช้ 1 FT ฟรี", t1_plan))
+    if t2_3_plan is not None:
+        rows.append(_row("t2_3", "ใช้ 2-3 FT ฟรี", t2_3_plan))
+    if best_hit is not None:
+        rows.append(_row("hit_4", "ติดลบ -4 (Hit)", best_hit))
+    if best_hit_8 is not None:
+        rows.append(_row("hit_8", "ติดลบ -8 (Hit)", best_hit_8))
+    if include_chip:
+        rows.append(
+            {
+                "key": "chip",
+                "label_th": "ใช้ชิป (Wildcard/Free Hit)",
+                "plan": None,
+                "is_recommended": False,
+                "net_gain_vs_roll": None,
+                "reason_th": "มี Wildcard/Free Hit พร้อมใช้ — รีเซ็ตทีมได้เมื่อแผนย้ายตัวไม่คุ้ม",
+            }
+        )
+
+    # Exactly one row wins: highest net_gain_vs_roll; ties favor Roll FT / lower hit_cost.
+    def _row_rank(row: dict[str, Any]) -> tuple[float, bool, int]:
+        plan = row.get("plan")
+        if plan is None:
+            return (float("-inf"), False, 0)
+        nvr = row.get("net_gain_vs_roll")
+        return (float(nvr) if nvr is not None else float("-inf"), row["key"] == "roll", -(int(plan.get("hit_cost") or 0)))
+
+    winner = max(rows, key=_row_rank)
+    winner["is_recommended"] = True
+
+    # Strategy profiles: safe / balanced / aggressive.
+    def _profile(key: str, label_th: str, plan_key: str, plan: dict[str, Any] | None) -> dict[str, Any]:
+        return {
+            "key": key,
+            "label_th": label_th,
+            "plan_key": plan_key,
+            "net_gain_vs_roll": plan["net_gain_vs_roll"] if plan is not None else 0.0,
+            "reason_th": plan["reason_th"] if plan is not None else "ไม่มีดีลที่คุ้ม",
+            "plan": plan,
+        }
+
+    free_best = max(
+        (p for p in (t1_plan, t2_3_plan) if p is not None and p["net_gain_vs_roll"] > 0),
+        key=lambda p: p["net_gain_vs_roll"],
+        default=None,
+    )
+    balanced = (
+        _profile("balanced", "สมดุล", "t1" if free_best is t1_plan else "t2_3", free_best)
+        if free_best is not None
+        else _profile("balanced", "สมดุล", "roll", roll_plan)
+    )
+
+    hit_best = max(
+        (p for p in (best_hit, best_hit_8) if p is not None and p["net_gain_vs_roll"] > 0),
+        key=lambda p: p["net_gain_vs_roll"],
+        default=None,
+    )
+    if hit_best is not None:
+        aggressive = _profile("aggressive", "เกมรุก", "hit_4" if hit_best is best_hit else "hit_8", hit_best)
+    elif balanced["plan"] is not None and balanced["plan"] is not roll_plan:
+        aggressive = _profile("aggressive", "เกมรุก", balanced["plan_key"], balanced["plan"])
+    else:
+        aggressive = _profile("aggressive", "เกมรุก", "roll", roll_plan)
+
+    strategy_profiles = {
+        "safe": _profile("safe", "ปลอดภัย", "roll", roll_plan),
+        "balanced": balanced,
+        "aggressive": aggressive,
+    }
+
     return {
         "horizon": len(use_gws),
         "gws": use_gws,
@@ -668,6 +910,8 @@ def recommend_transfers(
             "hit_12": best_hit_12,
         },
         "top_alternatives": top_alternatives,
+        "decision_matrix": rows,
+        "strategy_profiles": strategy_profiles,
         "candidate_pool": {
             str(pos): [
                 {

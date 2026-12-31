@@ -46,11 +46,24 @@ def main() -> int:
         return 0
 
     model = get_json(f"{API}/api/players?limit=1000&sort=horizon", timeout=300)
+    elements = {int(e["id"]): e for e in boot["elements"]}
     ep = {int(e["id"]): float(e.get("ep_next") or 0) for e in boot["elements"]}
-    players = {
-        str(p["id"]): {"pos": int(p["pos"]), "xpts": round(float(p["next_gw_xpts"]), 2), "ep_next": ep.get(int(p["id"]))}
-        for p in model.get("players", [])
-    }
+
+    def _entry(p: dict) -> dict:
+        pid = int(p["id"])
+        el = elements.get(pid) or {}
+        xmins = p.get("next_gw_xmins")
+        return {
+            "pos": int(p["pos"]),
+            "xpts": round(float(p["next_gw_xpts"]), 2),
+            "ep_next": ep.get(pid),
+            "xmins": round(float(xmins), 2) if xmins is not None else None,
+            "now_cost": el.get("now_cost"),
+            "team": el.get("team"),
+            "chance_of_playing": el.get("chance_of_playing_next_round"),
+        }
+
+    players = {str(p["id"]): _entry(p) for p in model.get("players", [])}
     if len(players) < 300:
         print(f"only {len(players)} players returned, refusing to save a partial snapshot", file=sys.stderr)
         return 1

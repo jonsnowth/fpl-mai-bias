@@ -7,6 +7,7 @@ so both can be scored on exactly the same players and GWs.
 from __future__ import annotations
 
 import json
+import math
 import os
 import urllib.request
 from pathlib import Path
@@ -85,56 +86,305 @@ def merged_snapshots(directory: Path = SNAPSHOT_DIR, remote: dict[int, dict[str,
     return {**rem, **local}
 
 
+def _average_ranks(values: list[float]) -> list[float]:
+    """Ranks starting at 1, with ties receiving the average of their occupied ranks."""
+    order = sorted(range(len(values)), key=lambda i: values[i])
+    ranks = [0.0] * len(values)
+    i = 0
+    while i < len(order):
+        j = i
+        while j + 1 < len(order) and values[order[j + 1]] == values[order[i]]:
+            j += 1
+        avg_rank = (i + j) / 2.0 + 1.0
+        for k in range(i, j + 1):
+            ranks[order[k]] = avg_rank
+        i = j + 1
+    return ranks
+
+
+def _spearman_corr(pairs: list[tuple[float, float]]) -> float | None:
+    """Spearman rank correlation with average ranks for ties.
+
+    Returns None for fewer than 3 pairs or when either series has zero variance.
+    """
+    n = len(pairs)
+    if n < 3:
+        return None
+    xs = [float(p) for p, _ in pairs]
+    ys = [float(a) for _, a in pairs]
+    if len(set(xs)) < 2 or len(set(ys)) < 2:
+        return None
+    rx = _average_ranks(xs)
+    ry = _average_ranks(ys)
+    mx = sum(rx) / n
+    my = sum(ry) / n
+    num = sum((x - mx) * (y - my) for x, y in zip(rx, ry))
+    dx = sum((x - mx) ** 2 for x in rx)
+    dy = sum((y - my) ** 2 for y in ry)
+    if dx <= 0 or dy <= 0:
+        return None
+    return round(num / math.sqrt(dx * dy), 3)
+
+
 def _stats(pairs: list[tuple[float, float]]) -> dict[str, Any]:
     n = len(pairs)
     if not n:
-        return {"n": 0, "mae": None, "bias": None, "within2_pct": None}
+        return {
+            "n": 0,
+            "mae": None,
+            "bias": None,
+            "within2_pct": None,
+            "rmse": None,
+            "rank_corr": None,
+        }
     return {
         "n": n,
         "mae": round(sum(abs(p - a) for p, a in pairs) / n, 2),
         "bias": round(sum(p - a for p, a in pairs) / n, 2),  # + = over-predicts
         "within2_pct": round(100.0 * sum(1 for p, a in pairs if abs(p - a) <= 2) / n, 1),
+        "rmse": round(math.sqrt(sum((p - a) ** 2 for p, a in pairs) / n), 2),
+        "rank_corr": _spearman_corr(pairs),
     }
+
+
+def _cost_tenths(raw: Any) -> float | None:
+    """Normalize a price to FPL tenths (55 = £5.5m), tolerating £m-style inputs."""
+    if raw is None:
+        return None
+    try:
+        c = float(raw)
+    except (TypeError, ValueError):
+        return None
+    if c <= 0:
+        return None
+    if c < 20:  # given in £m rather than tenths
+        c *= 10.0
+    return c
+
+
+def _price_tier(raw: Any) -> str | None:
+    c = _cost_tenths(raw)
+    if c is None:
+        return None
+    if c < 55:
+        return "Budget (<£5.5m)"
+    if c < 85:
+        return "Mid (£5.5–8.4m)"
+    return "Premium (≥£8.5m)"
+
+
+def _minutes_tier(minutes: int) -> str:
+    if minutes <= 44:
+        return "0–44m"
+    if minutes <= 74:
+        return "45–74m"
+    return "75+m"
 
 
 def evaluate(
     snapshots: dict[int, dict[str, Any]],
     actual_by_gw: dict[int, dict[int, dict[str, int]]],
+    elements_meta: dict[int, dict[str, Any]] | None = None,
+    teams_meta: dict[int, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """actual_by_gw: gw -> {player_id: {"points": int, "minutes": int}} for finished GWs.
 
     Players are scored if they played or either source expected >= 2 points, so the score
     is not inflated by hundreds of benchwarmers predicted 0 and scoring 0.
     """
+    elements_meta = elements_meta or {}
+    teams_meta = teams_meta or {}
     rows = []
     all_model: list[tuple[float, float]] = []
     all_fpl: list[tuple[float, float]] = []
     pos_model: dict[int, list[tuple[float, float]]] = {p: [] for p in POS}
     pos_fpl: dict[int, list[tuple[float, float]]] = {p: [] for p in POS}
+
+    price_tiers = ["Budget (<£5.5m)", "Mid (£5.5–8.4m)", "Premium (≥£8.5m)"]
+    minutes_tiers = ["0–44m", "45–74m", "75+m"]
+    price_model: dict[str, list[tuple[float, float]]] = {t: [] for t in price_tiers}
+    price_fpl: dict[str, list[tuple[float, float]]] = {t: [] for t in price_tiers}
+    mins_model: dict[str, list[tuple[float, float]]] = {t: [] for t in minutes_tiers}
+    mins_fpl: dict[str, list[tuple[float, float]]] = {t: [] for t in minutes_tiers}
+    team_model: dict[int, list[tuple[float, float]]] = {}
+    team_fpl: dict[int, list[tuple[float, float]]] = {}
+
+    player_bias: dict[int, dict[str, Any]] = {}
+    captain_rows: list[dict[str, Any]] = []
+
+    def _meta(pid: int, pr: dict[str, Any], key: str) -> Any:
+        val = pr.get(key)
+        if val is None:
+            val = (elements_meta.get(pid) or {}).get(key)
+        return val
+
+    def _team_short(tid: Any) -> str:
+        try:
+            key: Any = int(tid)
+        except (TypeError, ValueError):
+            key = tid
+        meta = teams_meta.get(key)
+        if meta is None:
+            meta = teams_meta.get(str(key))
+        if isinstance(meta, dict) and meta.get("short_name"):
+            return str(meta["short_name"])
+        if isinstance(meta, str):
+            return meta
+        return str(tid)
+
     for gw in sorted(snapshots):
         actual = actual_by_gw.get(gw)
         if not actual:
             continue
         gm, gf = [], []
+        candidates: list[dict[str, Any]] = []
         for pid_s, pr in snapshots[gw].get("players", {}).items():
-            act = actual.get(int(pid_s))
+            pid = int(pid_s)
+            act = actual.get(pid)
             if act is None:
                 continue
             model, fpl = float(pr.get("xpts") or 0), pr.get("ep_next")
             fpl = None if fpl is None else float(fpl)
-            if act["minutes"] == 0 and model < 2 and (fpl or 0) < 2:
+            pts = act["points"]
+            mins = int(act.get("minutes", 0) or 0)
+            name = str(pr.get("web_name") or (elements_meta.get(pid) or {}).get("web_name") or pid)
+            candidates.append({
+                "id": pid, "name": name, "xpts": model, "ep_next": fpl, "points": pts,
+            })
+            if mins == 0 and model < 2 and (fpl or 0) < 2:
                 continue
             pos = int(pr.get("pos") or 0)
-            gm.append((model, act["points"]))
+            gm.append((model, pts))
             if pos in pos_model:
-                pos_model[pos].append((model, act["points"]))
+                pos_model[pos].append((model, pts))
             if fpl is not None:
-                gf.append((fpl, act["points"]))
+                gf.append((fpl, pts))
                 if pos in pos_fpl:
-                    pos_fpl[pos].append((fpl, act["points"]))
+                    pos_fpl[pos].append((fpl, pts))
+
+            tier = _price_tier(_meta(pid, pr, "now_cost"))
+            if tier:
+                price_model[tier].append((model, pts))
+                if fpl is not None:
+                    price_fpl[tier].append((fpl, pts))
+
+            mtier = _minutes_tier(mins)
+            mins_model[mtier].append((model, pts))
+            if fpl is not None:
+                mins_fpl[mtier].append((fpl, pts))
+
+            tid = _meta(pid, pr, "team")
+            if tid is not None:
+                try:
+                    tid_i = int(tid)
+                except (TypeError, ValueError):
+                    tid_i = None
+                if tid_i is not None:
+                    team_model.setdefault(tid_i, []).append((model, pts))
+                    if fpl is not None:
+                        team_fpl.setdefault(tid_i, []).append((fpl, pts))
+
+            pb = player_bias.setdefault(pid, {"id": pid, "name": name, "preds": [], "actuals": []})
+            pb["preds"].append(model)
+            pb["actuals"].append(float(pts))
         all_model += gm
         all_fpl += gf
         rows.append({"gw": gw, "model": _stats(gm), "fpl": _stats(gf)})
+
+        if candidates:
+            m_pick = max(candidates, key=lambda c: c["xpts"])
+            fpl_cands = [c for c in candidates if c["ep_next"] is not None]
+            f_pick = max(fpl_cands, key=lambda c: c["ep_next"]) if fpl_cands else None
+            actual_top_id, actual_top_act = max(
+                actual.items(), key=lambda kv: int(kv[1].get("points", 0) or 0)
+            )
+            cand_names = {c["id"]: c["name"] for c in candidates}
+            actual_top_name = str(
+                cand_names.get(actual_top_id)
+                or (elements_meta.get(actual_top_id) or {}).get("web_name")
+                or actual_top_id
+            )
+            actual_top_pts = int(actual_top_act.get("points", 0) or 0)
+            top3 = sorted(candidates, key=lambda c: c["xpts"], reverse=True)[:3]
+            top3_avg = round(sum(c["points"] for c in top3) / len(top3), 2) if top3 else None
+            captain_rows.append({
+                "gw": gw,
+                "model_pick_id": m_pick["id"],
+                "model_pick": m_pick["name"],
+                "model_points": m_pick["points"],
+                "fpl_pick_id": f_pick["id"] if f_pick else None,
+                "fpl_pick": f_pick["name"] if f_pick else None,
+                "fpl_points": f_pick["points"] if f_pick else None,
+                "actual_top_id": actual_top_id,
+                "actual_top": actual_top_name,
+                "actual_top_points": actual_top_pts,
+                "model_top3_avg": top3_avg,
+                "model_returned_ge6": m_pick["points"] >= 6,
+                "model_hit_top1": m_pick["id"] == actual_top_id,
+                "fpl_hit_top1": bool(f_pick and f_pick["id"] == actual_top_id),
+            })
+
+    done_gws = [r["gw"] for r in rows]
+
+    by_team: list[dict[str, Any]] = []
+    for tid, mpairs in team_model.items():
+        mstat = _stats(mpairs)
+        if not mstat.get("n"):
+            continue
+        by_team.append({
+            "team": _team_short(tid),
+            "model": mstat,
+            "fpl": _stats(team_fpl.get(tid, [])),
+        })
+    by_team.sort(key=lambda t: t["model"]["mae"] if t["model"]["mae"] is not None else float("inf"))
+
+    if captain_rows:
+        model_top1_avg = round(sum(r["model_points"] for r in captain_rows) / len(captain_rows), 2)
+        fpl_pts = [r["fpl_points"] for r in captain_rows if r["fpl_points"] is not None]
+        fpl_top1_avg = round(sum(fpl_pts) / len(fpl_pts), 2) if fpl_pts else None
+        top3_vals = [r["model_top3_avg"] for r in captain_rows if r["model_top3_avg"] is not None]
+        model_top3_avg = round(sum(top3_vals) / len(top3_vals), 2) if top3_vals else None
+        ge6_pct = round(100.0 * sum(1 for r in captain_rows if r["model_returned_ge6"]) / len(captain_rows), 1)
+    else:
+        model_top1_avg = fpl_top1_avg = model_top3_avg = ge6_pct = None
+    captain_accuracy = {
+        "gws_evaluated": len(captain_rows),
+        "model_top1_avg": model_top1_avg,
+        "fpl_top1_avg": fpl_top1_avg,
+        "model_top3_avg": model_top3_avg,
+        "model_return_ge6_pct": ge6_pct,
+        "rows": captain_rows,
+    }
+
+    min_gws = 2 if len(done_gws) >= 2 else 1
+    bias_items: list[dict[str, Any]] = []
+    for pb in player_bias.values():
+        n_p = len(pb["preds"])
+        if n_p < min_gws:
+            continue
+        avg_pred = round(sum(pb["preds"]) / n_p, 2)
+        avg_actual = round(sum(pb["actuals"]) / n_p, 2)
+        bias_items.append({
+            "id": pb["id"],
+            "name": pb["name"],
+            "n": n_p,
+            "avg_pred": avg_pred,
+            "avg_actual": avg_actual,
+            "mean_error": round(avg_pred - avg_actual, 2),
+        })
+    player_bias_analysis = {
+        "top_overpredicted": sorted(bias_items, key=lambda b: b["mean_error"], reverse=True)[:8],
+        "top_underpredicted": sorted(bias_items, key=lambda b: b["mean_error"])[:8],
+        "min_gws": min_gws,
+    }
+
+    data_limitations_th = [
+        f"ประเมินจาก snapshot ที่จบการแข่งขันแล้ว {len(done_gws)} GW (GW {', '.join(str(g) for g in done_gws) if done_gws else '-'}) เท่านั้น",
+        f"ขนาดตัวอย่าง n={len(all_model)} คน-นัด ยังน้อย ตัวเลขจึงมีความผันผวนสูง",
+        "snapshot ถูกบันทึกก่อน deadline จึงไม่รวมข่าวทีม/การเปลี่ยนแปลงตัวจริงช่วง late team news หลังเวลา snapshot",
+        "น้ำหนักโมเดล production ไม่ถูกปรับอัตโนมัติจากผลนี้ ต้องตรวจสอบและอนุมัติแยกต่างหาก",
+    ]
+
     return {
         "gws": [r["gw"] for r in rows],
         "overall": {"model": _stats(all_model), "fpl": _stats(all_fpl)},
@@ -142,6 +392,16 @@ def evaluate(
         "by_position": [
             {"pos": POS[p], "model": _stats(pos_model[p]), "fpl": _stats(pos_fpl[p])} for p in POS
         ],
+        "by_price_tier": [
+            {"tier": t, "model": _stats(price_model[t]), "fpl": _stats(price_fpl[t])} for t in price_tiers
+        ],
+        "by_team": by_team,
+        "by_minutes_tier": [
+            {"tier": t, "model": _stats(mins_model[t]), "fpl": _stats(mins_fpl[t])} for t in minutes_tiers
+        ],
+        "captain_accuracy": captain_accuracy,
+        "player_bias_analysis": player_bias_analysis,
+        "data_limitations_th": data_limitations_th,
     }
 
 
@@ -482,6 +742,7 @@ def evaluate_gw_snapshot(
     # Player-level xPts evaluation (players who played > 0 minutes)
     proj = get_cached_gw_projections(gw_i, snapshots_dir=sdir) or {}
     p_rows: list[dict[str, Any]] = []
+    xmins_pairs: list[tuple[float, int]] = []
     for el in live_els:
         eid = int(el.get("id", 0) or 0)
         stats = el.get("stats") or {}
@@ -501,6 +762,11 @@ def evaluate_gw_snapshot(
                 "diff": round(diff, 2),
             }
         )
+        pred_xmins = proj[eid].get("xmins")
+        if pred_xmins is None:
+            pred_xmins = proj[eid].get("next_gw_xmins")
+        if pred_xmins is not None:
+            xmins_pairs.append((float(pred_xmins or 0.0), mins))
 
     if p_rows:
         p_abs = [abs(r["xpts"] - r["actual"]) for r in p_rows]
@@ -523,6 +789,14 @@ def evaluate_gw_snapshot(
             "top_over": [],
             "top_under": [],
         }
+    if xmins_pairs:
+        player_summary["xmins_n"] = len(xmins_pairs)
+        player_summary["xmins_mae"] = round(sum(abs(p - a) for p, a in xmins_pairs) / len(xmins_pairs), 3)
+        player_summary["xmins_bias"] = round(sum(p - a for p, a in xmins_pairs) / len(xmins_pairs), 3)
+    else:
+        player_summary["xmins_n"] = 0
+        player_summary["xmins_mae"] = None
+        player_summary["xmins_bias"] = None
 
     return {
         "gw": gw_i,

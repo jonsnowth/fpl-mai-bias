@@ -397,6 +397,125 @@ function decisionNote(tr, plan, roll) {
     <details><summary>ดูวิธีคิด</summary><p>เทียบทีมเดิม ${fmtGain(plan.net_horizon_gain)} xPts หลังหัก Hit ${Number(plan.hit_cost)} แต้มแล้ว ลบมูลค่าเก็บ FT โดยประมาณ ${fmtGain(roll.value)} xPts รวมแต้มกัปตัน ×2 ตามแผนปกติ ไม่รวมผลชิป</p><p>${escHtml(roll.note)}</p></details>
   </div>`;
 }
+// P0.3 Transfer Decision Engine: strategy-profile pills + the full decision matrix table.
+// Renders only when the backend supplies decision_matrix (and is non-empty).
+function renderDecisionMatrixHtml(tr) {
+  if (!Array.isArray(tr.decision_matrix) || !tr.decision_matrix.length) return "";
+  const profiles = tr.strategy_profiles || {};
+  const profileOrder = ["safe", "balanced", "aggressive"];
+  const pills = profileOrder
+    .map((k) => {
+      const pr = profiles[k];
+      if (!pr) return "";
+      const hasSwaps = Array.isArray(pr.plan?.swaps) && pr.plan.swaps.length > 0;
+      return `
+        <div class="tr-dm-profile tr-dm-profile-${k}">
+          <div class="tr-dm-profile-top">
+            <span class="tr-dm-profile-label">${escHtml(pr.label_th)}</span>
+            <span class="tr-dm-profile-gain">${fmtGain(pr.net_gain_vs_roll)}</span>
+          </div>
+          <div class="tr-dm-profile-reason">${escHtml(pr.reason_th || "")}</div>
+          ${hasSwaps ? `<button type="button" class="btn btn-secondary btn-sm tr-dm-profile-sim" data-dm-profile="${k}">🛠️ ลองใน Sandbox</button>` : ""}
+        </div>`;
+    })
+    .join("");
+
+  const horizonCols = [1, 3, 5, 8];
+  const rows = tr.decision_matrix
+    .map((row) => {
+      const plan = row.plan;
+      const badge = row.is_recommended ? ` <span class="tr-dm-badge">แนะนำ</span>` : "";
+      const hzCells = horizonCols
+        .map((k) => {
+          const cell = plan?.horizon_xpts_map?.[String(k)];
+          if (!cell) return `<td class="muted">–</td>`;
+          const ng = Number(cell.net_gain || 0);
+          const ngCls = ng > 0 ? "gain-pos" : ng < 0 ? "gain-neg" : "muted";
+          const short = Number(cell.gws) < k ? ` <small class="muted">(${cell.gws} GW)</small>` : "";
+          return `<td><strong>${Number(cell.xpts).toFixed(1)}</strong> <small class="${ngCls}">${ng > 0 ? "+" : ""}${ng.toFixed(1)}</small>${short}</td>`;
+        })
+        .join("");
+
+      let netCell = `<td class="muted">–</td>`;
+      let ftCell = `<td class="muted">–</td>`;
+      let hbCell = `<td class="muted">–</td>`;
+      let rotCell = `<td class="muted">–</td>`;
+      let budgetCell = `<td class="muted">–</td>`;
+      if (plan) {
+        const nvr = row.net_gain_vs_roll != null ? Number(row.net_gain_vs_roll) : null;
+        netCell = `<td><strong>${fmtGain(plan.net_horizon_gain)}</strong>${nvr != null ? `<small class="compare-hold">${fmtGain(nvr)} vs Roll FT</small>` : ""}</td>`;
+        ftCell = `<td><strong>${plan.ft_used} FT</strong>${Number(plan.ft_value_cost) > 0 ? ` <small class="muted">(${Number(plan.ft_value_cost).toFixed(1)})</small>` : ""}</td>`;
+        const hb = plan.hit_breakeven_gws;
+        hbCell = `<td>${hb === 0 ? "0" : hb == null ? "ไม่คุ้มในระยะ" : `GW${hb}`}</td>`;
+        rotCell = `<td>${escHtml(plan.rotation_risk?.label_th || "–")}</td>`;
+        budgetCell = `<td>${escHtml(plan.budget_flex?.label_th || "–")}</td>`;
+      }
+      const reason = row.reason_th || plan?.reason_th || "";
+      return `<tr class="${row.is_recommended ? "is-recommended" : ""}">
+        <td>${escHtml(row.label_th)}${badge}</td>
+        ${hzCells}
+        ${netCell}
+        ${ftCell}
+        ${hbCell}
+        ${rotCell}
+        ${budgetCell}
+        <td>${escHtml(reason)}</td>
+      </tr>`;
+    })
+    .join("");
+
+  return `
+    <div class="tr-dm">
+      <div class="tr-dm-head">
+        <strong>🧭 Transfer Decision Engine</strong>
+        <span class="muted">เทียบทุกกลยุทธ์กับมูลค่าการเก็บ FT • แถบเขียว = แนะนำ</span>
+      </div>
+      <div class="tr-dm-profiles">${pills}</div>
+      <div class="table-wrap">
+        <table class="data-table compact tr-dm-table">
+          <thead>
+            <tr>
+              <th>แผน</th>
+              <th>1 GW</th><th>3 GW</th><th>5 GW</th><th>8 GW</th>
+              <th>Net Gain</th>
+              <th>มูลค่า FT</th>
+              <th>คุ้มทุน Hit</th>
+              <th>ความเสี่ยงโรเตชั่น</th>
+              <th>งบประมาณเหลือ</th>
+              <th>เหตุผล</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+// The decision engine lives in its own container injected after the #trHero card (no index.html edit needed).
+function trDecisionMatrixBox() {
+  let box = $("#trDecisionMatrix");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "trDecisionMatrix";
+    box.className = "card mt-12";
+    $("#trHero")?.after(box);
+  }
+  return box;
+}
+
+function renderDecisionMatrix(tr) {
+  const box = trDecisionMatrixBox();
+  if (!box) return;
+  box.innerHTML = renderDecisionMatrixHtml(tr);
+  box.classList.toggle("hidden", !box.innerHTML);
+  box.querySelectorAll(".tr-dm-profile-sim").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const pr = tr.strategy_profiles?.[btn.dataset.dmProfile];
+      if (pr?.plan) applyPlanToSandbox(pr.plan);
+    });
+  });
+}
+
 function renderTrDecision(tr, pool, roll, nextGwLabel) {
   const hero = $("#trHero");
   const box = $("#trOptions");
@@ -479,6 +598,8 @@ function renderTrDecision(tr, pool, roll, nextGwLabel) {
       </button>`;
     })
     .join("");
+
+  renderDecisionMatrix(tr);
 }
 
 async function resetAppliedSim() {
@@ -632,6 +753,11 @@ function renderTransfersTab(tr = state.transferData) {
   renderMultiGwPlanner();
   if ($("#tr-sub-plan.active") && state.teamId && (!mgwJoint.data || mgwJoint.teamId !== state.teamId) && !mgwJoint.loading) {
     fetchMultiGwJointPlan(state.teamId);
+  }
+
+  // P0.1 integration: notify the pitch (smart-manager markers) after transfer data is refreshed.
+  if (typeof window.FPLTabs?.pitch?.refreshSmartManager === "function") {
+    try { window.FPLTabs.pitch.refreshSmartManager(); } catch {}
   }
 }
 
@@ -1023,7 +1149,7 @@ const MGW_PATH_LETTERS = { optimal: "A", conservative: "B", differential: "C" };
 
 const mgwJoint = {
   teamId: null,
-  horizon: 6,
+  horizon: 5,
   chips: null, // null = auto from team's remaining chips
   pins: {}, // { chipKey: gwNumber }
   useLocks: true,
@@ -1234,11 +1360,28 @@ function renderMgwSvgChart(data, activeKey) {
     </div>`;
 }
 
+function mgwJointRiskHtml(s) {
+  const flags = Array.isArray(s.risk_flags) ? s.risk_flags : [];
+  const count = Number(s.risk_count ?? flags.length ?? 0);
+  if (!count) return "";
+  const listText = flags
+    .map((f) => `${escHtml(f.web_name)} · ${escHtml(f.reason_th || `~${Math.round(Number(f.xmins || 0))}′`)}`)
+    .join("; ");
+  const more = count > flags.length ? ` · +${count - flags.length} คน` : "";
+  const tag = `<span class="mgw-tag mgw-tag-risk" title="⚠️ เสี่ยง ${count} คน${listText ? `: ${listText}` : ""}${more}">⚠️ เสี่ยง ${count} คน</span>`;
+  const items = flags
+    .map((f) => `<span class="mgw-risk-item" title="${escHtml(f.reason_th || "")}">${escHtml(f.web_name)} (${Math.round(Number(f.xmins || 0))}′)</span>`)
+    .join("");
+  const extra = count > flags.length ? `<span class="mgw-risk-item muted">+${count - flags.length} คน</span>` : "";
+  const block = `<div class="mgw-risk-list">${items}${extra}</div>`;
+  return { tag, block };
+}
+
 function renderMultiGwJointOptimizer() {
   const box = $("#mgwJointOptimizer");
   if (!box) return;
   if (!state.teamId) {
-    box.innerHTML = `<span class="muted">🧠 โหลดทีมก่อนเพื่อคำนวณแผนย้ายตัว &amp; ชิปล่วงหน้า 6–8 GW</span>`;
+    box.innerHTML = `<span class="muted">🧠 โหลดทีมก่อนเพื่อคำนวณแผนย้ายตัว &amp; ชิปล่วงหน้า 3–8 GW</span>`;
     return;
   }
 
@@ -1246,7 +1389,7 @@ function renderMultiGwJointOptimizer() {
   const availGws = Array.isArray(mgwJoint.data?.gws) && mgwJoint.data.gws.length
     ? mgwJoint.data.gws
     : Array.from({ length: mgwJoint.horizon }, (_, i) => Number(state.overview?.gw_ctx?.next_gw || 1) + i);
-  const hzButtons = [6, 7, 8]
+  const hzButtons = [3, 5, 8]
     .map(
       (h) =>
         `<button type="button" class="mgw-pill-btn${mgwJoint.horizon === h ? " is-active" : ""}" data-mgw-hz="${h}">${h} GW</button>`
@@ -1302,7 +1445,7 @@ function renderMultiGwJointOptimizer() {
   }
   const data = mgwJoint.data;
   if (!data || !Array.isArray(data.paths) || !data.paths.length) {
-    box.innerHTML = `${headerHtml}<div class="mgw-joint-loading">กด <strong>“⚡ คำนวณแผน”</strong> เพื่อสร้างแผนย้ายตัวและชิปล่วงหน้า 6–8 GW</div>`;
+    box.innerHTML = `${headerHtml}<div class="mgw-joint-loading">กด <strong>“⚡ คำนวณแผน”</strong> เพื่อสร้างแผนย้ายตัวและชิปล่วงหน้า 3–8 GW</div>`;
     return;
   }
 
@@ -1350,6 +1493,8 @@ function renderMultiGwJointOptimizer() {
       if (s.chip) tags.push(`<span class="mgw-tag mgw-tag-chip">${mgwJointChipBadge(s.chip)}</span>`);
       if (s.hit_cost > 0) tags.push(`<span class="mgw-tag mgw-tag-hit">-${s.hit_cost}</span>`);
       else tags.push(`<span class="mgw-tag mgw-tag-free">ฟรี</span>`);
+      const risk = mgwJointRiskHtml(s);
+      if (risk.tag) tags.push(risk.tag);
 
       let bodyHtml = "";
       if (s.chip === "freehit") {
@@ -1386,7 +1531,7 @@ function renderMultiGwJointOptimizer() {
             <span class="mgw-gw-badge">GW${s.gw}</span>
             <div class="mgw-tl-tags">${tags.join("")}</div>
           </div>
-          <div class="mgw-tl-body">${bodyHtml}</div>
+          <div class="mgw-tl-body">${risk.block}${bodyHtml}</div>
           <div class="mgw-tl-foot">
             <span>ITB <strong>${fmtCost(s.bank_after)}</strong></span>
             <span>FT คงเหลือ <strong>${s.ft_after}</strong></span>
@@ -1411,11 +1556,109 @@ function renderMultiGwJointOptimizer() {
     </div>`;
 }
 
-/* ==================== MULTI-GW TRANSFER PLANNER (next 3 GWs) ==================== */
+/* ==================== MULTI-GW TRANSFER PLANNER (interactive 3/5/8 GW) ==================== */
 
-const MGW_WEEKS = 3;
+const MGW_HORIZONS = [3, 5, 8];
+const MGW_SLOTS = ["A", "B", "C"];
+const MGW_SLOT_COLORS = { A: "#10b981", B: "#0ea5e9", C: "#f59e0b" };
 const MGW_POS_LABEL = { 1: "GK", 2: "DEF", 3: "MID", 4: "FWD" };
-const mgwPlan = { teamId: null, deals: [[], [], []], draft: [{}, {}, {}] };
+const MGW_CHIP_OPTIONS = [
+  { key: "", label: "ไม่มีชิป" },
+  { key: "wildcard", label: "🃏 WC" },
+  { key: "freehit", label: "🎯 FH" },
+  { key: "bboost", label: "🪑 BB" },
+  { key: "3xc", label: "👑 TC" },
+];
+const MGW_CHIP_LABEL = { wildcard: "🃏 WC", freehit: "🎯 FH", bboost: "🪑 BB", "3xc": "👑 TC" };
+const MGW_STATUS_TH = { i: "เจ็บ (บาดเจ็บ)", u: "ไม่พร้อมลงเล่น", s: "ติดโทษแบน", n: "ไม่พร้อมลงเล่น", d: "เช็กฟิต (ลุ้นลง)", m: "กลุ่มเสี่ยง" };
+
+function mgwEmptySlot() { return { deals: {}, chips: {}, draft: {} }; }
+const mgwPlan = {
+  teamId: null,
+  horizon: 3,
+  activeSlot: "A",
+  slots: { A: mgwEmptySlot(), B: mgwEmptySlot(), C: mgwEmptySlot() },
+};
+
+function mgwSlot() { return mgwPlan.slots[mgwPlan.activeSlot]; }
+function mgwDraft(g) {
+  const slot = mgwSlot();
+  if (!slot.draft[g]) slot.draft[g] = {};
+  return slot.draft[g];
+}
+function mgwStartGw() {
+  const lu = state.teamData?.lineup;
+  return Number(lu?.gw || state.teamData?.gw_ctx?.next_gw || state.overview?.gw_ctx?.next_gw || 1);
+}
+function mgwLocalKey(teamId) { return `fpl_mgw_plans_${teamId}`; }
+
+function mgwPlanSnapshot() {
+  const slots = {};
+  MGW_SLOTS.forEach((k) => {
+    slots[k] = { deals: mgwPlan.slots[k].deals || {}, chips: mgwPlan.slots[k].chips || {} };
+  });
+  return { v: 1, horizon: mgwPlan.horizon, activeSlot: mgwPlan.activeSlot, slots };
+}
+
+function mgwRestoreSnapshot(snap) {
+  if (!snap || snap.v !== 1) return false;
+  mgwPlan.horizon = MGW_HORIZONS.includes(Number(snap.horizon)) ? Number(snap.horizon) : 3;
+  mgwPlan.activeSlot = MGW_SLOTS.includes(snap.activeSlot) ? snap.activeSlot : "A";
+  MGW_SLOTS.forEach((k) => {
+    const o = snap.slots?.[k] || {};
+    mgwPlan.slots[k] = {
+      deals: o.deals && typeof o.deals === "object" && !Array.isArray(o.deals) ? o.deals : {},
+      chips: o.chips && typeof o.chips === "object" && !Array.isArray(o.chips) ? o.chips : {},
+      draft: {},
+    };
+  });
+  return true;
+}
+
+function mgwLoadLocal(teamId) {
+  try {
+    const raw = localStorage.getItem(mgwLocalKey(teamId));
+    if (!raw) return false;
+    return mgwRestoreSnapshot(JSON.parse(raw));
+  } catch { return false; }
+}
+function mgwSaveLocal() {
+  try { localStorage.setItem(mgwLocalKey(state.teamId), JSON.stringify(mgwPlanSnapshot())); return true; } catch { return false; }
+}
+function mgwResetPlan() {
+  mgwPlan.horizon = 3;
+  mgwPlan.activeSlot = "A";
+  MGW_SLOTS.forEach((k) => { mgwPlan.slots[k] = mgwEmptySlot(); });
+}
+
+function mgwCloudSave() {
+  const user = window.FPLCloud?.getCurrentUser?.();
+  if (!user) { showQuickToast("ล็อกอินด้วย Google ก่อนเพื่อบันทึกแผนขึ้นคลาวด์"); return; }
+  const tid = String(state.teamId);
+  const payload = {
+    ...mgwPlanSnapshot(),
+    savedAt: Date.now(),
+    revision: typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+  };
+  state.cloudProfile = {
+    ...(state.cloudProfile || {}),
+    savedSquads: { ...(state.cloudProfile?.savedSquads || {}), ["mgw_" + tid]: payload },
+  };
+  if (typeof syncProfileToCloud === "function") syncProfileToCloud({ savedSquads: state.cloudProfile.savedSquads });
+  mgwSaveLocal();
+  showQuickToast("☁️ บันทึกแผน Multi-GW ขึ้นคลาวด์แล้ว");
+}
+function mgwCloudRestore() {
+  const tid = String(state.teamId);
+  const raw = state.cloudProfile?.savedSquads?.["mgw_" + tid];
+  if (raw && mgwRestoreSnapshot(raw)) {
+    mgwSaveLocal();
+    renderMultiGwPlanner();
+    showQuickToast("☁️ โหลดแผน Multi-GW จากคลาวด์แล้ว");
+    return;
+  }
+  showQuickToast("ยังไม่มีแผน Multi-GW บนคลาวด์ — กดบันทึกไว้ก่อน");
+}
 
 function mgwStartingFt() {
   const v = $("#ftOverrideInput")?.value;
@@ -1445,6 +1688,8 @@ function mgwCandidate(id, src) {
     team_short: meta.team_short,
     web_name: meta.web_name,
     now_cost: Number(meta.now_cost || 0),
+    status: String(meta.status || "a"),
+    xmins: Number(meta.xmins || 0),
     ref: src.pool.get(id) || meta,
   };
 }
@@ -1459,56 +1704,183 @@ function mgwBaseSquad() {
     web_name: p.web_name,
     now_cost: Number(p.now_cost || 0),
     sell: Number(p.selling_cost ?? p.now_cost ?? 0),
+    status: String(p.status || "a"),
+    xmins: Number(p.xmins || 0),
     ref: p,
   }));
 }
 
-// Simulate deals week by week: FT accrual (max 5), -4 per extra transfer, bank tracking, club/position rules
-function simulateMgwPlan(deals, src) {
+function mgwPlayerRisk(status, xmins) {
+  const st = String(status || "a");
+  const xm = Number(xmins || 0);
+  if (st !== "a") {
+    const reason = MGW_STATUS_TH[st] || "ไม่พร้อมลงเล่น";
+    return { flag: true, reason: xm > 0 && xm < 60 ? `${reason} • ~${Math.round(xm)}′` : reason };
+  }
+  if (xm > 0 && xm < 60) return { flag: true, reason: `เสี่ยงได้ลงไม่ครบ (~${Math.round(xm)}′)` };
+  return { flag: false, reason: "" };
+}
+
+// Best XI + captain (x2) + bench points, mirroring pitch.bestXiPoints but exposing bench & captain.
+function mgwXiDetails(squad, g) {
+  const byPos = { 1: [], 2: [], 3: [], 4: [] };
+  squad.forEach((s) => {
+    if (!byPos[s.pos]) return;
+    byPos[s.pos].push({ s, pts: Number(estGwXpts(s.ref, g) || 0) });
+  });
+  Object.values(byPos).forEach((arr) => arr.sort((a, b) => b.pts - a.pts));
+  const mins = { 2: 3, 3: 2, 4: 1 };
+  const maxs = { 2: 5, 3: 5, 4: 3 };
+  const core = [2, 3, 4].flatMap((pos) => byPos[pos].slice(0, mins[pos]));
+  const extras = [2, 3, 4].flatMap((pos) => byPos[pos].slice(mins[pos], maxs[pos])).sort((a, b) => b.pts - a.pts);
+  const remaining = 10 - core.length;
+  const starters = [byPos[1].slice(0, 1)[0], ...core, ...extras.slice(0, Math.max(0, remaining))].filter(Boolean);
+  const ids = new Set(starters.map((x) => x.s.id));
+  const cap = starters.reduce((a, b) => (b.pts > a.pts ? b : a), starters[0]);
+  const bench = [...byPos[1].slice(1), ...[...byPos[2], ...byPos[3], ...byPos[4]].filter((x) => !ids.has(x.s.id))].sort((a, b) => b.pts - a.pts);
+  const sum = starters.reduce((a, x) => a + x.pts, 0);
+  return {
+    xi: sum + (cap ? cap.pts : 0),
+    capPts: cap ? cap.pts : 0,
+    benchPts: bench.reduce((a, x) => a + x.pts, 0),
+    starters: starters.map((x) => x.s),
+    bench: bench.map((x) => x.s),
+  };
+}
+
+// Simulate deals + chips week by week: FT accrual (max 5), -4 per extra transfer,
+// bank/club/position rules, WC/FH free + FT preserved, FH squad revert, BB bench pts, TC extra captain.
+function simulateMgw(deals, chips, src) {
+  const horizon = mgwPlan.horizon;
   let squad = mgwBaseSquad();
   let ft = mgwStartingFt();
   let bank = mgwStartingBank();
   const steps = [];
-  for (let g = 0; g < MGW_WEEKS; g++) {
+  for (let g = 0; g < horizon; g++) {
+    const chip = chips[g] || "";
+    const isChipFH = chip === "freehit";
+    const isChipWC = chip === "wildcard";
     const squadBefore = squad.map((s) => ({ ...s }));
     const bankStart = bank;
     const ftStart = ft;
     const errors = [];
+    const nextSquad = squad.map((s) => ({ ...s }));
     let sells = 0;
     let buys = 0;
+    let dealt = 0;
+
     (deals[g] || []).forEach((d) => {
-      const idx = squad.findIndex((s) => s.id === d.outId);
+      const idx = nextSquad.findIndex((s) => s.id === d.outId);
       const inP = mgwCandidate(d.inId, src);
       if (idx < 0 || !inP) {
         errors.push("นักเตะที่เลือกไม่อยู่ในทีมแล้ว (ลบดีลก่อนหน้า?)");
         return;
       }
-      const out = squad[idx];
+      const out = nextSquad[idx];
       if (out.pos !== inP.pos) {
         errors.push(`ตำแหน่งไม่ตรงกัน (${out.web_name} ➔ ${inP.web_name})`);
         return;
       }
       sells += out.sell;
       buys += inP.now_cost;
-      squad[idx] = { ...inP, sell: inP.now_cost };
+      nextSquad[idx] = { ...inP, sell: inP.now_cost };
+      dealt++;
     });
 
-    bank = bankStart + sells - buys;
-    const ids = squad.map((s) => s.id);
+    const bankEnd = bankStart + sells - buys;
+    const transfers = dealt;
+    let hits;
+    let ftEnd;
+    if (isChipFH || isChipWC) {
+      hits = 0;
+      ftEnd = ftStart; // WC/FH: 0 hit and FT preserved
+    } else {
+      hits = Math.max(0, transfers - ftStart) * 4;
+      ftEnd = ftStart - Math.min(transfers, ftStart);
+    }
+
+    const ids = nextSquad.map((s) => s.id);
     if (new Set(ids).size !== ids.length) errors.push("มีนักเตะซ้ำในทีม");
     const clubs = {};
-    squad.forEach((s) => (clubs[s.team_id] = (clubs[s.team_id] || 0) + 1));
+    nextSquad.forEach((s) => (clubs[s.team_id] = (clubs[s.team_id] || 0) + 1));
     if (Object.values(clubs).some((c) => c > 3)) errors.push("มีนักเตะจากสโมสรเดียวกันเกิน 3 คน");
-    if (bank < 0) errors.push(`งบไม่พอ (ขาด ${fmtCost(-bank)})`);
+    if (bankEnd < 0) errors.push(`งบไม่พอ (ขาด ${fmtCost(-bankEnd)})`);
 
-    const transfers = (deals[g] || []).length;
-    const hits = Math.max(0, transfers - ftStart) * 4;
-    const ftEnd = ftStart - Math.min(transfers, ftStart);
-    const xi = bestXiPoints(squad.map((s) => ({ pos: s.pos, pts: estGwXpts(s.ref, g) })));
-    steps.push({ g, squadBefore, bankStart, bankEnd: bank, ftStart, ftEnd, transfers, hits, xi, net: xi - hits, errors });
-    ft = Math.min(5, ftEnd + 1);
+    const det = mgwXiDetails(nextSquad, g);
+    let xi = det.xi;
+    if (chip === "3xc") xi += det.capPts;
+    if (chip === "bboost") xi += det.benchPts;
+    const net = xi - hits;
+    const risk = det.starters
+      .map((s) => ({ id: Number(s.id), web_name: s.web_name, xmins: Number(s.xmins || 0), ...mgwPlayerRisk(s.status, s.xmins) }))
+      .filter((r) => r.flag);
+
+    steps.push({
+      g, gw: mgwStartGw() + g, squadBefore, squadAfter: nextSquad,
+      bankStart, bankEnd, ftStart, ftEnd, transfers, hits, chip,
+      xi, net, capPts: det.capPts, benchPts: det.benchPts, errors, risk,
+    });
+
+    if (isChipFH) { squad = squadBefore; bank = bankStart; }
+    else { squad = nextSquad; bank = bankEnd; }
+    ft = (isChipFH || isChipWC) ? ftEnd : Math.min(5, ftEnd + 1);
   }
   return steps;
+}
+
+function simulateMgwSlot(slotKey, src) {
+  const slot = mgwPlan.slots[slotKey];
+  return simulateMgw(slot.deals || {}, slot.chips || {}, src);
+}
+
+function mgwPlanChart(slotsSummary, holdSteps, startGw) {
+  const horizon = mgwPlan.horizon;
+  const cum = (vals) => { let c = 0; return vals.map((v) => (c += Number(v || 0))); };
+  const gws = Array.from({ length: horizon }, (_, i) => startGw + i);
+  const series = [
+    { key: "Hold", label: "Hold", color: "var(--muted)", dashed: true, values: cum(holdSteps.map((x) => x.net)) },
+    ...slotsSummary.map((sm) => ({ key: sm.key, label: `แผน ${sm.key}`, color: MGW_SLOT_COLORS[sm.key], dashed: false, values: cum(sm.steps.map((x) => x.net)) })),
+  ];
+
+  const W = 640, H = 180, padL = 40, padR = 16, padT = 16, padB = 28;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const all = series.flatMap((s) => s.values).concat([0]);
+  const min = Math.min(...all), max = Math.max(...all, 1);
+  const span = Math.max(20, max - min);
+  const yMin = Math.floor((min - span * 0.08) / 10) * 10;
+  const yMax = Math.ceil((max + span * 0.12) / 10) * 10;
+  const ySpan = Math.max(10, yMax - yMin);
+  const xOf = (i) => (horizon <= 1 ? padL + plotW / 2 : padL + (i / (horizon - 1)) * plotW);
+  const yOf = (v) => padT + plotH - ((Number(v) - yMin) / ySpan) * plotH;
+
+  const grid = [];
+  for (let i = 0; i <= 4; i++) {
+    const val = yMin + (ySpan * i) / 4;
+    const y = yOf(val).toFixed(1);
+    grid.push(`<line class="mgw-svg-grid" x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" /><text class="mgw-svg-axis" x="${padL - 6}" y="${(Number(y) + 3).toFixed(1)}" text-anchor="end">${Math.round(val)}</text>`);
+  }
+  const xLabels = gws.map((gw, i) => `<text class="mgw-svg-axis" x="${xOf(i).toFixed(1)}" y="${H - 8}" text-anchor="middle">GW${gw}</text>`).join("");
+
+  const lineOf = (s) => {
+    const pts = s.values.map((v, i) => `${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`).join(" ");
+    return `<polyline fill="none" stroke="${s.color}" stroke-width="${s.key === mgwPlan.activeSlot || s.dashed ? 2.6 : 1.8}" ${s.dashed ? 'stroke-dasharray="5 4" opacity="0.75"' : ""} stroke-linejoin="round" stroke-linecap="round" points="${pts}" />`;
+  };
+  const dotsOf = (s) => s.values.map((v, i) => {
+    const cx = xOf(i).toFixed(1), cy = yOf(v).toFixed(1);
+    return `<circle cx="${cx}" cy="${cy}" r="${s.dashed ? 2.4 : 3.2}" fill="${s.color}" stroke="var(--bg-card)" stroke-width="1.2"><title>${s.label} • GW${gws[i]}: ${Number(v).toFixed(1)} xPts</title></circle>`;
+  }).join("");
+
+  const legend = series.map((s) =>
+    `<span class="mgw-legend-item"><i class="mgw-legend-swatch${s.dashed ? " is-dashed" : ""}" ${s.dashed ? "" : `style="background:${s.color}"`}></i>${s.label}</span>`
+  ).join("");
+
+  return `<div class="mgw-chart-box mgw-plan-chart">
+    <div class="mgw-chart-head"><strong>📈 Cumulative Net xPts (แผน A/B/C vs Hold)</strong><span class="muted" style="font-size:11px;">หัก Hit แล้ว • เส้นประ = ไม่ย้าย/ไม่ใช้ชิป</span></div>
+    <svg viewBox="0 0 ${W} ${H}" class="mgw-svg-chart" role="img" aria-label="กราฟแต้มสะสมแผน A B C เทียบ Hold">
+      ${grid.join("")}${xLabels}${series.map(lineOf).join("")}${series.map(dotsOf).join("")}
+    </svg>
+    <div class="mgw-chart-legend">${legend}</div>
+  </div>`;
 }
 
 function renderMultiGwPlanner() {
@@ -1521,130 +1893,210 @@ function renderMultiGwPlanner() {
     return;
   }
   box.classList.remove("hidden");
+
   if (mgwPlan.teamId !== state.teamId) {
     mgwPlan.teamId = state.teamId;
-    mgwPlan.deals = [[], [], []];
-    mgwPlan.draft = [{}, {}, {}];
+    if (!mgwLoadLocal(state.teamId)) mgwResetPlan();
   }
 
   const src = mgwSources();
-  const steps = simulateMgwPlan(mgwPlan.deals, src);
-  const baseSteps = simulateMgwPlan([[], [], []], src);
-  const totalNet = steps.reduce((s, x) => s + x.net, 0);
-  const diff = totalNet - baseSteps.reduce((s, x) => s + x.net, 0);
-  const startGw = Number(lu.gw || state.teamData.gw_ctx?.next_gw || 1);
-  const hasDeals = mgwPlan.deals.some((d) => d.length > 0);
+  const holdSteps = simulateMgw({}, {}, src);
+  const holdTotal = holdSteps.reduce((s, x) => s + x.net, 0);
+  const startGw = mgwStartGw();
 
-  const cols = steps
-    .map((st, g) => {
-      const gw = startGw + g;
-      const draft = mgwPlan.draft[g];
-      if (draft.outId && !st.squadBefore.some((s) => s.id === draft.outId)) draft.outId = undefined;
-      const outSel = st.squadBefore.find((s) => s.id === draft.outId);
-      const inList = outSel
-        ? (state.playersIndex || [])
-            .filter(
-              (p) =>
-                Number(p.pos) === outSel.pos &&
-                p.status !== "u" &&
-                !st.squadBefore.some((s) => s.id === Number(p.id)) &&
-                Number(p.now_cost) <= st.bankStart + outSel.sell
-            )
-            .sort((a, b) => Number(b.horizon_xpts || 0) - Number(a.horizon_xpts || 0))
-            .slice(0, 30)
-        : [];
-      if (draft.inId && !inList.some((p) => Number(p.id) === draft.inId)) draft.inId = undefined;
+  const slotsSummary = MGW_SLOTS.map((k) => {
+    const st = simulateMgwSlot(k, src);
+    const totalNet = st.reduce((s, x) => s + x.net, 0);
+    const totalHits = st.reduce((s, x) => s + x.hits, 0);
+    const chipsUsed = st.filter((x) => x.chip).map((x) => ({ chip: x.chip, gw: x.gw }));
+    return { key: k, steps: st, totalNet, totalHits, chipsUsed, delta: totalNet - holdTotal };
+  });
 
-      const outOpts = st.squadBefore
-        .map(
-          (s) =>
-            `<option value="${s.id}" ${draft.outId === s.id ? "selected" : ""}>${MGW_POS_LABEL[s.pos]} ${escHtml(s.web_name)} (${escHtml(s.team_short)}) ${fmtCost(s.sell)}</option>`
-        )
-        .join("");
-      const inOpts = inList
-        .map(
-          (p) =>
-            `<option value="${p.id}" ${draft.inId === Number(p.id) ? "selected" : ""}>${escHtml(p.web_name)} (${escHtml(p.team_short)}) ${fmtCost(p.now_cost)} • ${Number(p.horizon_xpts || 0).toFixed(1)}</option>`
-        )
-        .join("");
+  const active = slotsSummary.find((s) => s.key === mgwPlan.activeSlot) || slotsSummary[0];
+  const slot = mgwPlan.slots[mgwPlan.activeSlot];
+  if (!active) return;
 
-      const dealsHtml =
-        mgwPlan.deals[g]
-          .map((d, i) => {
-            const o = st.squadBefore.find((s) => s.id === d.outId);
-            const inM = src.idx.get(d.inId);
-            return `<div class="mgw-deal"><span>❌ ${o?.web_name || "?"} ➔ ✅ <strong>${inM?.web_name || "?"}</strong> <span class="muted">${fmtCost(o?.sell ?? 0)} → ${fmtCost(inM?.now_cost ?? 0)}</span></span><button type="button" class="mgw-rm" data-g="${g}" data-i="${i}" title="ลบดีลนี้">×</button></div>`;
-          })
-          .join("") || `<div class="muted" style="font-size:11.5px;">ยังไม่มีดีล</div>`;
-      const errHtml = st.errors.map((e) => `<div class="gain-neg" style="font-size:11px;">⚠️ ${e}</div>`).join("");
+  const hzBtns = MGW_HORIZONS.map((h) => `<button type="button" class="mgw-pill-btn${mgwPlan.horizon === h ? " is-active" : ""}" data-mgw-plan-hz="${h}">${h} GW</button>`).join("");
+  const slotBtns = MGW_SLOTS.map((k) => `<button type="button" class="mgw-pill-btn mgw-slot-btn${mgwPlan.activeSlot === k ? " is-active" : ""}" data-mgw-slot="${k}">แผน ${k}</button>`).join("");
+  const cmpStrip = slotsSummary.map((sm) => {
+    const chips = sm.chipsUsed.length
+      ? sm.chipsUsed.map((c) => `<span class="mgw-cmp-chip">${MGW_CHIP_LABEL[c.chip] || c.chip} GW${c.gw}</span>`).join("")
+      : `<span class="muted">ไม่มีชิป</span>`;
+    const d = sm.delta;
+    return `<div class="mgw-cmp-item${sm.key === mgwPlan.activeSlot ? " is-active" : ""}" data-mgw-slot="${sm.key}">
+      <span class="mgw-cmp-name">แผน ${sm.key}</span>
+      <span class="mgw-cmp-net">${sm.totalNet.toFixed(1)} xPts</span>
+      <span class="mgw-cmp-hits">${sm.totalHits > 0 ? `-${sm.totalHits} Hit` : "0 Hit"}</span>
+      <span class="mgw-cmp-delta ${d >= 0 ? "gain-pos" : "gain-neg"}">${d >= 0 ? "+" : ""}${d.toFixed(1)} vs Hold</span>
+      <span class="mgw-cmp-chips">${chips}</span>
+    </div>`;
+  }).join("");
 
-      return `
-        <div class="mgw-col">
-          <div class="mgw-col-head"><strong>GW${gw}</strong><span class="muted">FT ${st.ftStart} • ITB ${fmtCost(st.bankStart)}</span></div>
-          <div class="mgw-deals">${dealsHtml}</div>
-          <div class="mgw-add">
-            <select class="mgw-out" data-g="${g}"><option value="">— ขายออก —</option>${outOpts}</select>
-            <select class="mgw-in" data-g="${g}" ${outSel ? "" : "disabled"}><option value="">— ซื้อเข้า —</option>${inOpts}</select>
-            <button type="button" class="btn btn-secondary btn-sm mgw-add-btn" data-g="${g}" ${draft.outId && draft.inId ? "" : "disabled"}>+ เพิ่ม</button>
-          </div>
-          ${errHtml}
-          <div class="mgw-result">
-            <div>XI ≈ <strong>${st.xi.toFixed(1)}</strong> ${st.hits ? `<span class="gain-neg">-${st.hits}</span>` : `<span class="muted">ฟรี</span>`}</div>
-            <div>สุทธิ <strong style="color:var(--emerald);">${st.net.toFixed(1)}</strong></div>
-            <div class="muted" style="font-size:11px;">FT เหลือ ${st.ftEnd} • ITB เหลือ ${fmtCost(st.bankEnd)}</div>
-          </div>
-        </div>`;
-    })
-    .join("");
+  const hasDeals = MGW_SLOTS.some((k) => Object.keys(mgwPlan.slots[k].deals || {}).length > 0) ||
+    MGW_SLOTS.some((k) => Object.values(mgwPlan.slots[k].chips || {}).filter(Boolean).length > 0);
+
+  const cols = active.steps.map((st, g) => {
+    const gw = startGw + g;
+    const draft = mgwDraft(g);
+    if (draft.outId && !st.squadBefore.some((s) => s.id === draft.outId)) draft.outId = undefined;
+    const outSel = st.squadBefore.find((s) => s.id === draft.outId);
+    const chipFree = st.chip === "wildcard" || st.chip === "freehit";
+    const budgetCap = outSel
+      ? (chipFree ? st.bankStart + st.squadBefore.reduce((s, x) => s + (x.sell || 0), 0) : st.bankStart + outSel.sell)
+      : 0;
+    const inList = outSel
+      ? (state.playersIndex || [])
+          .filter(
+            (p) =>
+              Number(p.pos) === outSel.pos &&
+              p.status !== "u" &&
+              !st.squadBefore.some((x) => x.id === Number(p.id)) &&
+              Number(p.now_cost || 0) <= budgetCap
+          )
+          .sort((a, b) => Number(b.horizon_xpts || 0) - Number(a.horizon_xpts || 0))
+          .slice(0, 30)
+      : [];
+    if (draft.inId && !inList.some((p) => Number(p.id) === draft.inId)) draft.inId = undefined;
+
+    const outOpts = st.squadBefore
+      .map((s) => `<option value="${s.id}" ${draft.outId === s.id ? "selected" : ""}>${MGW_POS_LABEL[s.pos]} ${escHtml(s.web_name)} (${escHtml(s.team_short)}) ${fmtCost(s.sell)}</option>`)
+      .join("");
+    const inOpts = inList
+      .map((p) => `<option value="${p.id}" ${draft.inId === Number(p.id) ? "selected" : ""}>${escHtml(p.web_name)} (${escHtml(p.team_short)}) ${fmtCost(p.now_cost)} • ${Number(p.horizon_xpts || 0).toFixed(1)}</option>`)
+      .join("");
+
+    const usedElsewhere = new Set(Object.entries(slot.chips || {}).filter(([g2, c]) => c && Number(g2) !== g).map(([, c]) => c));
+    const curChip = slot.chips?.[g] || "";
+    const chipOpts = MGW_CHIP_OPTIONS.map((c) => {
+      const dis = c.key && usedElsewhere.has(c.key) && c.key !== curChip;
+      return `<option value="${c.key}"${curChip === c.key ? " selected" : ""}${dis ? " disabled" : ""}>${c.label}</option>`;
+    }).join("");
+
+    const dealsHtml = (slot.deals?.[g] || [])
+      .map((d, i) => {
+        const o = st.squadBefore.find((s) => s.id === d.outId);
+        const inM = src.idx.get(d.inId);
+        return `<div class="mgw-deal"><span>❌ ${escHtml(o?.web_name || "?")} ➔ ✅ <strong>${escHtml(inM?.web_name || "?")}</strong> <span class="muted">${fmtCost(o?.sell ?? 0)} → ${fmtCost(inM?.now_cost ?? 0)}</span></span><button type="button" class="mgw-rm" data-g="${g}" data-i="${i}" title="ลบดีลนี้">×</button></div>`;
+      })
+      .join("") || `<div class="muted" style="font-size:11.5px;">ยังไม่มีดีล</div>`;
+
+    const riskHtml = st.risk.length
+      ? `<div class="mgw-risk-list">${st.risk.slice(0, 4).map((r) => `<span class="mgw-risk-item" title="${escHtml(r.reason)}">⚠️ ${escHtml(r.web_name)}${r.xmins > 0 ? ` (${Math.round(r.xmins)}′)` : ""}</span>`).join("")}${st.risk.length > 4 ? `<span class="mgw-risk-item muted">+${st.risk.length - 4}</span>` : ""}</div>`
+      : "";
+    const errHtml = st.errors.map((e) => `<div class="gain-neg" style="font-size:11px;">⚠️ ${escHtml(e)}</div>`).join("");
+    const chipNote = st.chip === "freehit"
+      ? `<div class="mgw-tl-note">🎯 Free Hit: ใช้ทีมเฉพาะ GW${gw} แล้วคืนทีมเดิม (คง FT)</div>`
+      : st.chip === "wildcard"
+        ? `<div class="mgw-tl-note">🃏 Wildcard: ปรับทีมฟรีไม่เสีย Hit (คง FT)</div>`
+        : "";
+
+    return `<div class="mgw-col${st.chip ? " has-chip" : ""}">
+      <div class="mgw-col-head"><strong>GW${gw}</strong><span class="muted">FT ${st.ftStart} • ITB ${fmtCost(st.bankStart)}</span></div>
+      <label class="mgw-chip-row"><span class="muted">ชิป:</span><select class="mgw-chip-select" data-g="${g}" aria-label="เลือกชิป GW${gw}">${chipOpts}</select></label>
+      ${chipNote}
+      ${riskHtml}
+      ${errHtml}
+      <div class="mgw-deals">${dealsHtml}</div>
+      <div class="mgw-add">
+        <select class="mgw-out" data-g="${g}"><option value="">— ขายออก —</option>${outOpts}</select>
+        <select class="mgw-in" data-g="${g}" ${outSel ? "" : "disabled"}><option value="">— ซื้อเข้า —</option>${inOpts}</select>
+        <button type="button" class="btn btn-secondary btn-sm mgw-add-btn" data-g="${g}" ${draft.outId && draft.inId ? "" : "disabled"}>+ เพิ่ม</button>
+      </div>
+      <div class="mgw-result">
+        <div>XI ≈ <strong>${st.xi.toFixed(1)}</strong> ${st.chip === "bboost" ? `<span class="muted">(+BB ${st.benchPts.toFixed(1)})</span>` : st.chip === "3xc" ? `<span class="muted">(+TC ×3)</span>` : ""} ${st.hits ? `<span class="gain-neg">-${st.hits}</span>` : `<span class="muted">ฟรี</span>`}</div>
+        <div>สุทธิ <strong style="color:var(--emerald);">${st.net.toFixed(1)}</strong></div>
+        <div class="muted" style="font-size:11px;">FT เหลือ ${st.ftEnd} • ITB เหลือ ${fmtCost(st.bankEnd)}</div>
+      </div>
+    </div>`;
+  }).join("");
 
   box.innerHTML = `
     <div class="section-toolbar" style="margin-bottom:8px;">
       <div>
-        <h3 style="margin:0;">🗓️ Multi-GW Transfer Planner (${MGW_WEEKS} GW)</h3>
-        <p class="muted" style="font-size:11.5px;margin:2px 0 0;">GW${startGw}–GW${startGw + MGW_WEEKS - 1} • FT สะสมสูงสุด 5 • เกิน FT หัก -4 • ประมาณการ xPts ต่อ GW (ไม่รวมการเปลี่ยนราคา)</p>
+        <h3 style="margin:0;">🗓️ Multi-GW Transfer Planner (${mgwPlan.horizon} GW)</h3>
+        <p class="muted" style="font-size:11.5px;margin:2px 0 0;">GW${startGw}–GW${startGw + mgwPlan.horizon - 1} • ชิปใช้ได้ครั้งเดียว/แผน • WC/FH ฟรีไม่เสีย Hit • FH กลับทีมเดิม • BB บวกสำรอง • TC ×3 กัปตัน</p>
       </div>
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-        <span class="verdict-pill ${diff >= 0 ? "free" : "avoid"}">รวม ${totalNet.toFixed(1)} • ${diff >= 0 ? "+" : ""}${diff.toFixed(1)} vs ไม่เปลี่ยน</span>
+        <button type="button" id="mgwCloudSaveBtn" class="btn btn-ghost btn-sm" title="บันทึกแผนขึ้นคลาวด์ Google">☁️ บันทึก</button>
+        <button type="button" id="mgwCloudRestoreBtn" class="btn btn-ghost btn-sm" title="โหลดแผนจากคลาวด์ Google">☁️ โหลด</button>
         <button type="button" id="mgwResetBtn" class="btn btn-ghost btn-sm" ${hasDeals ? "" : "disabled"}>ล้างแผน</button>
       </div>
     </div>
+    <div class="mgw-plan-topline">
+      <div class="mgw-joint-ctrl-group"><span class="mgw-joint-ctrl-label">ระยะ:</span>${hzBtns}</div>
+      <div class="mgw-joint-ctrl-group"><span class="mgw-joint-ctrl-label">แผน:</span>${slotBtns}</div>
+    </div>
+    <div class="mgw-compare-strip">${cmpStrip}</div>
+    ${mgwPlanChart(slotsSummary, holdSteps, startGw)}
     <div class="mgw-grid">${cols}</div>`;
 
   box.querySelectorAll(".mgw-out").forEach((sel) =>
     sel.addEventListener("change", (e) => {
       const g = Number(e.target.dataset.g);
-      mgwPlan.draft[g] = { outId: e.target.value ? Number(e.target.value) : undefined };
+      mgwDraft(g).outId = e.target.value ? Number(e.target.value) : undefined;
       renderMultiGwPlanner();
     })
   );
   box.querySelectorAll(".mgw-in").forEach((sel) =>
     sel.addEventListener("change", (e) => {
       const g = Number(e.target.dataset.g);
-      mgwPlan.draft[g] = { ...mgwPlan.draft[g], inId: e.target.value ? Number(e.target.value) : undefined };
+      mgwDraft(g).inId = e.target.value ? Number(e.target.value) : undefined;
       renderMultiGwPlanner();
     })
   );
   box.querySelectorAll(".mgw-add-btn").forEach((btn) =>
     btn.addEventListener("click", () => {
       const g = Number(btn.dataset.g);
-      const d = mgwPlan.draft[g];
+      const d = mgwDraft(g);
       if (!d?.outId || !d?.inId) return;
-      mgwPlan.deals[g].push({ outId: d.outId, inId: d.inId });
-      mgwPlan.draft[g] = {};
+      const s = mgwSlot();
+      if (!s.deals[g]) s.deals[g] = [];
+      s.deals[g].push({ outId: d.outId, inId: d.inId });
+      s.draft[g] = {};
+      mgwSaveLocal();
       renderMultiGwPlanner();
     })
   );
   box.querySelectorAll(".mgw-rm").forEach((btn) =>
     btn.addEventListener("click", () => {
-      mgwPlan.deals[Number(btn.dataset.g)].splice(Number(btn.dataset.i), 1);
+      const s = mgwSlot();
+      const g = Number(btn.dataset.g);
+      (s.deals[g] || []).splice(Number(btn.dataset.i), 1);
+      mgwSaveLocal();
       renderMultiGwPlanner();
     })
   );
-  $("#mgwResetBtn")?.addEventListener("click", () => {
-    mgwPlan.deals = [[], [], []];
-    mgwPlan.draft = [{}, {}, {}];
-    renderMultiGwPlanner();
-  });
+  box.querySelectorAll(".mgw-chip-select").forEach((sel) =>
+    sel.addEventListener("change", (e) => {
+      const s = mgwSlot();
+      const g = Number(e.target.dataset.g);
+      if (e.target.value) s.chips[g] = e.target.value;
+      else delete s.chips[g];
+      mgwSaveLocal();
+      renderMultiGwPlanner();
+    })
+  );
+  box.querySelectorAll(".mgw-slot-btn").forEach((b) =>
+    b.addEventListener("click", () => {
+      mgwPlan.activeSlot = b.dataset.mgwSlot;
+      renderMultiGwPlanner();
+    })
+  );
+  box.querySelectorAll(".mgw-cmp-item").forEach((b) =>
+    b.addEventListener("click", () => {
+      mgwPlan.activeSlot = b.dataset.mgwSlot;
+      renderMultiGwPlanner();
+    })
+  );
+  box.querySelectorAll("[data-mgw-plan-hz]").forEach((b) =>
+    b.addEventListener("click", () => {
+      mgwPlan.horizon = Number(b.dataset.mgwPlanHz);
+      renderMultiGwPlanner();
+    })
+  );
+  $("#mgwResetBtn")?.addEventListener("click", () => { mgwResetPlan(); renderMultiGwPlanner(); });
+  $("#mgwCloudSaveBtn")?.addEventListener("click", mgwCloudSave);
+  $("#mgwCloudRestoreBtn")?.addEventListener("click", mgwCloudRestore);
 }
 
 /* ==================== TAB 3: WILDCARD / FREE HIT ==================== */

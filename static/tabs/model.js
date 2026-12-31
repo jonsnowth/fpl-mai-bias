@@ -52,6 +52,8 @@ async function loadModelBacktest() {
     const bt = res.model_backtest;
     const fmt = (v, suf = "") => (v == null ? "–" : `${v}${suf}`);
     const winner = (m, f) => (m == null || f == null ? "" : m < f ? "🏆 โมเดลเรา" : m > f ? "FPL" : "เท่ากัน");
+    const signed = (v) => (v == null ? "–" : `${Number(v) >= 0 ? "+" : ""}${v}`);
+    const EVAL_LABELS = { new_model: "🏆 New (65% Mkt + 35% FPL)", fpl_only: "FPL-only (เดิม)", market_only: "Market-only (100%)" };
     let honest;
     if (bt && bt.gws?.length) {
       const o = bt.overall;
@@ -67,21 +69,108 @@ async function loadModelBacktest() {
           (r) => `<tr><td><strong>${r.pos}</strong></td><td>${r.model.n}</td><td><strong>±${fmt(r.model.mae)}</strong></td><td>±${fmt(r.fpl.mae)}</td><td>${fmt(r.model.within2_pct, "%")}</td><td>${winner(r.model.mae, r.fpl.mae)}</td></tr>`
         )
         .join("");
+
+      // P0.4: Breakdown ตามราคา / นาทีลงเล่น / สโมสร (MAE, RMSE, Bias, n สำหรับแต่ละกลุ่ม)
+      const breakdown = (title, labelKey, items) => {
+        const rows = (items || [])
+          .filter((g) => g?.model?.n)
+          .map(
+            (g) => `<tr><td><strong>${escHtml(g[labelKey] ?? "–")}</strong></td><td>${fmt(g.model.mae)}</td><td>${fmt(g.model.rmse)}</td><td>${signed(g.model.bias)}</td><td>${g.model.n}</td></tr>`
+          )
+          .join("");
+        return rows
+          ? `<p class="muted" style="font-weight:700;margin:10px 0 4px;font-size:12.5px;">${escHtml(title)}</p>
+            <div class="table-wrap"><table class="data-table compact">
+              <thead><tr><th>กลุ่ม</th><th>MAE</th><th>RMSE</th><th>Bias</th><th>n</th></tr></thead>
+              <tbody>${rows}</tbody></table></div>`
+          : "";
+      };
+      const breakdownParts = [
+        breakdown("💰 ตามราคา", "tier", bt.by_price_tier),
+        breakdown("⏱️ ตามนาทีลงเล่น", "tier", bt.by_minutes_tier),
+        breakdown("🏟️ ตามสโมสร", "team", bt.by_team),
+      ]
+        .filter(Boolean)
+        .join("");
+      const breakdownHtml = breakdownParts
+        ? `<details class="tr-accordion mt-8"><summary>📊 Breakdown ตามราคา / นาทีลงเล่น / สโมสร</summary><div class="mt-8">${breakdownParts}</div></details>`
+        : "";
+
+      // P0.4: ความแม่นการเลือกกัปตัน
+      const cap = bt.captain_accuracy;
+      let capHtml = "";
+      if (cap?.gws_evaluated > 0) {
+        const capRows = (cap.rows || [])
+          .slice()
+          .reverse()
+          .map(
+            (r) => `<tr><td><strong>GW${r.gw}</strong></td><td>${escHtml(r.model_pick ?? "–")}</td><td>${r.model_points}</td><td>${escHtml(r.fpl_pick ?? "–")}</td><td>${r.fpl_points == null ? "–" : r.fpl_points}</td><td><strong>${escHtml(r.actual_top ?? "–")}</strong> (${r.actual_top_points})</td></tr>`
+          )
+          .join("");
+        capHtml = `<section class="bt-calib-card mt-8">
+          <h3>🎖️ ความแม่นการเลือกกัปตัน (Top Pick)</h3>
+          <div class="bt-honest-kpis">
+            <span>Top1 เฉลี่ย โมเดลเรา <strong>${cap.model_top1_avg ?? "–"}</strong> แต้ม</span>
+            <span>Top1 เฉลี่ย FPL <strong>${cap.fpl_top1_avg ?? "–"}</strong> แต้ม</span>
+            <span>Top3 เฉลี่ย โมเดลเรา <strong>${cap.model_top3_avg ?? "–"}</strong> แต้ม</span>
+            <span>กัปตันโมเดล ≥ 6 แต้ม <strong>${cap.model_return_ge6_pct ?? "–"}%</strong></span>
+          </div>
+          <div class="table-wrap mt-8"><table class="data-table compact">
+            <thead><tr><th>GW</th><th>Model C</th><th>แต้มจริง</th><th>FPL C</th><th>แต้มจริง</th><th>Top จริง</th></tr></thead>
+            <tbody>${capRows}</tbody></table></div>
+        </section>`;
+      }
+
+      // P0.4: ผู้เล่นที่โมเดลทำนายเกิน / ต่ำกว่าจริง
+      const pb = bt.player_bias_analysis;
+      let playerBiasHtml = "";
+      if (pb && (pb.top_overpredicted?.length || pb.top_underpredicted?.length)) {
+        const biasRows = (title, list) =>
+          list?.length
+            ? `<p class="muted" style="font-weight:700;margin:10px 0 4px;font-size:12.5px;">${escHtml(title)}</p>
+              <div class="table-wrap"><table class="data-table compact">
+                <thead><tr><th>ผู้เล่น</th><th>n</th><th>avg_pred</th><th>avg_actual</th><th>mean_error</th></tr></thead>
+                <tbody>${list.map((r) => `<tr><td>${escHtml(r.name ?? "–")}</td><td>${r.n}</td><td>${fmt(r.avg_pred)}</td><td>${fmt(r.avg_actual)}</td><td>${signed(r.mean_error)}</td></tr>`).join("")}</tbody></table></div>`
+            : "";
+        playerBiasHtml = `<section class="bt-calib-card mt-8">
+          <h3>📊 ผู้เล่นที่โมเดลทำนายเกิน / ต่ำกว่าจริง</h3>
+          <p class="muted bt-note">เฉพาะผู้เล่นที่ได้ลงอย่างน้อย ${pb.min_gws ?? 1} GW · mean_error = ค่าเฉลี่ย (ทำนาย − จริง) ค่าบวกหมายถึงทำนายสูงเกิน</p>
+          ${biasRows("🔴 ทำนายสูงเกินจริง (Top Over-predicted)", pb.top_overpredicted)}
+          ${biasRows("🟢 ทำนายต่ำกว่าจริง (Top Under-predicted)", pb.top_underpredicted)}
+        </section>`;
+      }
+
+      // P0.4: ข้อจำกัดของข้อมูลชุดนี้ (น้ำหนัก production ไม่ถูกปรับอัตโนมัติ)
+      const limitations = Array.isArray(bt.data_limitations_th) ? bt.data_limitations_th : [];
+      const limitationsHtml = limitations.length
+        ? `<div class="muted bt-note" style="margin-top:12px;border:1px dashed var(--border);border-radius:8px;padding:10px 12px;font-size:11.5px;">
+            <strong>⚠️ ข้อจำกัดของข้อมูลชุดนี้</strong>
+            <ul style="margin:6px 0 0 18px;padding:0;">${limitations.map((l) => `<li>${escHtml(l)}</li>`).join("")}</ul>
+            <strong>น้ำหนักโมเดลใน production จะไม่ถูกปรับอัตโนมัติจากผลนี้ หากไม่มีหลักฐาน walk-forward รองรับอย่างชัดเจน</strong>
+          </div>`
+        : "";
+
       honest = `
         <div class="bt-honest-kpis">
-          <span>📏 MAE โมเดลเรา: <strong style="color:var(--emerald);">±${o.model.mae}</strong></span>
-          <span>📏 MAE ของ FPL (ep_next): <strong>±${fmt(o.fpl.mae)}</strong></span>
+          <span>📏 MAE โมเดลเรา <strong style="color:var(--emerald);">±${o.model.mae}</strong> vs FPL ep_next <strong>±${fmt(o.fpl.mae)}</strong></span>
+          <span>📏 RMSE โมเดลเรา: <strong>±${fmt(o.model.rmse)}</strong></span>
+          <span>🎯 Bias (pred−act): <strong>${signed(o.model.bias)}</strong></span>
+          <span>📈 Spearman ρ: <strong>${o.model.rank_corr ?? "–"}</strong></span>
           <span>🎯 ห่างไม่เกิน ±2 แต้ม: <strong>${o.model.within2_pct}%</strong></span>
           <span>👥 ${o.model.n} คน-นัด จาก ${bt.gws.length} GW</span>
         </div>
-        <p class="muted" style="font-size:11.5px;margin:4px 0 8px;">ใช้ค่าที่ทั้งสองฝั่งทำนายไว้ <strong>ก่อน deadline</strong> เทียบกับแต้มจริง • นับเฉพาะคนที่ลงเล่นหรือถูกคาดไว้ ≥ 2 แต้ม • Bias + = คาดสูงเกิน</p>
+        <p class="muted" style="font-size:11.5px;margin:4px 0 8px;">ใช้ค่าที่ทั้งสองฝั่งทำนายไว้ <strong>ก่อน deadline</strong> เทียบกับแต้มจริง • นับเฉพาะคนที่ลงเล่นหรือถูกคาดไว้ ≥ 2 แต้ม • Bias + = คาดสูงเกิน • Spearman ρ = สหสัมพันธ์อันดับระหว่างค่าทำนายกับแต้มจริง</p>
         <div class="table-wrap"><table class="data-table compact">
           <thead><tr><th>ตำแหน่ง</th><th>n</th><th>โมเดลเรา</th><th>FPL</th><th>แม่น ±2</th><th>แม่นกว่า</th></tr></thead>
           <tbody>${posRows}</tbody></table></div>
         <details class="tr-accordion mt-8"><summary>📅 รายสัปดาห์</summary>
           <div class="table-wrap mt-8"><table class="data-table compact">
             <thead><tr><th>GW</th><th>n</th><th>โมเดลเรา</th><th>FPL</th><th>Bias</th><th>แม่นกว่า</th></tr></thead>
-            <tbody>${gwRows}</tbody></table></div></details>`;
+            <tbody>${gwRows}</tbody></table></div></details>
+        ${breakdownHtml}
+        ${capHtml}
+        ${playerBiasHtml}
+        ${limitationsHtml}`;
     } else {
       const pending = (res.snapshots_pending || []).length ? ` (เก็บแล้ว: GW${res.snapshots_pending.join(", GW")} รอจบ GW)` : "";
       honest = `<div class="bt-pending">🕒 กำลังเริ่มเก็บค่าที่โมเดลทำนายไว้ก่อน deadline ทุก GW${pending} ผลความแม่นจริงของโมเดลเราจะขึ้นที่นี่หลังจบ GW แรกที่เก็บไว้</div>`;
@@ -113,12 +202,36 @@ async function loadModelBacktest() {
       calibHtml = `<div class="bt-pending" style="margin:10px 0;">✨ Auto-Calibration: ${esc(calib.summary_th)}</div>`;
     }
 
+    // P0.4: รวมคลีนชีต & นาทีลงเล่นที่คาดการณ์ จากการจับคู่ pre/actuals ทุก GW
+    const gs = res.gw_eval_summary;
+    let gwSummaryHtml = "";
+    if (gs && (gs.variants || gs.xmins_n)) {
+      const csRows = ["new_model", "fpl_only", "market_only"]
+        .map((k) => {
+          const v = gs.variants?.[k];
+          return v?.matches ? `<tr><td><strong>${EVAL_LABELS[k]}</strong></td><td>${v.matches}</td><td>${v.cs_brier}</td><td>${fmt(v.goals_mae)}</td></tr>` : "";
+        })
+        .join("");
+      gwSummaryHtml = `<section class="bt-calib-card mt-8">
+        <h3>🥅 คลีนชีต & นาทีลงเล่น (รวมทุก GW ที่มีคู่ pre/actuals)</h3>
+        <div class="bt-honest-kpis">
+          <span>👥 ผู้เล่น ${gs.player_count} คน-นัด</span>
+          ${gs.xmins_n ? `<span>⏱️ xMins MAE <strong>±${fmt(gs.xmins_mae)}</strong></span><span>⏱️ xMins Bias <strong>${signed(gs.xmins_bias)}</strong> (n=${gs.xmins_n})</span>` : ""}
+        </div>
+        <div class="table-wrap"><table class="data-table compact">
+          <thead><tr><th>โมเดล</th><th>นัด</th><th>CS Brier</th><th>G MAE</th></tr></thead>
+          <tbody>${csRows}</tbody></table></div>
+        <p class="muted bt-note">CS Brier ยิ่งต่ำยิ่งดี (เดาสุ่ม ≈ 0.25) • รวมจาก ${gs.gw_count} GW</p>
+      </section>`;
+    }
+
     box.innerHTML = `
       ${renderBlendTest(res.blend_walk_forward)}
       ${calibHtml}
       ${walkforwardHtml(res.walkforward, res.goal_model)}
       <h4 class="bt-h4">🕒 ทำนายจริงก่อน deadline (เทียบ ep_next ของ FPL)</h4>
       ${honest}
+      ${gwSummaryHtml}
       <details class="tr-accordion mt-12"><summary>อ้างอิง: ep_next ของ FPL</summary>
         <div class="table-wrap mt-8">
           <table class="data-table compact">
@@ -189,6 +302,8 @@ async function loadModelGwEval(gw) {
         <span class="cp-pill">ผู้เล่นที่ลง ${pl.player_count} คน</span>
         <span class="cp-pill">xPts MAE <strong>±${pl.xpts_mae.toFixed(2)}</strong></span>
         <span class="cp-pill">Bias <strong>${pl.xpts_bias >= 0 ? "+" : ""}${pl.xpts_bias.toFixed(2)}</strong></span>
+        ${pl.xmins_n > 0 ? `<span class="cp-pill">xMins MAE <strong>±${Number(pl.xmins_mae ?? 0).toFixed(2)}</strong></span>
+        <span class="cp-pill">xMins Bias <strong>${Number(pl.xmins_bias ?? 0) >= 0 ? "+" : ""}${Number(pl.xmins_bias ?? 0).toFixed(2)}</strong> (n=${pl.xmins_n})</span>` : ""}
       </div>` : ""}`;
     body.querySelector("#modelEvalGwSel")?.addEventListener("change", (e) => loadModelGwEval(Number(e.target.value)));
   } catch (err) {

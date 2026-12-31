@@ -51,8 +51,8 @@
     })();
   </script>
   <link rel="stylesheet" href="/styles.css?v=97ccd0de" />
-  <link rel="stylesheet" href="/styles-extra.css?v=13dcad19" media="print" onload="this.media='all'" />
-  <noscript><link rel="stylesheet" href="/styles-extra.css?v=13dcad19" /></noscript>
+  <link rel="stylesheet" href="/styles-extra.css?v=185d7d47" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="/styles-extra.css?v=185d7d47" /></noscript>
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -345,6 +345,7 @@
         </section>
 
         <aside class="sidebar-column">
+          <section id="smartManagerCard" class="card sm-card hidden" aria-label="Smart Manager สรุปคำแนะนำประจำ GW"></section>
           <div class="fplr-side-tabs" role="tablist" aria-label="แผงด้านข้าง">
             <button type="button" class="fplr-side-tab is-active" data-fplr-side="cap" role="tab" aria-selected="true">กัปตันและชิป</button>
             <button type="button" class="fplr-side-tab" data-fplr-side="bias" role="tab" aria-selected="false">ทายผล BIAS</button>
@@ -1646,12 +1647,12 @@
   </div>
 
   <script src="/core/ui-helpers.js?v=fea00c62" defer></script>
-  <script src="/core/api-swr.js?v=c684c622" defer></script>
+  <script src="/core/api-swr.js?v=8b72ff4b" defer></script>
   <script src="/core/auth-sync.js?v=356f2c10" defer></script>
   <script src="/core/modals.js?v=b51ce516" defer></script>
   <script src="/core/team-loader.js?v=74150888" defer></script>
   <script src="/core/router.js?v=b040f17c" defer></script>
-  <script src="/tabs/pitch.js?v=d9d20bff" defer></script>
+  <script src="/tabs/pitch.js?v=23a6b17a" defer></script>
   <script src="/app.js?v=af8060c7" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
@@ -1663,7 +1664,7 @@
         started = true;
         var s = document.createElement("script");
         s.type = "module";
-        s.src = "/firebase-sync.js?v=56ccf0b3";
+        s.src = "/firebase-sync.js?v=1cc87371";
         document.head.appendChild(s);
       }
       window.loadFplCloud = loadCloud;

@@ -213,7 +213,7 @@ function sanitizeSavedMap(raw) {
   const out = {};
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
   Object.keys(raw)
-    .filter((k) => /^\d+$/.test(k))
+    .filter((k) => /^\d+$/.test(k) || /^mgw_\d+$/.test(k))
     .slice(0, 50)
     .forEach((k) => {
       if (raw[k] && typeof raw[k] === "object") {

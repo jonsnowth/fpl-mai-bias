@@ -181,6 +181,103 @@ class PlayersMixin:
             "message": None,
         }
 
+    @staticmethod
+    def _build_gw_eval_summary() -> dict[str, Any] | None:
+        """Aggregate paired pre/actuals GW snapshot evaluations; None if unavailable or on error."""
+        try:
+            import re
+            from fpl_engine.backtest import evaluate_gw_snapshot
+
+            sdir = Path(".bt_cache/snapshots")
+            if not sdir.exists():
+                return None
+            pre_re = re.compile(r"^gw(\d+)_pre\.json\.gz$")
+            act_re = re.compile(r"^gw(\d+)_actuals\.json\.gz$")
+            pre_gws = {int(m.group(1)) for fp in sdir.iterdir() if (m := pre_re.match(fp.name))}
+            act_gws = {int(m.group(1)) for fp in sdir.iterdir() if (m := act_re.match(fp.name))}
+            paired = sorted(pre_gws & act_gws)
+            if not paired:
+                return None
+
+            per_gw: list[dict[str, Any]] = []
+            weighted: dict[str, float] = {"abs": 0.0, "sq": 0.0, "err": 0.0, "n": 0.0}
+            xmins_w: dict[str, float] = {"abs": 0.0, "err": 0.0, "n": 0.0}
+            variant_w: dict[str, dict[str, float]] = {}
+            for gw in paired:
+                try:
+                    res = evaluate_gw_snapshot(gw, snapshots_dir=sdir)
+                except Exception:
+                    continue
+                pl = res.get("players") or {}
+                n = int(pl.get("player_count") or 0)
+                mae = pl.get("xpts_mae")
+                rmse = pl.get("xpts_rmse")
+                bias = pl.get("xpts_bias")
+                if n and mae is not None:
+                    weighted["n"] += n
+                    weighted["abs"] += float(mae) * n
+                    weighted["err"] += float(bias or 0.0) * n
+                    weighted["sq"] += (float(rmse or 0.0) ** 2) * n
+                xn = int(pl.get("xmins_n") or 0)
+                if xn and pl.get("xmins_mae") is not None:
+                    xmins_w["n"] += xn
+                    xmins_w["abs"] += float(pl["xmins_mae"]) * xn
+                    xmins_w["err"] += float(pl.get("xmins_bias") or 0.0) * xn
+                for name, v in (res.get("variants") or {}).items():
+                    m = int(v.get("matches") or 0)
+                    if not m:
+                        continue
+                    acc = variant_w.setdefault(name, {"matches": 0.0, "goals_abs": 0.0, "goals_sq": 0.0, "cs_brier": 0.0, "cs_n": 0.0})
+                    acc["matches"] += m
+                    if v.get("goals_mae") is not None:
+                        acc["goals_abs"] += float(v["goals_mae"]) * m
+                    if v.get("goals_rmse") is not None:
+                        acc["goals_sq"] += (float(v["goals_rmse"]) ** 2) * m
+                    if v.get("cs_brier") is not None:
+                        acc["cs_brier"] += float(v["cs_brier"]) * m
+                        acc["cs_n"] += m
+                per_gw.append({
+                    "gw": gw,
+                    "player_count": n,
+                    "xpts_mae": mae,
+                    "xpts_rmse": rmse,
+                    "xpts_bias": bias,
+                    "xmins_n": xn,
+                    "xmins_mae": pl.get("xmins_mae"),
+                    "xmins_bias": pl.get("xmins_bias"),
+                    "variants": res.get("variants"),
+                })
+
+            if not per_gw:
+                return None
+
+            n_all = int(weighted["n"])
+            variants_agg: dict[str, Any] = {}
+            for name, acc in variant_w.items():
+                m = int(acc["matches"])
+                variants_agg[name] = {
+                    "matches": m,
+                    "goals_mae": round(acc["goals_abs"] / m, 3) if m else None,
+                    "goals_rmse": round((acc["goals_sq"] / m) ** 0.5, 3) if m else None,
+                    "cs_brier": round(acc["cs_brier"] / acc["cs_n"], 4) if acc["cs_n"] else None,
+                }
+            xn_all = int(xmins_w["n"])
+            return {
+                "gws": [r["gw"] for r in per_gw],
+                "gw_count": len(per_gw),
+                "player_count": n_all,
+                "xpts_mae": round(weighted["abs"] / n_all, 3) if n_all else None,
+                "xpts_rmse": round((weighted["sq"] / n_all) ** 0.5, 3) if n_all else None,
+                "xpts_bias": round(weighted["err"] / n_all, 3) if n_all else None,
+                "xmins_n": xn_all,
+                "xmins_mae": round(xmins_w["abs"] / xn_all, 3) if xn_all else None,
+                "xmins_bias": round(xmins_w["err"] / xn_all, 3) if xn_all else None,
+                "variants": variants_agg,
+                "per_gw": per_gw,
+            }
+        except Exception:
+            return None
+
     def get_model_backtest(self) -> dict[str, Any]:
         bootstrap = self.client.get_bootstrap()
         pos_names = {1: "GKP", 2: "DEF", 3: "MID", 4: "FWD"}
@@ -212,6 +309,21 @@ class PlayersMixin:
                 "actual_avg": a_avg,
                 "mae": p_mae,
             })
+        elements_meta = {
+            int(el["id"]): {
+                "web_name": el.get("web_name"),
+                "team": el.get("team"),
+                "now_cost": el.get("now_cost"),
+                "chance_of_playing_next_round": el.get("chance_of_playing_next_round"),
+            }
+            for el in bootstrap.get("elements", [])
+            if el.get("id") is not None
+        }
+        teams_meta = {
+            int(t["id"]): {"short_name": t.get("short_name")}
+            for t in bootstrap.get("teams", [])
+            if t.get("id") is not None
+        }
         # Real backtest of this site's model, once pre-deadline snapshots exist (data/predictions/)
         model_bt = None
         blend_test = None
@@ -237,11 +349,15 @@ class PlayersMixin:
                     for el in live.get("elements", [])
                 }
             done_snaps = {g: snapshots[g] for g in done}
-            model_bt = evaluate_backtest(done_snaps, actual)
+            model_bt = evaluate_backtest(
+                done_snaps, actual, elements_meta=elements_meta, teams_meta=teams_meta
+            )
             calibration = calibrate_model_weights(done_snaps, actual)
             blend_test = walk_forward_blend(
                 done_snaps, actual, {int(e["id"]): e.get("deadline_time") for e in bootstrap.get("events", [])}
             )
+
+        gw_eval_summary = self._build_gw_eval_summary()
 
         return {
             # Reference only: FPL's own ep_next vs season points-per-game (not this site's model)
@@ -253,6 +369,7 @@ class PlayersMixin:
             "model_backtest": model_bt,
             "calibration": calibration,
             "blend_walk_forward": blend_test,
+            "gw_eval_summary": gw_eval_summary,
             "snapshots_pending": sorted(g for g in snapshots if g not in finished),
             # Weekly walk-forward backtests written by CI (scripts/backtest_players.py, backtest_goal_model.py)
             "walkforward": _read_backtest_file("player_model.json"),
