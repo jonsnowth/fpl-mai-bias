@@ -71,6 +71,8 @@ function renderLiveFixtures(res) {
     .join("");
 }
 
+const signed = (v) => (v == null ? "–" : `${Number(v) >= 0 ? "+" : ""}${v}`);
+
 async function renderLiveXptsVsActual(res) {
   const card = $("#liveXptsActualCard");
   const body = $("#liveXptsActualBody");
