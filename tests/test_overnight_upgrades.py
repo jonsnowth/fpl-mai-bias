@@ -135,7 +135,7 @@ class TestOvernightUpgrades(unittest.TestCase):
         self.assertIn("MODERN FOOTBALL EDITORIAL", css)
         self.assertIn(".editorial-ui #tab-standings .standings-mode-btn.btn-primary", css)
         self.assertIn("max-width: 38%", css)
-        self.assertIn("top: calc(68px + env(safe-area-inset-top))", css)
+        self.assertIn("bottom: calc(88px + env(safe-area-inset-bottom))", css)
         helpers = (ROOT / "static" / "core" / "ui-helpers.js").read_text(encoding="utf-8")
         self.assertIn("กำลังโหลดรายชื่อนักเตะ", helpers)
         self.assertEqual(css.count("{"), css.count("}"))
@@ -179,6 +179,22 @@ class TestOvernightUpgrades(unittest.TestCase):
         self.assertLess(creators.find('id="creatorLoadBtn"'), creators.find('id="creatorResultArea"'))
         self.assertIn("Creators: loaded team, rank and points sit above the preset list.", css)
         self.assertIn("bottom: calc(88px + env(safe-area-inset-bottom))", css)
+        self.assertEqual(css.count("{"), css.count("}"))
+
+    def test_pitch_compare_injuries_and_standings_lead_with_main_content(self):
+        html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+        css = (ROOT / "static" / "compact-ui.css").read_text(encoding="utf-8")
+        compare = html.split('id="tab-compare"', 1)[1].split('id="tab-fixtures"', 1)[0]
+        self.assertLess(compare.find('id="cmpSearch1"'), compare.find('id="cmpHorizonSelect"'))
+        standings = html.split('id="tab-standings"', 1)[1].split('id="tab-league"', 1)[0]
+        self.assertLess(standings.find('standings-mode-btn'), standings.find('id="standingsTable"'))
+        self.assertLess(standings.find('id="standingsTable"'), standings.find("standings-extra"))
+        self.assertIn('id="exportStandingsCsvBtn"', standings)
+        self.assertIn('id="standingsFromGw"', standings)
+        self.assertIn("#injuriesSection { order: 1; }", css)
+        self.assertIn(".compact-side[open]", css)
+        self.assertIn("Follow-up: field, pair and table lead", css)
+        self.assertIn(".editorial-ui .net-load-pill", css)
         self.assertEqual(css.count("{"), css.count("}"))
 
 if __name__ == "__main__":

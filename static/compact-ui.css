@@ -1066,13 +1066,13 @@ select {
   display: flex;
   flex-direction: column;
 }
-.editorial-ui #tab-injuries #inj-sub-injuries > .card > * { order: 2; }
+.editorial-ui #tab-injuries #inj-sub-injuries > .card > * { order: 6; }
 .editorial-ui #tab-injuries #inj-sub-injuries > .card > .section-toolbar { order: 0; }
-.editorial-ui #tab-injuries #inj-sub-injuries > .card > .inj-meta-strip { order: 1; }
-.editorial-ui #tab-injuries #inj-sub-injuries > .card > #injuriesSection { order: 3; }
-.editorial-ui #tab-injuries #inj-sub-injuries > .card > #suspensionsSection { order: 4; }
-.editorial-ui #tab-injuries #inj-sub-injuries > .card > #fitPlayersSection { order: 5; }
-.editorial-ui #tab-injuries #inj-sub-injuries > .card > #liveInjuryNewsSection { order: 6; }
+.editorial-ui #tab-injuries #inj-sub-injuries > .card > #injuriesSection { order: 1; }
+.editorial-ui #tab-injuries #inj-sub-injuries > .card > #suspensionsSection { order: 2; }
+.editorial-ui #tab-injuries #inj-sub-injuries > .card > #fitPlayersSection { order: 3; }
+.editorial-ui #tab-injuries #inj-sub-injuries > .card > .inj-meta-strip { order: 4; }
+.editorial-ui #tab-injuries #inj-sub-injuries > .card > #liveInjuryNewsSection { order: 5; }
 .editorial-ui #tab-injuries #inj-sub-injuries > .card > .tr-accordion { order: 8; }
 .editorial-ui #tab-league .section-toolbar,
 .editorial-ui #tab-nbcc .section-toolbar,
@@ -1209,8 +1209,14 @@ select {
 .editorial-ui #scoutTable .watch-star-btn { flex: none; }
 .editorial-ui #scoutTable .scout-id-extra:empty { display: none; }
 .editorial-ui .net-load-pill {
-  top: calc(68px + env(safe-area-inset-top));
-  bottom: auto;
+  top: auto;
+  bottom: calc(88px + env(safe-area-inset-bottom));
+}
+.editorial-ui:has(.group-chips:not(.hidden)) .net-load-pill {
+  bottom: calc(132px + env(safe-area-inset-bottom));
+}
+@media (min-width: 761px) {
+  .editorial-ui .net-load-pill { bottom: 24px; }
 }
 .editorial-ui #tab-nbcc .nbcc-extra { margin-top: 12px; }
 
@@ -1323,6 +1329,27 @@ select {
   }
   .editorial-ui #tab-standings .filter-row {
     gap: 6px;
+  }
+}
+
+/* Follow-up: field, pair and table lead; extra controls stay compact. */
+.editorial-ui #tab-pitch .pitch-column > .fplr-header-card {
+  padding: 0 0 8px !important;
+  margin: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+.editorial-ui #tab-compare .compare-controls { margin-bottom: 8px; }
+.editorial-ui #tab-compare .cmp-window-bar { margin: 0; }
+.editorial-ui #tab-compare #cmpHorizonSelect { max-width: 160px; }
+.editorial-ui #tab-standings .standings-extra { margin: 8px 0 12px; }
+@media (min-width: 1024px) {
+  .editorial-ui #tab-pitch .compact-deadline { display: none !important; }
+  .editorial-ui #pitchContent { display: block; }
+  .editorial-ui #pitchContent:has(.compact-side[open]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.8fr) minmax(300px, 1fr);
+    gap: 12px;
   }
 }
 
