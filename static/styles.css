@@ -1,16 +1,16 @@
 :root {
   --font-family: "Noto Sans Thai", "Inter", system-ui, -apple-system, sans-serif;
   --ui-scale: 1.12;
-  --bg: #f6fafe;
+  --bg: #eef3f8;
   --bg-card: #ffffff;
-  --bg-soft: #eef6fd;
+  --bg-soft: #e4ebf4;
   --bg-input: #ffffff;
-  --border: #cfe4f7;
-  --text: #0f2447;
-  --muted: #4b6484;
-  --emerald: #f26d16;
-  --emerald-bright: #fb8532;
-  --emerald-dim: rgba(242, 109, 22, 0.12);
+  --border: #c7d3e2;
+  --text: #111a2d;
+  --muted: #536174;
+  --emerald: #245ac4;
+  --emerald-bright: #3672df;
+  --emerald-dim: rgba(36, 90, 196, 0.12);
   --cyan: #0ea5e9;
   --amber: #d97706;
   --red: #e11d48;
@@ -34,16 +34,16 @@
 }
 
 [data-theme="light"] {
-  --bg: #f6fafe;
+  --bg: #eef3f8;
   --bg-card: #ffffff;
-  --bg-soft: #eef6fd;
+  --bg-soft: #e4ebf4;
   --bg-input: #ffffff;
-  --border: #cfe4f7;
-  --text: #0f2447;
+  --border: #c7d3e2;
+  --text: #111a2d;
   --muted: #334155;
-  --emerald: #f26d16;
-  --emerald-bright: #fb8532;
-  --emerald-dim: rgba(242, 109, 22, 0.12);
+  --emerald: #245ac4;
+  --emerald-bright: #3672df;
+  --emerald-dim: rgba(36, 90, 196, 0.12);
   --cyan: #0ea5e9;
   --amber: #d97706;
   --red: #e11d48;
@@ -2124,7 +2124,7 @@ details.tr-accordion[open] > summary::after {
   --bg-soft: #f1f5f9;
   --text: #0f172a;
   --muted: #64748b;
-  --brand: #f97316;
+  --brand: #245ac4;
   --border: #e2e8f0;
 }
 /* Dark mode keeps its own palette (the light block above must not override it) */
@@ -2616,7 +2616,7 @@ body {
 
 /* ==================== DESIGN SYSTEM v2 (phase 2) ==================== */
 :root{
-  --brand:#f26d16; --brand-hover:#ea580c; --brand-soft:rgba(242,109,22,.12); --brand-ink:#c2410c;
+  --brand:#245ac4; --brand-hover:#1d4ca8; --brand-soft:rgba(36,90,196,.12); --brand-ink:#204b9d;
   --pos:#059669; --pos-soft:#d1fae5; --pos-ink:#047857;
   --neg:#e11d48; --neg-soft:#ffe4e6; --neg-ink:#be123c;
   --info:#0284c7; --info-soft:#e0f2fe;
@@ -3227,7 +3227,7 @@ table,.stat-val,.node-xpts,.kpi-val,.lc-row,.pts,.crc-stats{font-variant-numeric
   grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr);
   gap: 18px;
   align-items: start;
-  background: #f6f7f9;
+  background: #e9eff6;
   padding: 14px;
   border-radius: 16px;
 }
