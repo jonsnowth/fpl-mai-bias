@@ -88,7 +88,7 @@ function loadAllCreatorsForConsensus() {
       const id = ids[next++];
       try {
         const res = await creatorRequest(id);
-        creatorCache.set(id, res);
+        if (res?.lineup && res.manager) creatorCache.set(id, res);
         renderCreatorConsensus();
       } catch {
         // Skip creators that fail to load; consensus uses whatever succeeded
@@ -103,6 +103,19 @@ function loadAllCreatorsForConsensus() {
   });
   return creatorConsensusInFlight;
 }
+
+$("#creatorConsensusLoad")?.addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  const status = $("#creatorConsensusStatus");
+  button.disabled = true;
+  status.textContent = "กำลังโหลดข้อมูลแต่ละทีม…";
+  try {
+    await loadAllCreatorsForConsensus();
+  } finally {
+    status.textContent = "";
+    button.disabled = false;
+  }
+});
 
 async function runCopyCreatorCompare() {
   const creatorId = Number($("#copyCreatorSelect")?.value);
@@ -327,7 +340,6 @@ async function loadCreatorTeam(teamId) {
       setCreatorStatus("");
       if ($("#tab-creators.active")) {
         refreshCreatorRanks();
-        loadAllCreatorsForConsensus();
       }
     }
   }

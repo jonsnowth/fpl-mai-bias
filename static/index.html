@@ -1416,11 +1416,6 @@
         </div>
       </div>
 
-      <!-- Phase 5 (item 26): creator consensus / effective ownership across loaded creators -->
-      <div id="creatorConsensusCard" class="card mt-12">
-        <p class="ui-no-margin muted">กำลังรอโหลดทีมคนดัง... (ระบบจะรวมข้อมูลอัตโนมัติเมื่อมีทีมที่โหลดแล้ว)</p>
-      </div>
-
       <div id="creatorResultArea" class="pitch-column mt-12 hidden">
         <div class="panel-header">
           <div>
@@ -1443,6 +1438,12 @@
           <div class="bench-row" id="creatorBench"></div>
         </div>
       </div>
+      <details class="compact-analysis">
+        <summary>สรุปนักเตะยอดนิยมในทีมคนดัง</summary>
+        <button id="creatorConsensusLoad" class="btn btn-secondary" type="button">โหลดข้อมูลทีมทั้งหมด</button>
+        <p id="creatorConsensusStatus" role="status"></p>
+        <div id="creatorConsensusCard"></div>
+      </details>
     </main>
 
     <!-- ==================== TAB 7: xPts MODEL & WEIGHTS ==================== -->
@@ -1650,7 +1651,7 @@
   </div>
 
   <script src="/core/ui-helpers.js?v=22eac7b1" defer></script>
-  <script src="/core/api-swr.js?v=9fd51a0c" defer></script>
+  <script src="/core/api-swr.js?v=3e49e285" defer></script>
   <script src="/core/auth-sync.js?v=356f2c10" defer></script>
   <script src="/core/modals.js?v=52bf137f" defer></script>
   <script src="/core/team-loader.js?v=cc45e553" defer></script>
