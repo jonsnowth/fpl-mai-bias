@@ -1442,3 +1442,9 @@ select {
 
 /* Light theme actions */
 :root:not([data-theme="dark"]) { --action: #245ac4; }
+
+/* Place standings controls before the table. */
+#tab-standings > .card { display: flex; flex-direction: column; }
+#tab-standings .standings-extra { order: 0; }
+#tab-standings .std-wrap { order: 1; }
+#tab-standings > .card > p { order: 2; }
