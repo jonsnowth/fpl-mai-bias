@@ -743,3 +743,9 @@ select {
     clip-path: inset(50%);
   }
 }
+
+
+/* The mobile notice is anchored at the top; the lazy stylesheet anchors desktop notices at the bottom. */
+@media (max-width: 760px) {
+  .compact-ui .quick-toast { bottom: auto; }
+}

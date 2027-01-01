@@ -306,6 +306,9 @@ async function loadCreatorTeam(teamId) {
     if (!cached) setCreatorStatus(`กำลังดึงทีมล่าสุดของ #${id}…`);
     const res = cached || await creatorRequest(id);
     if (reqSeq !== creatorReqSeq) return res;
+    if (!res?.manager || !res.lineup) {
+      throw new Error("ยังโหลดข้อมูลทีมคนดังไม่ครบ กรุณาลองเลือกทีมอีกครั้ง");
+    }
     res.__teamId = id;
     creatorCache.set(id, res);
     renderCreatorResult(res);
