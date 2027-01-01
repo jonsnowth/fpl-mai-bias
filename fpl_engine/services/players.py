@@ -587,6 +587,45 @@ class PlayersMixin:
             u = understat.get(str(p.get("full_name", "")).lower()) or understat.get(str(p.get("web_name", "")).lower()) or {}
             return {"shots_p90": u.get("shots_p90"), "sot_p90": u.get("sot_p90")}
 
+        # ---- GW history (last-N lookback for the 1v1 compare page) ----
+        def _gw_history(pid: int) -> list[dict[str, Any]]:
+            try:
+                summary = self.client.get_element_summary(pid) or {}
+            except Exception:  # summary unavailable -> no history, but keep player compare usable
+                return []
+            rows = []
+            for h in summary.get("history", []):
+                try:
+                    gw = int(h.get("round", 0) or 0)
+                except (TypeError, ValueError):
+                    continue
+                if gw <= 0:
+                    continue
+                minutes = int(h.get("minutes", 0) or 0)
+                xg = round(float(h.get("expected_goals", 0) or 0), 3)
+                xa = round(float(h.get("expected_assists", 0) or 0), 3)
+                xgi_v = h.get("expected_goal_involvements", 0) or 0
+                try:
+                    xgi = round(float(xgi_v), 3)
+                except (TypeError, ValueError):
+                    xgi = round(xg + xa, 3)
+                rows.append({
+                    "gw": gw,
+                    "minutes": minutes,
+                    "xg": xg,
+                    "xa": xa,
+                    "xgi": xgi,
+                    "goals": int(h.get("goals_scored", 0) or 0),
+                    "assists": int(h.get("assists", 0) or 0),
+                    "points": int(h.get("total_points", 0) or 0),
+                    "defcon": round(float(h.get("defensive_contribution", 0) or 0), 2),
+                })
+            rows.sort(key=lambda r: r["gw"])
+            return rows
+
+        gw_hist1 = _gw_history(id1)
+        gw_hist2 = _gw_history(id2)
+
         def enrich_cmp(p: dict[str, Any]) -> dict[str, Any]:
             scen = minutes_scenarios(float(p.get("next_gw_xmins", 0.0) or 0.0), (p.get("rolling") or {}).get("min_profile"))
             p_60 = round(sum(prob for prob, _, app in scen if app == 2), 4)
@@ -594,13 +633,18 @@ class PlayersMixin:
             first_fx = (p.get("upcoming_fixtures") or [{}])[0] or {}
             return {**p, "p_60": p_60, "p_none": p_none, "dc_prob": first_fx.get("dc_prob")}
 
+        player1 = enrich_cmp(p1)
+        player2 = enrich_cmp(p2)
+        player1["gw_history"] = gw_hist1
+        player2["gw_history"] = gw_hist2
+
         return {
             "gw_ctx": gw_ctx,
             "horizon": hz,
             "gws": proj["gws"],
             "shooting": {str(id1): shooting(p1), str(id2): shooting(p2)},
-            "player1": enrich_cmp(p1),
-            "player2": enrich_cmp(p2),
+            "player1": player1,
+            "player2": player2,
             "verdict": verdict,
             "winner_id": winner["id"],
         }

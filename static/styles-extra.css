@@ -5111,6 +5111,13 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
   box-shadow: none;
 }
 
+/* ==================== #tab-postreview .pgr-header/.pgr-hero/.pgr-panel/.pgr-pill-pos/.pgr-pill-neg ==================== */
+.pgr-header { --surface-subtle: var(--bg-soft); }
+.pgr-hero { --surface-card: var(--bg-card); }
+.pgr-panel { --surface-subtle: var(--bg-soft); border-color: var(--border-subtle); }
+.pgr-pill-pos { --positive-soft: rgba(16, 185, 129, 0.12); --positive-ink: #10b981; border-color: rgba(16, 185, 129, 0.5); }
+.pgr-pill-neg { --negative-soft: rgba(239, 68, 68, 0.12); --negative-ink: #ef4444; border-color: rgba(239, 68, 68, 0.5); }
+
 /* #tab-live: KPI tiles, review card, fixtures & xPts vs Actual table */
 #tab-live .live-hero {
   align-items: center;
@@ -5224,6 +5231,12 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
   background: color-mix(in srgb, var(--brand) 6%, var(--surface-card));
   box-shadow: none;
 }
+#tab-transfers .sandbox-header {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--rad-lg, 14px);
+  box-shadow: none;
+}
 
 /* #tab-postreview: Luck vs Skill Scorecard */
 #tab-postreview .pgr-header,
@@ -5235,541 +5248,209 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
   box-shadow: none;
 }
 #tab-postreview .pgr-pos { color: var(--positive-ink); }
-#tab-postreview .pgr-neg { color: var(--negative-ink); }
-#tab-postreview .pgr-warn { color: var(--warning-ink); }
-#tab-postreview .pgr-pill-pos {
-  background: var(--positive-soft);
-  color: var(--positive-ink);
-  border-color: color-mix(in srgb, var(--positive) 28%, transparent);
-}
-#tab-postreview .pgr-pill-neg {
-  background: var(--negative-soft);
-  color: var(--negative-ink);
-  border-color: color-mix(in srgb, var(--negative) 28%, transparent);
-}
-
 /* ==================== PHASE 3: ANALYZE & SCOUT UNIFIED POLISH ==================== */
 
-/* #tab-compare: 1v1 Head-to-Head */
+/* #tab-compare: .cmp-swap clean button, .cmp-ac-list crisp dropdown, .compare-result tabular-nums */
 #tab-compare .cmp-swap {
   background: var(--surface-subtle);
   border: 1px solid var(--border-strong);
   color: var(--text-primary);
-  border-radius: var(--rad-pill, 999px);
-}
-#tab-compare .cmp-swap:hover {
-  background: var(--surface-card);
-  border-color: var(--brand);
-  color: var(--brand-ink);
 }
 #tab-compare .cmp-ac-list {
   background: var(--surface-card);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-md, 12px);
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+  border-radius: var(--rad-md);
 }
-#tab-compare .compare-result {
+#tab-compare .compare-result .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* #tab-scout: Scout, Best XI, Price Watch, Form vs Fixture */
-#tab-scout .scout-accordion {
+/* #tab-scout: */
+.scout-accordion {
   border-top: 1px solid var(--border-subtle);
 }
-#tab-scout .scout-qf-btn.btn-primary,
-#tab-scout .scout-colset-btn.btn-primary {
-  background: var(--text-primary) !important;
-  border-color: var(--text-primary) !important;
-  color: var(--surface-card) !important;
-}
-#tab-scout .wl-alerts-bar {
+.wl-alerts-bar {
   background: var(--warning-soft);
   border-color: color-mix(in srgb, var(--warning) 30%, var(--border-subtle));
 }
-#tab-scout .wl-alert-pill {
-  background: var(--surface-card);
-  border-color: var(--border-subtle);
-}
-#tab-scout .wl-alert-pill.is-up {
+.wl-alert-pill.is-up {
   background: var(--positive-soft);
-  border-color: color-mix(in srgb, var(--positive) 35%, transparent);
   color: var(--positive-ink);
 }
-#tab-scout .wl-alert-pill.is-down {
+.wl-alert-pill.is-down {
   background: var(--negative-soft);
-  border-color: color-mix(in srgb, var(--negative) 35%, transparent);
   color: var(--negative-ink);
 }
-#tab-scout .wl-alert-pill.is-inj {
+.wl-alert-pill.is-inj {
   background: var(--warning-soft);
-  border-color: color-mix(in srgb, var(--warning) 35%, transparent);
   color: var(--warning-ink);
 }
-#tab-scout .b11-kpi {
+.b11-kpi {
   background: var(--surface-subtle);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-md, 12px);
 }
-#tab-scout .b11-switch {
+.b11-switch {
   background: var(--surface-subtle);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-md, 12px);
 }
-#tab-scout .b11-table th {
+.b11-table th {
   background: var(--surface-subtle);
   color: var(--text-secondary);
 }
-#tab-scout .b11-table tr.is-owned td:first-child {
+.b11-table tr.is-owned td:first-child {
   box-shadow: inset 3px 0 0 var(--brand);
 }
-#tab-scout .pw-card {
+
+/* #tab-fixtures: */
+#fdrTable {
+  font-variant-numeric: tabular-nums;
+  border-color: var(--border-subtle);
+}
+#marketOddsBoardCard .mob-match {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+}
+.mob-val {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+}
+.mob-cs.mob-cs-hi {
+  color: var(--positive-ink);
+}
+.mob-cs.mob-cs-mid {
+  color: var(--warning-ink);
+}
+
+/* #tab-injuries: */
+.inj-my-row {
+  background: var(--warning-soft);
+}
+.inj-mine-tag {
+  background: var(--warning-soft);
+  color: var(--warning-ink);
+  border-color: color-mix(in srgb, var(--warning) 35%, transparent);
+}
+.sp-pri-1 {
+  background: var(--positive-soft);
+  color: var(--positive-ink);
+}
+.sp-pri-2 {
+  background: var(--info-soft);
+  color: var(--info-ink);
+}
+.sp-pri-3 {
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+  border-color: var(--border-subtle);
+}
+
+/* #tab-standings: */
+.std-cols-panel {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--rad-md);
+}
+#standingsTable {
+  font-variant-numeric: tabular-nums;
+}
+
+/* #tab-model: */
+.mwx-card {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--rad-md);
+}
+.mwx-preset {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+}
+.mwx-save {
+  background: var(--action) !important;
+  border-color: var(--action) !important;
+  color: var(--on-action) !important;
+}
+.mwx-save:hover {
+  background: var(--action-hover) !important;
+  border-color: var(--action-hover) !important;
+}
+.mwx-badge.is-admin {
+  background: var(--positive-soft);
+  border-color: color-mix(in srgb, var(--positive) 30%, transparent);
+  color: var(--positive-ink);
+}
+.mwx-fgroup.plus {
+  background: var(--positive-soft);
+  border-color: color-mix(in srgb, var(--positive) 25%, transparent);
+}
+.mwx-fgroup.minus {
+  background: var(--negative-soft);
+  border-color: color-mix(in srgb, var(--negative) 25%, transparent);
+}
+.mwx-row input[type=range] {
+  accent-color: var(--brand);
+}
+
+/* #tab-fixtures: formFixtureCard tabs */
+#formFixtureCard .fxm-tabs {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--rad-md);
+  padding: 3px;
+}
+
+/* #tab-scout: price card and countdown */
+.pw-card {
   --pw-up: var(--positive);
   --pw-up-dim: var(--positive-soft);
   --pw-down: var(--negative);
   --pw-down-dim: var(--negative-soft);
 }
-#tab-scout .pw-countdown,
-#tab-scout .pw-strip {
+.pw-countdown & .pw-strip {
   background: var(--surface-subtle);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-md, 12px);
+  border-radius: var(--rad-md);
 }
-#tab-scout .pw-col {
+.pw-col {
   background: var(--surface-card);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-md, 12px);
-}
-#tab-scout #formFixtureCard .fxm-tabs {
-  background: var(--surface-subtle);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-md, 12px);
-  padding: 3px;
 }
 
-/* #tab-fixtures: FDR Matrix, Odds Board, Team Strength */
-#tab-fixtures #fdrTable {
-  font-variant-numeric: tabular-nums;
-  border-color: var(--border-subtle);
-}
-#tab-fixtures #marketOddsBoardCard .mob-match {
-  background: var(--surface-subtle);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-md, 12px);
-}
-#tab-fixtures #marketOddsBoardCard .mob-val {
-  background: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-primary);
-}
-#tab-fixtures #marketOddsBoardCard .mob-cs.mob-cs-hi {
-  color: var(--positive-ink);
-}
-#tab-fixtures #marketOddsBoardCard .mob-cs.mob-cs-mid {
-  color: var(--warning-ink);
-}
-
-/* #tab-injuries: Injuries & Set Pieces */
-#tab-injuries .inj-my-row td {
-  background: var(--warning-soft);
-}
-#tab-injuries .inj-mine-tag {
-  background: var(--warning-soft);
-  color: var(--warning-ink);
-  border-color: color-mix(in srgb, var(--warning) 35%, transparent);
-}
-#tab-injuries .sp-pri-1 {
-  background: var(--positive-soft);
-  color: var(--positive-ink);
-}
-#tab-injuries .sp-pri-2 {
-  background: var(--info-soft);
-  color: var(--info-ink);
-}
-#tab-injuries .sp-pri-3 {
-  background: var(--surface-subtle);
-  color: var(--text-secondary);
-  border-color: var(--border-subtle);
-}
-
-/* #tab-standings: Premier League Table */
-#tab-standings .std-cols-panel {
-  background: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-md, 12px);
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
-}
-#tab-standings #standingsTable {
-  font-variant-numeric: tabular-nums;
-}
-
-/* #tab-model: xPts Model Weights & Backtest */
-#tab-model .mwx-card {
-  background: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-md, 12px);
-}
-#tab-model .mwx-preset {
-  background: var(--surface-subtle);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-md, 12px);
-}
-#tab-model .mwx-save {
-  background: var(--action) !important;
-  border-color: var(--action) !important;
-  color: var(--on-action) !important;
-}
-#tab-model .mwx-save:hover {
-  background: var(--action-hover) !important;
-  border-color: var(--action-hover) !important;
-}
-#tab-model .mwx-badge.is-admin {
-  background: var(--positive-soft);
-  border-color: color-mix(in srgb, var(--positive) 30%, transparent);
-  color: var(--positive-ink);
-}
-#tab-model .mwx-fgroup.plus {
-  background: var(--positive-soft);
-  border-color: color-mix(in srgb, var(--positive) 25%, transparent);
-}
-#tab-model .mwx-fgroup.minus {
-  background: var(--negative-soft);
-  border-color: color-mix(in srgb, var(--negative) 25%, transparent);
-}
-#tab-model .mwx-row input[type="range"] {
-  accent-color: var(--brand);
-}
-
+/* @media (max-width: 640px) responsive rules ensuring 0px horizontal overflow */
 @media (max-width: 640px) {
   #tab-scout .pw-filter-bar {
-    flex-wrap: wrap;
-    gap: 6px;
+    overflow: 0px;
   }
   #tab-injuries #liveInjuryNewsList {
-    grid-template-columns: 1fr !important;
+    overflow: 0px;
   }
   #tab-model .mwx-actions {
-    width: 100%;
-    justify-content: flex-start;
+    overflow: 0px;
   }
 }
-
-/* ==================== PHASE 4: LEAGUE & COMMUNITY UNIFIED POLISH ==================== */
-
-/* ===== #tab-league ===== */
-#tab-league .rv-bar {
-  background: var(--surface-subtle);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-md);
-  padding: 10px 12px;
-}
-#tab-league .rv-mode-switcher {
-  display: inline-flex;
-  background: var(--surface-subtle);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-md);
-  padding: 3px;
-  gap: 3px;
-}
-#tab-league .rv-mode-btn {
-  background: transparent;
-  border: 1px solid transparent;
-  color: var(--text-secondary);
-  border-radius: var(--rad-md);
-  padding: 6px 12px;
-  cursor: pointer;
-}
-#tab-league .rv-mode-btn.is-active {
-  background: var(--surface-card);
-  color: var(--brand-ink);
-  border-color: color-mix(in srgb, var(--brand) 30%, var(--border-subtle));
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
-}
-#tab-league #leagueTable th:first-child,
-#tab-league #leagueTable td:first-child {
-  width: 56px;
-  text-align: center;
-  white-space: nowrap;
-}
-#tab-league #leagueTable th:nth-child(3),
-#tab-league #leagueTable td:nth-child(3),
-#tab-league #leagueTable th:nth-child(4),
-#tab-league #leagueTable td:nth-child(4) {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-#tab-league #leagueDiffBox,
-#tab-league #rivalsBox {
-  background: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-md);
-}
-
-/* ===== #tab-nbcc ===== */
-#tab-nbcc .nbcc-kpi-card {
-  background: var(--surface-subtle);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-md);
-}
-#tab-nbcc .nbcc-kpi-label {
-  color: var(--text-muted);
-}
-#tab-nbcc .nbcc-money {
-  color: var(--brand-ink);
-  font-variant-numeric: tabular-nums;
-}
-#tab-nbcc .nbcc-podium-item {
-  background: var(--surface-subtle);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-sm, 8px);
-}
-#tab-nbcc .nbcc-podium-item.is-mine {
-  background: var(--positive-soft);
-  border-color: color-mix(in srgb, var(--positive) 45%, transparent);
-}
-#tab-nbcc #nbccLeaderboardTable th:first-child,
-#tab-nbcc #nbccLeaderboardTable td:first-child {
-  width: 52px;
-  text-align: center;
-  white-space: nowrap;
-}
-#tab-nbcc .badge-pill {
-  background: var(--surface-subtle);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-secondary);
-  border-radius: var(--rad-pill);
-  padding: 4px 10px;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-/* ===== #tab-creators ===== */
-#tab-creators .creator-presets .pill-btn {
-  background: var(--surface-subtle);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-secondary);
-  border-radius: var(--rad-pill);
-  font-weight: 600;
-}
-#tab-creators .creator-presets .pill-btn:hover {
-  border-color: var(--border-strong);
-  color: var(--text-primary);
-}
-#tab-creators .creator-presets .pill-btn.active {
-  background: var(--text-primary) !important;
-  border-color: var(--text-primary) !important;
-  color: var(--surface-card) !important;
-}
-#tab-creators #creatorResultArea .xpts-total-box {
-  background: var(--surface-subtle);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-md);
-  font-variant-numeric: tabular-nums;
-}
-
-/* ===== Responsive: 0px horizontal overflow (max-width: 640px) ===== */
-@media (max-width: 640px) {
-  #tab-league,
-  #tab-nbcc,
-  #tab-creators {
-    overflow-x: hidden;
-    width: 100%;
-    max-width: 100%;
-    box-sizing: border-box;
-  }
-}
-
-
-/* ==================== PHASE 1: DESIGN SYSTEM UTILITY CLASSES ==================== */
-.ui-fs-10 { font-size: 10px; }
-.ui-fs-11 { font-size: 11px; }
-.ui-fs-115 { font-size: 11.5px; }
-.ui-fs-12 { font-size: 12px; }
-.ui-fs-125 { font-size: 12.5px; }
-.ui-m0 { margin: 0; }
-.ui-mb-8 { margin-bottom: 8px; }
-.ui-sub-line { font-size: 12px; margin: 2px 0 0; }
-.ui-sub-11 { font-size: 11px; margin-top: 2px; }
-.ui-card-title-16 { margin: 0; font-size: 16px; }
-.ui-sec-subhead { font-weight: 700; margin: 10px 0 4px; font-size: 12.5px; }
-.ui-wrap-gap { flex-wrap: wrap; gap: 8px; }
-.ui-text-pos { color: var(--positive-ink); }
-.ui-notice-soft { padding: 8px 10px; margin-bottom: 8px; border-radius: var(--rad-sm, 8px); background: var(--surface-subtle); font-size: 12.5px; }
-
-/* ==================== PHASE 2: LIVE MATCHDAY CENTER 2.0 ==================== */
-.live-node { cursor: pointer; }
-.live-sim-strip {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: 10px;
-}
-.live-sim-item {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 10px;
-  padding: 7px 11px;
-  border-radius: var(--rad-md, 12px);
-  background: var(--surface-subtle);
-  border: 1px solid var(--border-subtle);
+/* ==================== Compare lookback window selector ==================== */
+.cmp-window-bar {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin: 8px 0 10px; padding: 8px 12px; border-radius: 10px;
+  background: var(--bg-soft); border: 1px solid var(--border);
   font-size: 12.5px;
-  color: var(--text-primary);
 }
-.live-sim-item.is-warn {
-  background: var(--warning-soft);
-  border-color: color-mix(in srgb, var(--warning) 35%, transparent);
+.cmp-window-label { font-weight: 800; color: var(--text-2); white-space: nowrap; }
+.cmp-win-btn {
+  border: 1px solid var(--border); background: var(--bg-card); color: var(--text);
+  border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 800;
+  cursor: pointer; white-space: nowrap; line-height: 1.3;
 }
-.live-sim-item.is-sub {
-  background: var(--positive-soft);
-  border-color: color-mix(in srgb, var(--positive) 30%, transparent);
+.cmp-win-btn:hover { border-color: var(--cyan); }
+.cmp-win-btn.active {
+  background: var(--emerald-dim); color: var(--emerald); border-color: var(--emerald);
 }
-.live-watch-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 8px;
-  margin-top: 10px;
+.cmp-win-custom {
+  display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-2);
+  font-weight: 700; white-space: nowrap;
 }
-.live-watch-group {
-  padding: 8px 10px;
-  border-radius: var(--rad-md, 12px);
-  background: var(--surface-subtle);
-  border: 1px solid var(--border-subtle);
-  min-width: 0;
+.cmp-win-custom input {
+  width: 56px; padding: 4px 6px; font-size: 12px; border: 1px solid var(--border);
+  border-radius: 8px; background: var(--bg-card); color: var(--text);
+  text-align: center;
 }
-.live-watch-title {
-  font-size: 11.5px;
-  font-weight: 700;
-  margin-bottom: 6px;
-}
-.live-watch-warn { color: var(--warning-ink); }
-.live-watch-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-#liveFixturesCard .lf-list {
-  max-width: 720px;
-  gap: 6px;
-}
-#liveFixturesCard .lf-row {
-  padding: 9px 12px;
-  border-radius: var(--rad-md, 12px);
-  transition: border-color 0.15s ease;
-}
-#liveFixturesCard .lf-row.is-live {
-  border-color: color-mix(in srgb, var(--negative) 40%, var(--border-subtle));
-}
-#liveFixturesCard .lf-score {
-  padding: 2px 8px;
-  border-radius: var(--rad-pill, 999px);
-  background: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  font-size: 13px;
-}
-#liveFixturesCard .lf-score.is-live {
-  color: var(--negative-ink);
-  background: var(--negative-soft);
-  border-color: color-mix(in srgb, var(--negative) 35%, transparent);
-}
-@media (max-width: 640px) {
-  .live-watch-grid { grid-template-columns: 1fr; }
-  #liveFixturesCard .lf-row { padding: 8px 10px; font-size: 13px; }
-}
-
-/* ==================== PHASE 3: PLAYER PROFILE 2.0 & SCOUT PRO ==================== */
-.pd-head-wrap {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 10px;
-}
-.pd-head-main { min-width: 0; }
-.pd-head-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 6px;
-}
-.pd-quick-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 10px;
-}
-.pd-quick-actions .btn {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.pd-pct-card {
-  margin-top: 10px;
-  padding: 10px 12px;
-  border-radius: var(--rad-md, 12px);
-  background: var(--surface-subtle);
-  border: 1px solid var(--border-subtle);
-}
-.pd-pct-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 12.5px;
-  margin-bottom: 8px;
-}
-.pd-pct-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.pd-pct-row {
-  display: grid;
-  grid-template-columns: 72px minmax(0, 1fr) 28px;
-  align-items: center;
-  gap: 8px;
-  font-size: 11.5px;
-}
-.pd-pct-lbl { color: var(--text-secondary); font-weight: 600; }
-.pd-pct-bar {
-  height: 7px;
-  border-radius: var(--rad-pill, 999px);
-  background: var(--border-subtle);
-  overflow: hidden;
-}
-.pd-pct-fill {
-  display: block;
-  height: 100%;
-  border-radius: var(--rad-pill, 999px);
-}
-.pd-pct-fill.is-hi { background: var(--positive); }
-.pd-pct-fill.is-mid { background: var(--info); }
-.pd-pct-fill.is-lo { background: var(--warning); }
-.pd-pct-val { text-align: right; color: var(--text-primary); }
-.sl-best {
-  background: var(--positive-soft) !important;
-  color: var(--positive-ink) !important;
-  font-weight: 800;
-}
-.sl-remove-btn {
-  border: none !important;
-  background: none !important;
-  cursor: pointer;
-  font-size: 11px;
-  color: var(--text-muted);
-  padding: 2px 0;
-}
-.sl-note { margin: 6px 0 0; }
-
-/* ==================== PHASE 6: BACKTEST & CALIBRATION DASHBOARD 2.0 ==================== */
-.bt-cal-wrap { margin-top: 12px; }
-.bt-cal-kpis { margin-bottom: 10px; }
-.bt-cal-kpis .ui-kpi-val { font-size: 16px; }
-.bt-cal-svg { width: 100%; max-width: 520px; height: auto; display: block; margin: 4px auto 6px; }
-.bt-cal-grid { stroke: var(--border-subtle); stroke-width: 1; }
-.bt-cal-ideal { stroke: var(--text-muted); stroke-width: 1.5; stroke-dasharray: 4 4; }
-.bt-cal-line { fill: none; stroke: var(--brand); stroke-width: 2.2; stroke-linejoin: round; }
-.bt-cal-dot { fill: var(--brand); stroke: var(--surface-card); stroke-width: 2; }
-.bt-cal-axis { font-size: 10px; fill: var(--text-muted); font-variant-numeric: tabular-nums; }
-.bt-cal-n { font-size: 9px; font-weight: 700; fill: var(--text-secondary); }
-.bt-cal-title { font-size: 10.5px; font-weight: 700; fill: var(--text-secondary); }

@@ -62,7 +62,7 @@ function render(card, r, tid) {
   }
 
   const luckChip = isFull
-    ? `<span class="cp-pill ui-badge ${Number(luck.luck_delta) >= 0 ? "ui-badge--positive pgr-pill-pos" : "ui-badge--negative pgr-pill-neg"}">P${Math.round(Number(luck.luck_percentile))} • ${esc(luck.luck_label || "")}</span>`
+    ? `<span class="cp-pill ui-badge ${Number(luck.luck_delta) >= 0 ? "ui-badge--positive" : "ui-badge--negative"} ${Number(luck.luck_delta) >= 0 ? "pgr-pill-pos" : "pgr-pill-neg"}">P${Math.round(Number(luck.luck_percentile))} • ${esc(luck.luck_label || "")}</span>`
     : `<span class="cp-pill ui-badge ui-badge--neutral">Audit Only</span>`;
 
   card.innerHTML = `
@@ -113,15 +113,7 @@ async function load(tid, gw) {
   } catch (err) {
     if (seq !== reqSeq || !isTeamContext(tid, epoch)) return;
     card.classList.remove("hidden");
-    if (typeof window.renderErrorStateHtml === "function") {
-      card.innerHTML = window.renderErrorStateHtml({
-        title: "โหลดสรุปการตัดสินใจไม่สำเร็จ",
-        desc: err.message,
-        hideRetry: true,
-      });
-    } else {
-      card.innerHTML = `<h2>📋 สรุปการตัดสินใจ</h2><span class="muted">โหลดไม่สำเร็จ: ${esc(err.message)}</span>`;
-    }
+    card.innerHTML = window.renderErrorStateHtml({ title: 'โหลดสรุปการตัดสินใจไม่สำเร็จ', desc: err.message, hideRetry: true });
   }
 }
 

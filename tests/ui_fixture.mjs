@@ -25,6 +25,7 @@ function fixture(url, server) {
     case "transfers": return {gw_ctx,gws:[13,14,15,16,17,18],horizon:6,available_ft:1,bank:12,best_free_plan:plan,top_alternatives:[],roll_ft_plan:{remaining_ft_next_gw:2}};
     case "simulate-transfers": return {valid:true,plan,new_lineup:{...lineup,starters:[...players.slice(0,10),players[15]]}};
     case "players": return {gw_ctx,players:players.filter(p=>p.web_name.toLowerCase().includes(url.searchParams.get("q")||""))};
+    case "creator": return {gw:13,manager:{id:Number(id),team_id:Number(id),team_name:"Demo Creator FC",player_name:"Creator Tester",overall_rank:1234,overall_points:4567},lineup,fetched_at_thai:"01/01/2027 14:00",active_chip:null};
     case "fixtures": return {gw_ctx,teams:[],gws:[13,14],matrix:[]};
     case "injuries": return {players:[],injuries:[],items:[]};
     case "standings": return {table:[],teams:[],rows:[]};

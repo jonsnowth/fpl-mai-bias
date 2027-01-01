@@ -109,7 +109,14 @@ function updateTopbarPageMeta(tab) {
   const label = tabLabel(tab);
   const icon = $("#topbarPageIcon");
   const title = $("#topbarPageTitle");
-  if (icon) icon.innerHTML = navIcon(tab);
+  if (icon) {
+    const tabBtn = document.querySelector(`.sidebar-item[data-tab="${tab}"]`);
+    if (tabBtn) {
+      icon.textContent = tabBtn.querySelector(".sb-ic")?.textContent || "⚽";
+    } else {
+      icon.textContent = "⚽";
+    }
+  }
   if (title) title.textContent = label;
   document.title = `${label} · FPL NBA ไร้อคติ`;
 }
@@ -286,7 +293,6 @@ function switchToTab(tabName, updateUrl = true, requestedSub = "") {
   }
   if (target === "creators") {
     if (!creatorLoadedOnce) loadCreatorTeam(41);
-    else loadAllCreatorsForConsensus();
   }
   if (target === "injuries" && !injuriesLoadedOnce) {
     loadInjuriesReport();

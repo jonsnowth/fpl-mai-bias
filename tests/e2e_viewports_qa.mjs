@@ -35,10 +35,14 @@ try {
       await page.addInitScript((t) => {
         try { localStorage.setItem("fpl_theme", t); } catch {}
         window.__cls = 0;
+        window.__clsSources = [];
         try {
           new PerformanceObserver((list) => {
             for (const entry of list.getEntries()) {
-              if (!entry.hadRecentInput) window.__cls += entry.value;
+              if (!entry.hadRecentInput) {
+                window.__cls += entry.value;
+                window.__clsSources.push({ value: entry.value, sources: (entry.sources || []).map((source) => ({ node: source.node?.id || source.node?.className || source.node?.tagName, previous: source.previousRect, current: source.currentRect })) });
+              }
             }
           }).observe({ type: "layout-shift", buffered: true });
         } catch {}
@@ -46,8 +50,10 @@ try {
 
       await page.goto(`${site.origin}/?team=100#pitch`, { waitUntil: "domcontentloaded" });
       await page.waitForSelector("#tab-pitch.active");
+      await page.waitForSelector("#pitchRowGK .player-node");
       await page.waitForTimeout(200);
       const loadCls = await page.evaluate(() => Number((window.__cls || 0).toFixed(4)));
+      if (loadCls > 0.1) console.error(`${label} layout shifts`, JSON.stringify(await page.evaluate(() => window.__clsSources)));
 
       let maxOverflow = 0;
       let maxSwitchMs = 0;
@@ -90,3 +96,5 @@ try {
   await browser.close();
   site.close();
 }
+
+assert.equal(VIEWPORTS.length, 8, "Viewport QA must keep all eight device sizes");

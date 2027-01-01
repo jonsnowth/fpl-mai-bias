@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="th">
+<html lang="th" class="compact-ui">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -50,10 +50,10 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=a10bdc84" />
-  <link rel="stylesheet" href="/styles-extra.css?v=cc125d09" media="print" onload="this.media='all'" />
-  <noscript><link rel="stylesheet" href="/styles-extra.css?v=cc125d09" /></noscript>
-  <link rel="stylesheet" href="/compact-ui.css?v=fd73f34e" />
+  <link rel="stylesheet" href="/styles.css?v=26bcccbb" />
+  <link rel="stylesheet" href="/styles-extra.css?v=85c9ef82" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="/styles-extra.css?v=85c9ef82" /></noscript>
+  <link rel="stylesheet" href="/compact-ui.css?v=e1e3f487" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -109,12 +109,17 @@
     <div class="app-main">
     <!-- Clean Minimal Top Header -->
     <header class="topbar">
+      <div class="brand">
+        <img src="/logo-192.jpg" alt="FPL NBA" class="brand-logo" width="38" height="38" />
+        <div class="brand-text">
+          <h1>FPL NBA (NO BIAS) ไร้อคติ By Jonsnow</h1>
+          <span id="topbarTeamName" class="topbar-team-name hidden" role="button" tabindex="0" title="สลับทีม"></span>
+        </div>
+      </div>
       <div id="topbarPageInfo" class="topbar-page-info">
-        <button type="button" class="brand" aria-label="กลับหน้าจัด 11 ตัวจริง"><img src="/logo-192.jpg" alt="FPL NBA" class="brand-logo" width="36" height="36" /></button>
-        <span id="topbarPageIcon" class="topbar-page-icon" aria-hidden="true"></span>
+        <span id="topbarPageIcon" class="topbar-page-icon" aria-hidden="true">⚽</span>
         <div class="topbar-page-text">
-          <h1 id="topbarPageTitle" aria-live="polite">จัด 11 ตัวจริง</h1>
-          <button id="topbarTeamName" class="topbar-team-name hidden" type="button" title="สลับทีม" aria-haspopup="dialog" aria-controls="teamSheet"></button>
+          <strong id="topbarPageTitle">จัด 11 ตัวจริง</strong>
         </div>
       </div>
       <div id="topbarSearchBox" class="topbar-search">
@@ -204,7 +209,10 @@
           </div>
         </div>
       </div>
-      <div class="hdr-subbar">
+      <div class="tab-group">
+        <button class="tab-cat-btn" type="button">🔍 สำรวจ ▾</button>
+        <button class="tab-btn tab-cat-btn" data-tab="compare" type="button">⚔️ เทียบ 1v1</button>
+        <div class="tab-dropdown hidden">
         <span class="hdr-sub-left"><span class="deadline-pill" id="deadlinePill" title="">GW–</span> <span id="deadlineText">กำลังโหลด...</span></span>
         <span class="brand-sub" id="gwSubtitle"></span>
       </div>
@@ -1651,11 +1659,11 @@
   </div>
 
   <script src="/core/ui-helpers.js?v=22eac7b1" defer></script>
-  <script src="/core/api-swr.js?v=3e49e285" defer></script>
+  <script src="/core/api-swr.js?v=ac5710e2" defer></script>
   <script src="/core/auth-sync.js?v=356f2c10" defer></script>
-  <script src="/core/modals.js?v=52bf137f" defer></script>
+  <script src="/core/modals.js?v=97d16ba5" defer></script>
   <script src="/core/team-loader.js?v=cc45e553" defer></script>
-  <script src="/core/router.js?v=577262af" defer></script>
+  <script src="/core/router.js?v=75eb8917" defer></script>
   <script src="/tabs/pitch.js?v=9e5bf047" defer></script>
   <script src="/core/compact-ui.js?v=b7db560a" defer></script>
   <script src="/app.js?v=570874a6" defer></script>

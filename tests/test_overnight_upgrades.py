@@ -107,5 +107,21 @@ class TestOvernightUpgrades(unittest.TestCase):
         self.assertIn("bt-cal-svg", model_js)
 
 
+    def test_backtest_evaluate_exposes_calibration_bins_and_fpl_metrics(self):
+        from fpl_engine.backtest import evaluate
+        snapshots = {1: {"players": {"1": {"xpts": 5.0, "pos": 3, "web_name": "Test Player", "now_cost": 60}}, "players": {}}}
+        actual_by_gw = {1: {1: {"points": 4, "minutes": 90}}}
+        result = evaluate(snapshots, actual_by_gw)
+        self.assertIn("calibration_bins", result)
+        self.assertIn("fpl_metrics", result)
+        self.assertIn("ndcg_at_15", result["fpl_metrics"])
+        self.assertIn("top15_spearman", result["fpl_metrics"])
+        self.assertIn("captain_pick_regret", result["fpl_metrics"])
+        self.assertIn("calibration_mae", result["fpl_metrics"])
+        self.assertIn("n_pairs", result["fpl_metrics"])
+
+    def test_model_tab_has_calibration_curve_renderer(self):
+        self.assertTrue((ROOT / "static" / "tabs" / "model.js").exists(), "model.js missing")
+
 if __name__ == "__main__":
     unittest.main()

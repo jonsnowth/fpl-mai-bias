@@ -658,18 +658,19 @@ function renderTrHistory() {
   if (!box) return;
   const list = state.teamData?.manager?.transfer_history || [];
   if (!list.length) {
-    box.innerHTML =
-      typeof window.renderEmptyStateHtml === "function"
-        ? window.renderEmptyStateHtml({ icon: "📜", title: "ยังไม่มีประวัติการเปลี่ยนตัวในฤดูกาลนี้" })
-        : `<span class="muted">ยังไม่มีประวัติการเปลี่ยนตัวในฤดูกาลนี้</span>`;
+    if (typeof window.renderEmptyStateHtml === "function") {
+      box.innerHTML = window.renderEmptyStateHtml({ icon: '📜', title: 'ยังไม่มีประวัติการเปลี่ยนตัวในฤดูกาลนี้' });
+    } else {
+      box.innerHTML = `<span class="muted">ยังไม่มีประวัติการเปลี่ยนตัวในฤดูกาลนี้</span>`;
+    }
     return;
   }
   const shown = trHistoryShowAll ? list : list.slice(0, 8);
   const toggleBtn =
     list.length > 8
-      ? `<button type="button" id="trHistoryToggleBtn" class="btn btn-ghost btn-sm mt-8">${trHistoryShowAll ? "ย่อเหลือ 8 รายการล่าสุด" : `ดูทั้งหมด (${list.length} รายการ)`}</button>`
+      ? `<button type="button" id="trHistoryToggleBtn" class="btn btn-ghost btn-sm" style="margin-top:8px;">${trHistoryShowAll ? "ย่อเหลือ 8 รายการล่าสุด" : `ดูทั้งหมด (${list.length} รายการ)`}</button>`
       : "";
-  box.innerHTML = `<div class="ui-card-head">
+  box.innerHTML = `<div class="sandbox-header">
       <h3>📜 เปลี่ยนตัวล่าสุด</h3>
       <span class="ui-page-sub">แสดง ${shown.length} / ${list.length} รายการ (ใหม่สุดอยู่บน)</span>
     </div>

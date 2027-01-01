@@ -8,64 +8,6 @@
 const CREATOR_CONSENSUS_CONCURRENCY = 4;
 
 let creatorConsensusInFlight = null;
-let creatorRanksPromise = null;
-
-function fmtShortRank(rank) {
-  const r = Number(rank || 0);
-  if (r <= 0) return "";
-  if (r < 1000) return `#${r}`;
-  if (r < 1000000) return `#${Math.round(r / 1000)}k`;
-  return `#${(r / 1000000).toFixed(2)}m`;
-}
-
-function sortCreatorPresetContainer(container) {
-  if (!container) return;
-  const btns = Array.from(container.querySelectorAll("[data-creator-id]"));
-  if (btns.length < 2) return;
-  btns.sort((a, b) => Number(a.dataset.orRank || 999999999) - Number(b.dataset.orRank || 999999999));
-  btns.forEach((b) => container.appendChild(b));
-}
-
-function updateCreatorButtonRank(teamId, rank) {
-  const r = Number(rank || 0);
-  $$(`[data-creator-id="${Number(teamId)}"]`).forEach((btn) => {
-    if (!btn.dataset.baseLabel) {
-      btn.dataset.baseLabel = btn.textContent.replace(/\s*\(#[^)]+\)\s*$/, "").trim();
-    }
-    const base = btn.dataset.baseLabel;
-    btn.textContent = r > 0 ? `${base} (${fmtShortRank(r)})` : base;
-    btn.dataset.orRank = String(r > 0 ? r : 999999999);
-  });
-}
-
-const pendingCreators = new Map();
-function creatorRequest(id) {
-  if (!pendingCreators.has(id)) {
-    pendingCreators.set(id, apiGet(`/api/creator/${id}`, {quiet:true})
-      .finally(() => pendingCreators.delete(id)));
-  }
-  return pendingCreators.get(id);
-}
-function refreshCreatorRanks() {
-  if (creatorRanksPromise) return creatorRanksPromise;
-  const ids = Array.from(new Set($$("[data-creator-id]").map((b) => Number(b.dataset.creatorId)).filter((n) => n > 0)));
-  if (!ids.length) return Promise.resolve(null);
-  creatorRanksPromise = apiGet(`/api/creators/ranks?ids=${ids.join(",")}`)
-    .then((res) => {
-      const ranks = res?.ranks || {};
-      Object.entries(ranks).forEach(([tid, info]) => {
-        updateCreatorButtonRank(tid, info?.overall_rank);
-      });
-      sortCreatorPresetContainer($("#creatorPresetsThai"));
-      sortCreatorPresetContainer($("#creatorPresets"));
-      return ranks;
-    })
-    .catch(() => {
-      creatorRanksPromise = null;
-      return null;
-    });
-  return creatorRanksPromise;
-}
 
 // Loads every visible (non-hidden) creator not yet cached, using a pool of
 // CREATOR_CONSENSUS_CONCURRENCY parallel requests. Re-renders consensus after each
@@ -84,11 +26,11 @@ function loadAllCreatorsForConsensus() {
 
   let next = 0;
   const worker = async () => {
-    while (next < ids.length && $("#tab-creators.active")) {
+    while (next < ids.length) {
       const id = ids[next++];
       try {
-        const res = await creatorRequest(id);
-        if (res?.lineup && res.manager) creatorCache.set(id, res);
+        const res = await apiGet(`/api/creator/${id}`);
+        creatorCache.set(id, res);
         renderCreatorConsensus();
       } catch {
         // Skip creators that fail to load; consensus uses whatever succeeded
@@ -104,19 +46,6 @@ function loadAllCreatorsForConsensus() {
   return creatorConsensusInFlight;
 }
 
-$("#creatorConsensusLoad")?.addEventListener("click", async (event) => {
-  const button = event.currentTarget;
-  const status = $("#creatorConsensusStatus");
-  button.disabled = true;
-  status.textContent = "กำลังโหลดข้อมูลแต่ละทีม…";
-  try {
-    await loadAllCreatorsForConsensus();
-  } finally {
-    status.textContent = "";
-    button.disabled = false;
-  }
-});
-
 async function runCopyCreatorCompare() {
   const creatorId = Number($("#copyCreatorSelect")?.value);
   if (!creatorId) {
@@ -130,13 +59,13 @@ async function runCopyCreatorCompare() {
   let creatorData = creatorCache.get(creatorId);
   if (!creatorData) {
     try {
-      setCreatorStatus(`⏳ กำลังดึงทีม #${creatorId} มาเปรียบเทียบ...`);
+      setCreatorStatus(`⏳ กำลังดึงทีมคนดังมาเปรียบเทียบ...`);
       const rb = $("#copyCreatorResult");
       if (rb) {
         rb.classList.remove("hidden");
         rb.innerHTML = `<div class="load-inline"><span class="load-spin"></span>กำลังดึงทีมคนดังมาเทียบ… ครั้งแรกอาจใช้ 10–30 วินาที</div>`;
       }
-      creatorData = await creatorRequest(creatorId);
+      creatorData = await apiGet(`/api/creator/${creatorId}`);
       creatorCache.set(creatorId, creatorData);
     } catch (err) {
       const rb = $("#copyCreatorResult");
@@ -163,8 +92,7 @@ async function runCopyCreatorCompare() {
   const renderPitchCard = (p, showCap = false) => {
     const cap = showCap && p.is_captain ? `<span class="copy-pitch-cap" title="กัปตัน">C</span>` : "";
     const kit = typeof renderKitSvg === "function" ? renderKitSvg(p.team_short || "", p.pos) : "";
-    return `
-      <div class="copy-pitch-card">
+    return `      <div class="copy-pitch-card">
         <div class="copy-pitch-kit">${kit}${cap}</div>
         <div class="copy-pitch-name" title="${esc(p.web_name)}">${esc(p.web_name)}</div>
         <div class="copy-pitch-meta">
@@ -252,7 +180,7 @@ function renderCreatorConsensus() {
       return `
         <div class="consensus-row">
           <span class="consensus-rank">#${i + 1}</span>
-          <span class="consensus-name"><span class="pos-pill pos-${p.pos}">${escHtml(p.pos_name)}</span> <strong>${escHtml(p.web_name)}</strong> <span class="muted">${escHtml(p.team_short)}</span>${tag}</span>
+          <span class="consensus-name"><span class="pos-pill pos-${p.pos}">${p.pos_name}</span> <strong>${p.web_name}</strong> <span class="muted">${p.team_short}</span>${tag}</span>
           <span class="consensus-meta">${fmtCost(p.now_cost)}</span>
           <span class="consensus-meta">ถือ ${r.owners}/${n} • C ${r.caps}</span>
           <span class="consensus-bar-wrap">
@@ -264,12 +192,12 @@ function renderCreatorConsensus() {
     .join("");
 
   card.innerHTML = `
-    <div class="section-toolbar ui-mb-8">
+    <div class="section-toolbar" style="margin-bottom:8px;">
       <div>
-        <h3 class="ui-m0">🧭 Creator Consensus / Effective Ownership</h3>
+        <h3 style="margin:0;">🧭 Creator Consensus / Effective Ownership</h3>
         <p class="muted" style="margin:4px 0 0;font-size:12px;">รวมจาก ${n} ทีมคนดังที่โหลดแล้ว (ไม่รวมที่ซ่อน) • EO = % ถือ + % เป็นกัปตัน</p>
       </div>
-      <div class="muted ui-fs-12">ถือครบทุกทีม: <strong>${templateCount}</strong> คน</div>
+      <div class="muted" style="font-size:12px;">ถือครบทุกทีม: <strong>${templateCount}</strong> คน</div>
     </div>
     <div class="consensus-list">${rowsHtml}</div>`;
 }
@@ -281,53 +209,36 @@ function renderCreatorResult(res) {
   const m = res.manager;
   const chipStr = res.active_chip ? ` • ใช้ Chip: ${res.active_chip.toUpperCase()}` : "";
   $("#creatorTeamTitle").textContent = `${m.team_name} (${m.player_name})`;
-  const tid = Number(res.__teamId || m.team_id || m.id || 0);
-  if (tid && m.overall_rank) {
-    updateCreatorButtonRank(tid, m.overall_rank);
-    sortCreatorPresetContainer($("#creatorPresetsThai"));
-    sortCreatorPresetContainer($("#creatorPresets"));
-  }
+  const tid = Number(res.__teamId || m.id || 0);
   const profileLink = tid
     ? ` • <a href="https://fantasy.premierleague.com/entry/${tid}/history" target="_blank" rel="noopener">🔗 โปรไฟล์ FPL</a>`
     : "";
   $("#creatorTeamSub").innerHTML = `Team ID <strong>${tid || "-"}</strong> • อันดับโลก #${Number(m.overall_rank || 0).toLocaleString()}${chipStr}${profileLink}`;
-  const liveRes = res.__live || null;
-  if (liveRes && liveRes.total_live_pts != null) {
-    $("#creatorGwBadge").textContent = `GW${res.gw} • ${liveRes.total_live_pts} แต้ม`;
-  } else {
-    $("#creatorGwBadge").textContent = `ข้อมูล GW${res.gw}`;
-  }
+  $("#creatorGwBadge").textContent = `ข้อมูล GW${res.gw}`;
   $("#creatorPtsBadge").textContent = `${Number(m.overall_points).toLocaleString()} pts`;
   $("#creatorFetchMeta").innerHTML = `🕒 <strong>ดึงข้อมูลล่าสุดเมื่อ: ${res.fetched_at_thai} (เวลาไทย)</strong> • แสดงทีม GW${res.gw}`;
-  const liveById = new Map((liveRes?.players || []).map((lp) => [Number(lp.id), lp]));
-  const withLive = (arr) => (arr || []).map((p) => {
-    const lp = liveById.get(Number(p.id));
-    return lp ? { ...p, live_pts: Number(lp.pts || 0), live_mult: Number(lp.mult || 0) } : p;
-  });
-  const lineupForRender = { ...res.lineup, starters: withLive(res.lineup?.starters), bench: withLive(res.lineup?.bench) };
-  renderPitchNodes(lineupForRender, "creator");
+  renderPitchNodes(res.lineup, "creator");
 }
 
 async function loadCreatorTeam(teamId) {
-  if (!teamId) return null;
-  const id = Number(teamId);
+  const id = Number(teamId || 0);
+  if (!id) return null;
   const reqSeq = ++creatorReqSeq;
   showError("");
-  $$("[data-creator-id]").forEach(b => b.classList.toggle("active", Number(b.dataset.creatorId) === id));
+  $$(`[data-creator-id]`).forEach((button) => {
+    button.classList.toggle("active", Number(button.dataset.creatorId) === id);
+  });
   try {
     const cached = creatorCache.get(id);
     if (!cached) setCreatorStatus(`กำลังดึงทีมล่าสุดของ #${id}…`);
-    const res = cached || await creatorRequest(id);
+    const res = cached || await apiGet(`/api/creator/${id}`);
     if (reqSeq !== creatorReqSeq) return res;
-    if (!res?.manager || !res.lineup) {
-      throw new Error("ยังโหลดข้อมูลทีมคนดังไม่ครบ กรุณาลองเลือกทีมอีกครั้ง");
-    }
+    if (!res?.manager || !res.lineup) throw new Error("ยังโหลดข้อมูลทีมคนดังไม่ครบ กรุณาลองเลือกทีมอีกครั้ง");
     res.__teamId = id;
     creatorCache.set(id, res);
     renderCreatorResult(res);
-    // The lineup is usable before live points, rankings or other squads arrive.
-    cachedApiGet(`/api/live/${id}`, 60000).then(live => {
-      if (reqSeq !== creatorReqSeq || +live.gw !== +res.gw || responseInfo.get(live)?.saved) return;
+    cachedApiGet(`/api/live/${id}`, 60000).then((live) => {
+      if (reqSeq !== creatorReqSeq || Number(live?.gw) !== Number(res.gw) || responseInfo.get(live)?.saved) return;
       res.__live = live;
       renderCreatorResult(res);
     }).catch(() => {});
@@ -336,12 +247,7 @@ async function loadCreatorTeam(teamId) {
     if (reqSeq === creatorReqSeq && $("#tab-creators.active")) showError(err.message);
     return null;
   } finally {
-    if (reqSeq === creatorReqSeq) {
-      setCreatorStatus("");
-      if ($("#tab-creators.active")) {
-        refreshCreatorRanks();
-      }
-    }
+    if (reqSeq === creatorReqSeq) setCreatorStatus("");
   }
 }
 
@@ -362,6 +268,19 @@ function setCreatorStatus(text) {
   el.classList.toggle("hidden", !text);
 }
 
+$("#creatorConsensusLoad")?.addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  const status = $("#creatorConsensusStatus");
+  button.disabled = true;
+  if (status) status.textContent = "กำลังโหลดข้อมูลแต่ละทีม…";
+  try {
+    await loadAllCreatorsForConsensus();
+  } finally {
+    if (status) status.textContent = "";
+    button.disabled = false;
+  }
+});
+
 // Open an in-place scout modal overlay for a creator team (without switching tabs)
 function openTeamScoutModal(teamId) {
   const id = Number(teamId);
@@ -371,13 +290,13 @@ function openTeamScoutModal(teamId) {
   const existing = document.getElementById("teamScoutModalOverlay");
   if (existing) existing.parentNode.removeChild(existing);
 
-  Promise.all([creatorRequest(id), apiGet(`/api/live/${id}`).catch(() => null)]).then(([res, liveRes]) => {
+  // Fetch creator data first so we can build the header with real values
+  Promise.all([apiGet(`/api/creator/${id}`), apiGet(`/api/live/${id}`).catch(() => null)]).then(([res, liveRes]) => {
     if (!res) return showError("ดึงข้อมูลไม่สำเร็จ");
 
-    const esc = (s) =>
-      String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const esc = (s) => String(s ?? "").replace(/[&<>']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;" }[c]));
     const m = res.manager || {};
-    const tid = Number(res.__teamId || m.team_id || m.id || id);
+    const tid = Number(res.__teamId || m.id || id);
     const gw = res.gw || 0;
     const eventPoints = liveRes && liveRes.total_live_pts != null
       ? liveRes.total_live_pts
@@ -386,100 +305,102 @@ function openTeamScoutModal(teamId) {
     const overallRank = m.overall_rank || 0;
     const liveById = new Map((liveRes?.players || []).map((lp) => [Number(lp.id), lp]));
 
+    // Create overlay div and append to body first
     const overlay = document.createElement("div");
     overlay.id = "teamScoutModalOverlay";
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-modal", "true");
     overlay.setAttribute("tabindex", "-1");
-    overlay.style.cssText =
-      "position:fixed;inset:0;padding:10px;box-sizing:border-box;background:rgba(0,0,0,0.55);display:flex;align-items:center;justify-content:center;z-index:10000;";
+    overlay.style.cssText = "position:fixed;width:96%;max-width:560px;padding:0;inset:0;box-sizing:border-box;background:rgba(0,0,0,0.55);display:flex;align-items:center;justify-content:center;z-index:10000;";
+    document.body.appendChild(overlay);
 
-    const pillStyle = "font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--bg-card);border:1px solid var(--border);";
-    const pointsPill = eventPoints !== null
-      ? `<span style="${pillStyle}color:var(--accent);">${esc(eventPoints)} แต้ม GW${gw}</span>`
-      : "";
-    overlay.innerHTML = `
-      <div class="scout-modal-dialog" style="background:var(--bg-card);border-radius:14px;width:100%;max-width:520px;max-height:90vh;overflow-y:auto;box-shadow:0 20px 50px rgba(0,0,0,0.35);">
-        <div class="scout-modal-header" style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:14px 16px;border-bottom:1px solid var(--border);background:var(--bg-soft);position:sticky;top:0;z-index:2;">
-          <div style="min-width:0;flex:1;">
-            <div style="font-size:16px;font-weight:700;line-height:1.25;overflow-wrap:anywhere;">👁️ ${esc(m.team_name || "")}</div>
-            <div style="font-size:12px;color:var(--muted);margin-top:2px;">${esc(m.player_name || "")} · Team ID #${tid} · OR #${Number(overallRank).toLocaleString()}</div>
-            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">
-              <span style="${pillStyle}">GW${gw}</span>
-              ${pointsPill}
-              <span style="${pillStyle}">${Number(overallPoints).toLocaleString()} แต้มรวม</span>
-            </div>
-          </div>
-          <button type="button" class="scout-modal-close" aria-label="ปิด" style="flex:0 0 36px;width:36px;height:36px;border-radius:10px;border:1px solid var(--border);background:var(--bg-card);color:var(--text);font-size:18px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;">✕</button>
-        </div>
-        <div class="scout-modal-body" style="padding:12px;"></div>
-      </div>`;
+    // Build dialog markup via overlay.innerHTML with a single .scout-modal-dialog div
+    overlay.innerHTML = `<div class="scout-modal-dialog" style="
+      background:var(--bg-card);
+      border-radius:14px;
+      width:100%;
+      max-width:520px;
+      max-height:90vh;
+      overflow-y:auto;
+      box-shadow:0 20px 50px rgba(0,0,0,0.35);
+    ">`;
 
+    // Starter rows for pos in [1, 2, 3, 4]: filter starters by Number(p.pos) === pos; skip empty.
     const starters = [...(res.lineup?.starters || [])];
     const bench = [...(res.lineup?.bench || [])];
 
+    // Helper renderPlayerCard
     const renderPlayerCard = (p, compact) => {
       const kit = typeof renderKitSvg === "function" ? renderKitSvg(p.team_short || "", p.pos) : "";
-      const cap = p.is_captain ? `<span class="copy-pitch-cap" title="กัปตัน">C</span>` : "";
-      const vc = p.is_vice_captain ? `<span class="copy-pitch-cap" title="รองกัปตัน">VC</span>` : "";
-      const posLabel = p.pos_name || ({ 1: "GK", 2: "DEF", 3: "MID", 4: "FWD" }[Number(p.pos)] || "");
+      const cap = p.is_captain ? `<span class=copy-pitch-cap title=กัปตัน>C</span>` : "";
+      const vc = p.is_vice_captain ? `<span class=copy-pitch-cap title=รองกัปตัน>VC</span>` : "";
+      const posLabel = p.pos_name || ({ 1: GK, 2: DEF, 3: MID, 4: FWD }[Number(p.pos)] || "");
       const lp = liveById.get(Number(p.id));
       const mult = lp ? Number(lp.mult || 0) : 0;
       const displayPts = lp ? (!compact && mult > 1 ? Number(lp.pts || 0) * mult : Number(lp.pts || 0)) : null;
-      let ptsStyle = "background:#ffffff;color:#111827;border:1px solid rgba(0,0,0,0.08);";
-      if (displayPts !== null && displayPts >= 10) ptsStyle = "background:#16a34a;color:#fff;border:1px solid rgba(255,255,255,0.85);";
-      else if (displayPts !== null && displayPts >= 4) ptsStyle = "background:#dcfce7;color:#14532d;border:1px solid #86efac;";
-      const ptsText = displayPts !== null ? esc(displayPts) : "–";
-      const ptsBadge = `<div style="font-size:12px;font-weight:800;padding:1px 7px;border-radius:999px;display:inline-block;margin:2px auto;line-height:1.25;${ptsStyle}">${ptsText}</div>`;
+      let ptsStyle = `background:var(--bg-soft);color:var(--text)`;
+      if (displayPts !== null && displayPts >= 10) ptsStyle = `background:#16a34a;color:#fff`;
+      else if (displayPts !== null && displayPts >= 4) ptsStyle = `background:rgba(22,163,74,0.14);color:#15803d`;
+      const ptsText = displayPts !== null ? esc(displayPts) : "--";
+      const ptsBadge = `<div style=font-size:12px;font-weight:800;padding:1px 7px;border-radius:999px;display:inline-block;margin:2px auto;line-height:1.25;${ptsStyle}>${ptsText}</div>`;
       const meta = compact
-        ? `<span style="font-weight:700;color:var(--muted);">${esc(posLabel)}</span><span style="opacity:0.45;">·</span><span class="copy-pitch-team" style="padding:1px 4px;border-radius:4px;">${esc(p.team_short || "")}</span>`
-        : `<span class="copy-pitch-team" style="padding:1px 4px;border-radius:4px;">${esc(p.team_short || "")}</span><span class="copy-pitch-cost">${fmtCost(p.now_cost)}</span>`;
-      return `<div class="copy-pitch-card" style="width:100%;max-width:96px;min-width:0;text-align:center;"><div class="copy-pitch-kit">${kit}${cap}${vc}</div><div class="copy-pitch-name" title="${esc(p.web_name)}" style="font-size:11px;font-weight:700;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${esc(p.web_name)}</div>${ptsBadge}<div class="copy-pitch-meta" style="display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:nowrap;font-size:10px;line-height:1.2;margin-top:2px;">${meta}</div></div>`;
+        ? `<span style=font-weight:700;color:var(--muted);>${esc(posLabel)}</span><span style=opacity:0.45;>·</span><span class=copy-pitch-team style=padding:1px 4px;border-radius:4px;>${esc(p.team_short || "")}</span>`
+        : `<span class=copy-pitch-team style=padding:1px 4px;border-radius:4px;>${esc(p.team_short || "")}</span><span class=copy-pitch-cost>${fmtCost(p.now_cost)}</span>`;
+      return `<div class=copy-pitch-card style=width:100%;max-width:96px;min-width:0;text-align:center;><div class=copy-pitch-kit>${kit}${cap}${vc}</div><div class=copy-pitch-name title=${esc(p.web_name)} style=font-size:11px;font-weight:700;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;>${esc(p.web_name)}</div>${ptsBadge}<div class=copy-pitch-meta style=display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:nowrap;font-size:10px;line-height:1.2;margin-top:2px;>${meta}</div></div>`;
     };
 
-    const starterRowsHtml = [1, 2, 3, 4]
-      .map((pos) => starters.filter((p) => Number(p.pos) === pos))
-      .filter((arr) => arr.length > 0)
-      .map((arr) => `<div class="copy-pitch-row" style="display:grid;grid-template-columns:repeat(${arr.length},minmax(0,1fr));gap:4px;justify-items:center;">${arr.map((p) => renderPlayerCard(p, false)).join("")}</div>`)
-      .join("");
+    // Starter rows for pos in [1, 2, 3, 4]: filter starters by Number(p.pos) === pos; skip empty.
+    // For each non-empty arr, render <div class=copy-pitch-row style=display:grid;grid-template-columns:repeat(${arr.length},minmax(0,1fr));gap:4px;justify-items:center;>${arr.map((p) => renderPlayerCard(p, false)).join(")}</div>.
+    // Do NOT put any label span inside the grid!
+    const starterRows = [];
+    for (const pos of [1, 2, 3, 4]) {
+      const arr = starters.filter((p) => Number(p.pos) === pos);
+      if (arr.length === 0) continue;
+      starterRows.push(`<div class=copy-pitch-row style=display:grid;grid-template-columns:repeat(${arr.length},minmax(0,1fr));gap:4px;justify-items:center;>${arr.map((p) => renderPlayerCard(p, false)).join("")}</div>`);
+    }
 
+    // Wrap starter rows inside a green pitch div
+    const greenPitchDiv = `<div style=background:linear-gradient(180deg,#1b6b3a 0%,#14532d 100%);border-radius:12px;padding:12px 6px;display:flex;flex-direction:column;gap:10px;>${starterRows.join("")}</div>`;
+
+    // Bench section (only if bench.length > 0)
     const benchHtml = bench.length > 0
-      ? `<div style="margin-top:10px;padding:10px 8px;border-radius:10px;background:var(--bg-soft);border:1px solid var(--border);">
-          <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:6px;">ตัวสำรอง (เบนช์)</div>
-          <div class="copy-pitch-row" style="display:grid;grid-template-columns:repeat(${bench.length},minmax(0,1fr));gap:4px;justify-items:center;">${bench.map((p) => renderPlayerCard(p, true)).join("")}</div>
-        </div>`
+      ? `<div style=margin-top:10px;padding:10px 8px;border-radius:10px;background:var(--bg-soft);border:1px solid var(--border);>
+         <div style=font-size:11px;font-weight:700;color:var(--muted);margin-bottom:6px;>ตัวสำรอง (เบนช์)</div>
+         <div class=copy-pitch-row style=display:grid;grid-template-columns:repeat(${bench.length},minmax(0,1fr));gap:4px;justify-items:center;>${bench.map((p) => renderPlayerCard(p, true)).join("")}</div>
+       </div>`
       : "";
 
-    const bodyEl = overlay.querySelector(".scout-modal-body");
-    bodyEl.innerHTML = `
-      <div class="copy-pitch-field" style="padding:12px 6px;gap:10px;">${starterRowsHtml}</div>
-      ${benchHtml}`;
+    // Single sticky header .scout-modal-header
+    overlay.querySelector(".scout-modal-dialog").innerHTML = `
+      <div class=scout-modal-header style=display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:14px 16px;border-bottom:1px solid var(--border);background:var(--bg-soft);position:sticky;top:0;z-index:2;>
+        <div style=min-width:0;flex:1;>
+          <div style=font-size:16px;font-weight:700;line-height:1.25;overflow-wrap:anywhere;>👁️ ${esc(m.team_name || "")}</div>
+          <div style=font-size:12px;color:var(--muted);margin-top:2px;>${esc(m.player_name || "")} · Team ID #${tid} · OR #${Number(overallRank).toLocaleString()}</div>
+          <div style=display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;>
+            <span style=font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--bg-card);border:1px solid var(--border);>GW${gw}</span>
+            ${eventPoints !== null ? `<span style=font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--bg-card);border:1px solid var(--border);color:var(--accent);>${eventPoints} แต้ม GW${gw}</span>` : ""}
+            <span style=font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--bg-card);border:1px solid var(--border);>${Number(overallPoints).toLocaleString()} แต้มรวม</span>
+          </div>
+        </div>
+        <button type='button' class='scout-modal-close' aria-label='ปิด' style="margin-left:auto;flex-shrink:0;width:36px;height:36px;border-radius:8px;background:var(--bg-soft);color:var(--text);border:1px solid var(--border);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;">✕</button>
+      </div>
+      <div class=scout-modal-body style=padding:12px;>${greenPitchDiv}${benchHtml}</div>
+    `;
 
-    document.body.appendChild(overlay);
-
+    // Attach event listeners to the ACTUAL DOM elements (NEVER interpolate detached closeBtn.outerHTML)
     const closeBtnEl = overlay.querySelector(".scout-modal-close");
-    const onEsc = (e) => {
-      if (e.key === "Escape") closeModal();
-    };
-    const closeModal = () => {
-      document.removeEventListener("keydown", onEsc);
-      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-    };
-    if (closeBtnEl) {
-      closeBtnEl.addEventListener("click", (e) => {
-        e.stopPropagation();
-        closeModal();
-      });
-    }
-    overlay.addEventListener("click", (e) => {
-      if (e.target === overlay) closeModal();
-    });
+    const onEsc = (e) => { if (e.key === "Escape") closeModal(); };
+    const closeModal = () => { document.removeEventListener("keydown", onEsc); if (overlay.parentNode) overlay.parentNode.removeChild(overlay); };
+
+    if (closeBtnEl) closeBtnEl.addEventListener("click", (e) => { e.stopPropagation(); closeModal(); });
+    overlay.addEventListener("click", (e) => { if (e.target === overlay) closeModal(); });
     document.addEventListener("keydown", onEsc);
   }).catch((err) => {
     showError(err.message);
+    // do NOT reference overlay inside .catch
   });
 }
 
 window.FPLTabs = window.FPLTabs || {};
-window.FPLTabs.creators = { loadAllCreatorsForConsensus, runCopyCreatorCompare, renderCreatorConsensus, loadCreatorTeam, openTeamScoutModal, refreshCreatorRanks };
+window.FPLTabs.creators = { loadAllCreatorsForConsensus, runCopyCreatorCompare, renderCreatorConsensus, loadCreatorTeam, openTeamScoutModal };
 })();

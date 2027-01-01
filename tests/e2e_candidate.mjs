@@ -16,7 +16,7 @@ try {
     page.on("pageerror",e=>errors.push(e.message));
     page.on("console",m=>{if(process.env.UI_DEBUG && m.type()==="error")console.log(m.text().slice(0,150))});
     await context.tracing.start({screenshots:true,snapshots:true});
-    const click=selector=>page.locator(selector).first().click();
+    const click=selector=>page.locator(selector).first().click({noWaitAfter:true});
     const nav=async t=>{
       if(width>760) await click(`.sidebar-item[data-tab="${t}"]`);
       else if(["pitch","live","transfers"].includes(t)) await click(`.bn-btn[data-tab="${t}"]`);
@@ -31,7 +31,7 @@ try {
       assert.ok(overflow<=4,`${label} ${t}: overflow ${overflow}px`);
       assert.equal(new URL(page.url()).hash.split("/")[0],"#"+t);
       assert.deepEqual(errors,[]);
-      await page.screenshot({path:`${out}/${label}-${t}.png`});
+      await page.screenshot({path:`${out}/${label}-${t}.png`,timeout:10000,animations:"disabled"});
     };
     try{
       await page.goto(site.origin+"/#pitch",{waitUntil:"domcontentloaded"});
@@ -53,7 +53,16 @@ try {
       await click("#setViceModalBtn");
       await page.waitForFunction(()=>state.teamData.lineup.starters[0].is_vice_captain);
       for(const t of tabs) {
+        const creatorCallsBefore = t === "creators" ? site.metrics.requests.filter(path => path.startsWith("/api/creator/")).length : 0;
         await nav(t);
+        if (t === "creators") {
+          await page.waitForFunction(() => document.querySelector("#creatorTeamTitle")?.textContent !== "–");
+          assert.equal(site.metrics.requests.filter(path => path.startsWith("/api/creator/")).length - creatorCallsBefore, 1, "Opening creators loads only the selected team");
+          await click("#tab-creators details.compact-analysis summary");
+          await click("#creatorConsensusLoad");
+          await page.waitForFunction(() => !document.querySelector("#creatorConsensusLoad").disabled);
+          assert.ok(site.metrics.requests.filter(path => path.startsWith("/api/creator/")).length > creatorCallsBefore + 1, "Creator consensus loads only after its button is pressed");
+        }
         if (t==="live") await page.waitForSelector("#liveHero .live-hero-score");
         if (t==="scout"){
           await page.fill("#scoutQuery","Player 1");
@@ -74,10 +83,12 @@ try {
       console.log(label, "13 routes, retry, C/VC, GW, search, history OK");
       await context.tracing.stop();
     }catch(e){
-      console.error(label, page.url(),errors,await page.locator("#alertToast").textContent().catch(()=>""));
-      await page.screenshot({path:`${out}/${label}-failed.png`});
+      console.error(label, "FAILED:", e.message, page.url(), errors, await page.locator("#alertToast").textContent().catch(()=>""), await page.evaluate(()=>({tab:document.querySelector("#tab-creators")?.className,active:[...document.querySelectorAll(".tab-panel.active")].map(x=>x.id)})));
+      await page.screenshot({path:`${out}/${label}-failed.png`,timeout:5000,animations:"disabled"}).catch(()=>{});
       await context.tracing.stop({path:`${out}/${label}-trace.zip`});
       throw e;
     }finally {await context.close()}
   }
 }finally {await browser.close();site.close()}
+
+assert.equal(tabs.length, 13, 'Candidate E2E must cover every main page');

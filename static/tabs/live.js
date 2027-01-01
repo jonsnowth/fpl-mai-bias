@@ -125,7 +125,7 @@ async function renderLiveXptsVsActual(res) {
           ⚠️ ไม่มี xPts สำหรับ GW${resGw} (การคาดการณ์เริ่มตั้งแต่ GW${lu?.gw ?? "-"}) จึงแสดง "-" ในคอลัมน์ xPts และ Diff
         </div>`;
 
-    const signed = (v) => `${v >= 0 ? "+" : ""}${Number(v).toFixed(1)}`;
+    const signed = (v) => (v == null ? "–" : `${Number(v) >= 0 ? "+" : ""}${Number(v).toFixed(1)}`);
     const bodyRows = rows
       .map((r) => {
         const diffClass = r.diff >= 0 ? "t-pos" : "t-neg";
@@ -134,7 +134,7 @@ async function renderLiveXptsVsActual(res) {
             ? `<span class="muted">-</span>`
             : `<strong class="${diffClass}">${signed(r.diff)}</strong>`;
         return `<tr>
-          <td>${r.name}</td>
+          <td>${escHtml(r.name)}</td>
           <td class="num">${r.actual}</td>
           <td class="num">${r.xpts === null ? "-" : r.xpts.toFixed(1)}</td>
           <td class="num">${diffHtml}</td>
@@ -171,7 +171,7 @@ async function renderLiveXptsVsActual(res) {
               <td>รวม</td>
               <td class="num">${totalActual}</td>
               <td class="num">${hasXp ? totalXp.toFixed(1) : "-"}</td>
-              <td class="num ${hasXp ? (totalDiff >= 0 ? "t-pos" : "t-neg") : ""}">${hasXp ? signed(totalDiff) : "-"}</td>
+              <td class="num${hasXp ? ` ${totalDiff >= 0 ? "t-pos" : "t-neg"}` : ""}">${hasXp ? signed(totalDiff) : "-"}</td>
             </tr>
           </tfoot>
         </table>

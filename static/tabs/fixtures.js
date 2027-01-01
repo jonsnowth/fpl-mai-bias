@@ -336,6 +336,10 @@ function renderFdrTable() {
 
 // Shooting stats loader + name matcher live in app.js (shared with the scout table)
 let compareSeq = 0;
+// Last compare response, reused when the lookback window changes (no extra API call).
+let compareLast = null;
+// Selected lookback window: 'rolling' (model rolling stats), 'all' (full season), or a number N (1..38).
+let compareWindow = 'rolling';
 function clearComparison() {
   ++compareSeq;
   $("#compareResult")?.classList.add("hidden");
@@ -360,68 +364,8 @@ async function runCompare() {
     const hz = Math.max(1, Math.min(7, Number($("#cmpHorizonSelect")?.value) || 6));
     const [res, shootData] = await Promise.all([cachedApiGet(`/api/compare?id1=${id1}&id2=${id2}&horizon=${hz}&mw=${encodeURIComponent(getModelWeightsParam())}`, 60_000), loadShootingStats()]);
     if (seq !== compareSeq) return;
-    const p1 = res.player1;
-    const p2 = res.player2;
-    const usedHz = Number(res.horizon || hz);
-    const s1 = matchShooting(shootData, p1) || {}, s2 = matchShooting(shootData, p2) || {};
-    const ppm = (p) => Number(p.horizon_xpts) / Math.max(3.5, Number(p.now_cost) / 10);
-    const num = (v) => (v === null || v === undefined || Number.isNaN(Number(v)) ? null : Number(v));
-    // [label, valueA, valueB, decimals, suffix, higherIsBetter]
-    const groups = [
-      ["คาดการณ์ & ความคุ้มค่า", [
-        ["xPts นัดถัดไป", p1.next_gw_xpts, p2.next_gw_xpts, 2],
-        [`xPts รวม ${usedHz} นัด`, p1.horizon_xpts, p2.horizon_xpts, 2],
-        ["ความคุ้มค่า (xPts / £1m)", ppm(p1), ppm(p2), 2],
-        ["ลุ้น 10+ แต้ม P(10+)", p1.next_gw_range?.p_ge10, p2.next_gw_range?.p_ge10, 1, "%"],
-        ["เสี่ยงบอด ≤2 แต้ม P(blank)", p1.next_gw_range?.p_blank, p2.next_gw_range?.p_blank, 1, "%", false],
-      ]],
-      ["สถิติเกมรุก (ต่อ 90 นาที)", [
-        ["xGI / 90", p1.rolling?.rolling_xgi90, p2.rolling?.rolling_xgi90, 2],
-        ["xG / 90", p1.rolling?.rolling_xg90, p2.rolling?.rolling_xg90, 2],
-        ["xA / 90", p1.rolling?.rolling_xa90, p2.rolling?.rolling_xa90, 2],
-        ["โอกาสยิง / 90 (Shots)", s1.shots_per90, s2.shots_per90, 2],
-        ["ยิงตรงกรอบ / 90 (SoT)", s1.sot_per90, s2.sot_per90, 2],
-        ["จ่ายสร้างโอกาส / 90 (Key Passes)", s1.key_passes_per90, s2.key_passes_per90, 2],
-      ]],
-      ["เกมรับ & โอกาสลงสนาม", [
-        ["ช่วยเกมรับ (DefCon/90)", p1.rolling?.rolling_defcon90, p2.rolling?.rolling_defcon90, 1],
-        ["ลุ้นแต้ม DC นัดหน้า", p1.dc_prob != null ? p1.dc_prob * 100 : null, p2.dc_prob != null ? p2.dc_prob * 100 : null, 0, "%"],
-        ["โอกาสลง 60+ นาที (p_60)", p1.p_60 != null ? p1.p_60 * 100 : null, p2.p_60 != null ? p2.p_60 * 100 : null, 0, "%"],
-        ["เวลาลงเล่นคาดหวัง", p1.next_gw_xmins, p2.next_gw_xmins, 0, " นาที"],
-        ["ยอดถือครอง (%)", p1.selected_by_percent, p2.selected_by_percent, 1, "%"],
-      ]],
-    ];
-    const row = ([label, ra, rb, d, suf = "", higherIsBetter = true]) => {
-      const a = num(ra), b = num(rb);
-      const fmt = (v) => (v === null ? `<span class="h2h-na" title="ยังไม่มีข้อมูลนี้">—</span>` : `${v.toFixed(d)}${suf}`);
-      const both = a !== null && b !== null;
-      const winA = both && (higherIsBetter ? a > b : a < b);
-      const winB = both && (higherIsBetter ? b > a : b < a);
-      const tot = both ? Math.abs(a) + Math.abs(b) : 0;
-      const wa = tot > 0 ? (Math.abs(a) / tot) * 100 : 0, wb = tot > 0 ? (Math.abs(b) / tot) * 100 : 0;
-      return `<div class="h2h-row">
-        <div class="h2h-val h2h-a${winA ? " win" : ""}">${fmt(a)}</div>
-        <div class="h2h-label">${label}</div>
-        <div class="h2h-val h2h-b${winB ? " win" : ""}">${fmt(b)}</div>
-        ${both ? `<div class="h2h-bar"><span class="h2h-bar-a${winA ? " win" : ""}" style="width:${wa.toFixed(1)}%"></span><span class="h2h-bar-b${winB ? " win" : ""}" style="width:${wb.toFixed(1)}%"></span></div>` : ""}
-      </div>`;
-    };
-    const fdrCls = (f) => (f.is_blank ? "blank" : f.fdr <= 2.4 ? "e1" : f.fdr <= 2.9 ? "e2" : f.fdr <= 3.4 ? "e3" : f.fdr <= 3.9 ? "e4" : "e5");
-    const pills = (p) =>
-      (p.upcoming_fixtures || []).slice(0, 5).map((f) => `<span class="h2h-fx h2h-fx-${fdrCls(f)}" title="GW${f.gw} • FDR ${Number(f.fdr || 0).toFixed(1)}">${f.label || "ว่าง"}</span>`).join("") || `<span class="muted">—</span>`;
-    const head = (p, side) => `<div class="h2h-player h2h-${side}${res.winner_id === p.id ? " win" : ""}">
-        <strong>${escHtml(p.web_name)}</strong><span class="muted">${escHtml(p.team_short)} • ${escHtml(p.pos_name)} • ${fmtCost(p.now_cost)}</span></div>`;
-    const box = $("#compareResult");
-    box.classList.remove("hidden");
-    box.innerHTML = `
-      <div class="verdict-box">🏆 ${res.verdict}</div>
-      <div class="h2h">
-        <div class="h2h-heads">${head(p1, "a")}<span class="h2h-vs">VS</span>${head(p2, "b")}</div>
-        ${groups.map(([title, rows]) => `<div class="h2h-group"><div class="h2h-group-title">${title}</div>${rows.map(row).join("")}</div>`).join("")}
-        <div class="h2h-group"><div class="h2h-group-title">5 นัดถัดไป</div>
-          <div class="h2h-fx-row"><div class="h2h-fx-list h2h-a">${pills(p1)}</div><div class="h2h-fx-list h2h-b">${pills(p2)}</div></div></div>
-        <p class="muted h2h-note">ค่าที่ดีกว่าเป็นสีเขียว • ${shootData ? `Shots/SoT/Key Passes จาก ${({ fbref: "FBref", sofascore: "Sofascore", understat_fallback: "Understat" })[shootData.source] || String(shootData.source).replace(/\+/g, " + ").replace(/\b\w/g, (c) => c.toUpperCase())} (อัปเดต ${new Date(shootData.updated_at).toLocaleString("th-TH", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })})` : "สถิติยิงยังไม่มีข้อมูล"} • — = ไม่มีข้อมูล หรือลงเล่นไม่ถึง 90 นาที</p>
-      </div>`;
+    compareLast = { res, shootData, hz };
+    renderCompareResult();
   } catch (err) {
     if (seq !== compareSeq) return;
     const status = $("#compareStatus");
@@ -434,6 +378,176 @@ async function runCompare() {
     status.appendChild(retry);
   } finally {
     if (seq === compareSeq && !$("#compareStatus button")) $("#compareStatus")?.classList.add("hidden");
+  }
+}
+
+// ---- Lookback window helpers for the 1v1 compare page ----
+
+// Sum totals + per-90 rates over the selected GW window from a player's gw_history.
+// maxGw is shared across both players (per requirement): for window N, keep rows where
+// maxGw - N < gw <= maxGw; for 'all', keep every row.
+function cmpWindowStats(p, window, maxGw) {
+  const hist = Array.isArray(p.gw_history) ? p.gw_history : [];
+  if (!hist.length || !maxGw) return null;
+  let rows;
+  if (window === "all") {
+    rows = hist;
+  } else {
+    const N = Math.max(1, Math.min(38, Number(window) || 0));
+    rows = hist.filter((h) => h.gw > maxGw - N && h.gw <= maxGw);
+  }
+  const t = { minutes: 0, xg: 0, xa: 0, xgi: 0, goals: 0, assists: 0, points: 0, defcon: 0 };
+  for (const h of rows) {
+    t.minutes += h.minutes;
+    t.xg += h.xg;
+    t.xa += h.xa;
+    t.xgi += h.xgi;
+    t.goals += h.goals;
+    t.assists += h.assists;
+    t.points += h.points;
+    t.defcon += h.defcon;
+  }
+  const p90 = (v) => (t.minutes > 0 ? v / t.minutes * 90 : null);
+  return { rows, totals: t, p90: { xgi: p90(t.xgi), xg: p90(t.xg), xa: p90(t.xa), defcon: p90(t.defcon) } };
+}
+
+const round3 = (v) => Math.round((v || 0) * 1000) / 1000;
+
+// Render the compare result using the cached response + current lookback window (no extra API call).
+function renderCompareResult() {
+  const cached = compareLast;
+  if (!cached) return;
+  const { res, shootData, hz } = cached;
+  const p1 = res.player1;
+  const p2 = res.player2;
+  const window = compareWindow;
+  const usedHz = Number(res.horizon || hz);
+  const s1 = matchShooting(shootData, p1) || {}, s2 = matchShooting(shootData, p2) || {};
+  const ppm = (p) => Number(p.horizon_xpts) / Math.max(3.5, Number(p.now_cost) / 10);
+  const num = (v) => (v === null || v === undefined || Number.isNaN(Number(v)) ? null : Number(v));
+
+  // Shared max GW across both players' gw_history (per requirement).
+  const allGw = [...(p1.gw_history || []), ...(p2.gw_history || [])].map((h) => h.gw).filter((g) => g);
+  const sharedMaxGw = allGw.length ? Math.max(...allGw) : 0;
+
+  const st1 = window === "rolling" ? null : cmpWindowStats(p1, window, sharedMaxGw);
+  const st2 = window === "rolling" ? null : cmpWindowStats(p2, window, sharedMaxGw);
+
+  const attackingRows = window === "rolling"
+    ? [
+      ["xGI / 90", p1.rolling?.rolling_xgi90, p2.rolling?.rolling_xgi90, 2],
+      ["xG / 90", p1.rolling?.rolling_xg90, p2.rolling?.rolling_xg90, 2],
+      ["xA / 90", p1.rolling?.rolling_xa90, p2.rolling?.rolling_xa90, 2],
+      ["โอกาสยิง / 90 (Shots)", s1.shots_per90, s2.shots_per90, 2],
+      ["ยิงตรงกรอบ / 90 (SoT)", s1.sot_per90, s2.sot_per90, 2],
+      ["จ่ายสร้างโอกาส / 90 (Key Passes)", s1.key_passes_per90, s2.key_passes_per90, 2],
+    ]
+    : [
+      ["xGI / 90", st1?.p90.xgi ?? null, st2?.p90.xgi ?? null, 2],
+      ["xG / 90", st1?.p90.xg ?? null, st2?.p90.xg ?? null, 2],
+      ["xA / 90", st1?.p90.xa ?? null, st2?.p90.xa ?? null, 2],
+      [`โอกาสยิง / 90 (Shots) (ทั้งฤดูกาล)`, s1.shots_per90, s2.shots_per90, 2],
+      [`ยิงตรงกรอบ / 90 (SoT) (ทั้งฤดูกาล)`, s1.sot_per90, s2.sot_per90, 2],
+      [`จ่ายสร้างโอกาส / 90 (Key Passes) (ทั้งฤดูกาล)`, s1.key_passes_per90, s2.key_passes_per90, 2],
+      ["xGI รวม", st1?.totals.xgi != null ? round3(st1.totals.xgi) : null, st2?.totals.xgi != null ? round3(st2.totals.xgi) : null, 3],
+      ["xG รวม", st1?.totals.xg != null ? round3(st1.totals.xg) : null, st2?.totals.xg != null ? round3(st2.totals.xg) : null, 3],
+      ["xA รวม", st1?.totals.xa != null ? round3(st1.totals.xa) : null, st2?.totals.xa != null ? round3(st2.totals.xa) : null, 3],
+      ["ประตู + แอสซิสต์ (G+A)", st1?.totals.goals != null ? st1.totals.goals + st1.totals.assists : null, st2?.totals.goals != null ? st2.totals.goals + st2.totals.assists : null, 0],
+      ["แต้มรวม (Pts)", st1?.totals.points != null ? st1.totals.points : null, st2?.totals.points != null ? st2.totals.points : null, 0],
+      ["นาทีลงเล่น", st1?.totals.minutes != null ? st1.totals.minutes : null, st2?.totals.minutes != null ? st2.totals.minutes : null, 0],
+    ];
+
+  const attackingTitle = window === "rolling"
+    ? "สถิติเกมรุก (ต่อ 90 นาที)"
+    : window === "all"
+      ? "สถิติเกมรุก (ทั้งฤดูกาล)"
+      : `สถิติเกมรุก (${window} GW หลัง: GW${Math.max(1, sharedMaxGw - Number(window) + 1)}–GW${sharedMaxGw || 0})`;
+
+  const defconValue1 = window === "rolling" ? (p1.rolling?.rolling_defcon90 ?? null) : (st1?.p90.defcon ?? null);
+  const defconValue2 = window === "rolling" ? (p2.rolling?.rolling_defcon90 ?? null) : (st2?.p90.defcon ?? null);
+
+  // [label, valueA, valueB, decimals, suffix, higherIsBetter]
+  const groups = [
+    ["คาดการณ์ & ความคุ้มค่า", [
+      ["xPts นัดถัดไป", p1.next_gw_xpts, p2.next_gw_xpts, 2],
+      [`xPts รวม ${usedHz} นัด`, p1.horizon_xpts, p2.horizon_xpts, 2],
+      ["ความคุ้มค่า (xPts / £1m)", ppm(p1), ppm(p2), 2],
+      ["ลุ้น 10+ แต้ม P(10+)", p1.next_gw_range?.p_ge10, p2.next_gw_range?.p_ge10, 1, "%"],
+      ["เสี่ยงบอด ≤2 แต้ม P(blank)", p1.next_gw_range?.p_blank, p2.next_gw_range?.p_blank, 1, "%", false],
+    ]],
+    [attackingTitle, attackingRows],
+    ["เกมรับ & โอกาสลงสนาม", [
+      ["ช่วยเกมรับ (DefCon/90)", defconValue1, defconValue2, 1],
+      ["ลุ้นแต้ม DC นัดหน้า", p1.dc_prob != null ? p1.dc_prob * 100 : null, p2.dc_prob != null ? p2.dc_prob * 100 : null, 0, "%"],
+      ["โอกาสลง 60+ นาที (p_60)", p1.p_60 != null ? p1.p_60 * 100 : null, p2.p_60 != null ? p2.p_60 * 100 : null, 0, "%"],
+      ["เวลาลงเล่นคาดหวัง", p1.next_gw_xmins, p2.next_gw_xmins, 0, " นาที"],
+      ["ยอดถือครอง (%)", p1.selected_by_percent, p2.selected_by_percent, 1, "%"],
+    ]],
+  ];
+
+  const row = ([label, ra, rb, d, suf = "", higherIsBetter = true]) => {
+    const a = num(ra), b = num(rb);
+    const fmt = (v) => (v === null ? `<span class="h2h-na" title="ยังไม่มีข้อมูลนี้">—</span>` : `${v.toFixed(d)}${suf}`);
+    const both = a !== null && b !== null;
+    const winA = both && (higherIsBetter ? a > b : a < b);
+    const winB = both && (higherIsBetter ? b > a : b < a);
+    const tot = both ? Math.abs(a) + Math.abs(b) : 0;
+    const wa = tot > 0 ? (Math.abs(a) / tot) * 100 : 0, wb = tot > 0 ? (Math.abs(b) / tot) * 100 : 0;
+    return `<div class="h2h-row">
+      <div class="h2h-val h2h-a${winA ? " win" : ""}">${fmt(a)}</div>
+      <div class="h2h-label">${label}</div>
+      <div class="h2h-val h2h-b${winB ? " win" : ""}">${fmt(b)}</div>
+      ${both ? `<div class="h2h-bar"><span class="h2h-bar-a${winA ? " win" : ""}" style="width:${wa.toFixed(1)}%"></span><span class="h2h-bar-b${winB ? " win" : ""}" style="width:${wb.toFixed(1)}%"></span></div>` : ""}
+    </div>`;
+  };
+  const fdrCls = (f) => (f.is_blank ? "blank" : f.fdr <= 2.4 ? "e1" : f.fdr <= 2.9 ? "e2" : f.fdr <= 3.4 ? "e3" : f.fdr <= 3.9 ? "e4" : "e5");
+  const pills = (p) =>
+    (p.upcoming_fixtures || []).slice(0, 5).map((f) => `<span class="h2h-fx h2h-fx-${fdrCls(f)}" title="GW${f.gw} • FDR ${Number(f.fdr || 0).toFixed(1)}">${f.label || "ว่าง"}</span>`).join("") || `<span class="muted">—</span>`;
+  const head = (p, side) => `<div class="h2h-player h2h-${side}${res.winner_id === p.id ? " win" : ""}">
+      <strong>${escHtml(p.web_name)}</strong><span class="muted">${escHtml(p.team_short)} • ${escHtml(p.pos_name)} • ${fmtCost(p.now_cost)}</span></div>`;
+  const box = $("#compareResult");
+  box.classList.remove("hidden");
+  const customVal = Number.isInteger(window) ? window : "";
+  box.innerHTML = `
+    <div class="verdict-box">🏆 ${res.verdict}</div>
+    <div class="cmp-window-bar">
+      <span class="cmp-window-label">ช่วงสถิติย้อนหลัง:</span>
+      <button type="button" class="cmp-win-btn${window === "rolling" ? " active" : ""}" data-cmp-win="rolling">โมเดล (Rolling)</button>
+      <button type="button" class="cmp-win-btn${window === 3 ? " active" : ""}" data-cmp-win="3">3 GW</button>
+      <button type="button" class="cmp-win-btn${window === 5 ? " active" : ""}" data-cmp-win="5">5 GW</button>
+      <button type="button" class="cmp-win-btn${window === 10 ? " active" : ""}" data-cmp-win="10">10 GW</button>
+      <button type="button" class="cmp-win-btn${window === "all" ? " active" : ""}" data-cmp-win="all">ทั้งฤดูกาล</button>
+      <span class="cmp-win-custom">กี่ GW <input type="number" id="cmpCustomGw" min="1" max="38" placeholder="กี่ GW" value="${customVal}"></span>
+    </div>
+    <div class="h2h">
+      <div class="h2h-heads">${head(p1, "a")}<span class="h2h-vs">VS</span>${head(p2, "b")}</div>
+      ${groups.map(([title, rows]) => `<div class="h2h-group"><div class="h2h-group-title">${title}</div>${rows.map(row).join("")}</div>`).join("")}
+      <div class="h2h-group"><div class="h2h-group-title">5 นัดถัดไป</div>
+        <div class="h2h-fx-row"><div class="h2h-fx-list h2h-a">${pills(p1)}</div><div class="h2h-fx-list h2h-b">${pills(p2)}</div></div></div>
+      <p class="muted h2h-note">ค่าที่ดีกว่าเป็นสีเขียว • ${shootData ? `Shots/SoT/Key Passes จาก ${({ fbref: "FBref", sofascore: "Sofascore", understat_fallback: "Understat" })[shootData.source] || String(shootData.source).replace(/\+/g, " + ").replace(/\b\w/g, (c) => c.toUpperCase())} (อัปเดต ${new Date(shootData.updated_at).toLocaleString("th-TH", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })})` : "สถิติยิงยังไม่มีข้อมูล"} • — = ไม่มีข้อมูล หรือลงเล่นไม่ถึง 90 นาที</p>
+    </div>`;
+  wireCompareWindowControls();
+}
+
+function wireCompareWindowControls() {
+  const box = $("#compareResult");
+  if (!box) return;
+  box.querySelectorAll(".cmp-win-btn").forEach((btn) => {
+    btn.onclick = () => {
+      const v = btn.dataset.cmpWin;
+      compareWindow = v === "all" ? "all" : (v === "rolling" ? "rolling" : Number(v));
+      renderCompareResult();
+    };
+  });
+  const inp = $("#cmpCustomGw");
+  if (inp) {
+    inp.oninput = () => {
+      const v = Number(inp.value);
+      if (v >= 1 && v <= 38) {
+        compareWindow = v;
+        renderCompareResult();
+      }
+    };
   }
 }
 
