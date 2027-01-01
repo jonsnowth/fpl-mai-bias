@@ -249,11 +249,24 @@ function initDisplayAndPwa() {
   const popBtn = $("#settingsToggleBtn");
   const popMenu = $("#settingsPopover");
   if (popBtn && popMenu) {
+    document.body.append(popMenu);
+    const positionSettings = () => {
+      const rect = popBtn.getBoundingClientRect();
+      Object.assign(popMenu.style, {
+        position: "fixed", left: "12px", right: "auto",
+        top: `${Math.min(rect.bottom + 8, window.innerHeight * 0.22)}px`,
+        width: "min(340px, calc(100vw - 24px))", maxWidth: "calc(100vw - 24px)",
+        maxHeight: `calc(100dvh - ${Math.min(rect.bottom + 8, window.innerHeight * 0.22)}px - 84px)`,
+        overflowY: "auto", boxSizing: "border-box", zIndex: "1000"
+      });
+    };
+    window.addEventListener("resize", positionSettings);
     const syncPopAria = () => popBtn.setAttribute("aria-expanded", popMenu.classList.contains("hidden") ? "false" : "true");
     syncPopAria();
     popBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       popMenu.classList.toggle("hidden");
+      positionSettings();
       syncPopAria();
     });
     popMenu.addEventListener("click", (e) => e.stopPropagation());
