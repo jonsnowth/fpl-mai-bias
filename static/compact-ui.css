@@ -1170,11 +1170,11 @@ select {
   }
   .editorial-ui .app-main .topbar { background: var(--navy) !important; }
   .editorial-ui .quick-toast {
-    top: calc(128px + env(safe-area-inset-top)) !important;
-    bottom: auto !important;
+    top: auto !important;
+    bottom: calc(88px + env(safe-area-inset-bottom)) !important;
   }
   .editorial-ui:has(.group-chips:not(.hidden)) .quick-toast {
-    top: calc(168px + env(safe-area-inset-top)) !important;
+    bottom: calc(132px + env(safe-area-inset-bottom)) !important;
   }
 }
 @media (max-width: 360px) {
@@ -1324,4 +1324,17 @@ select {
   .editorial-ui #tab-standings .filter-row {
     gap: 6px;
   }
+}
+
+/* Creators: loaded team, rank and points sit above the preset list. */
+.editorial-ui #tab-creators #creatorResultArea:not(.hidden) {
+  margin-top: 12px;
+}
+.editorial-ui #tab-creators #creatorTeamTitle {
+  font-size: 22px;
+  letter-spacing: -0.03em;
+}
+.editorial-ui #tab-creators #creatorPtsBadge {
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
 }

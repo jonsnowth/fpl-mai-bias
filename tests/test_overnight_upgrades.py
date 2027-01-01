@@ -171,5 +171,15 @@ class TestOvernightUpgrades(unittest.TestCase):
         self.assertIn(".editorial-ui .net-load-pill", css)
         self.assertEqual(css.count("{"), css.count("}"))
 
+    def test_creators_team_leads_and_toast_clears_pitch(self):
+        html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+        css = (ROOT / "static" / "compact-ui.css").read_text(encoding="utf-8")
+        creators = html.split('id="tab-creators"', 1)[1].split('id="tab-model"', 1)[0]
+        self.assertLess(creators.find('id="creatorResultArea"'), creators.find('id="creatorPresetCard"'))
+        self.assertLess(creators.find('id="creatorLoadBtn"'), creators.find('id="creatorResultArea"'))
+        self.assertIn("Creators: loaded team, rank and points sit above the preset list.", css)
+        self.assertIn("bottom: calc(88px + env(safe-area-inset-bottom))", css)
+        self.assertEqual(css.count("{"), css.count("}"))
+
 if __name__ == "__main__":
     unittest.main()

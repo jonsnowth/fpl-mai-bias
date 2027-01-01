@@ -53,7 +53,7 @@
   <link rel="stylesheet" href="/styles.css?v=26bcccbb" />
   <link rel="stylesheet" href="/styles-extra.css?v=5840a3d6" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="/styles-extra.css?v=5840a3d6" /></noscript>
-  <link rel="stylesheet" href="/compact-ui.css?v=fa641b53" />
+  <link rel="stylesheet" href="/compact-ui.css?v=b12237be" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -1399,8 +1399,32 @@
             <button id="creatorEditBtn" class="btn btn-ghost btn-sm hidden" type="button">✏️ แก้ไข</button>
           </div>
         </div>
+      </div>
 
-        <div class="creator-group mt-12">
+      <div id="creatorResultArea" class="pitch-column mt-12 hidden">
+        <div class="panel-header">
+          <div>
+            <h2 id="creatorTeamTitle">–</h2>
+            <p id="creatorTeamSub" class="muted"></p>
+          </div>
+          <div class="xpts-total-box">
+            <span id="creatorGwBadge">GW –</span>
+            <strong id="creatorPtsBadge">- pts</strong>
+          </div>
+        </div>
+        <div class="football-pitch">
+          <div class="pitch-row" id="creatorRowGK"></div>
+          <div class="pitch-row" id="creatorRowDEF"></div>
+          <div class="pitch-row" id="creatorRowMID"></div>
+          <div class="pitch-row" id="creatorRowFWD"></div>
+        </div>
+        <div class="bench-dock">
+          <div class="bench-label">ตัวสำรอง (4 คน)</div>
+          <div class="bench-row" id="creatorBench"></div>
+        </div>
+      </div>
+      <div class="card mt-12" id="creatorPresetCard">
+        <div class="creator-group">
           <div class="section-label">🇹🇭 ท็อปคนไทย &amp; Thai Content Creators (เรียงตาม OR)</div>
           <div class="creator-presets" id="creatorPresetsThai">
             <button class="pill-btn" data-creator-id="12779" type="button">🎙️ FPL Growth Mindset</button>
@@ -1427,29 +1451,6 @@
             <button class="pill-btn" data-creator-id="3054" type="button">🎥 FPL Harry</button>
             <button class="pill-btn" data-creator-id="53517" type="button">📅 Ben Crellin</button>
           </div>
-        </div>
-      </div>
-
-      <div id="creatorResultArea" class="pitch-column mt-12 hidden">
-        <div class="panel-header">
-          <div>
-            <h2 id="creatorTeamTitle">–</h2>
-            <p id="creatorTeamSub" class="muted"></p>
-          </div>
-          <div class="xpts-total-box">
-            <span id="creatorGwBadge">GW –</span>
-            <strong id="creatorPtsBadge">- pts</strong>
-          </div>
-        </div>
-        <div class="football-pitch">
-          <div class="pitch-row" id="creatorRowGK"></div>
-          <div class="pitch-row" id="creatorRowDEF"></div>
-          <div class="pitch-row" id="creatorRowMID"></div>
-          <div class="pitch-row" id="creatorRowFWD"></div>
-        </div>
-        <div class="bench-dock">
-          <div class="bench-label">ตัวสำรอง (4 คน)</div>
-          <div class="bench-row" id="creatorBench"></div>
         </div>
       </div>
       <details class="compact-analysis">
