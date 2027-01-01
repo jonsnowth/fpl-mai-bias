@@ -242,6 +242,7 @@ function initDisplayAndPwa() {
 
   $("#themeToggleBtn")?.addEventListener("click", () => {
     const next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+    localStorage.setItem("fpl_theme_user_choice", "1");
     applyTheme(next);
   });
 

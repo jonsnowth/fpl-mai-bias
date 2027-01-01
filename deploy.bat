@@ -50,9 +50,9 @@ if errorlevel 1 (
     echo Remote main changed. Integrate it and retest before deploying.
     goto fail
 )
-REM Frontend-only push (static/, workflows, CDN script): Render does not restart, so skip the wait
+REM Frontend and test-only changes do not change backend runtime behavior.
 set "BACKEND=0"
-git diff --quiet origin/main HEAD -- . ":(exclude)static" ":(exclude).github" ":(exclude)scripts/publish_cdn_data.py" ":(exclude)*.md" ":(exclude)deploy.bat"
+git diff --quiet origin/main HEAD -- . ":(exclude)static" ":(exclude)tests" ":(exclude).github" ":(exclude)scripts/publish_cdn_data.py" ":(exclude)*.md" ":(exclude)deploy.bat"
 if errorlevel 1 set "BACKEND=1"
 git push origin main
 if errorlevel 1 goto fail

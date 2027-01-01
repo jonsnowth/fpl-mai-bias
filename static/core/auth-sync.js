@@ -44,7 +44,10 @@ window.onFplCloudAuthChange = function (user, saved) {
   isApplyingCloudData = true;
   const prevHorizon = state.horizon;
   try {
-    if (saved.theme === "light" || saved.theme === "dark") {
+    // Ignore legacy cloud preferences until the user explicitly chooses a theme
+    // on this device. This prevents a stale profile from undoing the migration.
+    if (localStorage.getItem("fpl_theme_user_choice") === "1" &&
+        (saved.theme === "light" || saved.theme === "dark")) {
       applyTheme(saved.theme, false);
     }
     if (saved.horizon && saved.horizon >= 1 && saved.horizon <= 38) {

@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0b1120" id="themeColorMeta" />
+  <meta name="theme-color" content="#ffffff" id="themeColorMeta" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="FPL NBA ไร้อคติ" />
   <title>FPL NBA ไร้อคติ — วิเคราะห์และจัดตัวแฟนตาซีพรีเมียร์ลีก</title>
   <link rel="manifest" href="/manifest.json" />
@@ -53,9 +53,14 @@
   <link rel="stylesheet" href="/styles.css?v=26bcccbb" />
   <link rel="stylesheet" href="/styles-extra.css?v=5840a3d6" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="/styles-extra.css?v=5840a3d6" /></noscript>
-  <link rel="stylesheet" href="/compact-ui.css?v=eb733d5c" />
+  <link rel="stylesheet" href="/compact-ui.css?v=97660da6" />
   <script>
     (function () {
+      if (localStorage.getItem("fpl_theme_revision") !== "logo-light-1") {
+        localStorage.setItem("fpl_theme", "light");
+        localStorage.setItem("fpl_theme_revision", "logo-light-1");
+        localStorage.removeItem("fpl_theme_user_choice");
+      }
       var saved = localStorage.getItem("fpl_theme");
       var theme = saved || "light";
       document.documentElement.setAttribute("data-theme", theme);
@@ -1672,9 +1677,9 @@
     </div>
   </div>
 
-  <script src="/core/ui-helpers.js?v=ecc82139" defer></script>
+  <script src="/core/ui-helpers.js?v=59b7fdb6" defer></script>
   <script src="/core/api-swr.js?v=2da4233e" defer></script>
-  <script src="/core/auth-sync.js?v=356f2c10" defer></script>
+  <script src="/core/auth-sync.js?v=49a36468" defer></script>
   <script src="/core/modals.js?v=97d16ba5" defer></script>
   <script src="/core/team-loader.js?v=cc45e553" defer></script>
   <script src="/core/router.js?v=e5771521" defer></script>

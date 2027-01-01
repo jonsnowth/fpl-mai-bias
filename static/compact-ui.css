@@ -1258,6 +1258,54 @@ select {
   color: var(--navy-ink);
   z-index: 4;
 }
+
+/* Logo palette: keep the main surfaces light and use darker ink variants for legibility. */
+[data-theme="light"] {
+  --navy: #ffffff;
+  --navy-2: #edf8fe;
+  --navy-ink: #142c3d;
+  --navy-muted: #40596a;
+  --surface-page: #f6fbfe;
+  --surface-subtle: #edf8fe;
+  --border-subtle: #cbdde7;
+  --text-primary: #142c3d;
+  --text-secondary: #40596a;
+  --text-muted: #40596a;
+  --brand: #f07010;
+  --brand-soft: #fff0e5;
+  --brand-ink: #9b3900;
+  --info: #10a0e0;
+  --info-ink: #006694;
+}
+[data-theme="light"].editorial-ui .app-sidebar,
+[data-theme="light"].editorial-ui .app-main .topbar,
+[data-theme="light"].editorial-ui .bottom-nav { border-color: #cbdde7 !important; }
+[data-theme="light"].editorial-ui .app-sidebar .sidebar-item:hover { background: #edf8fe !important; }
+[data-theme="light"].editorial-ui .app-sidebar .sidebar-item.active,
+[data-theme="light"].editorial-ui .bottom-nav .bn-btn.active {
+  color: #9b3900 !important; background: #fff0e5 !important; border-color: #e18b50 !important;
+}
+[data-theme="light"].editorial-ui :is(.deadline-pill, .topbar-page-icon) {
+  color: #9b3900 !important; background: #fff0e5 !important; border-color: #e18b50 !important;
+}
+[data-theme="light"].editorial-ui .app-main .topbar :is(.hdr-icon-btn, .hdr-avatar-btn),
+[data-theme="light"].editorial-ui .topbar .topbar-team-name {
+  background: #edf8fe !important; border-color: #abc8d8 !important; color: #142c3d !important;
+}
+[data-theme="light"].editorial-ui #livePointsCard {
+  background: #ffffff !important; color: #142c3d !important; border-color: #cbdde7 !important;
+}
+[data-theme="light"].editorial-ui #livePointsCard :is(.live-hero-score strong, .lk-v) { color: #142c3d !important; }
+[data-theme="light"].editorial-ui #livePointsCard :is(.live-hero-score span, .live-hero-rank) { color: #9b3900 !important; }
+[data-theme="light"].editorial-ui #livePointsCard :is(.lk, .live-kpis .lk) {
+  background: #edf8fe !important; border-color: #cbdde7 !important;
+}
+[data-theme="light"].editorial-ui #livePointsCard .btn-secondary { color: #142c3d !important; border-color: #8aabbc !important; }
+[data-theme="light"].editorial-ui #gwReviewCard :is(.rv-kpi strong:not(.rv-ok):not(.rv-bad), .rv-head, .rv-body) { color: #142c3d; }
+[data-theme="light"].editorial-ui #gwReviewCard :is(.rv-kpi small, .rv-head span:not(.rv-ok):not(.rv-bad), .ui-page-sub) { color: #40596a; }
+[data-theme="light"].editorial-ui .tab-panel .table-wrap .data-table thead th,
+[data-theme="light"].editorial-ui .ui-table thead th { background: #e3f5fd !important; color: #142c3d !important; }
+[data-theme="light"].editorial-ui :is(button, a, input, select, textarea):focus-visible { outline: 3px solid #006694; outline-offset: 2px; }
 @media (max-width: 760px) {
   .editorial-ui #scoutTable th:first-child,
   .editorial-ui #scoutTable td:first-child {
