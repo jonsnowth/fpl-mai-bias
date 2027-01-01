@@ -510,6 +510,8 @@ function renderCompareResult() {
   const customVal = Number.isInteger(window) ? window : "";
   box.innerHTML = `
     <div class="verdict-box">🏆 ${res.verdict}</div>
+    <details class="compact-analysis cmp-history">
+    <summary>ช่วงสถิติย้อนหลัง · ${window === "rolling" ? "โมเดล Rolling" : window === "all" ? "ทั้งฤดูกาล" : `${window} GW`}</summary>
     <div class="cmp-window-bar">
       <span class="cmp-window-label">ช่วงสถิติย้อนหลัง:</span>
       <button type="button" class="cmp-win-btn${window === "rolling" ? " active" : ""}" data-cmp-win="rolling">โมเดล (Rolling)</button>
@@ -518,7 +520,7 @@ function renderCompareResult() {
       <button type="button" class="cmp-win-btn${window === 10 ? " active" : ""}" data-cmp-win="10">10 GW</button>
       <button type="button" class="cmp-win-btn${window === "all" ? " active" : ""}" data-cmp-win="all">ทั้งฤดูกาล</button>
       <span class="cmp-win-custom">กี่ GW <input type="number" id="cmpCustomGw" min="1" max="38" placeholder="กี่ GW" value="${customVal}"></span>
-    </div>
+    </div></details>
     <div class="h2h">
       <div class="h2h-heads">${head(p1, "a")}<span class="h2h-vs">VS</span>${head(p2, "b")}</div>
       ${groups.map(([title, rows]) => `<div class="h2h-group"><div class="h2h-group-title">${title}</div>${rows.map(row).join("")}</div>`).join("")}

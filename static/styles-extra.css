@@ -457,7 +457,7 @@ td.chip-pick { font-weight: 700; background: var(--emerald-dim); }
   font-size: 11.5px;
 }
 .nbcc-money {
-  color: var(--brand);
+  color: var(--brand-ink);
   font-variant-numeric: tabular-nums;
 }
 .nbcc-team-link {
@@ -4082,10 +4082,10 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .data-table.compact th, .data-table.compact td { padding: 7px 8px; font-size: 12.5px; }
 
 .pos-pill { padding: 2px 6px; border-radius: 5px; font-size: 10.5px; font-weight: 700; }
-.pos-1 { background: rgba(245, 158, 11, 0.16); color: var(--amber); }
-.pos-2 { background: var(--emerald-dim); color: var(--emerald); }
-.pos-3 { background: rgba(56, 189, 248, 0.16); color: var(--cyan); }
-.pos-4 { background: rgba(244, 63, 94, 0.16); color: var(--red); }
+.pos-1 { background: var(--warning-soft); color: var(--warning-ink); }
+.pos-2 { background: var(--positive-soft); color: var(--positive-ink); }
+.pos-3 { background: var(--info-soft); color: var(--info-ink); }
+.pos-4 { background: var(--negative-soft); color: var(--negative-ink); }
 
 /* FDR Heatmap */
 .fdr-1 { background: #047857; color: #ecfdf5; }

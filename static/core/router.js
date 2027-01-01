@@ -110,12 +110,7 @@ function updateTopbarPageMeta(tab) {
   const icon = $("#topbarPageIcon");
   const title = $("#topbarPageTitle");
   if (icon) {
-    const tabBtn = document.querySelector(`.sidebar-item[data-tab="${tab}"]`);
-    if (tabBtn) {
-      icon.textContent = tabBtn.querySelector(".sb-ic")?.textContent || "⚽";
-    } else {
-      icon.textContent = "⚽";
-    }
+    icon.innerHTML = navIcon(tab);
   }
   if (title) title.textContent = label;
   document.title = `${label} · FPL NBA ไร้อคติ`;

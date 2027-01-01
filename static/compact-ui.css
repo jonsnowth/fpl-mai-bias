@@ -1,5 +1,9 @@
 /* Shared compact components and responsive composition, scoped to the refreshed shell. */
-:root { --ui-space:12px; --ui-radius:14px; --ui-target:44px; --ui-motion:160ms; }
+:root {
+ --ui-space:12px; --ui-radius:12px; --ui-target:44px; --ui-motion:160ms;
+ --ui-card-padding:12px; --ui-section-gap:12px; --ui-control-radius:8px;
+ --ui-icon-size:20px; --ui-overlay-z:1000;
+}
 .compact-ui .tab-panel :is(.card,.page-tools,.hero-empty,.fplr-header-card){border-radius:var(--ui-radius)!important;box-shadow:none!important;background:var(--bg-card)!important;border-color:var(--border)!important}
 .compact-ui .tab-panel .card .card {box-shadow:none;border:0;border-radius:0}
 .compact-ui :is(button,summary,select,input:not([type=checkbox],[type=range])){min-height:var(--ui-target);box-sizing:border-box}
@@ -41,7 +45,7 @@
 @media(max-width:1023px){
  .compact-ui #pitchContent{display:block}
  .compact-ui #pitchContent .fplr-header-card{padding:8px 10px!important;margin:0}
- .compact-ui:has(#tab-pitch.active #pitchContent:not(.hidden)) .hdr-subbar{display:none!important}
+ .compact-ui:has(#tab-pitch.active):is(.has-initial-team,:has(#pitchContent:not(.hidden))) .hdr-subbar{display:none!important}
  .compact-ui .sim-badge{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;padding:4px 8px;margin:6px 0;font-size:12px;border:1px solid var(--border);background:var(--bg-card)}
  .compact-ui .sim-badge strong{font-size:12px}
  .compact-ui .sim-badge .btn{padding:4px 8px}
@@ -78,8 +82,14 @@
 .compact-ui .tab-panel .data-table th{position:sticky;top:0;z-index:2;background:var(--bg-card)}
 .compact-ui .tab-panel .data-table td,.compact-ui .tab-panel .data-table th{padding:8px 10px;line-height:1.4}
 .compact-ui .tab-panel :is(.filter-row,.page-tools,.section-toolbar){gap:8px}
+.compact-ui .tab-panel .section-toolbar{padding:0;margin-bottom:8px}
+.compact-ui .tab-panel .section-toolbar :is(h2,h3){margin:0;line-height:1.4}
+.compact-ui .tab-panel .section-toolbar p{margin:4px 0 0}
 .compact-ui .tab-panel :is(input:not([type=checkbox],[type=range]),select,textarea){max-width:100%;min-width:0;border-radius:10px}
-.compact-ui .tab-panel :is(.card,.page-tools,.hero-empty,.section-toolbar){padding:12px}
+.compact-ui .tab-panel :is(.card,.page-tools,.hero-empty){padding:var(--ui-card-padding)}
+.compact-ui .tab-panel > .card + .card{margin-top:var(--ui-section-gap)}
+.compact-ui .tab-panel .card .card{padding:8px 0}
+.compact-ui :is(button,summary,select,input):focus-visible{outline:2px solid var(--action);outline-offset:3px}
 .compact-ui :is(#sharePreviewModal,#playerDetailModal,#weekModal,#guideModal,.cmd-modal,.team-sheet,.bn-sheet){padding:0!important;align-items:flex-end!important}
 .compact-ui :is(#sharePreviewModal,#playerDetailModal,#weekModal,#guideModal,.cmd-modal,.team-sheet,.bn-sheet)>:is(.modal,.modal-card,.wk-panel,.cmd-panel,.team-sheet-panel,.bn-sheet-panel){width:min(100%,640px)!important;max-height:88dvh;overflow:auto;border-radius:18px 18px 0 0!important;margin:auto 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
 @media(min-width:768px){
@@ -94,6 +104,7 @@
  .compact-ui .topbar-search{max-width:42vw}
 }
 @media(min-width:768px) and (max-width:1279px){
+ .compact-ui{--ui-card-padding:16px}
  .compact-ui .app-main{padding-inline:16px}
  .compact-ui .tab-panel .filter-row>*{min-width:120px}
  .compact-ui #pitchGraphic .pitch-row{min-height:100px}
@@ -107,10 +118,10 @@
   --surface-card: #ffffff;
   --surface-subtle: #f1f5f9;
   --border-subtle: #e5e9f0;
-  --border-strong: #cbd5e1;
+  --border-strong: #64748b;
   --text-primary: #0f172a;
   --text-secondary: #475569;
-  --text-muted: #64748b;
+  --text-muted: #475569;
 
   --brand: #ea580c;
   --brand-hover: #c2410c;
@@ -120,7 +131,7 @@
   --action-hover: #9a3412;
   --on-action: #ffffff;
 
-  --positive: #059669;
+  --positive: #047857;
   --positive-soft: rgba(5, 150, 105, 0.11);
   --positive-ink: #047857;
   --negative: #e11d48;
@@ -128,7 +139,7 @@
   --negative-ink: #be123c;
   --warning: #d97706;
   --warning-soft: rgba(217, 119, 6, 0.12);
-  --warning-ink: #b45309;
+  --warning-ink: #92400e;
   --info: #0284c7;
   --info-soft: rgba(2, 132, 199, 0.11);
   --info-ink: #0369a1;
@@ -148,7 +159,7 @@
 
   --rad-sm: 8px;
   --rad-md: 12px;
-  --rad-lg: 14px;
+  --rad-lg: 12px;
   --rad-pill: 999px;
 
   /* Sync legacy tokens to unified semantic tokens */
@@ -189,7 +200,7 @@
   --surface-card: #151922;
   --surface-subtle: #1d2330;
   --border-subtle: #252d3d;
-  --border-strong: #364156;
+  --border-strong: #94a3b8;
   --text-primary: #f1f5f9;
   --text-secondary: #cbd5e1;
   --text-muted: #94a3b8;
@@ -252,6 +263,7 @@ body {
   background: var(--surface-page);
   color: var(--text-primary);
 }
+.compact-ui a { color:var(--info-ink);text-underline-offset:3px; }
 .app-main .topbar {
   background: var(--surface-card) !important;
   border-bottom: 1px solid var(--border-subtle) !important;
@@ -263,14 +275,14 @@ body {
   color: var(--text-secondary);
 }
 @media (max-width: 760px) {
-  .compact-ui .topbar:has(.topbar-team-name:not(.hidden)) .brand { flex: 1 1 0 !important; min-width: 0; }
-  .compact-ui .topbar:has(.topbar-team-name:not(.hidden)) .brand h1 { display: none; }
-  .compact-ui .topbar:has(.topbar-team-name:not(.hidden)) .brand-text { min-width: 0; }
-  .compact-ui .topbar:has(.topbar-team-name:not(.hidden)) .topbar-team-name { width: auto; max-width: 100%; }
+  .compact-ui:is(.has-initial-team,:has(.topbar-team-name:not(.hidden))) .topbar .brand { flex: 1 1 0 !important; min-width: 0; }
+  .compact-ui:is(.has-initial-team,:has(.topbar-team-name:not(.hidden))) .topbar .brand h1 { display: none; }
+  .compact-ui:is(.has-initial-team,:has(.topbar-team-name:not(.hidden))) .topbar .brand-text { min-width:0;flex:1; }
+  .compact-ui:is(.has-initial-team,:has(.topbar-team-name:not(.hidden))) .topbar .topbar-team-name { width: auto; max-width: 100%; }
   .compact-ui .topbar .brand-logo { width: 30px !important; height: 30px !important; }
   .compact-ui .group-chips .gc-chip { padding: 6px 10px; }
   .compact-ui #tab-compare .section-toolbar { padding: 0; gap: 8px; }
-  .compact-ui #tab-compare .compare-controls { margin-top: 8px; gap: 6px; }
+  .compact-ui #tab-compare .compare-controls { margin-top: 0; gap: 6px; }
   .compact-ui #tab-compare .cmp-window-bar { border: 0; }
 }
 .app-sidebar {
@@ -323,6 +335,8 @@ body {
   background: var(--text-primary);
   border-color: var(--text-primary);
   color: var(--surface-card);
+  font-weight: 800;
+  box-shadow: inset 0 -3px 0 var(--brand-ink);
 }
 
 /* ==================== UNIFIED CARDS & DOUBLE-CARD FLATTENING ==================== */
@@ -691,6 +705,17 @@ select {
   color: var(--text-primary);
   border-radius: var(--rad-sm);
 }
+.compact-ui input::placeholder,.settings-popover input::placeholder { color:var(--text-muted);opacity:1; }
+.compact-ui :is(button,select,input:not([type="checkbox"],[type="range"])) {
+  /* Existing page modules set fixed control sizes with !important; enforce the shared touch floor. */
+  min-height:var(--ui-target)!important;
+  min-width:44px!important;
+}
+.compact-ui :is(.btn,.sub-tab-btn,.pill-btn,.cmp-win-btn){border-radius:var(--ui-control-radius);line-height:1.35;padding-block:6px}
+.compact-ui .hdr-icon-btn,.compact-ui .hdr-avatar-btn{min-width:44px!important;min-height:44px!important}
+.compact-ui .cmp-swap{width:44px;height:44px;border-radius:var(--ui-control-radius)}
+.compact-ui .cmp-history{border:0;padding:0;background:transparent;margin:4px 0}
+.compact-ui .cmp-history>summary{padding:10px 0;color:var(--text-secondary);font-size:12.5px}
 [data-theme="dark"] input:not([type="checkbox"], [type="range"]),
 [data-theme="dark"] select {
   background: var(--surface-subtle);

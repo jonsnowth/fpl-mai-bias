@@ -252,15 +252,24 @@ function initDisplayAndPwa() {
     document.body.append(popMenu);
     const positionSettings = () => {
       const rect = popBtn.getBoundingClientRect();
+      const viewport = window.visualViewport;
+      const width = viewport?.width || window.innerWidth;
+      const height = viewport?.height || window.innerHeight;
+      const offsetX = viewport?.offsetLeft || 0;
+      const offsetY = viewport?.offsetTop || 0;
+      const menuWidth = Math.min(340, width - 24);
+      const left = offsetX + Math.max(12, Math.min(rect.right - offsetX - menuWidth, width - menuWidth - 12));
+      const top = offsetY + Math.max(12, Math.min(rect.bottom - offsetY + 8, height * 0.22));
       Object.assign(popMenu.style, {
-        position: "fixed", left: "12px", right: "auto",
-        top: `${Math.min(rect.bottom + 8, window.innerHeight * 0.22)}px`,
-        width: "min(340px, calc(100vw - 24px))", maxWidth: "calc(100vw - 24px)",
-        maxHeight: `calc(100dvh - ${Math.min(rect.bottom + 8, window.innerHeight * 0.22)}px - 84px)`,
+        position: "fixed", left: `${left}px`, right: "auto",
+        top: `${top}px`, width: `${menuWidth}px`, maxWidth: `${width - 24}px`,
+        maxHeight: `${Math.max(44, offsetY + height - top - 84)}px`,
         overflowY: "auto", boxSizing: "border-box", zIndex: "1000"
       });
     };
     window.addEventListener("resize", positionSettings);
+    window.visualViewport?.addEventListener("resize", positionSettings);
+    window.visualViewport?.addEventListener("scroll", positionSettings);
     const syncPopAria = () => popBtn.setAttribute("aria-expanded", popMenu.classList.contains("hidden") ? "false" : "true");
     syncPopAria();
     popBtn.addEventListener("click", (e) => {
