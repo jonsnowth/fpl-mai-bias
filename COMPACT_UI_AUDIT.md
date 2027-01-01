@@ -65,4 +65,4 @@ Axe scans cover 13 pages at 390 and 820 px in both themes. The final scan found 
 
 Editorial follow-up: selected standings and scout filters now use the same orange action pair as other primary controls (`#ffffff` on `#c2410c`, 5.18:1). Mobile team names stay visible beside the page title at 320, 390 and 430 px.
 
-Hierarchy follow-up keeps the same contrast pairs. Pitch starts on the field, live points start on the large score, and league tables keep sticky rank and team columns while extra analysis stays collapsed.
+Hierarchy follow-up keeps the same contrast pairs. Pitch starts on the field, live points start on the large score, and league tables keep sticky rank and team columns while extra analysis stays collapsed. Scout names stay on one line on a 390 px screen, and NBCC ranking stays above LINE and captain analysis.

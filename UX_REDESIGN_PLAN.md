@@ -6,7 +6,7 @@ Verification covers unittest, frontend runtime, route/interaction contracts, and
 
 Still outstanding: physical device testing, authenticated cross-device sync, Core Web Vitals from field data, and a full screen-reader audit.
 
-The pitch now opens on the field with a short team strip after it. Live score leads the points page. Scout column sets stay in one scrolling row. Injury tables keep the player and status visible on a narrow screen. League ranking sits above the extra analysis.
+The pitch now opens on the field with a short team strip after it. Live score leads the points page. Scout column sets stay in one scrolling row, and each scout row keeps the player name on one line. Injury tables keep the player and status visible on a narrow screen. League ranking sits above the extra analysis. NBCC share stays with the league title, while LINE copy and captain analysis sit in a disclosure under the ranking.
 
 ## Compact and contrast follow-up
 

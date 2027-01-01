@@ -53,7 +53,7 @@
   <link rel="stylesheet" href="/styles.css?v=26bcccbb" />
   <link rel="stylesheet" href="/styles-extra.css?v=5840a3d6" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="/styles-extra.css?v=5840a3d6" /></noscript>
-  <link rel="stylesheet" href="/compact-ui.css?v=4d48720c" />
+  <link rel="stylesheet" href="/compact-ui.css?v=fa641b53" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -1291,8 +1291,6 @@
           <div class="filter-row">
             <span class="badge-pill" title="กติกาเงินรางวัลรายสัปดาห์">🥇 60฿ · 🥈 40฿ · 🥉 20฿</span>
             <button id="nbccRefreshBtn" class="btn btn-secondary btn-sm" type="button">รีเฟรช</button>
-            <button id="nbccDeepScanBtn" class="btn btn-secondary btn-sm" type="button">วิเคราะห์กัปตัน</button>
-            <button id="nbccCopyLineTextBtn" class="btn btn-secondary btn-sm" type="button">คัดลอกสรุป LINE</button>
             <button id="nbccShareLineBtn" class="btn btn-primary btn-sm" type="button">แชร์รูปสรุป GW</button>
           </div>
         </div>
@@ -1330,6 +1328,14 @@
           </table>
         </div>
       </div>
+
+      <details class="compact-analysis nbcc-extra mt-12">
+        <summary>สรุป LINE และวิเคราะห์กัปตัน</summary>
+        <div class="filter-row mt-8">
+          <button id="nbccDeepScanBtn" class="btn btn-secondary btn-sm" type="button">วิเคราะห์กัปตัน</button>
+          <button id="nbccCopyLineTextBtn" class="btn btn-secondary btn-sm" type="button">คัดลอกสรุป LINE</button>
+        </div>
+      </details>
 
       <section id="nbccLiveCard" class="card mt-12 hidden"></section>
       <section id="nbccGwScoreCard" class="card mt-12 hidden" aria-live="polite"></section>
@@ -1659,7 +1665,7 @@
   </div>
 
   <script src="/core/ui-helpers.js?v=ecc82139" defer></script>
-  <script src="/core/api-swr.js?v=e33312f2" defer></script>
+  <script src="/core/api-swr.js?v=2da4233e" defer></script>
   <script src="/core/auth-sync.js?v=356f2c10" defer></script>
   <script src="/core/modals.js?v=97d16ba5" defer></script>
   <script src="/core/team-loader.js?v=cc45e553" defer></script>

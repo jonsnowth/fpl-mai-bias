@@ -1170,8 +1170,11 @@ select {
   }
   .editorial-ui .app-main .topbar { background: var(--navy) !important; }
   .editorial-ui .quick-toast {
-    top: calc(68px + env(safe-area-inset-top)) !important;
+    top: calc(128px + env(safe-area-inset-top)) !important;
     bottom: auto !important;
+  }
+  .editorial-ui:has(.group-chips:not(.hidden)) .quick-toast {
+    top: calc(168px + env(safe-area-inset-top)) !important;
   }
 }
 @media (max-width: 360px) {
@@ -1181,6 +1184,35 @@ select {
     height: 24px !important;
   }
 }
+
+/* Scout rows stay scannable: name on one line, extra badges and row actions below. */
+.editorial-ui #scoutTable .scout-id-main,
+.editorial-ui #scoutTable .scout-id-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+.editorial-ui #scoutTable .scout-id-cell :is(.watch-star-btn, .scout-player-name) {
+  min-height: 0 !important;
+  min-width: 0;
+  height: auto;
+}
+.editorial-ui #scoutTable .scout-player-name {
+  font-weight: 800;
+  min-width: 0;
+  white-space: nowrap;
+}
+.editorial-ui #scoutTable .pos-pill,
+.editorial-ui #scoutTable .scout-team,
+.editorial-ui #scoutTable .watch-star-btn { flex: none; }
+.editorial-ui #scoutTable .scout-id-extra:empty { display: none; }
+.editorial-ui .net-load-pill {
+  top: calc(68px + env(safe-area-inset-top));
+  bottom: auto;
+}
+.editorial-ui #tab-nbcc .nbcc-extra { margin-top: 12px; }
 
 /* Hierarchy pass: pitch, live score, scout rows, tables and league ranking first. */
 .editorial-ui .pitch-column > .fplr-kpi-bar {
@@ -1221,6 +1253,42 @@ select {
   z-index: 4;
 }
 @media (max-width: 760px) {
+  .editorial-ui #scoutTable th:first-child,
+  .editorial-ui #scoutTable td:first-child {
+    width: 188px;
+    min-width: 188px;
+    max-width: 188px;
+    white-space: normal;
+  }
+  .editorial-ui #scoutTable .pos-pill { display: none; }
+  .editorial-ui #scoutTable .scout-id-cell img,
+  .editorial-ui #scoutTable .scout-id-cell .team-flag,
+  .editorial-ui #scoutTable .scout-id-cell .flag { display: none; }
+  .editorial-ui #scoutTable .scout-player-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+    flex: 1 1 auto;
+  }
+  .editorial-ui #scoutTable .scout-team,
+  .editorial-ui #scoutTable .avail-badge,
+  .editorial-ui #scoutTable .scout-id-extra { display: none; }
+  .editorial-ui #scoutTable .scout-id-actions { margin-top: 4px; }
+  .editorial-ui #scoutTable .scout-id-cell .quick-cmp-btn,
+  .editorial-ui #scoutTable .scout-id-cell .shortlist-add-btn {
+    min-height: 44px !important;
+    min-width: 44px;
+    height: 44px;
+    padding: 0 8px !important;
+  }
+  .editorial-ui #tab-nbcc .nbcc-kpi-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .editorial-ui #tab-nbcc .nbcc-kpi-sub { display: none; }
+  .editorial-ui #tab-nbcc .nbcc-kpi-card { padding: 6px; }
+  .editorial-ui #tab-nbcc .nbcc-kpi-label { font-size: 10px; line-height: 1.25; }
+  .editorial-ui #tab-nbcc .nbcc-kpi-val { font-size: 13px; }
   .editorial-ui #tab-scout .scout-colsets {
     display: flex !important;
     flex-wrap: nowrap;

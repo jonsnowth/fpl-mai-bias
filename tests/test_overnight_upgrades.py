@@ -157,5 +157,19 @@ class TestOvernightUpgrades(unittest.TestCase):
         router = (ROOT / "static" / "core" / "router.js").read_text(encoding="utf-8")
         self.assertIn("item?.dataset.short", router)
 
+    def test_scout_rows_and_nbcc_ranking_stay_scannable(self):
+        html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+        css = (ROOT / "static" / "compact-ui.css").read_text(encoding="utf-8")
+        scout = (ROOT / "static" / "tabs" / "scout.js").read_text(encoding="utf-8")
+        self.assertIn('class="scout-id-cell"', scout)
+        self.assertIn("scout-id-main", scout)
+        self.assertIn("scout-id-actions", scout)
+        nbcc = html.split('id="tab-nbcc"', 1)[1].split('id="tab-creators"', 1)[0]
+        self.assertLess(nbcc.find('id="nbccLeaderboardCard"'), nbcc.find('id="nbccDeepScanBtn"'))
+        self.assertLess(nbcc.find('id="nbccShareLineBtn"'), nbcc.find('id="nbccLeaderboardCard"'))
+        self.assertIn("Scout rows stay scannable", css)
+        self.assertIn(".editorial-ui .net-load-pill", css)
+        self.assertEqual(css.count("{"), css.count("}"))
+
 if __name__ == "__main__":
     unittest.main()
