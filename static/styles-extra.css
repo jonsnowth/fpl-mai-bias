@@ -5459,3 +5459,8 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
 #liveSquadCard .pitch-row, #liveSquadCard .bench-row { align-items: stretch; }
 #liveSquadCard .live-node { display: flex; flex-direction: column; }
 #liveSquadCard .live-node .fplr-plate { flex: 1 0 auto; }
+
+/* Align the player plates in each lineup row as their contents vary. */
+:is(.pitch-fplr, #creatorResultArea, #wcResultArea) :is(.pitch-row, .bench-row) { align-items: stretch; }
+:is(#creatorResultArea, #wcResultArea) .player-node { display: flex; flex-direction: column; }
+:is(.pitch-fplr, #creatorResultArea, #wcResultArea) .player-node > .fplr-plate { flex: 1 0 auto; }
