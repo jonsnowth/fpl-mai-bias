@@ -41,7 +41,7 @@
 @media(max-width:1023px){
  .compact-ui #pitchContent{display:block}
  .compact-ui #pitchContent .fplr-header-card{padding:8px 10px!important;margin:0}
- .compact-ui:has(#tab-pitch.active) .hdr-subbar{display:none!important}
+ .compact-ui:has(#tab-pitch.active #pitchContent:not(.hidden)) .hdr-subbar{display:none!important}
  .compact-ui .sim-badge{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;padding:4px 8px;margin:6px 0;font-size:12px;border:1px solid var(--border);background:var(--bg-card)}
  .compact-ui .sim-badge strong{font-size:12px}
  .compact-ui .sim-badge .btn{padding:4px 8px}
@@ -66,7 +66,7 @@
 .compact-ui .hdr-icon-btn,.compact-ui .hdr-avatar-btn{width:44px;height:44px}
 .compact-ui .fplr-gw-bar .gw-switcher{gap:2px}
 .compact-ui .fplr-gw-bar .gw-select{max-width:84px;padding:4px}
-.compact-ui .compact-deadline #deadlineText{font-size:11px}
+.compact-ui .compact-deadline{font-size:11px}
 }
 
 .compact-ui .pitch-toolbar>select,.compact-ui .pitch-toolbar>button,.compact-ui .pitch-toolbar>details{margin:0;align-self:center}
@@ -710,3 +710,14 @@ select {
 .ui-guide-list { display: grid; gap: 10px; font-size: 13px; line-height: 1.6; }
 .ui-guide-list--compact { gap: 8px; }
 .ui-guide-subhead { margin: 16px 0 6px; font-size: 15px; }
+
+@media (min-width: 761px) and (max-width: 1023px) {
+  .compact-ui #pitchContent { display: block; }
+}
+.compact-ui #fdrTable :is(th,td):first-child {
+  position: sticky;
+  left: 0;
+  background: var(--bg-card);
+  z-index: 3;
+}
+.compact-ui :focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }

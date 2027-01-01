@@ -12,6 +12,7 @@
   const body=make('div','compact-sheet-body'); tools.append(heading,body); document.body.append(tools);
   const more=make('button','btn btn-secondary','⋯'); more.type='button'; more.setAttribute('aria-label','เครื่องมือจัดทีม'); more.setAttribute('aria-haspopup','dialog');
   more.addEventListener('click',()=>tools.showModal()); tools.addEventListener('click',e=>{if(e.target===tools) tools.close();});
+  tools.addEventListener('click',e=>{if(e.target.closest('#weekSummaryBtn,#exportPitchBtn,#shareGwCardBtn,#resetSavedSquadBtn')) tools.close();},true);
   const actions=make('div','compact-primary-actions');
   move('#autoLineupBtn',actions); move('#saveSquadBtn',actions);
   for(const s of ['#weekSummaryBtn','#pitchShareMenu','#resetSavedSquadBtn']) move(s,body);
@@ -22,14 +23,14 @@
   const chips=q('.fplr-chips-drop');
   move('#pitchFormationSelect',toolbar); move('#pitchStatSelect',toolbar); if(chips) toolbar.append(chips); toolbar.append(more);
   q('#pitchStatSelect').classList.remove('tip-hidden');
-  const deadline=make('span','compact-deadline'); move('#deadlineText',deadline); q('.fplr-gw-bar').append(deadline);
+  const deadline=make('span','compact-deadline'); const deadlineText=q('#deadlineText'); deadline.append(deadlineText.cloneNode(true)); deadline.firstElementChild.removeAttribute('id'); new MutationObserver(()=>{deadline.firstElementChild.textContent=deadlineText.textContent; deadline.title=deadlineText.title;}).observe(deadlineText,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['title']}); q('.fplr-gw-bar').append(deadline);
   move('#guideBtn',q('#settingsPopover'));
   // Keep analysis mounted so lazy data and delegated events continue to work.
   const side=q('#pitchContent > .sidebar-column');
   if(side){ const analysis=make('details','compact-analysis compact-side'); analysis.append(make('summary','','กัปตัน ชิป และการวิเคราะห์')); side.before(analysis); analysis.append(side); }
   let start=null; const bar=q('.fplr-gw-bar');
-  bar.addEventListener('touchstart',e=>{start=e.touches[0].clientX;},{passive:true});
-  bar.addEventListener('touchend',e=>{if(start===null)return;const d=e.changedTouches[0].clientX-start;start=null;if(Math.abs(d)>60 && !e.target.closest('select,button,summary'))q(d<0?'#nextGwPitchBtn':'#prevGwPitchBtn')?.click();},{passive:true});
+  bar.addEventListener('touchstart',e=>{start=e.touches[0];},{passive:true});
+  bar.addEventListener('touchend',e=>{if(start===null)return;const end=e.changedTouches[0];const d=end.clientX-start.clientX;const dy=end.clientY-start.clientY;start=null;if(Math.abs(d)>60 && Math.abs(d)>Math.abs(dy)*1.5 && !e.target.closest('select,button,summary'))q(d<0?'#nextGwPitchBtn':'#prevGwPitchBtn')?.click();},{passive:true});
   const scrolls=new Map(); let last=location.hash||'#pitch';
   window.addEventListener('hashchange',()=>{scrolls.set(last,scrollY);last=location.hash;requestAnimationFrame(()=>window.scrollTo(0,scrolls.get(last)||0));});
 })();

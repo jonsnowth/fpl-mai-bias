@@ -206,25 +206,33 @@ function loadPostGwReview(tid, gw) {
   }
   host.innerHTML = `<div class="card"><div class="muted">⏳ กำลังวิเคราะห์ Luck vs Skill Scorecard...</div></div>`;
   const qs = `team_id=${encodeURIComponent(tid)}${gw ? `&gw=${encodeURIComponent(gw)}` : ""}`;
-  const trend = cachedApiGet(`/api/post-gw-trend?team_id=${encodeURIComponent(tid)}`, 5 * 60 * 1000).catch(() => null);
   return Promise.all([loadLazyExtras(), cachedApiGet(`/api/post-gw-review?${qs}`, 5 * 60 * 1000)])
     .then(([, data]) => {
       if (seq !== postSeq || !isTeamContext(tid, epoch)) return;
       const render = (value) => window.FPLLazyExtras?.renderPostGwReview(host, data, (nextGw) => loadPostGwReview(tid, nextGw), value);
       render(null);
       const placeholder = host.querySelector('.pgr-trend-card');
-      if (placeholder) placeholder.textContent = 'กำลังโหลดกราฟย้อนหลัง…';
-      trend.then(value => {
-        if (seq !== postSeq || !isTeamContext(tid, epoch)) return;
-        if (!value) {
-          if (placeholder) placeholder.textContent = 'โหลดกราฟย้อนหลังไม่สำเร็จ ลองเปิดหน้านี้อีกครั้ง';
-          return;
+      if (!placeholder) return;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "btn btn-secondary";
+      button.textContent = "ดูกราฟย้อนหลัง";
+      placeholder.replaceChildren(button);
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        button.textContent = "กำลังโหลดกราฟย้อนหลัง…";
+        try {
+          const value = await cachedApiGet(`/api/post-gw-trend?team_id=${encodeURIComponent(tid)}`, 5 * 60 * 1000);
+          if (seq !== postSeq || !isTeamContext(tid, epoch)) return;
+          const temporary = document.createElement("div");
+          window.FPLLazyExtras.renderPostGwReview(temporary, data, (nextGw) => loadPostGwReview(tid, nextGw), value);
+          const graph = temporary.querySelector(".pgr-trend-card");
+          if (graph) placeholder.replaceWith(graph);
+          else placeholder.textContent = "ยังไม่มีข้อมูลกราฟย้อนหลัง";
+        } catch {
+          button.disabled = false;
+          button.textContent = "โหลดกราฟไม่สำเร็จ · ลองอีกครั้ง";
         }
-        // Render the graph separately so a late response never resets the selected GW.
-        const temporary = document.createElement('div');
-        window.FPLLazyExtras.renderPostGwReview(temporary, data, (nextGw) => loadPostGwReview(tid, nextGw), value);
-        const graph = temporary.querySelector('.pgr-trend-card');
-        if (placeholder && graph) placeholder.replaceWith(graph);
       });
     })
     .catch((err) => {

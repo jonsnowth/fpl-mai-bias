@@ -595,17 +595,21 @@ class TeamMixin:
                 if (time.monotonic() - cached_at) < _POST_GW_REVIEW_TTL_SECONDS:
                     return cached_payload
 
-        with ThreadPoolExecutor(max_workers=2) as pool:
+        actuals_live = load_gw_actuals(gw)
+        with ThreadPoolExecutor(max_workers=3 if actuals_live is None else 2) as pool:
             f_picks = pool.submit(self.client.get_entry_picks, team_id, gw)
             f_tr = pool.submit(self.client.get_entry_transfers, team_id)
+            f_live = (
+                pool.submit(self.client.get_event_live, gw, finished=is_finished_gw)
+                if actuals_live is None else None
+            )
             picks, transfers = f_picks.result(), f_tr.result()
+            live_raw = f_live.result() if f_live is not None else None
 
-        actuals_live = load_gw_actuals(gw)
         fallback_elements: dict[int, dict[str, Any]] = {
             int(e["id"]): e for e in (bootstrap.get("elements") or [])
         }
-        if actuals_live is None:
-            live_raw = self.client.get_event_live(gw, finished=is_finished_gw)
+        if live_raw is not None:
             actuals_live = {
                 int(el["id"]): {
                     "points": int((el.get("stats") or {}).get("total_points", 0) or 0),
