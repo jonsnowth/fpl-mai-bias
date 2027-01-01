@@ -2,7 +2,7 @@
 :root { --ui-space:12px; --ui-radius:14px; --ui-target:44px; --ui-motion:160ms; }
 .compact-ui .tab-panel :is(.card,.page-tools,.hero-empty,.fplr-header-card){border-radius:var(--ui-radius)!important;box-shadow:none!important;background:var(--bg-card)!important;border-color:var(--border)!important}
 .compact-ui .tab-panel .card .card {box-shadow:none;border:0;border-radius:0}
-.compact-ui :is(button,summary,select,input:not([type=checkbox],[type=range])){min-height:var(--ui-target)}
+.compact-ui :is(button,summary,select,input:not([type=checkbox],[type=range])){min-height:var(--ui-target);box-sizing:border-box}
 .compact-ui .fplr-gw-tabs,.compact-ui #pitchStatSeg,.compact-ui .pitch-toolbar>.ptb-left,.compact-ui .pitch-toolbar>.ptb-right{display:none!important}
 .compact-ui .fplr-gw-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:nowrap;padding:0}
 .compact-ui .fplr-gw-left{min-width:0;flex:none}
@@ -262,6 +262,17 @@ body {
   border-top: 1px solid var(--border-subtle);
   color: var(--text-secondary);
 }
+@media (max-width: 760px) {
+  .compact-ui .topbar:has(.topbar-team-name:not(.hidden)) .brand { flex: 1 1 0 !important; min-width: 0; }
+  .compact-ui .topbar:has(.topbar-team-name:not(.hidden)) .brand h1 { display: none; }
+  .compact-ui .topbar:has(.topbar-team-name:not(.hidden)) .brand-text { min-width: 0; }
+  .compact-ui .topbar:has(.topbar-team-name:not(.hidden)) .topbar-team-name { width: auto; max-width: 100%; }
+  .compact-ui .topbar .brand-logo { width: 30px !important; height: 30px !important; }
+  .compact-ui .group-chips .gc-chip { padding: 6px 10px; }
+  .compact-ui #tab-compare .section-toolbar { padding: 0; gap: 8px; }
+  .compact-ui #tab-compare .compare-controls { margin-top: 8px; gap: 6px; }
+  .compact-ui #tab-compare .cmp-window-bar { border: 0; }
+}
 .app-sidebar {
   background: var(--surface-card);
   border-right: 1px solid var(--border-subtle);
@@ -298,10 +309,15 @@ body {
   background: var(--brand-soft) !important;
 }
 .group-chips .gc-chip {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 6px 12px;
   background: var(--surface-card);
   border: 1px solid var(--border-subtle);
   color: var(--text-secondary);
-  border-radius: var(--rad-pill);
+  border-radius: 12px;
 }
 .group-chips .gc-chip.active {
   background: var(--text-primary);
