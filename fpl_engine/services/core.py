@@ -146,9 +146,11 @@ class ServiceCore:
             target_ids = list(dict.fromkeys(list(extra_ids or [])))
             if include_candidates:
                 target_ids = list(dict.fromkeys(target_ids + self._get_top_candidate_ids(bootstrap, limit=100)))
-            summaries = self.client.get_element_summaries_bulk(target_ids)
-            clubelo_map = None  # ClubElo dropped from the goal model
-            market_odds = self.client.get_market_odds_epl()
+            # The odds feed and the FPL player summaries are independent.
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                odds_request = pool.submit(self.client.get_market_odds_epl)
+                summaries = self.client.get_element_summaries_bulk(target_ids)
+                market_odds = odds_request.result()
             proj = build_player_projections(
                 bootstrap,
                 fixtures,
@@ -156,7 +158,6 @@ class ServiceCore:
                 gw_ctx["next_gw"],
                 horizon=horizon,
                 team_goal_bias=team_goal_bias,
-                clubelo_map=clubelo_map,
                 market_odds=market_odds,
                 model_weights=model_weights,
                 pens_taken=load_pens_taken(bootstrap),
@@ -220,21 +221,15 @@ class ServiceCore:
         model_weights: dict[str, float] | None = None,
         sim_swaps: list[tuple[int, int]] | None = None,
     ) -> dict[str, Any]:
-        bootstrap = self.client.get_bootstrap()
-        fixtures = self.client.get_fixtures()
-        gw_ctx = get_gw_context(bootstrap)
-        current_gw = gw_ctx["current_gw"]
-        unfinished_teams = set()
-        for fx in fixtures:
-            if fx.get("event") == current_gw and not (fx.get("finished") or fx.get("finished_provisional")):
-                unfinished_teams.add(int(fx["team_h"]))
-                unfinished_teams.add(int(fx["team_a"]))
-        next_gw = gw_ctx["next_gw"]
-
         with ThreadPoolExecutor(max_workers=4) as pool:
+            f_bootstrap = pool.submit(self.client.get_bootstrap)
             f_entry = pool.submit(self.client.get_entry, team_id)
             f_hist = pool.submit(self.client.get_entry_history, team_id)
             f_tr = pool.submit(self.client.get_entry_transfers, team_id)
+            bootstrap = f_bootstrap.result()
+            gw_ctx = get_gw_context(bootstrap)
+            current_gw = gw_ctx["current_gw"]
+            next_gw = gw_ctx["next_gw"]
             f_picks = pool.submit(self.client.get_entry_picks, team_id, current_gw)
             entry = f_entry.result()
             history = f_hist.result()

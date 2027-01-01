@@ -53,7 +53,7 @@
   <link rel="stylesheet" href="/styles.css?v=a10bdc84" />
   <link rel="stylesheet" href="/styles-extra.css?v=cc125d09" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="/styles-extra.css?v=cc125d09" /></noscript>
-  <link rel="stylesheet" href="/compact-ui.css?v=e0ad8b80" />
+  <link rel="stylesheet" href="/compact-ui.css?v=bbb48cc8" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -522,6 +522,7 @@
         </div>
 
         <div id="transfersContent" class="hidden">
+          <div class="tr-refresh-row"><button id="recalcTransfersBtn" class="btn btn-secondary" type="button">คำนวณใหม่</button></div>
           <div id="trLockBar" class="tr-lockbar hidden"></div>
           <!-- U7: one-line answer before the details -->
           <div id="trVerdict" class="tr-verdict" role="status"></div>
@@ -1652,11 +1653,11 @@
   <script src="/core/api-swr.js?v=e15c7039" defer></script>
   <script src="/core/auth-sync.js?v=356f2c10" defer></script>
   <script src="/core/modals.js?v=52bf137f" defer></script>
-  <script src="/core/team-loader.js?v=bd39ae48" defer></script>
+  <script src="/core/team-loader.js?v=c9ee1267" defer></script>
   <script src="/core/router.js?v=577262af" defer></script>
   <script src="/tabs/pitch.js?v=db2b8de1" defer></script>
-  <script src="/core/compact-ui.js?v=f3bb2956" defer></script>
-  <script src="/app.js?v=c2ef2eb9" defer></script>
+  <script src="/core/compact-ui.js?v=b7db560a" defer></script>
+  <script src="/app.js?v=570874a6" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads
     // after the page is interactive instead of competing with the first render.

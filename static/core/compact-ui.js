@@ -13,6 +13,19 @@
   const more=make('button','btn btn-secondary','⋯'); more.type='button'; more.setAttribute('aria-label','เครื่องมือจัดทีม'); more.setAttribute('aria-haspopup','dialog');
   more.addEventListener('click',()=>tools.showModal()); tools.addEventListener('click',e=>{if(e.target===tools) tools.close();});
   tools.addEventListener('click',e=>{if(e.target.closest('#weekSummaryBtn,#exportPitchBtn,#shareGwCardBtn,#resetSavedSquadBtn')) tools.close();},true);
+  // Keep evaluation above the model tuning controls in both visual and reading order.
+  const modelGrid = q('#tab-model .mwx-grid');
+  if (modelGrid) {
+    const evaluation = make('div', 'compact-model-evaluation');
+    modelGrid.before(evaluation);
+    move('#backtestCard', evaluation);
+    move('#modelGwEvalCard', evaluation);
+    const settings = make('details', 'compact-analysis');
+    settings.append(make('summary', '', 'สูตรและค่าขั้นสูง'));
+    modelGrid.before(settings);
+    settings.append(modelGrid);
+  }
+
   const scoutFilters = q('.scout-accordion');
   if (scoutFilters) {
     const filterTrigger = make('button', 'btn btn-secondary scout-filter-trigger', 'ตัวกรองนักเตะ');

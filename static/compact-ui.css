@@ -749,3 +749,10 @@ select {
 @media (max-width: 760px) {
   .compact-ui .quick-toast { bottom: auto; }
 }
+
+.compact-ui .tr-refresh-row { display: flex; justify-content: flex-end; margin-block-end: 8px; }
+
+.compact-model-evaluation { display: grid; gap: 12px; margin-block: 12px; }
+@media (min-width: 900px) {
+  .compact-model-evaluation { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

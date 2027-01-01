@@ -242,9 +242,9 @@ def _transfers(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
         return SERVICE.get_transfer_recommendations(**options)
 
     if q.force_refresh:
-        SERVICE._invalidate_prefix("base_proj:")
+        # Re-run the recommendation search with the current inputs. Shared projections
+        # have their own data fingerprint and lifetime and serve other managers too.
         SERVICE._resp_cache.pop(key, None)
-        return compute()
     return SERVICE._cached(key, 45, compute, max_stale=45)
 
 
@@ -877,6 +877,11 @@ def run_server(host: str | None = None, port: int | None = None) -> None:
 
     def _warm_up() -> None:
         t0 = time.time()
+        try:
+            # Transfer recommendations use projections through eight GWs even with a shorter view.
+            SERVICE._load_projections(horizon=8, model_weights=parse_mw(live_mw_param()))
+        except Exception as exc:
+            print(f"[warmup] transfer projections failed: {exc}", flush=True)
         warm_routes()  # what the first visitor will actually request
         print(f"[warmup] site routes (live weights) {time.time() - t0:.0f}s", flush=True)
         for name, fn in [

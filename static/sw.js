@@ -1,4 +1,4 @@
-const CACHE_NAME = "fpl-pro-shell-a6449130";
+const CACHE_NAME = "fpl-pro-shell-9f133e69";
 const SHELL_ASSETS = ["/", "/manifest.json", "/icon-192.png", "/icon-512.png"];
 
 // Auto-activate new service worker on install so mobile PWAs pick up deploys immediately.

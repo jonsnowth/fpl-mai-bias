@@ -181,3 +181,20 @@ class TestQuery(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class TestTransferRefresh(unittest.TestCase):
+    def test_refresh_keeps_shared_forecast_and_other_recommendations(self):
+        handler, match = match_get_route("/api/transfers/9")
+        service = mock.MagicMock()
+        service._resp_cache = {"base_proj:shared": object(), "transfers:other": object()}
+        service._cached.side_effect = lambda key, ttl, compute, **opts: compute()
+        with mock.patch.object(server, "SERVICE", service):
+            handler(None, match, Query("horizon=5"))
+            key = service._cached.call_args.args[0]
+            service._resp_cache[key] = object()
+            handler(None, match, Query("horizon=5&force_refresh=1"))
+        self.assertEqual(service._cached.call_args.args[0], key)
+        self.assertNotIn(key, service._resp_cache)
+        self.assertIn("base_proj:shared", service._resp_cache)
+        self.assertIn("transfers:other", service._resp_cache)
+        self.assertEqual(service.get_transfer_recommendations.call_count, 2)

@@ -916,6 +916,10 @@ function bindEvents() {
     }
   });
 
+  $("#recalcTransfersBtn")?.addEventListener("click", () => {
+    if (state.teamId && !state.pendingTeamId) loadTransfersForTeam(state.teamId, { forceRefresh: true });
+  });
+
   // Injuries
   $("#injMinEoSelect")?.addEventListener("change", loadInjuriesReport);
   $("#injStatusSelect")?.addEventListener("change", loadInjuriesReport);

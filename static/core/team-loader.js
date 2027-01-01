@@ -82,11 +82,12 @@ function transfersUrl(teamId, forceRefresh = false) {
 
 // While the plan is being computed the empty state says so, instead of offering to start it again.
 function setTransfersPending(on) {
-  const btn = $("#calcTransfersBtn");
-  if (!btn) return;
-  if (!btn.dataset.label) btn.dataset.label = btn.textContent;
-  btn.textContent = on ? "กำลังคำนวณแผน…" : btn.dataset.label;
-  btn.disabled = !!on;
+  for (const btn of $$("#calcTransfersBtn, #recalcTransfersBtn")) {
+    if (!btn.dataset.label) btn.dataset.label = btn.textContent;
+    btn.textContent = on ? "กำลังคำนวณแผน…" : btn.dataset.label;
+    btn.disabled = !!on;
+  }
+  $("#trVerdict")?.setAttribute("aria-busy", String(on));
 }
 
 // Background or on-demand: both share one request (cachedApiGet), and the tab is drawn as soon as it lands.
@@ -96,7 +97,8 @@ function fetchTransfers(teamId, { forceRefresh = false } = {}) {
   const seq = ++transferSeq;
   const current = () => seq === transferSeq && isTeamContext(teamId, epoch) && transfersUrl(teamId, forceRefresh) === url;
   setTransfersPending(true);
-  return cachedApiGet(url, 5 * 60 * 1000)
+  const request = forceRefresh ? apiGet(url, { quiet: true }) : cachedApiGet(url, 5 * 60 * 1000);
+  return request
     .then((tr) => {
       if (!current() || !tr) return null; // another team was loaded meanwhile
       state.transferData = tr;
@@ -114,20 +116,14 @@ function fetchTransfers(teamId, { forceRefresh = false } = {}) {
 
 function ensureTransferPanel() {
   if (!state.teamId || state.pendingTeamId || state.transferData || $("#calcTransfersBtn")?.disabled) return;
-  const epoch = teamEpoch;
-  fetchTransfers(state.teamId).then(tr => {
-    if (tr && epoch === teamEpoch && $("#tab-transfers.active") && !$("#tr-sub-chips.active")) renderChipPlannerLazy();
-  }).catch(err => showError(err.message));
+  fetchTransfers(state.teamId).catch(err => showError(err.message));
 }
-async function loadTransfersForTeam(teamId) {
+async function loadTransfersForTeam(teamId, { forceRefresh = false } = {}) {
   if (!teamId) return;
   try {
-    showLoading("กำลังคำนวณแผนเปลี่ยนตัว (Top 100)...");
-    await fetchTransfers(teamId);
+    await fetchTransfers(teamId, { forceRefresh });
   } catch (err) {
     showError(`คำนวณแผนเปลี่ยนตัวไม่สำเร็จ: ${err.message || "เกิดข้อผิดพลาด"}`);
-  } finally {
-    hideLoading();
   }
 }
 
