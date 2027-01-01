@@ -49,32 +49,63 @@ try {
       try {
         await p.waitForSelector("#pitchRowGK .player-node, #pitchEmptyState:not(.hidden)", {timeout: 45000});
       } catch {}
-      await p.waitForTimeout(1200);
+      try {
+        await p.waitForFunction(() => (state?.playersIndex || []).length > 50, null, {timeout: 45000});
+      } catch {}
+      try {
+        await p.waitForFunction(() => !document.querySelector(".quick-toast.show"), null, {timeout: 8000});
+      } catch {}
+      await p.waitForTimeout(400);
       for (const tab of routes) {
         await openNav(p, width, tab);
         if (tab === "compare") {
           const hasResult = await p.locator("#compareResult .h2h-row").count();
           if (!hasResult) {
-            const names = mode === "local" ? ["Player 9", "Player 10"] : ["Haaland", "Salah"];
+            const names = mode === "local" ? ["Player 9", "Player 10"] : ["Haaland", "Saka"];
             try {
               await p.fill("#cmpSearch1", names[0]);
-              await p.locator("#cmpAc1 button").first().waitFor({timeout: 8000});
-              await p.locator("#cmpAc1 button").first().click();
+              await p.locator("#cmpAc1 .cmp-ac-item").first().waitFor({timeout: 12000});
+              await p.locator("#cmpAc1 .cmp-ac-item").first().click();
               await p.fill("#cmpSearch2", names[1]);
-              await p.locator("#cmpAc2 button").first().waitFor({timeout: 8000});
-              await p.locator("#cmpAc2 button").first().click();
-              await p.waitForSelector("#compareResult .h2h-row", {timeout: 15000});
+              await p.locator("#cmpAc2 .cmp-ac-item").first().waitFor({timeout: 12000});
+              await p.locator("#cmpAc2 .cmp-ac-item").first().click();
+              await p.waitForSelector("#compareResult .h2h-row", {timeout: 20000});
             } catch {}
           }
         }
         if (tab === "scout") {
-          try { await p.waitForSelector("#scoutTable tbody tr td", {timeout: 12000}); } catch {}
+          try { await p.waitForSelector("#scoutTable tbody tr td", {timeout: 20000}); } catch {}
         }
         if (tab === "fixtures") {
-          try { await p.waitForSelector("#fdrTable tbody tr", {timeout: 15000}); } catch {}
+          try { await p.waitForSelector("#fdrTable tbody tr", {timeout: 20000}); } catch {}
         }
-        if (tab === "live" || tab === "postreview" || tab === "nbcc" || tab === "league") {
-          await p.waitForTimeout(1500);
+        if (tab === "standings") {
+          try { await p.waitForSelector("#standingsTable tbody tr td", {timeout: 20000}); } catch {}
+        }
+        if (tab === "transfers") {
+          try { await p.waitForSelector(".tr-hero-title, .tr-hero", {timeout: 25000}); } catch {}
+        }
+        if (tab === "injuries") {
+          try { await p.waitForSelector("#injuriesSection tbody tr, #injuriesSection .inj-row, #injuriesSection .data-table tbody tr", {timeout: 20000}); } catch {}
+        }
+        if (tab === "league") {
+          try {
+            const first = await p.locator("#leagueSelect option").nth(1).getAttribute("value");
+            if (first) {
+              await p.selectOption("#leagueSelect", first);
+              await p.locator("#loadLeagueBtn").click();
+            }
+            await p.waitForSelector("#leagueTable tbody tr td", {timeout: 25000});
+          } catch {}
+        }
+        if (tab === "nbcc") {
+          try { await p.waitForSelector("#nbccLeaderboardTable tbody tr td", {timeout: 25000}); } catch {}
+        }
+        if (tab === "model") {
+          try { await p.waitForFunction(() => !/กำลังโหลด|กำลังคำนวณ/.test(document.querySelector("#tab-model")?.innerText || ""), null, {timeout: 20000}); } catch {}
+        }
+        if (tab === "live" || tab === "postreview" || tab === "nbcc" || tab === "league" || tab === "transfers") {
+          await p.waitForTimeout(800);
         } else {
           await p.waitForTimeout(350);
         }

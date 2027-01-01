@@ -133,6 +133,11 @@ class TestOvernightUpgrades(unittest.TestCase):
         self.assertIn(".dup-page-title", css)
         self.assertIn(".fdr-2 { background: #0f766e", css)
         self.assertIn("MODERN FOOTBALL EDITORIAL", css)
+        self.assertIn(".editorial-ui #tab-standings .standings-mode-btn.btn-primary", css)
+        self.assertIn("max-width: 38%", css)
+        self.assertIn("bottom: calc(80px + env(safe-area-inset-bottom))", css)
+        helpers = (ROOT / "static" / "core" / "ui-helpers.js").read_text(encoding="utf-8")
+        self.assertIn("กำลังโหลดรายชื่อนักเตะ", helpers)
         self.assertEqual(css.count("{"), css.count("}"))
 
 if __name__ == "__main__":

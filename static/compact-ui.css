@@ -1126,18 +1126,58 @@ select {
 }
 .editorial-ui .scout-quick-filters .scout-qf-btn.btn-primary,
 .editorial-ui .scout-colsets .scout-colset-btn.btn-primary,
-.editorial-ui .minimal-pill.btn-primary {
+.editorial-ui .minimal-pill.btn-primary,
+.editorial-ui #tab-scout .scout-colset-btn.btn-primary,
+.editorial-ui #tab-standings .standings-mode-btn.btn-primary,
+.editorial-ui #tab-standings .standings-gw-preset.btn-primary {
   background: var(--action) !important;
   border-color: var(--action) !important;
   color: var(--on-action) !important;
 }
 @media (max-width: 760px) {
-  .editorial-ui .topbar-page-info { flex: 1 1 auto; min-width: 0; }
-  .editorial-ui #topbarPageTitle { max-width: none; }
-  .editorial-ui .topbar .topbar-team-name { max-width: 108px !important; }
+  .editorial-ui .topbar-page-info {
+    flex: 1 1 0 !important;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .editorial-ui #topbarPageTitle {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .editorial-ui .app-main .topbar .brand {
+    display: flex !important;
+    flex: 0 1 auto !important;
+    min-width: 0;
+    max-width: 38%;
+    overflow: hidden;
+    gap: 6px;
+  }
+  .editorial-ui .topbar .brand-text {
+    min-width: 0;
+    overflow: hidden;
+  }
+  .editorial-ui .topbar .topbar-team-name {
+    display: block;
+    max-width: 100% !important;
+    min-height: 32px;
+    line-height: 32px !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .editorial-ui .app-main .topbar { background: var(--navy) !important; }
   .editorial-ui .quick-toast {
-    top: calc(72px + env(safe-area-inset-top)) !important;
-    bottom: auto !important;
+    top: auto !important;
+    bottom: calc(80px + env(safe-area-inset-bottom)) !important;
+  }
+}
+@media (max-width: 360px) {
+  .editorial-ui .app-main .topbar .brand { display: flex !important; }
+  .editorial-ui .topbar .brand-logo {
+    width: 24px !important;
+    height: 24px !important;
   }
 }

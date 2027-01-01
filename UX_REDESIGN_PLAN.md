@@ -8,4 +8,4 @@ Still outstanding: physical device testing, authenticated cross-device sync, Cor
 
 ## Compact and contrast follow-up
 
-See `COMPACT_UI_AUDIT.md` for shared-component contrast pairs, test scope and limits. The editorial pass adds navy surfaces, FDR cell contrast, duplicate-title suppression, injury filter sheets, and live rank next to the large score.
+See `COMPACT_UI_AUDIT.md` for shared-component contrast pairs, test scope and limits. The editorial pass adds navy surfaces, FDR cell contrast, duplicate-title suppression, injury filter sheets, and live rank next to the large score. Follow-up keeps the mobile team switcher readable without covering the page title, places deadline toasts above the bottom navigation, and uses the orange action colour for selected standings and scout filters.

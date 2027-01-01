@@ -62,3 +62,5 @@ Calculated WCAG relative luminance for the exact shared foreground/background to
 `tests/e2e_compact_system.mjs` covers 13 routes at nine requested viewports in both themes (234 page checks), using actual navigation controls, player autocomplete, comparison response rendering, history selection, swapping players and settings/Escape. Fixture screenshots use identical data before and after. Full screenshots and metrics are in ignored `test-results/compact-before` and `test-results/compact-after`.
 
 Axe scans cover 13 pages at 390 and 820 px in both themes. The final scan found no automatic violations in those 52 fixture scans; incomplete/manual checks remain. Fixture data cannot verify real league contents, authenticated Google Login or Firestore sync. Browser emulation does not replace physical Android/iPad testing or screen-reader review. Lab interaction/CLS values are not field Core Web Vitals.
+
+Editorial follow-up: selected standings and scout filters now use the same orange action pair as other primary controls (`#ffffff` on `#c2410c`, 5.18:1). Mobile team names stay visible beside the page title at 320, 390 and 430 px.

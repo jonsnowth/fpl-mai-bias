@@ -466,6 +466,11 @@ function wirePlayerAutocomplete(inputId, listId) {
     const raw = (input.value || "").trim();
     const q = raw.includes("[#") ? "" : normSearch(raw);
     const pool = Array.isArray(state.playersIndex) ? state.playersIndex : [];
+    if (!pool.length) {
+      list.innerHTML = `<div class="cmp-ac-empty muted">กำลังโหลดรายชื่อนักเตะ…</div>`;
+      list.classList.remove("hidden");
+      return;
+    }
     const matches = (q
       ? pool
           .filter(
