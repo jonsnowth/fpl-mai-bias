@@ -5454,3 +5454,8 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
   border-radius: 8px; background: var(--bg-card); color: var(--text);
   text-align: center;
 }
+
+/* Keep player plates aligned when match events wrap onto extra lines. */
+#liveSquadCard .pitch-row, #liveSquadCard .bench-row { align-items: stretch; }
+#liveSquadCard .live-node { display: flex; flex-direction: column; }
+#liveSquadCard .live-node .fplr-plate { flex: 1 0 auto; }
