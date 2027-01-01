@@ -1112,7 +1112,7 @@ select {
   .editorial-ui .sidebar-collapse-btn { display: none !important; }
   .editorial-ui .inj-filter-trigger { display: inline-flex; }
   .editorial-ui .live-hero-score strong { font-size: 44px !important; }
-  .editorial-ui main { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .editorial-ui main { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 }
 @media (min-width: 761px) {
   .editorial-ui .app-main { background: var(--surface-page); }
@@ -1170,8 +1170,8 @@ select {
   }
   .editorial-ui .app-main .topbar { background: var(--navy) !important; }
   .editorial-ui .quick-toast {
-    top: auto !important;
-    bottom: calc(80px + env(safe-area-inset-bottom)) !important;
+    top: calc(68px + env(safe-area-inset-top)) !important;
+    bottom: auto !important;
   }
 }
 @media (max-width: 360px) {
@@ -1179,5 +1179,81 @@ select {
   .editorial-ui .topbar .brand-logo {
     width: 24px !important;
     height: 24px !important;
+  }
+}
+
+/* Hierarchy pass: pitch, live score, scout rows, tables and league ranking first. */
+.editorial-ui .pitch-column > .fplr-kpi-bar {
+  margin: 8px 0;
+  padding: 8px 6px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--ui-radius);
+}
+.editorial-ui #liveManagerStats:not(:empty) {
+  margin: 10px 0 0;
+}
+.editorial-ui #tab-league .league-extra,
+.editorial-ui #tab-nbcc #nbccLeaderboardCard {
+  margin-top: 12px;
+}
+.editorial-ui #standingsTable :is(th, td):nth-child(1),
+.editorial-ui #leagueTable :is(th, td):nth-child(1),
+.editorial-ui #nbccLeaderboardTable :is(th, td):nth-child(1) {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--surface-card);
+}
+.editorial-ui #standingsTable :is(th, td):nth-child(2),
+.editorial-ui #leagueTable :is(th, td):nth-child(2),
+.editorial-ui #nbccLeaderboardTable :is(th, td):nth-child(2) {
+  position: sticky;
+  left: 44px;
+  z-index: 2;
+  background: var(--surface-card);
+}
+.editorial-ui #standingsTable thead th:nth-child(-n+2),
+.editorial-ui #leagueTable thead th:nth-child(-n+2),
+.editorial-ui #nbccLeaderboardTable thead th:nth-child(-n+2) {
+  background: var(--navy);
+  color: var(--navy-ink);
+  z-index: 4;
+}
+@media (max-width: 760px) {
+  .editorial-ui #tab-scout .scout-colsets {
+    display: flex !important;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 8px;
+    padding-bottom: 2px;
+  }
+  .editorial-ui #tab-scout .scout-colsets .btn {
+    flex: 0 0 auto;
+    min-height: 44px !important;
+    min-width: 44px;
+  }
+  .editorial-ui #tab-injuries #injuriesTable :is(th, td):nth-child(1),
+  .editorial-ui #tab-injuries #injuriesTable :is(th, td):nth-child(3),
+  .editorial-ui #tab-injuries #injuriesTable :is(th, td):nth-child(6),
+  .editorial-ui #tab-injuries #suspensionsTable :is(th, td):nth-child(1),
+  .editorial-ui #tab-injuries #suspensionsTable :is(th, td):nth-child(3),
+  .editorial-ui #tab-injuries #suspensionsTable :is(th, td):nth-child(6) {
+    display: none;
+  }
+  .editorial-ui #tab-injuries #injuriesTable :is(th, td):nth-child(2),
+  .editorial-ui #tab-injuries #suspensionsTable :is(th, td):nth-child(2) {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: var(--surface-card);
+    min-width: 108px;
+  }
+  .editorial-ui #fdrRange .gw-range-track,
+  .editorial-ui #fdrRange .gw-range-ends {
+    display: none;
+  }
+  .editorial-ui #tab-standings .filter-row {
+    gap: 6px;
   }
 }

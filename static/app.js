@@ -804,14 +804,16 @@ function bindEvents() {
     loadGwReview(tid);
   });
 
-  $("#rivalsBtn")?.addEventListener("click", () =>
-    loadTabModule("rivals").then((m) => m.load()).catch((err) => showError(err.message))
-  );
+  $("#rivalsBtn")?.addEventListener("click", () => {
+    document.querySelector("#tab-league .league-extra")?.setAttribute("open", "");
+    loadTabModule("rivals").then((m) => m.load()).catch((err) => showError(err.message));
+  });
   $("#leagueIntelBtn")?.addEventListener("click", () => {
     const lid = Number($("#leagueIdInput")?.value);
     if (!lid) return showError("กรุณากรอกเลข Classic League ID ก่อนครับ");
     const box = $("#leagueIntelBox");
     if (!box) return;
+    document.querySelector("#tab-league .league-extra")?.setAttribute("open", "");
     box.classList.remove("hidden");
     loadTabModule("nbcc")
       .then((m) => m.loadIntelForLeague(lid, box))

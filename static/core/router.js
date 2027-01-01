@@ -103,7 +103,10 @@ function navGroupOf(tab) {
   return NAV_GROUPS.find((g) => g.tabs.includes(tab)) || NAV_GROUPS[0];
 }
 function tabLabel(tab) {
-  return document.querySelector(`.sidebar-item[data-tab="${tab}"] .sb-lbl`)?.textContent.trim() || tab;
+  const item = document.querySelector(`.sidebar-item[data-tab="${tab}"]`);
+  const full = item?.querySelector(".sb-lbl")?.textContent.trim() || tab;
+  if (window.matchMedia("(max-width: 430px)").matches && item?.dataset.short) return item.dataset.short;
+  return full;
 }
 function updateTopbarPageMeta(tab) {
   const label = tabLabel(tab);

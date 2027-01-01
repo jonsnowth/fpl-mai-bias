@@ -93,7 +93,10 @@
   for(const s of ['#weekSummaryBtn','#pitchShareMenu','#resetSavedSquadBtn']) move(s,body);
   const legend=make('details','compact-analysis'); legend.append(make('summary','','คำอธิบายสัญลักษณ์')); move('.pitch-legend-bar',legend); body.append(legend);
   const summary=make('details','compact-analysis'); summary.append(make('summary','','วิเคราะห์ความพร้อมทีม')); move('.pth-summary',summary); move('#xiReadinessBar',summary);
-  const bench=q('.bench-dock'); bench.after(actions,summary);
+  const bench=q('.bench-dock');
+  const kpi=q('.pitch-column .fplr-kpi-bar');
+  (kpi || bench).after(actions);
+  bench.after(summary);
   const benchHead=q('.bench-label'); move('#autoBenchBtn',benchHead);
   const chips=q('.fplr-chips-drop');
   move('#pitchFormationSelect',toolbar); move('#pitchStatSelect',toolbar); if(chips) toolbar.append(chips); toolbar.append(more);

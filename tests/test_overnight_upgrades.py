@@ -135,10 +135,27 @@ class TestOvernightUpgrades(unittest.TestCase):
         self.assertIn("MODERN FOOTBALL EDITORIAL", css)
         self.assertIn(".editorial-ui #tab-standings .standings-mode-btn.btn-primary", css)
         self.assertIn("max-width: 38%", css)
-        self.assertIn("bottom: calc(80px + env(safe-area-inset-bottom))", css)
+        self.assertIn("top: calc(68px + env(safe-area-inset-top))", css)
         helpers = (ROOT / "static" / "core" / "ui-helpers.js").read_text(encoding="utf-8")
         self.assertIn("กำลังโหลดรายชื่อนักเตะ", helpers)
         self.assertEqual(css.count("{"), css.count("}"))
+
+    def test_editorial_page_hierarchy_pitch_live_and_leagues(self):
+        html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+        css = (ROOT / "static" / "compact-ui.css").read_text(encoding="utf-8")
+        pitch = html.split('id="tab-pitch"', 1)[1].split('id="tab-live"', 1)[0]
+        self.assertLess(pitch.find('id="pitchGraphic"'), pitch.find('class="fplr-kpi-bar"'))
+        self.assertLess(pitch.find('id="pitchGraphic"'), pitch.find('class="pitch-toolbar"'))
+        live = html.split('id="tab-live"', 1)[1].split('id="tab-postreview"', 1)[0]
+        self.assertLess(live.find('id="livePointsCard"'), live.find('id="liveManagerStats"'))
+        league = html.split('id="tab-league"', 1)[1].split('id="tab-injuries"', 1)[0]
+        self.assertLess(league.find('id="leagueTable"'), league.find("league-extra"))
+        nbcc = html.split('id="tab-nbcc"', 1)[1].split('id="tab-creators"', 1)[0]
+        self.assertLess(nbcc.find('id="nbccLeaderboardCard"'), nbcc.find('id="nbccLiveCard"'))
+        self.assertIn("Hierarchy pass: pitch, live score, scout rows, tables and league ranking first.", css)
+        self.assertIn('data-short="ตารางแข่ง"', html)
+        router = (ROOT / "static" / "core" / "router.js").read_text(encoding="utf-8")
+        self.assertIn("item?.dataset.short", router)
 
 if __name__ == "__main__":
     unittest.main()
