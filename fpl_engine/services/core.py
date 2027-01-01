@@ -87,10 +87,10 @@ class ServiceCore:
         with lock:
             now = time.time()
             hit = self._resp_cache.get(key)
-            if hit and now - hit[0] <= max(ttl, RESP_CACHE_MAX_STALE_S):
+            if hit and now - hit[0] < stale_window:
                 return hit[1]
             val = fn()
-            self._resp_cache[key] = (now, val)
+            self._resp_cache[key] = (time.time(), val)
             return val
 
     def _invalidate_prefix(self, prefix: str) -> None:

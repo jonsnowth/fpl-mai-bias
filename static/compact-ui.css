@@ -721,3 +721,25 @@ select {
   z-index: 3;
 }
 .compact-ui :focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+.scout-filter-trigger { display: none; }
+@media (max-width: 760px) {
+  .compact-ui .scout-filter-trigger { display: inline-flex; }
+  .scout-filter-sheet .scout-accordion > summary { display: none; }
+  .scout-filter-sheet .filter-row > * { flex: 1 1 125px; min-width: 0; }
+}
+@media (761px <= width <= 1279px) {
+  .compact-ui .app-sidebar { flex-basis: 72px; width: 72px; padding-inline: 8px; }
+  .compact-ui .sidebar-head { justify-content: center; padding-inline: 0; }
+  .compact-ui .sidebar-brand-text,
+  .compact-ui .sb-section-lbl,
+  .compact-ui #sidebarCollapseBtn { display: none; }
+  .compact-ui .app-sidebar .sidebar-item { justify-content: center; padding-inline: 8px; }
+  .compact-ui .app-sidebar .sb-lbl {
+    display: block !important;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

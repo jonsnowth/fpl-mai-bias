@@ -73,12 +73,9 @@ def validate_squad(
     }
 
 
-def optimize_lineup(
-    squad_ids: list[int],
-    players_map: dict[int, dict[str, Any]],
-    target_gw: int,
-) -> dict[str, Any]:
-    """Choose the highest-xPts valid formation, bench order, and captaincy for target_gw."""
+def _select_starting_xi(
+    squad_ids: list[int], players_map: dict[int, dict[str, Any]], target_gw: int
+) -> tuple[dict[int, list[dict[str, Any]]], list[dict[str, Any]], tuple[int, int, int], float]:
     by_pos: dict[int, list[dict[str, Any]]] = {1: [], 2: [], 3: [], 4: []}
     for eid in squad_ids:
         p = players_map.get(eid)
@@ -106,6 +103,17 @@ def optimize_lineup(
                 best_score = score
                 best_formation = (d, m, f)
                 best_starters = starters
+
+    return by_pos, best_starters, best_formation, best_score if best_starters else 0.0
+
+
+def optimize_lineup(
+    squad_ids: list[int],
+    players_map: dict[int, dict[str, Any]],
+    target_gw: int,
+) -> dict[str, Any]:
+    """Choose the highest-xPts valid formation, bench order, and captaincy for target_gw."""
+    by_pos, best_starters, best_formation, total_xi = _select_starting_xi(squad_ids, players_map, target_gw)
 
     starter_ids = {p["id"] for p in best_starters}
     gk_bench = [p for p in by_pos[1] if p["id"] not in starter_ids]
@@ -161,7 +169,6 @@ def optimize_lineup(
     )
 
     cap_xpts = captain["gw_xpts"].get(target_gw, 0.0) if captain else 0.0
-    total_xi = sum(p["gw_xpts"].get(target_gw, 0.0) for p in best_starters)
 
     return {
         "gw": target_gw,
@@ -220,10 +227,11 @@ def _evaluate_horizon_score(
     total = 0.0
     breakdown: list[dict[str, Any]] = []
     for idx, gw in enumerate(gws):
-        res = optimize_lineup(squad_ids, players_map, gw)
-        pts = res["starting_xpts_with_captain"]
+        _, starters, formation, xi_points = _select_starting_xi(squad_ids, players_map, gw)
+        captain_points = max((p["gw_xpts"].get(gw, 0.0) for p in starters), default=0.0)
+        pts = round(xi_points + captain_points, 2)
         total += pts * (decay ** idx)
-        breakdown.append({"gw": gw, "xpts": round(pts, 2), "formation": res["formation"]})
+        breakdown.append({"gw": gw, "xpts": pts, "formation": "-".join(map(str, formation))})
     next_pts = breakdown[0]["xpts"] if breakdown else 0.0
     return round(total, 2), round(next_pts, 2), breakdown
 

@@ -227,18 +227,25 @@ def _team(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
 
 
 def _transfers(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
+    options = {
+        "team_id": int(m.group(1)),
+        "ft_override": q.get_int("ft"),
+        "bank_override": q.get_int("bank"),
+        "horizon": q.horizon(),
+        "team_goal_bias": q.bias(),
+        "model_weights": q.mw(),
+        "sim_swaps": parse_swaps(q.get_str("sim", "")),
+    }
+    key = "transfers:" + json.dumps(options, sort_keys=True, separators=(",", ":"))
+
+    def compute() -> Any:
+        return SERVICE.get_transfer_recommendations(**options)
+
     if q.force_refresh:
         SERVICE._invalidate_prefix("base_proj:")
-    bias = q.bias()
-    return SERVICE.get_transfer_recommendations(
-        team_id=int(m.group(1)),
-        ft_override=q.get_int("ft"),
-        bank_override=q.get_int("bank"),
-        horizon=q.horizon(),
-        team_goal_bias=bias,
-        model_weights=q.mw(),
-        sim_swaps=parse_swaps(q.get_str("sim", "")),
-    )
+        SERVICE._resp_cache.pop(key, None)
+        return compute()
+    return SERVICE._cached(key, 45, compute, max_stale=45)
 
 
 def parse_swaps(raw: str) -> list[tuple[int, int]] | None:

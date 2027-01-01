@@ -13,6 +13,36 @@
   const more=make('button','btn btn-secondary','⋯'); more.type='button'; more.setAttribute('aria-label','เครื่องมือจัดทีม'); more.setAttribute('aria-haspopup','dialog');
   more.addEventListener('click',()=>tools.showModal()); tools.addEventListener('click',e=>{if(e.target===tools) tools.close();});
   tools.addEventListener('click',e=>{if(e.target.closest('#weekSummaryBtn,#exportPitchBtn,#shareGwCardBtn,#resetSavedSquadBtn')) tools.close();},true);
+  const scoutFilters = q('.scout-accordion');
+  if (scoutFilters) {
+    const filterTrigger = make('button', 'btn btn-secondary scout-filter-trigger', 'ตัวกรองนักเตะ');
+    filterTrigger.type = 'button';
+    filterTrigger.setAttribute('aria-haspopup', 'dialog');
+    const filterSheet = make('dialog', 'compact-sheet scout-filter-sheet');
+    filterSheet.setAttribute('aria-label', 'ตัวกรองนักเตะ');
+    const filterHeading = make('div', 'compact-sheet-head');
+    const filterClose = make('button', 'btn btn-primary', 'เสร็จ');
+    filterClose.type = 'button';
+    filterHeading.append(make('h2', '', 'ตัวกรองนักเตะ'), filterClose);
+    filterSheet.append(filterHeading);
+    const filterAnchor = document.createComment('scout filters');
+    scoutFilters.before(filterAnchor, filterTrigger, filterSheet);
+    const narrow = matchMedia('(max-width: 760px)');
+    const arrangeFilters = () => {
+      if (narrow.matches) {
+        filterSheet.append(scoutFilters);
+        scoutFilters.open = true;
+      } else {
+        if (filterSheet.open) filterSheet.close();
+        filterAnchor.after(scoutFilters);
+        scoutFilters.open = false;
+      }
+    };
+    filterTrigger.addEventListener('click', () => filterSheet.showModal());
+    filterClose.addEventListener('click', () => filterSheet.close());
+    narrow.addEventListener('change', arrangeFilters);
+    arrangeFilters();
+  }
   const actions=make('div','compact-primary-actions');
   move('#autoLineupBtn',actions); move('#saveSquadBtn',actions);
   for(const s of ['#weekSummaryBtn','#pitchShareMenu','#resetSavedSquadBtn']) move(s,body);

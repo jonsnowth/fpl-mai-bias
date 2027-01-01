@@ -37,6 +37,7 @@ class TransfersMixin:
         model_weights: dict[str, float] | None = None,
         sim_swaps: list[tuple[int, int]] | None = None,
     ) -> dict[str, Any]:
+        started = time.perf_counter()
         ctx = self._load_team_context(
             team_id,
             ft_override,
@@ -47,6 +48,7 @@ class TransfersMixin:
             model_weights=model_weights,
             sim_swaps=sim_swaps,
         )
+        context_ready = time.perf_counter()
         recs = recommend_transfers(
             squad_ids=ctx["squad_ids"],
             valuations_by_id=ctx["valuations_by_id"],
@@ -57,6 +59,12 @@ class TransfersMixin:
             horizon=horizon,
             max_ft=ctx["gw_ctx"]["max_ft"],
             available_chips=ctx.get("available_chips"),
+        )
+        search_ready = time.perf_counter()
+        print(
+            f"[transfers] context_ms={(context_ready - started) * 1000:.0f} "
+            f"search_ms={(search_ready - context_ready) * 1000:.0f} horizon={horizon}",
+            flush=True,
         )
         # Also include current squad summary for the interactive Sandbox
         squad_table = []

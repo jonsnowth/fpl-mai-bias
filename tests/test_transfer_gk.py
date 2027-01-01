@@ -79,3 +79,17 @@ class TestGoalkeeperTransferGuard(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class TestTransferScoringParity(unittest.TestCase):
+    def test_score_only_lineup_matches_detailed_lineup(self):
+        from fpl_engine.optimizer import _evaluate_horizon_score, optimize_lineup
+
+        squad, players = build_market((90.0, 0.0))
+        for gw in GWS:
+            for pid in squad:
+                players[pid]["gw_xpts"][gw] = (pid * gw % 17) / 3
+        for gw in GWS:
+            _, points, breakdown = _evaluate_horizon_score(squad, players, [gw])
+            lineup = optimize_lineup(squad, players, gw)
+            self.assertEqual(points, lineup["starting_xpts_with_captain"])
+            self.assertEqual(breakdown[0]["formation"], lineup["formation"])
