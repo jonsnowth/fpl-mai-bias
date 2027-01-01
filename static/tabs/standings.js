@@ -7,8 +7,8 @@
 
 // ---- Column model (drag / popover reorder; order saved in localStorage "fpl_std_cols") ----
 const STD_ORDER_KEY = "fpl_std_cols";
-const f1 = (v) => Number(v || 0).toFixed(1);
-const sgn = (v, d = 0) => (v >= 0 ? `+${Number(v).toFixed(d)}` : Number(v).toFixed(d));
+const f1 = (v) => v == null ? "–" : Number(v).toFixed(1);
+const sgn = (v, d = 0) => v == null ? "–" : (v >= 0 ? `+${Number(v).toFixed(d)}` : Number(v).toFixed(d));
 const formPts = (r) => (r.wdl5 || []).reduce((s, x) => s + (x === "W" ? 3 : x === "D" ? 1 : 0), 0);
 const STD_COLS = [
   { key: "pts", label: "แต้ม", title: "แต้ม (Pts)", cls: "std-pts", cell: (r) => `<strong>${r.pts}</strong>` },
@@ -81,15 +81,12 @@ let standingsMaxGw = 0;
 let standingsGwWired = false;
 let standingsFromGwVal = 1;
 let standingsToGwVal = 1;
+let standingsRequestSeq = 0;
 
 function updateStandingsPresetButtons(fromGw, toGw) {
   const activeKey =
     standingsMaxGw > 0 && fromGw === 1 && toGw === standingsMaxGw
       ? "all"
-      : standingsMaxGw > 0 && toGw === standingsMaxGw && fromGw === Math.max(1, standingsMaxGw - 4)
-      ? "last5"
-      : standingsMaxGw > 0 && toGw === standingsMaxGw && fromGw === Math.max(1, standingsMaxGw - 9)
-      ? "last10"
       : "";
   $$(".standings-gw-preset").forEach((btn) => {
     const on = btn.dataset.gwPreset === activeKey;
@@ -101,12 +98,15 @@ function updateStandingsPresetButtons(fromGw, toGw) {
   if (badge) {
     badge.textContent =
       standingsMaxGw > 0 && (fromGw !== 1 || toGw !== standingsMaxGw)
-        ? `แสดงช่วง GW ${fromGw}–${toGw}`
+        ? `แสดงช่วง GW ${fromGw}–${toGw} • xG/xGA จาก FPL รายแมตช์ (– คือข้อมูลไม่ครบ)`
         : "";
   }
 }
 
 async function applyStandingsGwRange(rawFrom, rawTo) {
+  const seq = ++standingsRequestSeq;
+  const countSelect = $("#standingsLastMatches");
+  if (countSelect) countSelect.value = "";
   const maxGw = Math.max(1, standingsMaxGw || 1);
   let fromGw = Math.max(1, Math.min(maxGw, Number(rawFrom) || 1));
   let toGw = Math.max(1, Math.min(maxGw, Number(rawTo) || maxGw));
@@ -127,11 +127,40 @@ async function applyStandingsGwRange(rawFrom, rawTo) {
   const badge = $("#standingsRangeBadge");
   if (badge) badge.textContent = `กำลังโหลด GW ${fromGw}–${toGw}...`;
   try {
-    standingsViewData = await apiGet(`/api/standings?from_gw=${fromGw}&to_gw=${toGw}`);
+    const data = await apiGet(`/api/standings?from_gw=${fromGw}&to_gw=${toGw}`);
+    if (seq !== standingsRequestSeq) return;
+    standingsViewData = data;
     updateStandingsPresetButtons(fromGw, toGw);
     renderStandingsTable(standingsMode);
   } catch (err) {
+    if (seq !== standingsRequestSeq) return;
     if (badge) badge.textContent = "";
+    showError(err.message);
+  }
+}
+
+async function applyStandingsLastMatches(rawCount) {
+  const count = Math.max(1, Math.min(38, Number(rawCount) || 3));
+  const seq = ++standingsRequestSeq;
+  const badge = $("#standingsRangeBadge");
+  const select = $("#standingsLastMatches");
+  if (select) select.value = String(count);
+  $$(".standings-gw-preset").forEach(btn => {
+    const on = btn.dataset.gwPreset === `last${count}`;
+    btn.setAttribute("aria-pressed", String(on));
+    btn.classList.toggle("btn-primary", on);
+    btn.classList.toggle("btn-secondary", !on);
+  });
+  if (badge) badge.textContent = `กำลังโหลด ${count} นัดล่าสุด...`;
+  try {
+    const data = await apiGet(`/api/standings?last_matches=${count}`);
+    if (seq !== standingsRequestSeq) return;
+    standingsViewData = data;
+    if (badge) badge.textContent = `${count} นัดล่าสุดของแต่ละทีมตามโหมดที่เลือก • xG/xGA จาก FPL รายแมตช์ (– คือข้อมูลไม่ครบ)`;
+    renderStandingsTable(standingsMode);
+  } catch (err) {
+    if (seq !== standingsRequestSeq) return;
+    if (badge) badge.textContent = "โหลดข้อมูลไม่สำเร็จ";
     showError(err.message);
   }
 }
@@ -156,6 +185,11 @@ function initStandingsGwControls(maxGw) {
   updateStandingsPresetButtons(standingsFromGwVal, standingsToGwVal);
   if (standingsGwWired) return;
   standingsGwWired = true;
+  const lastSelect = $("#standingsLastMatches");
+  if (lastSelect) {
+    lastSelect.innerHTML = '<option value="">เลือกจำนวน</option>' + Array.from({length:38}, (_,i) => `<option value="${i+1}">${i+1} นัด</option>`).join('');
+    lastSelect.addEventListener("change", () => { if (lastSelect.value) applyStandingsLastMatches(lastSelect.value); });
+  }
   fromEl?.addEventListener("change", () => {
     applyStandingsGwRange(Number(fromEl.value), Number(toEl?.value || standingsMaxGw));
   });
@@ -169,8 +203,7 @@ function initStandingsGwControls(maxGw) {
     btn.addEventListener("click", () => {
       const preset = btn.dataset.gwPreset;
       if (preset === "all") applyStandingsGwRange(1, standingsMaxGw);
-      else if (preset === "last5") applyStandingsGwRange(Math.max(1, standingsMaxGw - 4), standingsMaxGw);
-      else if (preset === "last10") applyStandingsGwRange(Math.max(1, standingsMaxGw - 9), standingsMaxGw);
+      else if (/^last\d+$/.test(preset)) applyStandingsLastMatches(Number(preset.slice(4)));
     });
   });
 }
@@ -196,12 +229,16 @@ function renderStandingsTable(mode = standingsMode) {
   const rows = [...(activeData[mode] || [])]
     .map((r) => ({
       ...r,
-      xgH: Number(homeById.get(r.team_id)?.xg ?? 0),
-      xgaH: Number(homeById.get(r.team_id)?.xga ?? 0),
-      xgA: Number(awayById.get(r.team_id)?.xg ?? 0),
-      xgaA: Number(awayById.get(r.team_id)?.xga ?? 0),
+      xgH: homeById.get(r.team_id)?.xg ?? null,
+      xgaH: homeById.get(r.team_id)?.xga ?? null,
+      xgA: awayById.get(r.team_id)?.xg ?? null,
+      xgaA: awayById.get(r.team_id)?.xga ?? null,
     }))
     .sort((a, b) => {
+      if (standingsSortKey !== 'form' && (a[standingsSortKey] == null || b[standingsSortKey] == null)) {
+        if (a[standingsSortKey] == null && b[standingsSortKey] == null) return 0;
+        return a[standingsSortKey] == null ? 1 : -1;
+      }
       const va = sortVal(a, standingsSortKey);
       const vb = sortVal(b, standingsSortKey);
       return standingsSortDesc ? vb - va : va - vb;

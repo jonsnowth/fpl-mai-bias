@@ -808,6 +808,7 @@ class LeagueMixin:
         self,
         from_gw: int | None = None,
         to_gw: int | None = None,
+        last_matches: int | None = None,
     ) -> dict[str, Any]:
         bootstrap = self.client.get_bootstrap()
         fixtures = self.client.get_fixtures()
@@ -819,6 +820,7 @@ class LeagueMixin:
 
         finished_gws = [int(fx.get("event") or 0) for fx in fixtures if _fx_done(fx) and fx.get("event")]
         max_gw = max(finished_gws) if finished_gws else max(1, int(gw_ctx.get("current_gw") or 1))
+        last_matches = max(1, min(38, int(last_matches))) if last_matches is not None else None
         is_filtered = from_gw is not None or to_gw is not None
         if is_filtered:
             g_from = max(1, min(38, int(from_gw if from_gw is not None else 1)))
@@ -840,7 +842,75 @@ class LeagueMixin:
                     xga = float(el.get("expected_goals_conceded", 0) or 0)
                     team_xga_samples[tid].append(xga * (90.0 * max(1, mins / 90.0) / mins))
 
+        # A goalkeeper who played the whole match has the team's FPL xGA for
+        # that fixture; the same value is the opposition's match xG. Missing
+        # or partial goalkeeper histories are reported as unavailable.
+        fixture_xga: dict[tuple[int, int], float] = {}
+        if last_matches is not None or is_filtered:
+            fixture_map = {int(fx['id']): fx for fx in fixtures if fx.get('id')}
+            keeper_ids = [int(el['id']) for el in bootstrap.get('elements', []) if el.get('element_type') == 1 and el.get('id')]
+            histories = self.client.get_element_summaries_bulk(keeper_ids) if keeper_ids else {}
+            for summary in histories.values():
+                for h in summary.get('history', []):
+                    fixture_id = int(h.get('fixture') or 0)
+                    fx = fixture_map.get(fixture_id)
+                    if not fx or int(h.get('minutes') or 0) < 90 or h.get('expected_goals_conceded') is None:
+                        continue
+                    if not isinstance(h.get('was_home'), bool):
+                        continue
+                    team_id = int(fx['team_h'] if h['was_home'] else fx['team_a'])
+                    fixture_xga[(fixture_id, team_id)] = float(h['expected_goals_conceded'])
+
+            # If a keeper did not play 90 minutes, use the opponents' actual
+            # player xG for that fixture. Event-live identifies everyone who
+            # played, including players who have since changed club.
+            candidates = [fx for fx in fixtures if _fx_done(fx) and fx.get('id') and fx.get('event')
+                          and (not is_filtered or g_from <= int(fx['event']) <= g_to)]
+            candidates.sort(key=lambda fx: (str(fx.get('kickoff_time') or ''), int(fx['id'])))
+            needed_ids: set[int] = set()
+            for tid in teams_by_id:
+                for mode in ('all', 'home', 'away'):
+                    matches = [fx for fx in candidates if (mode in ('all', 'home') and int(fx['team_h']) == tid)
+                               or (mode in ('all', 'away') and int(fx['team_a']) == tid)]
+                    needed_ids.update(int(fx['id']) for fx in (matches[-last_matches:] if last_matches else matches))
+            missing = [fx for fx in candidates if int(fx['id']) in needed_ids
+                       and any((int(fx['id']), int(fx[k])) not in fixture_xga for k in ('team_h', 'team_a'))]
+            events: dict[int, Any] = {}
+            for fx in missing:
+                gw = int(fx['event'])
+                if gw not in events:
+                    try:
+                        events[gw] = self.client.get_event_live(gw, finished=True)
+                    except FPLAPIError:
+                        events[gw] = {}
+                live = events[gw]
+                if not isinstance(live, dict):
+                    continue
+                fid = int(fx['id'])
+                played = [int(p['id']) for p in live.get('elements', []) if p.get('id') and any(
+                    e.get('fixture') == fid and any(st.get('identifier') == 'minutes' and (st.get('value') or 0) > 0
+                                                    for st in e.get('stats', [])) for e in p.get('explain', []))]
+                if not played:
+                    continue
+                details = self.client.get_element_summaries_bulk(played)
+                entries = [next((h for h in details.get(pid, {}).get('history', []) if h.get('fixture') == fid), None)
+                           for pid in played]
+                if any(h is None or not isinstance(h.get('was_home'), bool) or h.get('expected_goals') in (None, '') for h in entries):
+                    continue
+                for defender_key, attacker_home in (('team_h', False), ('team_a', True)):
+                    key = (fid, int(fx[defender_key]))
+                    if key not in fixture_xga:
+                        fixture_xga[key] = round(sum(float(h['expected_goals']) for h in entries if h['was_home'] == attacker_home), 2)
+
         def build_table(mode: str) -> list[dict[str, Any]]:
+            eligible = [fx for fx in fixtures if _fx_done(fx) and fx.get('team_h_score') is not None and fx.get('team_a_score') is not None
+                        and (not is_filtered or g_from <= int(fx.get('event') or 0) <= g_to)]
+            eligible.sort(key=lambda fx: (str(fx.get('kickoff_time') or ''), int(fx.get('id') or 0)))
+            selected: dict[int, set[int]] = {}
+            if last_matches is not None or is_filtered:
+                for tid in teams_by_id:
+                    matches = [i for i, fx in enumerate(eligible) if (mode in ('all', 'home') and int(fx['team_h']) == tid) or (mode in ('all', 'away') and int(fx['team_a']) == tid)]
+                    selected[tid] = set(matches[-last_matches:] if last_matches is not None else matches)
             stats: dict[int, dict[str, Any]] = {}
             for tid, t in teams_by_id.items():
                 stats[tid] = {
@@ -851,26 +921,22 @@ class LeagueMixin:
                     "gf": 0, "ga": 0, "gd": 0, "pts": 0,
                     "cs": 0, "wdl5": [],
                 }
-            for fx in sorted(fixtures, key=lambda x: (int(x.get("event") or 0), str(x.get("kickoff_time") or ""))):
+            for match_index, fx in enumerate(eligible):
                 if not _fx_done(fx):
                     continue
-                if is_filtered:
-                    ev = int(fx.get("event") or 0)
-                    if not (g_from <= ev <= g_to):
-                        continue
                 th, ta = int(fx["team_h"]), int(fx["team_a"])
                 sh, sa = fx.get("team_h_score"), fx.get("team_a_score")
                 if sh is None or sa is None:
                     continue
                 sh, sa = int(sh), int(sa)
-                if mode in ("all", "home") and th in stats:
+                if mode in ("all", "home") and th in stats and (last_matches is None or match_index in selected[th]):
                     s = stats[th]
                     s["p"] += 1; s["gf"] += sh; s["ga"] += sa
                     if sa == 0: s["cs"] += 1
                     if sh > sa: s["w"] += 1; s["pts"] += 3; s["wdl5"].append("W")
                     elif sh == sa: s["d"] += 1; s["pts"] += 1; s["wdl5"].append("D")
                     else: s["l"] += 1; s["wdl5"].append("L")
-                if mode in ("all", "away") and ta in stats:
+                if mode in ("all", "away") and ta in stats and (last_matches is None or match_index in selected[ta]):
                     s = stats[ta]
                     s["p"] += 1; s["gf"] += sa; s["ga"] += sh
                     if sh == 0: s["cs"] += 1
@@ -888,14 +954,25 @@ class LeagueMixin:
             for tid, s in stats.items():
                 s["gd"] = s["gf"] - s["ga"]
                 all_p = max(1, total_p_all.get(tid, s["p"] or 1))
-                ratio = (s["p"] / all_p) if (mode != "all" or is_filtered) else 1.0
+                ratio = (s["p"] / all_p) if (mode != "all" or is_filtered or last_matches is not None) else 1.0
                 xg_val = round(team_xg.get(tid, 0.0) * ratio, 2)
                 xga_list = team_xga_samples.get(tid, [])
                 xga_base = max(xga_list) if xga_list else 0.0
                 xga_val = round(xga_base * ratio, 2)
+                if last_matches is not None or is_filtered:
+                    chosen = [eligible[i] for i in sorted(selected[tid])]
+                    for_team = []
+                    against_team = []
+                    for fx in chosen:
+                        fid = int(fx.get('id') or 0)
+                        opponent = int(fx['team_a'] if int(fx['team_h']) == tid else fx['team_h'])
+                        for_team.append(fixture_xga.get((fid, opponent)))
+                        against_team.append(fixture_xga.get((fid, tid)))
+                    xg_val = round(sum(for_team), 2) if chosen and all(x is not None for x in for_team) else None
+                    xga_val = round(sum(against_team), 2) if chosen and all(x is not None for x in against_team) else None
                 s["xg"] = xg_val
                 s["xga"] = xga_val
-                s["xgd"] = round(xg_val - xga_val, 2)
+                s["xgd"] = round(xg_val - xga_val, 2) if xg_val is not None and xga_val is not None else None
                 s["wdl5"] = s["wdl5"][-5:]
                 rows.append(s)
 
@@ -910,6 +987,7 @@ class LeagueMixin:
             "from_gw": g_from,
             "to_gw": g_to,
             "is_filtered": is_filtered,
+            "last_matches": last_matches,
             "all": build_table("all"),
             "home": build_table("home"),
             "away": build_table("away"),

@@ -1093,8 +1093,11 @@
             <span class="muted">–</span>
             <select id="standingsToGw" aria-label="ถึง GW" style="width:auto;min-width:86px;"></select>
             <button class="btn btn-primary btn-sm standings-gw-preset" data-gw-preset="all" type="button">ทั้งฤดูกาล</button>
+            <button class="btn btn-secondary btn-sm standings-gw-preset" data-gw-preset="last3" type="button">3 นัดล่าสุด</button>
             <button class="btn btn-secondary btn-sm standings-gw-preset" data-gw-preset="last5" type="button">5 นัดล่าสุด</button>
             <button class="btn btn-secondary btn-sm standings-gw-preset" data-gw-preset="last10" type="button">10 นัดล่าสุด</button>
+            <label for="standingsLastMatches">จำนวนนัดล่าสุด</label>
+            <select id="standingsLastMatches" aria-label="เลือกจำนวนนัดล่าสุด"><option value="">เลือกจำนวน</option></select>
             <span id="standingsRangeBadge" class="ui-small-text muted"></span>
           </div>
         </details>
@@ -1678,7 +1681,7 @@
   </div>
 
   <script src="/core/ui-helpers.js?v=607b8d5d" defer></script>
-  <script src="/core/api-swr.js?v=2da4233e" defer></script>
+  <script src="/core/api-swr.js?v=de89416d" defer></script>
   <script src="/core/auth-sync.js?v=49a36468" defer></script>
   <script src="/core/modals.js?v=97d16ba5" defer></script>
   <script src="/core/team-loader.js?v=cc45e553" defer></script>

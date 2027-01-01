@@ -5,7 +5,8 @@ const local=version(readFileSync("static/sw.js","utf8"));
 const origin=process.env.BASE_URL || "https://fplnba.web.app";
 if(!local)throw new Error("No local shell version");
 let verified=false;
-for(let attempt=1;attempt<=5;attempt++){
+const maxAttempts = process.env.FPL_VERIFY_ONCE === "1" ? 1 : 5;
+for(let attempt=1;attempt<=maxAttempts;attempt++){
   try {
     const [sw,home]=await Promise.all(["sw.js",""].map(async file=>{
       const response=await fetch(`${origin}/${file}?verify=${local}`,{signal:AbortSignal.timeout(15000),cache:"no-store"});
@@ -18,6 +19,6 @@ for(let attempt=1;attempt<=5;attempt++){
       break;
     }
   }catch(err){console.warn(err.message)}
-  if(attempt<5) await wait(3000);
+  if(attempt<maxAttempts) await wait(3000);
 }
 if (!verified) throw new Error("Hosting does not yet match "+local);

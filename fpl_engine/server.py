@@ -636,11 +636,12 @@ GET_ROUTES: list[tuple[re.Pattern[str], Any]] = [
         (
             r"/api/standings",
             lambda h, m, q: SERVICE._cached(
-                f"standings:{q.get_int('from_gw') or 0}:{q.get_int('to_gw') or 0}",
+                f"standings:{q.get_int('from_gw') or 0}:{q.get_int('to_gw') or 0}:{q.get_int('last_matches') or 0}",
                 300,
                 lambda: SERVICE.get_standings_data(
                     from_gw=q.get_int("from_gw"),
                     to_gw=q.get_int("to_gw"),
+                    last_matches=q.get_int("last_matches"),
                 ),
             ),
         ),
