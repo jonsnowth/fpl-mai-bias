@@ -1236,7 +1236,6 @@ select {
   margin-top: 12px;
 }
 .editorial-ui #standingsTable :is(th, td):nth-child(1),
-.editorial-ui #leagueTable :is(th, td):nth-child(1),
 .editorial-ui #nbccLeaderboardTable :is(th, td):nth-child(1) {
   position: sticky;
   left: 0;
@@ -1244,7 +1243,6 @@ select {
   background: var(--surface-card);
 }
 .editorial-ui #standingsTable :is(th, td):nth-child(2),
-.editorial-ui #leagueTable :is(th, td):nth-child(2),
 .editorial-ui #nbccLeaderboardTable :is(th, td):nth-child(2) {
   position: sticky;
   left: 44px;
@@ -1252,11 +1250,24 @@ select {
   background: var(--surface-card);
 }
 .editorial-ui #standingsTable thead th:nth-child(-n+2),
-.editorial-ui #leagueTable thead th:nth-child(-n+2),
 .editorial-ui #nbccLeaderboardTable thead th:nth-child(-n+2) {
   background: var(--navy);
   color: var(--navy-ink);
   z-index: 4;
+}
+
+/* League columns scroll together; only the header stays fixed vertically. */
+.editorial-ui #leagueTable tbody td:nth-child(-n+2) {
+  position: static;
+  left: auto;
+  background: transparent;
+  border-right: 0;
+}
+.editorial-ui #leagueTable thead th {
+  position: sticky;
+  top: 0;
+  left: auto;
+  z-index: 3;
 }
 
 /* Logo palette: keep the main surfaces light and use darker ink variants for legibility. */
