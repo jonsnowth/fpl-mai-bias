@@ -57,7 +57,7 @@
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
-      var theme = saved || (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+      var theme = saved || "light";
       document.documentElement.setAttribute("data-theme", theme);
       var savedFont = localStorage.getItem("fpl_font");
       if (savedFont) document.documentElement.style.setProperty("--font-family", savedFont);
