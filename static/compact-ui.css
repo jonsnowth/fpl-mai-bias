@@ -127,12 +127,12 @@
   --text-secondary: #3d4f66;
   --text-muted: #3d4f66;
 
-  --brand: #ea580c;
-  --brand-hover: #c2410c;
-  --brand-soft: rgba(234, 88, 12, 0.10);
-  --brand-ink: #c2410c;
+  --brand: #245ac4;
+  --brand-hover: #1d4ca8;
+  --brand-soft: rgba(36, 90, 196, 0.10);
+  --brand-ink: #204b9d;
   --action: #c2410c;
-  --action-hover: #9a3412;
+  --action-hover: #1d4ca8;
   --on-action: #ffffff;
 
   --positive: #047857;
@@ -995,13 +995,13 @@ select {
 }
 .editorial-ui #pitchGraphic,
 .editorial-ui :is(.pitch-fplr, #liveSquadCard, #creatorResultArea, #wcResultArea) .football-pitch {
-  background: linear-gradient(180deg, #1b6b3a 0%, #145c32 52%, #114e2b 100%) !important;
-  border: 3px solid #0d3d22 !important;
+  background: linear-gradient(180deg, #e4e8ed 0%, #f1f4f7 100%) !important;
+  border: 3px solid #ffffff !important;
   box-shadow: none !important;
 }
 .editorial-ui :is(.pitch-fplr, #liveSquadCard, #creatorResultArea, #wcResultArea) .football-pitch::before {
-  border-color: rgba(255, 255, 255, 0.28) !important;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 520' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.32' stroke-width='2'%3E%3Cline x1='0' y1='260' x2='400' y2='260'/%3E%3Ccircle cx='200' cy='260' r='54'/%3E%3Crect x='95' y='0' width='210' height='74'/%3E%3Crect x='150' y='0' width='100' height='28'/%3E%3Cpath d='M160 74 A45 45 0 0 0 240 74'/%3E%3Crect x='95' y='446' width='210' height='74'/%3E%3Crect x='150' y='492' width='100' height='28'/%3E%3Cpath d='M160 446 A45 45 0 0 1 240 446'/%3E%3C/g%3E%3C/svg%3E") !important;
+  border-color: rgba(120, 133, 148, 0.35) !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 520' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%2394a3b8' stroke-opacity='0.45' stroke-width='2'%3E%3Cline x1='0' y1='260' x2='400' y2='260'/%3E%3Ccircle cx='200' cy='260' r='54'/%3E%3Crect x='95' y='0' width='210' height='74'/%3E%3Crect x='150' y='0' width='100' height='28'/%3E%3Cpath d='M160 74 A45 45 0 0 0 240 74'/%3E%3Crect x='95' y='446' width='210' height='74'/%3E%3Crect x='150' y='492' width='100' height='28'/%3E%3Cpath d='M160 446 A45 45 0 0 1 240 446'/%3E%3C/g%3E%3C/svg%3E") !important;
 }
 .editorial-ui .sim-badge {
   border: 1px solid var(--action);
@@ -1439,3 +1439,6 @@ select {
   font-size: 28px;
   font-variant-numeric: tabular-nums;
 }
+
+/* Light theme actions */
+:root:not([data-theme="dark"]) { --action: #245ac4; }
