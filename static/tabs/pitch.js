@@ -2066,7 +2066,7 @@ function renderPitchNodes(lu, prefix) {
         ? `<span class="fplr-badge fplr-rot" title="${lowP60 ? `เสี่ยงโรเตชัน (โอกาสลง 60+ นาที ${Math.round(Number(p.p_60) * 100)}%)` : `xMin ${rot.xm}' • โอกาสลงเล่น ${rot.chance}%`}">⚠️</span>`
         : "";
       return `
-      <div role="button" tabindex="0" class="player-node fplr-node ${venueCls}${subFor ? " autosub-in" : ""}" data-team-id="${p.team_id}" data-pid="${p.id}" data-prefix="${prefix}" style="cursor:pointer;" aria-label="${escHtml(p.full_name || p.web_name)}: ${cardXpts.toFixed(1)} xPts">
+      <div role="button" tabindex="0" class="player-node fplr-node ${venueCls}${subFor ? " autosub-in" : ""}" data-team-id="${p.team_id}" data-pid="${p.id}" data-prefix="${prefix}" style="cursor:pointer;">
         <div class="fplr-kit-stage">
           <span class="fplr-badges-left">${eoTag}${spTag}${priceBadge}${rotIcon}${fplrAvailIcon(p)}</span>
           <div class="kit-wrap">${renderKitSvg(p.team_short, p.pos)}</div>
@@ -2085,7 +2085,7 @@ function renderPitchNodes(lu, prefix) {
       </div>`;
     }
     return `
-      <div role="button" tabindex="0" class="player-node ${venueCls}${subFor ? " autosub-in" : ""}" data-team-id="${p.team_id}" data-pid="${p.id}" data-prefix="${prefix}" style="cursor:pointer;" aria-label="${escHtml(p.full_name || p.web_name)}: ${cardXpts.toFixed(1)} xPts">
+      <div role="button" tabindex="0" class="player-node ${venueCls}${subFor ? " autosub-in" : ""}" data-team-id="${p.team_id}" data-pid="${p.id}" data-prefix="${prefix}" style="cursor:pointer;">
         <span class="card-tags card-tags-left">${eoTag}${spTag}</span>
         ${p.price_alert === "falling" ? `<span class="price-flag fall" title="ราคาอาจลงคืนนี้ (คนขายออกเยอะ) — ถ้าจะขาย ขายก่อนเดดไลน์ราคา">📉 ราคาจะลง</span>` : p.price_alert === "rising" ? `<span class="price-flag rise" title="ราคาอาจขึ้นคืนนี้ (คนซื้อเข้าเยอะ) — มูลค่าขายจะเพิ่ม">📈 ราคาจะขึ้น</span>` : ""}
         ${capBadge || rotBadge ? `<span class="card-tags card-tags-right">${rotBadge}${capBadge}</span>` : ""}

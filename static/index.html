@@ -53,7 +53,7 @@
   <link rel="stylesheet" href="/styles.css?v=a10bdc84" />
   <link rel="stylesheet" href="/styles-extra.css?v=cc125d09" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="/styles-extra.css?v=cc125d09" /></noscript>
-  <link rel="stylesheet" href="/compact-ui.css?v=bbb48cc8" />
+  <link rel="stylesheet" href="/compact-ui.css?v=fd73f34e" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -1075,7 +1075,7 @@
           <button class="btn btn-secondary btn-sm standings-gw-preset" data-gw-preset="last10" type="button">10 นัดล่าสุด</button>
           <span id="standingsRangeBadge" class="ui-small-text muted"></span>
         </div>
-        <div class="table-wrap mt-12 std-wrap">
+        <div class="table-wrap mt-12 std-wrap" tabindex="0" role="region" aria-label="ตารางคะแนนพรีเมียร์ลีก">
           <table class="data-table compact" id="standingsTable">
             <thead></thead>
             <tbody></tbody>
@@ -1122,7 +1122,7 @@
           <span class="ui-small-text muted">แสดงอันดับของคุณ ±10 อันดับ (ถ้าอยู่ในรายการ)</span>
           <button type="button" id="leagueShowAll" class="btn btn-secondary btn-sm" data-all="0">แสดงทั้งหมด</button>
         </div>
-        <div class="table-wrap mt-8">
+        <div class="table-wrap mt-8" tabindex="0" role="region" aria-label="ตารางอันดับลีกเพื่อน">
           <table class="data-table compact" id="leagueTable">
             <thead>
               <tr>
@@ -1188,7 +1188,7 @@
 
         <section class="mt-12" id="injuriesSection">
           <h3 class="ui-section-heading">🏥 นักเตะบาดเจ็บ (Injuries) <span class="muted" id="injInjuriesCount" style="font-size:12px;font-weight:600;"></span></h3>
-          <div class="table-wrap">
+          <div class="table-wrap" tabindex="0" role="region" aria-label="ตารางนักเตะบาดเจ็บ">
             <table class="data-table compact" id="injuriesTable">
               <thead>
                 <tr>
@@ -1207,7 +1207,7 @@
 
         <section class="mt-20" id="suspensionsSection">
           <h3 class="ui-section-heading">🟨🟥 ติดโทษแบน / เสี่ยงใบเหลือง (Suspensions &amp; Yellow Cards) <span class="muted" id="injSuspensionsCount" style="font-size:12px;font-weight:600;"></span></h3>
-          <div class="table-wrap">
+          <div class="table-wrap" tabindex="0" role="region" aria-label="ตารางนักเตะติดโทษแบน">
             <table class="data-table compact" id="suspensionsTable">
               <thead>
                 <tr>
@@ -1311,7 +1311,7 @@
             <button id="nbccSortPtsBtn" class="btn btn-secondary btn-sm" type="button">📊 เรียงตามคะแนนรวม</button>
           </div>
         </div>
-        <div class="table-wrap">
+        <div class="table-wrap" tabindex="0" role="region" aria-label="ตารางอันดับ NBCC">
           <table id="nbccLeaderboardTable" class="data-table">
             <thead>
               <tr>
@@ -1348,7 +1348,7 @@
             <button id="nbccOrderToggle" class="btn btn-secondary btn-sm" type="button" data-order="desc">⬇️ ล่าสุดก่อน</button>
           </div>
         </div>
-        <div class="table-wrap">
+        <div class="table-wrap" tabindex="0" role="region" aria-label="ตารางประวัติ NBCC">
           <table id="nbccHistoryTable" class="data-table">
             <thead>
               <tr>
@@ -1650,12 +1650,12 @@
   </div>
 
   <script src="/core/ui-helpers.js?v=22eac7b1" defer></script>
-  <script src="/core/api-swr.js?v=e15c7039" defer></script>
+  <script src="/core/api-swr.js?v=9fd51a0c" defer></script>
   <script src="/core/auth-sync.js?v=356f2c10" defer></script>
   <script src="/core/modals.js?v=52bf137f" defer></script>
-  <script src="/core/team-loader.js?v=c9ee1267" defer></script>
+  <script src="/core/team-loader.js?v=cc45e553" defer></script>
   <script src="/core/router.js?v=577262af" defer></script>
-  <script src="/tabs/pitch.js?v=db2b8de1" defer></script>
+  <script src="/tabs/pitch.js?v=9e5bf047" defer></script>
   <script src="/core/compact-ui.js?v=b7db560a" defer></script>
   <script src="/app.js?v=570874a6" defer></script>
   <script>

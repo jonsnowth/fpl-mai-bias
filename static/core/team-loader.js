@@ -429,9 +429,9 @@ function renderManagerMeta(mgr) {
   const liveStats = $("#liveManagerStats");
   if (liveStats) liveStats.innerHTML = `
     <div class="manager-stat"><span class="muted" style="font-size:11px;">แต้มรวม • อันดับโลก</span><span style="display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--text);"><strong>${Number(mgr.overall_points).toLocaleString()}</strong> <span class="muted">(#${currRank.toLocaleString()})</span> ${rankBadge}</span></div>
-    <div class="manager-stat"><span class="muted" style="font-size:11px;">💎 มูลค่าทีม</span><strong style="font-size:13px;color:var(--emerald-bright);">${fmtCost(mgr.total_market_value || mgr.total_sellable_value)}</strong></div>
+    <div class="manager-stat"><span class="muted" style="font-size:11px;">💎 มูลค่าทีม</span><strong style="font-size:13px;">${fmtCost(mgr.total_market_value || mgr.total_sellable_value)}</strong></div>
     <div class="manager-stat"><span class="muted" style="font-size:11px;">💰 ขายจริง</span><strong style="font-size:13px;color:var(--text);">${fmtCost(mgr.total_sellable_value)}</strong></div>
-    <div class="manager-stat"><span class="muted" style="font-size:11px;">💵 เงินสด</span><strong style="font-size:13px;color:#10b981;">${fmtCost(mgr.bank ?? mgr.entry_bank ?? 0)}</strong></div>
+    <div class="manager-stat"><span class="muted" style="font-size:11px;">💵 เงินสด</span><strong style="font-size:13px;">${fmtCost(mgr.bank ?? mgr.entry_bank ?? 0)}</strong></div>
   `;
 
   const wcBudget = $("#wcBudgetInput");

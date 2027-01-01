@@ -372,7 +372,7 @@ async function loadLivePoints(tid, { force = false, preset = null } = {}) {
       const tier = ptsShown >= 8 ? "hi" : ptsShown >= 4 ? "mid" : "lo";
       const capRing = p.mult >= 2 && tier === "hi" ? " is-cap" : "";
       return `
-        <div role="button" tabindex="0" class="player-node live-node ${Number(p.minutes || 0) > 0 ? "ms-played" : "ms-wait"}" data-pid="${p.id}" aria-label="${escHtml(p.web_name)}: ${ptsShown} pts">
+        <div role="button" tabindex="0" class="player-node live-node ${Number(p.minutes || 0) > 0 ? "ms-played" : "ms-wait"}" data-pid="${p.id}">
           <div class="kit-row">
             <span class="cap-spacer"></span>
             <div class="kit-wrap">${renderKitSvg(p.team_short || "", p.pos)}</div>

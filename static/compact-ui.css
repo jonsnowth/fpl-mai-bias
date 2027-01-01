@@ -756,3 +756,19 @@ select {
 @media (min-width: 900px) {
   .compact-model-evaluation { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.compact-ui .tab-panel :is(.pd-brief-lbl,.pd-brief-lbl .gl-term,.manager-stat strong,.nbcc-kpi-label,.trm-tag) {
+  color: var(--text);
+}
+.compact-ui .tab-panel .trm-name .pos-pill { color: var(--text); background: var(--bg-soft); }
+.compact-ui .tab-panel .live-badge { background: #991b1b; color: #fff; }
+.compact-ui #bbBadge { color: var(--text); }
+.compact-ui .bottom-nav .bn-btn { color: var(--text); }
+.compact-ui .bottom-nav .bn-btn.active {
+  color: #7c2d12 !important;
+  background: #ffedd5 !important;
+}
+[data-theme="dark"].compact-ui .bottom-nav .bn-btn.active {
+  color: #ffedd5 !important;
+  background: #7c2d12 !important;
+}
