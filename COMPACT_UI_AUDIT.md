@@ -44,6 +44,19 @@ Calculated WCAG relative luminance for the exact shared foreground/background to
 | Dark primary button | #1c1917 | #f97316 | 6.24:1 |
 | Dark link | #7dd3fc | #151922 | 10.55:1 |
 
+## Editorial contrast pairs
+
+| Pair | Foreground | Background | Ratio |
+| --- | --- | --- | --- |
+| Navy masthead text | #f8fafc | #0b1f3a | 15.79:1 |
+| Light body text | #0b1f3a | #ffffff | 16.52:1 |
+| Light secondary text | #3d4f66 | #ffffff | 8.37:1 |
+| Light primary button | #ffffff | #c2410c | 5.18:1 |
+| Dark primary button | #1c1917 | #f97316 | 6.24:1 |
+| FDR 2 cell | #f0fdfa | #0f766e | 5.25:1 |
+| FDR 4 cell | #fff1f2 | #be123c | 5.72:1 |
+| Dark navy masthead | #f1f5f9 | #0c2340 | checked on rendered header |
+
 ## Evidence and limits
 
 `tests/e2e_compact_system.mjs` covers 13 routes at nine requested viewports in both themes (234 page checks), using actual navigation controls, player autocomplete, comparison response rendering, history selection, swapping players and settings/Escape. Fixture screenshots use identical data before and after. Full screenshots and metrics are in ignored `test-results/compact-before` and `test-results/compact-after`.

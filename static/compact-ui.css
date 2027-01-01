@@ -64,7 +64,7 @@
 
 @media(max-width:767px){
 .compact-ui .topbar{padding:6px 10px;min-height:56px;border-radius:0;gap:6px}
-.compact-ui #topbarPageTitle{display:none}
+.compact-ui #topbarPageTitle{display:block;font-size:15px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
 .compact-ui .topbar-page-info{gap:6px}
 .compact-ui .topbar-actions{gap:4px}
 .compact-ui .hdr-icon-btn,.compact-ui .hdr-avatar-btn{width:44px;height:44px}
@@ -114,14 +114,18 @@
 /* Pitch (#tab-pitch) = Design Master | Light & Dark WCAG AA Semantic Tokens */
 :root,
 [data-theme="light"] {
-  --surface-page: #f5f7fa;
+  --navy: #0b1f3a;
+  --navy-2: #132a4a;
+  --navy-ink: #f8fafc;
+  --navy-muted: #cbd5e1;
+  --surface-page: #e8eef5;
   --surface-card: #ffffff;
-  --surface-subtle: #f1f5f9;
-  --border-subtle: #e5e9f0;
+  --surface-subtle: #eef3f8;
+  --border-subtle: #d5dee8;
   --border-strong: #64748b;
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #475569;
+  --text-primary: #0b1f3a;
+  --text-secondary: #3d4f66;
+  --text-muted: #3d4f66;
 
   --brand: #ea580c;
   --brand-hover: #c2410c;
@@ -196,10 +200,14 @@
 }
 
 [data-theme="dark"] {
-  --surface-page: #0c0f14;
-  --surface-card: #151922;
-  --surface-subtle: #1d2330;
-  --border-subtle: #252d3d;
+  --navy: #0c2340;
+  --navy-2: #102a4c;
+  --navy-ink: #f1f5f9;
+  --navy-muted: #cbd5e1;
+  --surface-page: #070b14;
+  --surface-card: #101826;
+  --surface-subtle: #182233;
+  --border-subtle: #2a384c;
   --border-strong: #94a3b8;
   --text-primary: #f1f5f9;
   --text-secondary: #cbd5e1;
@@ -812,4 +820,324 @@ select {
 [data-theme="dark"].compact-ui .bottom-nav .bn-btn.active {
   color: #ffedd5 !important;
   background: #7c2d12 !important;
+}
+
+/* ==================== MODERN FOOTBALL EDITORIAL ==================== */
+.editorial-ui {
+  --ui-radius: 10px;
+  --rad-md: 10px;
+  --rad-lg: 12px;
+}
+.editorial-ui,
+.editorial-ui body {
+  background: var(--surface-page);
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.editorial-ui .dup-page-title {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+}
+.editorial-ui .app-shell { background: var(--surface-page); }
+.editorial-ui .app-sidebar,
+.editorial-ui .app-main .topbar,
+.editorial-ui .bottom-nav {
+  background: var(--navy) !important;
+  color: var(--navy-ink);
+  border-color: color-mix(in srgb, var(--navy-ink) 12%, transparent) !important;
+}
+.editorial-ui .app-sidebar {
+  border-right: 1px solid color-mix(in srgb, #ffffff 10%, transparent);
+}
+.editorial-ui .sidebar-brand-title,
+.editorial-ui .sidebar-brand-sub,
+.editorial-ui .app-sidebar .sb-section-lbl,
+.editorial-ui .topbar-page-text h1,
+.editorial-ui #topbarPageTitle,
+.editorial-ui .brand h1 {
+  color: var(--navy-ink) !important;
+}
+.editorial-ui .sidebar-brand-sub,
+.editorial-ui .app-sidebar .sb-section-lbl {
+  color: var(--navy-muted) !important;
+}
+.editorial-ui .app-sidebar .sidebar-item {
+  color: var(--navy-muted) !important;
+}
+.editorial-ui .app-sidebar .sidebar-item:hover {
+  background: color-mix(in srgb, #ffffff 8%, transparent) !important;
+  color: var(--navy-ink) !important;
+}
+.editorial-ui .app-sidebar .sidebar-item.active {
+  background: color-mix(in srgb, var(--brand) 22%, transparent) !important;
+  color: #fdba74 !important;
+  border-color: color-mix(in srgb, var(--brand) 40%, transparent) !important;
+  box-shadow: inset 3px 0 0 var(--brand);
+}
+.editorial-ui .app-main .topbar {
+  border-bottom: 1px solid color-mix(in srgb, #ffffff 10%, transparent) !important;
+}
+.editorial-ui .app-main .topbar .hdr-subbar {
+  background: var(--navy-2) !important;
+  border-top: 1px solid color-mix(in srgb, #ffffff 8%, transparent);
+  color: var(--navy-muted) !important;
+}
+.editorial-ui .hdr-subbar .brand-sub,
+.editorial-ui #deadlineText { color: var(--navy-muted) !important; }
+.editorial-ui .deadline-pill {
+  background: color-mix(in srgb, var(--brand) 22%, transparent) !important;
+  color: #fdba74 !important;
+}
+.editorial-ui .topbar-page-icon {
+  background: color-mix(in srgb, var(--brand) 18%, transparent) !important;
+  border-color: color-mix(in srgb, var(--brand) 36%, transparent) !important;
+  color: #fdba74 !important;
+}
+.editorial-ui .topbar .topbar-team-name {
+  background: color-mix(in srgb, #ffffff 10%, transparent) !important;
+  color: var(--navy-ink) !important;
+  border-color: color-mix(in srgb, #ffffff 18%, transparent) !important;
+}
+.editorial-ui .app-main .topbar .hdr-icon-btn,
+.editorial-ui .app-main .topbar .hdr-avatar-btn {
+  background: color-mix(in srgb, #ffffff 8%, transparent) !important;
+  border-color: color-mix(in srgb, #ffffff 16%, transparent) !important;
+  color: var(--navy-ink) !important;
+}
+.editorial-ui .topbar-search input,
+.editorial-ui .topbar-search .btn,
+.editorial-ui .btn-google {
+  background: #ffffff !important;
+  color: #0b1f3a !important;
+  border-color: #94a3b8 !important;
+}
+.editorial-ui .settings-popover,
+.editorial-ui .hdr-user-menu {
+  background: var(--surface-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 12px 32px rgba(7, 17, 31, 0.22);
+}
+.editorial-ui .bottom-nav .bn-btn { color: var(--navy-muted) !important; }
+.editorial-ui .bottom-nav .bn-btn.active {
+  color: #fdba74 !important;
+  background: color-mix(in srgb, var(--brand) 22%, transparent) !important;
+}
+.editorial-ui .group-chips {
+  background: transparent;
+  gap: 8px;
+}
+.editorial-ui .group-chips .gc-chip {
+  background: var(--surface-card);
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+  border-radius: 999px;
+}
+.editorial-ui .group-chips .gc-chip.active {
+  background: var(--action) !important;
+  border-color: var(--action) !important;
+  color: var(--on-action) !important;
+  box-shadow: none;
+}
+.editorial-ui .tab-panel .card,
+.editorial-ui .tab-panel .page-tools,
+.editorial-ui .tab-panel .hero-empty,
+.editorial-ui .tab-panel .fplr-header-card {
+  background: var(--surface-card) !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: var(--ui-radius) !important;
+  box-shadow: none !important;
+}
+.editorial-ui .ui-kpi,
+.editorial-ui .fplr-kpi-bar {
+  font-variant-numeric: tabular-nums;
+}
+.editorial-ui .fplr-kpi strong {
+  font-size: 22px;
+  letter-spacing: -0.03em;
+  color: var(--text-primary);
+}
+.editorial-ui .ui-page-head,
+.editorial-ui .section-toolbar,
+.editorial-ui .ui-card-head {
+  border-bottom-color: var(--border-subtle);
+}
+.editorial-ui .ui-seg-tab.is-active,
+.editorial-ui .ui-seg-tab.active,
+.editorial-ui .tab-panel .sub-tab-btn.active,
+.editorial-ui .pitch-fplr .fplr-side-tab.is-active,
+.editorial-ui .tab-panel .mode-pills .pill-btn.active,
+.editorial-ui .tab-panel .tr-hz-seg button.is-active,
+.editorial-ui .tab-panel .tr-hz-seg button.active,
+.editorial-ui .tab-panel .pw-mode-btn.is-on,
+.editorial-ui .tab-panel .pw-scope-tab.is-on,
+.editorial-ui .tab-panel .pw-view-pill.is-on {
+  background: var(--action) !important;
+  color: var(--on-action) !important;
+  border-color: var(--action) !important;
+  box-shadow: none !important;
+}
+.editorial-ui .tab-panel .table-wrap .data-table thead th,
+.editorial-ui .ui-table thead th {
+  background: var(--navy) !important;
+  color: var(--navy-ink) !important;
+  border-bottom-color: var(--navy-2) !important;
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+}
+.editorial-ui .tab-panel .table-wrap .data-table tbody td,
+.editorial-ui .ui-table tbody td {
+  font-variant-numeric: tabular-nums;
+}
+.editorial-ui #pitchGraphic,
+.editorial-ui :is(.pitch-fplr, #liveSquadCard, #creatorResultArea, #wcResultArea) .football-pitch {
+  background: linear-gradient(180deg, #1b6b3a 0%, #145c32 52%, #114e2b 100%) !important;
+  border: 3px solid #0d3d22 !important;
+  box-shadow: none !important;
+}
+.editorial-ui :is(.pitch-fplr, #liveSquadCard, #creatorResultArea, #wcResultArea) .football-pitch::before {
+  border-color: rgba(255, 255, 255, 0.28) !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 520' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.32' stroke-width='2'%3E%3Cline x1='0' y1='260' x2='400' y2='260'/%3E%3Ccircle cx='200' cy='260' r='54'/%3E%3Crect x='95' y='0' width='210' height='74'/%3E%3Crect x='150' y='0' width='100' height='28'/%3E%3Cpath d='M160 74 A45 45 0 0 0 240 74'/%3E%3Crect x='95' y='446' width='210' height='74'/%3E%3Crect x='150' y='492' width='100' height='28'/%3E%3Cpath d='M160 446 A45 45 0 0 1 240 446'/%3E%3C/g%3E%3C/svg%3E") !important;
+}
+.editorial-ui .sim-badge {
+  border: 1px solid var(--action);
+  background: var(--brand-soft) !important;
+  color: var(--brand-ink);
+  font-weight: 700;
+}
+.editorial-ui #saveSquadBtn { min-width: 132px; }
+.editorial-ui #livePointsCard {
+  background: var(--navy) !important;
+  color: var(--navy-ink) !important;
+  border-color: var(--navy-2) !important;
+}
+.editorial-ui #livePointsCard .live-hero-title,
+.editorial-ui #livePointsCard .live-hero-sub,
+.editorial-ui #livePointsCard .muted,
+.editorial-ui #livePointsCard .lk-l,
+.editorial-ui #livePointsCard .lk-s {
+  color: var(--navy-muted) !important;
+}
+.editorial-ui .live-hero-score strong {
+  font-size: 52px !important;
+  color: #ffffff !important;
+  letter-spacing: -0.04em;
+}
+.editorial-ui .live-hero-score span,
+.editorial-ui .live-hero-rank {
+  color: #fdba74 !important;
+  font-weight: 800;
+}
+.editorial-ui #livePointsCard .btn-secondary {
+  background: transparent !important;
+  color: var(--navy-ink) !important;
+  border-color: color-mix(in srgb, #ffffff 28%, transparent) !important;
+}
+.editorial-ui #livePointsCard .lk,
+.editorial-ui #livePointsCard .live-kpis .lk {
+  background: color-mix(in srgb, #ffffff 8%, transparent) !important;
+  border-color: color-mix(in srgb, #ffffff 12%, transparent) !important;
+}
+.editorial-ui #livePointsCard .lk-v { color: #ffffff !important; }
+.editorial-ui .h2h-player strong {
+  font-size: 20px;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+.editorial-ui .h2h-val { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.editorial-ui .h2h-heads { margin: 8px 0 12px; }
+.editorial-ui #fx-sub-compare { padding-bottom: 8px; }
+.editorial-ui .compare-controls { align-items: stretch; }
+.editorial-ui #compareResult { border-top: 3px solid var(--navy); }
+.editorial-ui .fdr-1 { background: #047857 !important; color: #ecfdf5 !important; }
+.editorial-ui .fdr-2 { background: #0f766e !important; color: #f0fdfa !important; }
+.editorial-ui .fdr-3 { background: #334155 !important; color: #f8fafc !important; }
+.editorial-ui .fdr-4 { background: #be123c !important; color: #fff1f2 !important; }
+.editorial-ui .fdr-5 { background: #881337 !important; color: #ffe4e6 !important; }
+.editorial-ui .fdr-table td.fdr-cell::after {
+  /* FDR cells already print opponent names; keep a textual cue besides colour. */
+  content: none;
+}
+.editorial-ui #tab-injuries #inj-sub-injuries > .card {
+  display: flex;
+  flex-direction: column;
+}
+.editorial-ui #tab-injuries #inj-sub-injuries > .card > * { order: 2; }
+.editorial-ui #tab-injuries #inj-sub-injuries > .card > .section-toolbar { order: 0; }
+.editorial-ui #tab-injuries #inj-sub-injuries > .card > .inj-meta-strip { order: 1; }
+.editorial-ui #tab-injuries #inj-sub-injuries > .card > #injuriesSection { order: 3; }
+.editorial-ui #tab-injuries #inj-sub-injuries > .card > #suspensionsSection { order: 4; }
+.editorial-ui #tab-injuries #inj-sub-injuries > .card > #fitPlayersSection { order: 5; }
+.editorial-ui #tab-injuries #inj-sub-injuries > .card > #liveInjuryNewsSection { order: 6; }
+.editorial-ui #tab-injuries #inj-sub-injuries > .card > .tr-accordion { order: 8; }
+.editorial-ui #tab-league .section-toolbar,
+.editorial-ui #tab-nbcc .section-toolbar,
+.editorial-ui #tab-creators .section-toolbar {
+  align-items: flex-start;
+}
+.editorial-ui #tab-league #leagueTable td:last-child,
+.editorial-ui #tab-nbcc #nbccLeaderboardTable td:nth-child(2),
+.editorial-ui #tab-creators .creator-presets {
+  font-weight: 700;
+}
+.editorial-ui .pgr-root .card strong,
+.editorial-ui .rv-kpi strong {
+  font-size: 28px;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.editorial-ui .tr-verdict,
+.editorial-ui .tr-hero {
+  border-left: 4px solid var(--action);
+}
+.editorial-ui .tr-hero-foot,
+.editorial-ui .tr-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.editorial-ui .inj-filter-trigger { display: none; }
+.editorial-ui .compact-analysis,
+.editorial-ui .compact-sheet,
+.editorial-ui dialog.compact-sheet {
+  border-radius: 14px;
+}
+@media (max-width: 760px) {
+  .editorial-ui .topbar-page-info { display: flex !important; align-items: center; gap: 6px; min-width: 0; flex: 1; }
+  .editorial-ui .topbar .brand h1,
+  .editorial-ui .sidebar-collapse-btn { display: none !important; }
+  .editorial-ui .inj-filter-trigger { display: inline-flex; }
+  .editorial-ui .live-hero-score strong { font-size: 44px !important; }
+  .editorial-ui main { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+}
+@media (min-width: 761px) {
+  .editorial-ui .app-main { background: var(--surface-page); }
+}
+@media (min-width: 1024px) and (orientation: landscape) {
+  .editorial-ui #tab-live .live-split,
+  .editorial-ui #pitchContent {
+    display: grid;
+    gap: 12px;
+  }
+}
+.editorial-ui .scout-quick-filters .scout-qf-btn.btn-primary,
+.editorial-ui .scout-colsets .scout-colset-btn.btn-primary,
+.editorial-ui .minimal-pill.btn-primary {
+  background: var(--action) !important;
+  border-color: var(--action) !important;
+  color: var(--on-action) !important;
+}
+@media (max-width: 760px) {
+  .editorial-ui .topbar-page-info { flex: 1 1 auto; min-width: 0; }
+  .editorial-ui #topbarPageTitle { max-width: none; }
+  .editorial-ui .topbar .topbar-team-name { max-width: 108px !important; }
+  .editorial-ui .app-main .topbar { background: var(--navy) !important; }
+  .editorial-ui .quick-toast {
+    top: calc(72px + env(safe-area-inset-top)) !important;
+    bottom: auto !important;
+  }
 }

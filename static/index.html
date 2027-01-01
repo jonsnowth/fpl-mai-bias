@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="th" class="compact-ui">
+<html lang="th" class="compact-ui editorial-ui">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -53,7 +53,7 @@
   <link rel="stylesheet" href="/styles.css?v=26bcccbb" />
   <link rel="stylesheet" href="/styles-extra.css?v=5840a3d6" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="/styles-extra.css?v=5840a3d6" /></noscript>
-  <link rel="stylesheet" href="/compact-ui.css?v=a03f6cf2" />
+  <link rel="stylesheet" href="/compact-ui.css?v=42eadf8e" />
   <script>
     (function () {
       var saved = localStorage.getItem("fpl_theme");
@@ -461,7 +461,7 @@
         <div class="live-hero">
           <div id="liveHero" class="live-hero-main">
             <span class="live-badge"><i></i>LIVE</span>
-            <h2 class="live-hero-title">คะแนนสด GW ปัจจุบัน</h2>
+            <h2 class="live-hero-title dup-page-title">คะแนนสด GW ปัจจุบัน</h2>
           </div>
           <div class="live-hero-actions">
             <button id="refreshLiveBtn" class="btn btn-secondary btn-sm" type="button">รีเฟรช</button>
@@ -798,7 +798,7 @@
       <div id="fx-sub-scout" class="card">
         <div class="scout-hero fplr-header-card page-tools">
           <div class="section-toolbar">
-            <h2>ค้นหาจากชื่อนักเตะหรือทีม</h2>
+            <h2 class="dup-page-title">ค้นหาจากชื่อนักเตะหรือทีม</h2>
           </div>
           <div class="scout-top-row">
             <input id="scoutQuery" type="text" placeholder="ค้นหาชื่อ / ทีม..." aria-label="ค้นหาชื่อหรือทีม" />
@@ -965,7 +965,7 @@
       <!-- Head-to-Head Compare -->
       <div id="fx-sub-compare" class="card fplr-header-card">
         <div class="section-toolbar" style="margin-bottom:8px;">
-          <h2 class="ui-no-margin">เลือกนักเตะ 2 คนเพื่อเทียบสถิติ</h2>
+          <h2 class="ui-no-margin dup-page-title">เลือกนักเตะ 2 คนเพื่อเทียบสถิติ</h2>
           <select id="cmpHorizonSelect" aria-label="เทียบ xPts กี่นัด">
             <option value="1">เทียบ 1 นัด</option>
             <option value="2">เทียบ 2 นัด</option>
@@ -997,7 +997,7 @@
       <!-- Sub 1: FDR Matrix -->
       <div id="fx-sub-fdr" class="card">
         <div class="section-toolbar fplr-header-card page-tools">
-          <h2 id="fdrHeading">ตารางแข่ง</h2>
+          <h2 id="fdrHeading" class="dup-page-title">ตารางแข่ง</h2>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <div class="fx-ctrl">
               <div class="gw-range" id="fdrRange">
@@ -1059,7 +1059,7 @@
     <main id="tab-standings" class="tab-panel">
       <div class="card">
         <div class="section-toolbar fplr-header-card page-tools">
-          <h2>อันดับพรีเมียร์ลีก</h2>
+          <h2 class="dup-page-title">อันดับพรีเมียร์ลีก</h2>
           <div class="filter-row">
             <button class="btn btn-primary btn-sm standings-mode-btn" data-mode="all" type="button">ทั้งหมด</button>
             <button class="btn btn-secondary btn-sm standings-mode-btn" data-mode="home" type="button">ในบ้าน</button>
@@ -1155,7 +1155,7 @@
       <div id="inj-sub-injuries" class="sub-panel active">
       <div class="card">
         <div class="section-toolbar fplr-header-card page-tools">
-          <h2>ความพร้อมของนักเตะ</h2>
+          <h2 class="dup-page-title">ความพร้อมของนักเตะ</h2>
           <div class="filter-row">
             <input id="injSearchInput" aria-label="ค้นหานักเตะหรือทีม" type="text" placeholder="ค้นหาชื่อ / ทีม..." />
             <label style="display:flex;align-items:center;gap:4px;font-size:12.5px;cursor:pointer;"><input id="injMyTeamOnly" type="checkbox" /> เฉพาะทีมฉัน</label>
@@ -1456,7 +1456,7 @@
       <div class="card mwx">
         <header class="mwx-head fplr-header-card page-tools">
           <div class="mwx-title">
-            <h2>สูตรและน้ำหนักการคำนวณ xPts</h2>
+            <h2 class="dup-page-title">สูตรและน้ำหนักการคำนวณ xPts</h2>
             <span class="mwx-badge" id="modelAdminBadge">🔒 ดูอย่างเดียว</span>
           </div>
           <div class="mwx-actions">
@@ -1656,13 +1656,13 @@
   </div>
 
   <script src="/core/ui-helpers.js?v=a380c330" defer></script>
-  <script src="/core/api-swr.js?v=72ac268c" defer></script>
+  <script src="/core/api-swr.js?v=e33312f2" defer></script>
   <script src="/core/auth-sync.js?v=356f2c10" defer></script>
   <script src="/core/modals.js?v=97d16ba5" defer></script>
   <script src="/core/team-loader.js?v=cc45e553" defer></script>
   <script src="/core/router.js?v=dc6a8fd0" defer></script>
   <script src="/tabs/pitch.js?v=9e5bf047" defer></script>
-  <script src="/core/compact-ui.js?v=b7db560a" defer></script>
+  <script src="/core/compact-ui.js?v=0d366fdd" defer></script>
   <script src="/app.js?v=570874a6" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads

@@ -395,7 +395,8 @@ async function loadLivePoints(tid, { force = false, preset = null } = {}) {
       hero.innerHTML = `
         <span class="live-badge">${stamp.saved ? "ข้อมูลที่บันทึกไว้" : (res.matches_live ? "<i></i>LIVE" : "คะแนน")} • GW${res.gw}</span>
         <div class="live-hero-score"><strong>${res.total_live_pts}</strong><span>แต้ม</span></div>
-        <div class="live-hero-sub">ลงสนามแล้ว ${played}/${starters.length || 11} • สำรอง ${benchPts} แต้ม • ${escHtml(stamp.when)}</div>`;
+        <div class="live-hero-sub">ลงสนามแล้ว ${played}/${starters.length || 11} • สำรอง ${benchPts} แต้ม • ${escHtml(stamp.when)}</div>
+        ${Number(state.teamData?.manager?.overall_rank) ? `<div class="live-hero-rank">อันดับรวม ${Number(state.teamData.manager.overall_rank).toLocaleString("th-TH")}</div>` : ""}`;
     }
 
     // Insights panel (right column on desktop)

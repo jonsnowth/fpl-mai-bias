@@ -26,6 +26,38 @@
     settings.append(modelGrid);
   }
 
+  const injBar = q('#inj-sub-injuries .section-toolbar .filter-row');
+  if (injBar) {
+    const injTrigger = make('button', 'btn btn-secondary inj-filter-trigger', 'ตัวกรองตัวเจ็บ');
+    injTrigger.type = 'button';
+    injTrigger.setAttribute('aria-haspopup', 'dialog');
+    const injSheet = make('dialog', 'compact-sheet inj-filter-sheet');
+    injSheet.setAttribute('aria-label', 'ตัวกรองตัวเจ็บ');
+    const injHeading = make('div', 'compact-sheet-head');
+    const injClose = make('button', 'btn btn-primary', 'เสร็จ');
+    injClose.type = 'button';
+    injHeading.append(make('h2', '', 'ตัวกรองตัวเจ็บ'), injClose);
+    const injBody = make('div', 'compact-sheet-body');
+    injSheet.append(injHeading, injBody);
+    const injAnchor = document.createComment('injury filters');
+    injBar.before(injAnchor, injTrigger, injSheet);
+    const keep = [...injBar.querySelectorAll('#injSearchInput, label')];
+    const extras = [...injBar.children].filter((el) => !keep.includes(el) && el.id !== 'injSearchInput');
+    const injNarrow = matchMedia('(max-width: 760px)');
+    const arrangeInj = () => {
+      if (injNarrow.matches) {
+        extras.forEach((el) => injBody.append(el));
+      } else {
+        if (injSheet.open) injSheet.close();
+        extras.forEach((el) => injBar.append(el));
+      }
+    };
+    injTrigger.addEventListener('click', () => injSheet.showModal());
+    injClose.addEventListener('click', () => injSheet.close());
+    injNarrow.addEventListener('change', arrangeInj);
+    arrangeInj();
+  }
+
   const scoutFilters = q('.scout-accordion');
   if (scoutFilters) {
     const filterTrigger = make('button', 'btn btn-secondary scout-filter-trigger', 'ตัวกรองนักเตะ');

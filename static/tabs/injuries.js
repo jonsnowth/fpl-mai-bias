@@ -105,7 +105,12 @@ function renderLiveInjuryNews() {
     return 0;
   }
 
-  const top = filtered.slice(0, isFiltering ? 24 : 12);
+  const ranked = [...filtered].sort((a, b) => {
+    const aMine = (a.player_id != null && myIds.has(Number(a.player_id))) || (a.web_name && myNames.has(normSearch(a.web_name)));
+    const bMine = (b.player_id != null && myIds.has(Number(b.player_id))) || (b.web_name && myNames.has(normSearch(b.web_name)));
+    return Number(bMine) - Number(aMine);
+  });
+  const top = ranked.slice(0, isFiltering ? 24 : 12);
   list.innerHTML = top
     .map((item) => {
       const sig = _LIVE_NEWS_SIGNAL_STYLE[item.signal] || _LIVE_NEWS_SIGNAL_STYLE.INFO;

@@ -26,6 +26,14 @@ function fixture(url, server) {
     case "simulate-transfers": return {valid:true,plan,new_lineup:{...lineup,starters:[...players.slice(0,10),players[15]]}};
     case "players": return {gw_ctx,players:players.filter(p=>p.web_name.toLowerCase().includes(url.searchParams.get("q")||""))};
     case "creator": return {gw:13,manager:{id:Number(id),team_id:Number(id),team_name:"Demo Creator FC",player_name:"Creator Tester",overall_rank:1234,overall_points:4567},lineup,fetched_at_thai:"01/01/2027 14:00",active_chip:null};
+    case "compare": {
+      const ids=[+url.searchParams.get("id1"),+url.searchParams.get("id2")];
+      const pick=(id)=> {
+        const p=players.find(x=>x.id===id)||players[0];
+        return {...p, rolling:{rolling_xgi90:0.5,rolling_xg90:0.3,rolling_xa90:0.2,rolling_defcon90:7}, gw_history:[{gw:12,minutes:90,xg:0.3,xa:0.2,xgi:0.5,goals:0,assists:1,points:5,defcon:3}]};
+      };
+      return {player1:pick(ids[0]),player2:pick(ids[1]),horizon:6,verdict:"เปรียบเทียบนักเตะทดสอบ",gws:[13,14],winner_id:ids[0]};
+    }
     case "fixtures": return {gw_ctx,teams:[],gws:[13,14],matrix:[]};
     case "injuries": return {players:[],injuries:[],items:[]};
     case "standings": return {table:[],teams:[],rows:[]};

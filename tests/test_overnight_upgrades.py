@@ -123,5 +123,17 @@ class TestOvernightUpgrades(unittest.TestCase):
     def test_model_tab_has_calibration_curve_renderer(self):
         self.assertTrue((ROOT / "static" / "tabs" / "model.js").exists(), "model.js missing")
 
+    def test_editorial_ui_tokens_and_shared_shell(self):
+        css = (ROOT / "static" / "compact-ui.css").read_text(encoding="utf-8")
+        html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("editorial-ui", html)
+        self.assertIn("--navy: #0b1f3a", css)
+        self.assertIn("--navy: #0c2340", css)
+        self.assertIn("--action: #c2410c", css)
+        self.assertIn(".dup-page-title", css)
+        self.assertIn(".fdr-2 { background: #0f766e", css)
+        self.assertIn("MODERN FOOTBALL EDITORIAL", css)
+        self.assertEqual(css.count("{"), css.count("}"))
+
 if __name__ == "__main__":
     unittest.main()

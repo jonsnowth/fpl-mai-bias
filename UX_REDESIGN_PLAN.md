@@ -1,11 +1,11 @@
 # UX Redesign Status
 
-Completed and deployed 2026-12-31 in commit 79a4c33. The shared compact system now covers responsive tables, touch sized filters and controls, horizontal sub-navigation, modal and sheet sizing, plus the pitch-first team page. Tables remain individually scrollable on narrow screens with sticky headers. Native page data and actions are preserved.
+Editorial redesign deployed after the compact system. Shared chrome now uses a navy masthead, orange primary actions, and one page template across all 13 routes. Pitch, live score, 1v1 comparison and FDR tables keep their own content heroes. Compact spacing, 44 px targets, sticky table headers and existing functions are preserved.
 
-Verification passed 275 unittest, 22 frontend runtime tests, existing route and interaction browser contracts, and production route checks at 375px and 1440px in light and dark themes. Direct post-deploy screenshot checks covered 390px, 820px and 1440px. No page overflow or console errors appeared in those checks.
+Verification covers unittest, frontend runtime, route/interaction contracts, and overflow checks at 320, 390, 430, 820×1180, 1180×820 and 1440 in light and dark. Production screenshots and remaining limits are recorded in the release summary for this pass.
 
-Still outstanding: physical device testing, authenticated cross-device sync, Core Web Vitals from field data, detailed accessibility audit with screen readers, and page-specific information hierarchy redesign beyond the shared components. Local full-page screenshots and measurement logs are not committed because test-results is ignored.
+Still outstanding: physical device testing, authenticated cross-device sync, Core Web Vitals from field data, and a full screen-reader audit.
 
 ## Compact and contrast follow-up
 
-See `COMPACT_UI_AUDIT.md` for the latest shared-component changes, measured contrast pairs, test scope and limits. Shared toolbar insets, control sizing, secondary text, semantic badge colours, SVG title icons and VisualViewport settings placement are covered by this pass. The new `tests/e2e_compact_system.mjs` preserves all existing tests and adds navigation/comparison/settings coverage over nine device sizes in both themes.
+See `COMPACT_UI_AUDIT.md` for shared-component contrast pairs, test scope and limits. The editorial pass adds navy surfaces, FDR cell contrast, duplicate-title suppression, injury filter sheets, and live rank next to the large score.
