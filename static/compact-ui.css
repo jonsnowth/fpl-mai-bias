@@ -1270,6 +1270,21 @@ select {
   z-index: 3;
 }
 
+/* Keep table headers visible vertically without freezing columns horizontally. */
+.editorial-ui .tab-panel .table-wrap :is(#fdrTable, #scoutTable, #standingsTable, #nbccLeaderboardTable, .data-table, .ui-table) tbody td {
+  position: static !important;
+  left: auto !important;
+}
+.editorial-ui .tab-panel .table-wrap :is(#fdrTable, #scoutTable, #standingsTable, #nbccLeaderboardTable, .data-table, .ui-table) thead th {
+  position: sticky !important;
+  top: 0;
+  left: auto !important;
+  z-index: 3;
+}
+.editorial-ui .tab-panel .table-wrap :is(#fdrTable, #scoutTable, #standingsTable, #nbccLeaderboardTable, .data-table, .ui-table) :is(th, td):nth-child(-n+2) {
+  box-shadow: none;
+}
+
 /* Logo palette: keep the main surfaces light and use darker ink variants for legibility. */
 [data-theme="light"] {
   --navy: #ffffff;
