@@ -680,11 +680,7 @@ GET_ROUTES: list[tuple[re.Pattern[str], Any]] = [
         (r"/api/backtest", lambda h, m, q: SERVICE._cached("backtest", 1800, SERVICE.get_model_backtest)),
         (
             r"/api/nbcc-gw-details",
-            lambda h, m, q: SERVICE._cached(
-                f"nbcc_gw_details:{q.get_int('league_id') or 0}:{q.get_int('gw') or 0}",
-                86400,
-                lambda: SERVICE.get_nbcc_gw_details(q.get_int("league_id") or 0, q.get_int("gw") or 0),
-            ),
+            lambda h, m, q: SERVICE.get_nbcc_gw_details(q.get_int("league_id") or 0, q.get_int("gw") or 0),
         ),
     ]
 ]
