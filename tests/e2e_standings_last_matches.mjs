@@ -15,7 +15,6 @@ try {
   });
   await page.goto(`${site.origin}/?team=100#standings`);
   await page.waitForSelector('#standingsTable tbody tr');
-  await page.locator('#tab-standings details.compact-analysis summary').click();
   await page.click('[data-gw-preset="last3"]');
   await page.waitForFunction(() => document.querySelector('#standingsRangeBadge').textContent.includes('3 นัดล่าสุดของแต่ละทีม'));
   assert.equal(requests.at(-1), 3);

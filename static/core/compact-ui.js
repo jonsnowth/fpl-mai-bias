@@ -20,10 +20,6 @@
     modelGrid.before(evaluation);
     move('#backtestCard', evaluation);
     move('#modelGwEvalCard', evaluation);
-    const settings = make('details', 'compact-analysis');
-    settings.append(make('summary', '', 'สูตรและค่าขั้นสูง'));
-    modelGrid.before(settings);
-    settings.append(modelGrid);
   }
 
   const injBar = q('#inj-sub-injuries .section-toolbar .filter-row');
@@ -80,7 +76,7 @@
       } else {
         if (filterSheet.open) filterSheet.close();
         filterAnchor.after(scoutFilters);
-        scoutFilters.open = false;
+        scoutFilters.open = true;
       }
     };
     filterTrigger.addEventListener('click', () => filterSheet.showModal());
@@ -90,22 +86,16 @@
   }
   const actions=make('div','compact-primary-actions');
   move('#autoLineupBtn',actions); move('#saveSquadBtn',actions);
-  for(const s of ['#weekSummaryBtn','#pitchShareMenu','#resetSavedSquadBtn']) move(s,body);
-  const legend=make('details','compact-analysis'); legend.append(make('summary','','คำอธิบายสัญลักษณ์')); move('.pitch-legend-bar',legend); body.append(legend);
-  const summary=make('details','compact-analysis'); summary.append(make('summary','','วิเคราะห์ความพร้อมทีม')); move('.pth-summary',summary); move('#xiReadinessBar',summary);
+  for(const s of ['#resetSavedSquadBtn']) move(s,body);
   const bench=q('.bench-dock');
   const kpi=q('.pitch-column .fplr-kpi-bar');
   (kpi || bench).after(actions);
-  bench.after(summary);
   const benchHead=q('.bench-label'); move('#autoBenchBtn',benchHead);
   const chips=q('.fplr-chips-drop');
   move('#pitchFormationSelect',toolbar); move('#pitchStatSelect',toolbar); if(chips) toolbar.append(chips); toolbar.append(more);
   q('#pitchStatSelect').classList.remove('tip-hidden');
   const deadline=make('span','compact-deadline'); const deadlineText=q('#deadlineText'); deadline.append(deadlineText.cloneNode(true)); deadline.firstElementChild.removeAttribute('id'); new MutationObserver(()=>{deadline.firstElementChild.textContent=deadlineText.textContent; deadline.title=deadlineText.title;}).observe(deadlineText,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['title']}); q('.fplr-gw-bar').append(deadline);
   move('#guideBtn',q('#settingsPopover'));
-  // Keep analysis mounted so lazy data and delegated events continue to work.
-  const side=q('#pitchContent > .sidebar-column');
-  if(side){ const analysis=make('details','compact-analysis compact-side'); analysis.append(make('summary','','กัปตัน ชิป และการวิเคราะห์')); side.before(analysis); analysis.append(side); }
   let start=null; const bar=q('.fplr-gw-bar');
   bar.addEventListener('touchstart',e=>{start=e.touches[0];},{passive:true});
   bar.addEventListener('touchend',e=>{if(start===null)return;const end=e.changedTouches[0];const d=end.clientX-start.clientX;const dy=end.clientY-start.clientY;start=null;if(Math.abs(d)>60 && Math.abs(d)>Math.abs(dy)*1.5 && !e.target.closest('select,button,summary'))q(d<0?'#nextGwPitchBtn':'#prevGwPitchBtn')?.click();},{passive:true});

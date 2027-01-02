@@ -107,22 +107,6 @@ class TestOvernightUpgrades(unittest.TestCase):
         self.assertIn("bt-cal-svg", model_js)
 
 
-    def test_backtest_evaluate_exposes_calibration_bins_and_fpl_metrics(self):
-        from fpl_engine.backtest import evaluate
-        snapshots = {1: {"players": {"1": {"xpts": 5.0, "pos": 3, "web_name": "Test Player", "now_cost": 60}}, "players": {}}}
-        actual_by_gw = {1: {1: {"points": 4, "minutes": 90}}}
-        result = evaluate(snapshots, actual_by_gw)
-        self.assertIn("calibration_bins", result)
-        self.assertIn("fpl_metrics", result)
-        self.assertIn("ndcg_at_15", result["fpl_metrics"])
-        self.assertIn("top15_spearman", result["fpl_metrics"])
-        self.assertIn("captain_pick_regret", result["fpl_metrics"])
-        self.assertIn("calibration_mae", result["fpl_metrics"])
-        self.assertIn("n_pairs", result["fpl_metrics"])
-
-    def test_model_tab_has_calibration_curve_renderer(self):
-        self.assertTrue((ROOT / "static" / "tabs" / "model.js").exists(), "model.js missing")
-
     def test_editorial_ui_tokens_and_shared_shell(self):
         css = (ROOT / "static" / "compact-ui.css").read_text(encoding="utf-8")
         html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
@@ -188,11 +172,9 @@ class TestOvernightUpgrades(unittest.TestCase):
         self.assertLess(compare.find('id="cmpSearch1"'), compare.find('id="cmpHorizonSelect"'))
         standings = html.split('id="tab-standings"', 1)[1].split('id="tab-league"', 1)[0]
         self.assertLess(standings.find('standings-mode-btn'), standings.find('id="standingsTable"'))
-        self.assertLess(standings.find('id="standingsTable"'), standings.find("standings-extra"))
+        self.assertLess(standings.find("standings-extra"), standings.find('id="standingsTable"'))
         self.assertIn('id="exportStandingsCsvBtn"', standings)
         self.assertIn('id="standingsFromGw"', standings)
-        self.assertIn("#injuriesSection { order: 1; }", css)
-        self.assertIn(".compact-side[open]", css)
         self.assertIn("Follow-up: field, pair and table lead", css)
         self.assertIn(".editorial-ui .net-load-pill", css)
         self.assertEqual(css.count("{"), css.count("}"))

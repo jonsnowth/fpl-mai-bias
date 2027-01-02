@@ -1062,18 +1062,6 @@ select {
   /* FDR cells already print opponent names; keep a textual cue besides colour. */
   content: none;
 }
-.editorial-ui #tab-injuries #inj-sub-injuries > .card {
-  display: flex;
-  flex-direction: column;
-}
-.editorial-ui #tab-injuries #inj-sub-injuries > .card > * { order: 6; }
-.editorial-ui #tab-injuries #inj-sub-injuries > .card > .section-toolbar { order: 0; }
-.editorial-ui #tab-injuries #inj-sub-injuries > .card > #injuriesSection { order: 1; }
-.editorial-ui #tab-injuries #inj-sub-injuries > .card > #suspensionsSection { order: 2; }
-.editorial-ui #tab-injuries #inj-sub-injuries > .card > #fitPlayersSection { order: 3; }
-.editorial-ui #tab-injuries #inj-sub-injuries > .card > .inj-meta-strip { order: 4; }
-.editorial-ui #tab-injuries #inj-sub-injuries > .card > #liveInjuryNewsSection { order: 5; }
-.editorial-ui #tab-injuries #inj-sub-injuries > .card > .tr-accordion { order: 8; }
 .editorial-ui #tab-league .section-toolbar,
 .editorial-ui #tab-nbcc .section-toolbar,
 .editorial-ui #tab-creators .section-toolbar {
@@ -1235,20 +1223,6 @@ select {
 .editorial-ui #tab-nbcc #nbccLeaderboardCard {
   margin-top: 12px;
 }
-.editorial-ui #standingsTable :is(th, td):nth-child(1),
-.editorial-ui #nbccLeaderboardTable :is(th, td):nth-child(1) {
-  position: sticky;
-  left: 0;
-  z-index: 2;
-  background: var(--surface-card);
-}
-.editorial-ui #standingsTable :is(th, td):nth-child(2),
-.editorial-ui #nbccLeaderboardTable :is(th, td):nth-child(2) {
-  position: sticky;
-  left: 44px;
-  z-index: 2;
-  background: var(--surface-card);
-}
 .editorial-ui #standingsTable thead th:nth-child(-n+2),
 .editorial-ui #nbccLeaderboardTable thead th:nth-child(-n+2) {
   background: var(--navy);
@@ -1287,7 +1261,6 @@ select {
 
 /* Logo palette: keep the main surfaces light and use darker ink variants for legibility. */
 [data-theme="light"] {
-  --navy: #ffffff;
   --navy-2: #edf8fe;
   --navy-ink: #142c3d;
   --navy-muted: #40596a;
@@ -1417,16 +1390,6 @@ select {
 .editorial-ui #tab-compare .cmp-window-bar { margin: 0; }
 .editorial-ui #tab-compare #cmpHorizonSelect { max-width: 160px; }
 .editorial-ui #tab-standings .standings-extra { margin: 8px 0 12px; }
-@media (min-width: 1024px) {
-  .editorial-ui #tab-pitch .compact-deadline { display: none !important; }
-  .editorial-ui #pitchContent { display: block; }
-  .editorial-ui #pitchContent:has(.compact-side[open]) {
-    display: grid;
-    grid-template-columns: minmax(0, 1.8fr) minmax(300px, 1fr);
-    gap: 12px;
-  }
-}
-
 /* Creators: loaded team, rank and points sit above the preset list. */
 .editorial-ui #tab-creators #creatorResultArea:not(.hidden) {
   margin-top: 12px;
@@ -1440,11 +1403,4 @@ select {
   font-variant-numeric: tabular-nums;
 }
 
-/* Light theme actions */
-:root:not([data-theme="dark"]) { --action: #245ac4; }
-
 /* Place standings controls before the table. */
-#tab-standings > .card { display: flex; flex-direction: column; }
-#tab-standings .standings-extra { order: 0; }
-#tab-standings .std-wrap { order: 1; }
-#tab-standings > .card > p { order: 2; }

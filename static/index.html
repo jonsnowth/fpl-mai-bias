@@ -53,7 +53,7 @@
   <link rel="stylesheet" href="/styles.css?v=3ffb04dc" />
   <link rel="stylesheet" href="/styles-extra.css?v=a8f108b6" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="/styles-extra.css?v=a8f108b6" /></noscript>
-  <link rel="stylesheet" href="/compact-ui.css?v=d2fc99e4" />
+  <link rel="stylesheet" href="/compact-ui.css?v=066b924c" />
   <script>
     (function () {
       if (localStorage.getItem("fpl_theme_revision") !== "logo-light-1") {
@@ -544,7 +544,7 @@
 
       <!-- Feature #2: My Squad Injury News Banner -->
       <div id="trSquadNewsBanner" class="squad-news-banner hidden"></div>
-        <details class="tr-accordion mt-16">
+        <details class="tr-accordion mt-16" open>
           <summary>📋 ดีลทั้งหมดทุกกลยุทธ์ &amp; เครื่องมือเพิ่มเติม</summary>
           <div class="mt-8">
         <div class="card">
@@ -1073,14 +1073,7 @@
             <button class="btn btn-secondary btn-sm standings-mode-btn" data-mode="away" type="button">ทีมเยือน</button>
           </div>
         </div>
-        <div class="table-wrap mt-12 std-wrap" tabindex="0" role="region" aria-label="ตารางคะแนนพรีเมียร์ลีก">
-          <table class="data-table compact" id="standingsTable">
-            <thead></thead>
-            <tbody></tbody>
-          </table>
-        </div>
-        <details class="compact-analysis standings-extra">
-          <summary>ช่วงนัด คอลัมน์ และส่งออก</summary>
+        <div class="standings-extra">
           <div class="filter-row">
             <button class="btn btn-secondary btn-sm" id="exportStandingsCsvBtn" type="button">ส่งออก CSV</button>
             <button class="btn btn-ghost btn-sm" id="stdResetColsBtn" type="button" title="คืนลำดับคอลัมน์เริ่มต้น">คืนค่าเดิม</button>
@@ -1100,7 +1093,13 @@
             <select id="standingsLastMatches" aria-label="เลือกจำนวนนัดล่าสุด"><option value="">เลือกจำนวน</option></select>
             <span id="standingsRangeBadge" class="ui-small-text muted"></span>
           </div>
-        </details>
+        </div>
+        <div class="table-wrap mt-12 std-wrap" tabindex="0" role="region" aria-label="ตารางคะแนนพรีเมียร์ลีก">
+          <table class="data-table compact" id="standingsTable">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
         <p class="muted mt-8" style="font-size:11px;">ลากหัวคอลัมน์เพื่อสลับตำแหน่ง (บนมือถือใช้ จัดคอลัมน์) • * xG / xGA เหย้า-เยือน เป็นค่าประมาณ: xG/xGA รวมของทีม × สัดส่วนจำนวนนัดเหย้า (หรือเยือน) ที่ลงแล้ว</p>
       </div>
     </main>
@@ -1143,8 +1142,7 @@
             <tbody></tbody>
           </table>
         </div>
-        <details class="compact-analysis league-extra mt-12">
-          <summary>วิเคราะห์คู่แข่งและลีกเชิงลึก</summary>
+        <div class="league-extra mt-12">
           <div class="rv-bar mt-12">
             <span class="rv-bar-text">🎯 <strong>วิเคราะห์คู่แข่ง</strong> <span class="muted">— EO ในลีก, กัปตัน, ตัวอันตราย และคาดการณ์แต้มตัวต่อตัว GW หน้า</span></span>
             <span class="rv-bar-actions">
@@ -1160,7 +1158,7 @@
           <div id="rivalsBox" class="card mt-12 hidden rv-box"></div>
           <div id="leagueDiffBox" class="card mt-12 hidden" style="padding:12px 14px;font-size:12.5px;"></div>
           <div id="leagueIntelBox" class="mt-12 hidden"></div>
-        </details>
+        </div>
       </div>
     </main>
 
@@ -1196,18 +1194,6 @@
             <button id="injRefreshBtn" class="btn btn-secondary btn-sm" type="button">รีเฟรช</button>
           </div>
         </div>
-
-        <div class="inj-meta-strip mt-12">
-          <div id="injKpiGrid" class="inj-kpi-pills"></div>
-          <div id="injSourcesBar" class="inj-sources-inline"></div>
-        </div>
-
-        <section class="mt-12" id="liveInjuryNewsSection">
-          <div class="row-between" style="gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
-            <h3 style="margin:0;font-size:15px;">⚡ ข่าวเจ็บ &amp; แถลงข่าวสด (Live News) <span class="muted" id="liveInjuryNewsMeta" style="font-size:12px;font-weight:500;"></span></h3>
-          </div>
-          <div id="liveInjuryNewsList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;"></div>
-        </section>
 
         <section class="mt-12" id="injuriesSection">
           <h3 class="ui-section-heading">🏥 นักเตะบาดเจ็บ (Injuries) <span class="muted" id="injInjuriesCount" style="font-size:12px;font-weight:600;"></span></h3>
@@ -1264,6 +1250,18 @@
               <tbody></tbody>
             </table>
           </div>
+        </section>
+
+        <div class="inj-meta-strip mt-12">
+          <div id="injKpiGrid" class="inj-kpi-pills"></div>
+          <div id="injSourcesBar" class="inj-sources-inline"></div>
+        </div>
+
+        <section class="mt-12" id="liveInjuryNewsSection">
+          <div class="row-between" style="gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+            <h3 style="margin:0;font-size:15px;">⚡ ข่าวเจ็บ &amp; แถลงข่าวสด (Live News) <span class="muted" id="liveInjuryNewsMeta" style="font-size:12px;font-weight:500;"></span></h3>
+          </div>
+          <div id="liveInjuryNewsList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;"></div>
         </section>
 
         <details class="tr-accordion mt-20">
@@ -1344,13 +1342,12 @@
         </div>
       </div>
 
-      <details class="compact-analysis nbcc-extra mt-12">
-        <summary>สรุป LINE และวิเคราะห์กัปตัน</summary>
+      <div class="nbcc-extra mt-12">
         <div class="filter-row mt-8">
           <button id="nbccDeepScanBtn" class="btn btn-secondary btn-sm" type="button">วิเคราะห์กัปตัน</button>
           <button id="nbccCopyLineTextBtn" class="btn btn-secondary btn-sm" type="button">คัดลอกสรุป LINE</button>
         </div>
-      </details>
+      </div>
 
       <section id="nbccLiveCard" class="card mt-12 hidden"></section>
       <section id="nbccGwScoreCard" class="card mt-12 hidden" aria-live="polite"></section>
@@ -1468,12 +1465,11 @@
           </div>
         </div>
       </div>
-      <details class="compact-analysis">
-        <summary>สรุปนักเตะยอดนิยมในทีมคนดัง</summary>
+      <div class="compact-analysis">
         <button id="creatorConsensusLoad" class="btn btn-secondary" type="button">โหลดข้อมูลทีมทั้งหมด</button>
         <p id="creatorConsensusStatus" role="status"></p>
         <div id="creatorConsensusCard"></div>
-      </details>
+      </div>
     </main>
 
     <!-- ==================== TAB 7: xPts MODEL & WEIGHTS ==================== -->
@@ -1687,7 +1683,7 @@
   <script src="/core/team-loader.js?v=cc45e553" defer></script>
   <script src="/core/router.js?v=e5771521" defer></script>
   <script src="/tabs/pitch.js?v=9e5bf047" defer></script>
-  <script src="/core/compact-ui.js?v=ee523c4b" defer></script>
+  <script src="/core/compact-ui.js?v=b27ff624" defer></script>
   <script src="/app.js?v=5dee03cf" defer></script>
   <script>
     // Firebase (~680 KB of SDK) is only needed for Google sign-in / cloud sync, so it loads

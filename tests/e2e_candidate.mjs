@@ -58,7 +58,6 @@ try {
         if (t === "creators") {
           await page.waitForFunction(() => document.querySelector("#creatorTeamTitle")?.textContent !== "–");
           assert.equal(site.metrics.requests.filter(path => path.startsWith("/api/creator/")).length - creatorCallsBefore, 1, "Opening creators loads only the selected team");
-          await click("#tab-creators details.compact-analysis summary");
           await click("#creatorConsensusLoad");
           await page.waitForFunction(() => !document.querySelector("#creatorConsensusLoad").disabled);
           assert.ok(site.metrics.requests.filter(path => path.startsWith("/api/creator/")).length > creatorCallsBefore + 1, "Creator consensus loads only after its button is pressed");
