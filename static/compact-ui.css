@@ -1261,6 +1261,7 @@ select {
 
 /* Logo palette: keep the main surfaces light and use darker ink variants for legibility. */
 [data-theme="light"] {
+  --navy: #ffffff;
   --navy-2: #edf8fe;
   --navy-ink: #142c3d;
   --navy-muted: #40596a;
