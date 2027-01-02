@@ -5624,3 +5624,66 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
   .sw-hero-head { flex-direction: column; align-items: flex-start; gap: 8px; }
   .sw-arch-badge { align-self: flex-start; }
 }
+
+/* === Phase 2: Fixtures sub-tabs (Swing / Rotation Pairs / Captain Matrix) === */
+.fx-sub-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 2px; }
+.fx-sub-toolbar .dup-page-title { margin: 0; }
+.fx-sub-tabs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.fx-ctrl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.fx-ctrl-row .ui-small-text { font-weight: 700; }
+
+.fx-sub-panel { margin-top: 8px; }
+.fx-empty { padding: 16px; text-align: center; color: var(--text-muted); font-size: 12.5px; }
+
+/* Swing radar: key player pills */
+.fx-radar-cols { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; }
+.fx-key-group { flex: 1 1 300px; display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--surface-card); overflow: hidden; }
+.fx-key-group .fx-key-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; flex-wrap: wrap; padding: 6px 10px; background: var(--surface-subtle); border-bottom: 1px solid var(--border-subtle); }
+.fx-key-group .fx-key-name { font-weight: 800; color: var(--text-primary); }
+.fx-key-group .fx-kind-chip { font-size: 10.5px; font-weight: 800; padding: 1px 7px; border-radius: 999px; margin-left: auto; }
+.fx-key-group .fx-kind-chip.is-buy { background: var(--positive-soft); color: var(--positive-ink); border: 1px solid color-mix(in srgb, var(--positive) 45%, transparent); }
+.fx-key-group .fx-kind-chip.is-sell { background: var(--negative-soft); color: var(--negative-ink); border: 1px solid color-mix(in srgb, var(--negative) 45%, transparent); }
+.fx-key-group .fx-kind-fdr { font-size: 11.5px; color: var(--text-muted); margin-left: auto; white-space: nowrap; }
+
+.fx-key-card { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border-subtle); background: var(--surface-card); }
+.fx-key-card:hover { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 6%, var(--surface-subtle)); }
+.fx-key-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.fx-key-name { font-weight: 800; color: var(--text-primary); font-size: 13.5px; }
+.fx-key-cost, .fx-key-xpts, .fx-key-eo { font-size: 11px; color: var(--text-muted); }
+.fx-key-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.fx-act { border: 1px solid var(--border-subtle); background: var(--surface-card); color: var(--text-primary); border-radius: 8px; padding: 4px 8px; font-size: 12px; font-weight: 600; cursor: pointer; text-wrap: nowrap; }
+.fx-act:hover { border-color: var(--brand); color: var(--brand); }
+.fx-act-compare { background: color-mix(in srgb, var(--brand) 10%, var(--surface-subtle)); }
+.fx-act-compare:hover { background: color-mix(in srgb, var(--brand) 18%, var(--surface-subtle)); }
+.fx-act-watch.is-on { color: var(--action); border-color: color-mix(in srgb, var(--action) 55%, transparent); background: color-mix(in srgb, var(--action) 8%, var(--surface-card)); }
+.fx-act-watch:not(.is-on):hover { color: var(--action); border-color: var(--action); }
+
+/* Rotation pairs table */
+.fx-pick-cell { font-size: 12.5px; text-align: center; }
+.fx-pick-cell.is-blank { color: var(--text-muted); }
+.fx-pick-cell.pick-a { color: var(--brand); }
+.fx-pick-cell.pick-b { color: var(--text-primary); }
+.fx-pick-fdr { font-weight: 800; padding: 0 4px; border-radius: 4px; font-size: 11.5px; }
+.fx-pick-fdr.f1, .fx-pick-fdr.f2 { background: rgba(22, 163, 74, 0.18); color: #15803d; }
+.fx-pick-fdr.f3 { background: rgba(148, 163, 184, 0.25); color: var(--text-primary); }
+.fx-pick-fdr.f4, .fx-pick-fdr.f5 { background: rgba(225, 29, 72, 0.15); color: #be123c; }
+.fx-avg { text-align: center; font-size: 12.5px; }
+
+/* Captain matrix */
+.fx-cap-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; margin-top: 8px; }
+.fx-cap-card { display: flex; flex-direction: column; gap: 7px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border-subtle); background: var(--surface-card); }
+.fx-cap-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.fx-cap-total { font-size: 13px; font-weight: 800; color: var(--brand); margin-left: auto; white-space: nowrap; }
+.fx-cap-gws { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 2px; }
+.fx-cap-gw { font-size: 10.5px; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--border-subtle); background: var(--surface-subtle); color: var(--text-muted); display: flex; align-items: baseline; gap: 5px; }
+.fx-cap-gw.f1, .fx-cap-gw.f2 { background: rgba(22, 163, 74, 0.16); color: #15803d; border-color: rgba(22, 163, 74, 0.35); }
+.fx-cap-gw.f3 { background: rgba(148, 163, 184, 0.2); color: var(--text-primary); border-color: rgba(148, 163, 184, 0.35); }
+.fx-cap-gw.f4, .fx-cap-gw.f5 { background: rgba(225, 29, 72, 0.14); color: #be123c; border-color: rgba(225, 29, 72, 0.35); }
+.fx-cap-note { font-size: 11px; color: var(--text-muted); border-top: 1px dashed var(--border-subtle); margin-top: auto; padding-top: 6px; }
+
+/* Responsive tweaks */
+@media (max-width: 760px) {
+  .fx-sub-toolbar { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .fx-radar-cols { flex-direction: column; }
+  .fx-key-group { flex: 1 1 100%; }
+}

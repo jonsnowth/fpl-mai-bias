@@ -612,6 +612,277 @@ $("#fdrTable")?.addEventListener("click", (e) => {
   if (btn) showFdrTeamPlayers(Number(btn.dataset.teamId), btn.dataset.teamName);
 });
 
+// ==================== Phase 2: Swing Radar / Rotation Pairs / Captain Matrix sub-tabs ====================
+let fxSub = "fdr";
+let fxPos = "DEF";
+let fxHz = 6;
+let fxRotationCache = null; // {pos, hz, data}
+
+function escAttr(s) { return String(s ?? "").replace(/"/g, "&quot;"); }
+
+// Public: activate a fixtures sub-tab (fdr / swing / rotation / captain), called by the router and by buttons.
+async function activateFxSub(sub) {
+  if (!["fdr", "swing", "rotation", "captain"].includes(sub)) sub = "fdr";
+  fxSub = sub;
+  const isFdr = sub === "fdr";
+  const isRot = sub === "rotation";
+  $("#fxRotationControls")?.classList.toggle("hidden", !isRot);
+  for (const id of ["marketOddsBoardCard", "dgwBgwRadarCard", "clubXgCard", "teamStrengthCard", "fixtureSwingBox", "fixturePivotRadar", "bdgwSeasonStrip"]) {
+    const el = $(id);
+    if (el) el.classList.toggle("hidden", !isFdr);
+  }
+  if (isFdr) {
+    window.ensureFixturesLoaded("fdr");
+    return;
+  }
+  if (!fxRotationCache || fxRotationCache.pos !== fxPos || fxRotationCache.hz !== fxHz) {
+    fxRotationCache = null;
+  }
+  const data = fxRotationCache?.data || await loadRotationData(fxPos, fxHz);
+  if (data) renderActiveSub(sub, data);
+}
+
+async function loadRotationData(pos, hz) {
+  try {
+    const data = await cachedApiGet(`/api/rotation-pairs?pos=${encodeURIComponent(pos)}&horizon=${hz}`, 60_000);
+    fxRotationCache = { pos, hz, data };
+    return data;
+  } catch (err) {
+    showError("โหลดข้อมูลคู่สลับและกัปตันไม่สำเร็จ: " + err.message);
+    return null;
+  }
+}
+
+function renderActiveSub(sub, data) {
+  if (sub === "swing") renderSwingRadar(data?.swing_radar);
+  else if (sub === "rotation") renderRotationPairs(data?.rotation_pairs, data?.pos, data?.horizon);
+  else if (sub === "captain") renderCaptainMatrix(data?.captain_matrix);
+}
+
+function loadPlayerCompare(playerId, playerName) {
+  const inp = $("#cmpSearch1");
+  if (inp) {
+    inp.value = playerName;
+    inp.dataset.playerId = String(playerId);
+  }
+  if (typeof window.switchToTab === "function") window.switchToTab("compare");
+  runCompare();
+}
+
+function fdrPickCls(f) {
+  const fdr = Number(f || 0);
+  return fdr <= 2.4 ? "f1" : fdr <= 2.9 ? "f2" : fdr <= 3.4 ? "f3" : fdr <= 3.9 ? "f4" : "f5";
+}
+
+function renderSwingRadar(radar) {
+  const box = $("#swingRadarCard");
+  if (!box) return;
+  const buys = Array.isArray(radar?.buy_windows) ? radar.buy_windows : [];
+  const sells = Array.isArray(radar?.sell_windows) ? radar.sell_windows : [];
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  if (!buys.length && !sells.length) {
+    box.classList.remove("hidden");
+    box.innerHTML = `<div class="fx-empty"><span class="muted">ยังไม่พบหน้าต่างซื้อ/ขายในช่วงโปรแกรมนี้ (window ${Number(radar?.window || 4)} GW)</span></div>`;
+    return;
+  }
+  const section = (title, items, kind) => {
+    const rows = items.slice(0, 4).map((w) => {
+      const names = (w.top_players || []).map((p) => {
+        const pressed = state.watchlist.has(p.id) ? " true" : "";
+        return `<div class="fx-key-card">
+          <div class="fx-key-head">
+            <span class="pos-pill pos-${p.pos}">${esc(p.pos_name || "")}</span>
+            <span class="fx-key-cost">£${(Number(p.now_cost || 0) / 10).toFixed(1)}</span>
+            <span class="fx-key-xpts">xPts ${Number(p.xpts || 0).toFixed(1)}</span>
+            <span class="fx-key-eo">EO ${Number(p.selected_by_percent || 0).toFixed(1)}%</span>
+          </div>
+          <strong class="fx-key-name">${esc(p.web_name)}</strong>
+          <div class="fx-key-actions">
+            <button type="button" class="fx-act fx-act-compare" data-pid="${p.id}" data-name="${escAttr(p.web_name)}" title="เทียบ 1v1 กับนักเตะอื่นในแท็บเทียบ">เทียบ 1v1</button>
+            <button type="button" class="fx-act fx-act-watch${pressed ? " is-on" : ""}" data-pid="${p.id}" aria-pressed="${state.watchlist.has(p.id)}" title="${state.watchlist.has(p.id) ? "ลบออกจาก Watchlist" : "เพิ่มลง Watchlist"}">⭐ ${state.watchlist.has(p.id) ? "ลบจาก Watchlist" : "เพิ่มลง Watchlist"}</button>
+          </div>
+        </div>`;
+      }).join("");
+      return `<div class="fx-key-group">
+        <div class="fx-key-head"><span class="fx-key-name">${esc(w.short_name)}</span> <span class="muted ui-fs-11">GW${kind === "buy" ? w.entry_gw : w.exit_gw}–${w.run_end_gw}</span></div>
+        <span class="fx-kind-chip ${kind === "buy" ? "is-buy" : "is-sell"}">${kind === "buy" ? "🟢 ซื้อ" : "🔴 ขาย"}</span>
+        <span class="fx-kind-fdr">${Number(w.before_fdr).toFixed(1)} ➔ ${Number(w.after_fdr).toFixed(1)} swing ${Number(w.swing).toFixed(1)}</span>
+        ${rows}
+      </div>`;
+    });
+  };
+
+  box.classList.remove("hidden");
+  box.innerHTML = `
+    <div class="section-toolbar">
+      <h2 class="ui-no-margin">📡 เรดาร์ตารางพลิก (Buy/Sell Window)</h2>
+      <span class="muted ui-fs-115">ทีมที่โปรแกรมกำลังพลิกเข้าหน้าต่างซื้อ (ง่ายขึ้น) และหน้าต่างขาย (ยากขึ้น) พร้อมนักเตะสำคัญ 2–3 คนต่อทีม</span>
+    </div>
+    <div class="fx-radar-cols">
+      ${section("ซื้อ", buys, "buy")}
+      ${section("ขาย", sells, "sell")}
+    </div>`;
+  wireSwingCardActions();
+}
+
+function wireSwingCardActions() {
+  const root = $("#tab-fixtures");
+  if (!root || root.dataset.fxActionsWired) return;
+  root.dataset.fxActionsWired = "1";
+  root.addEventListener("click", (e) => {
+    const cmp = e.target.closest(".fx-act-compare");
+    if (cmp) {
+      loadPlayerCompare(cmp.dataset.pid, cmp.dataset.name);
+      return;
+    }
+    const w = e.target.closest(".fx-act-watch");
+    if (w) {
+      const pid = Number(w.dataset.pid);
+      toggleWatchlist(pid);
+      const on = state.watchlist.has(pid);
+      w.classList.toggle("is-on", on);
+      w.setAttribute("aria-pressed", String(on));
+      w.textContent = `⭐ ${on ? "ลบจาก Watchlist" : "เพิ่มลง Watchlist"}`;
+      w.setAttribute("title", on ? "ลบออกจาก Watchlist" : "เพิ่มลง Watchlist");
+    }
+  });
+}
+
+function renderRotationPairs(pairs, pos, hz) {
+  const box = $("#rotationPairsCard");
+  if (!box) return;
+  const pairList = Array.isArray(pairs) ? pairs : [];
+  const gws = (fxRotationCache?.data?.gws || []).map(String);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  if (!pairList.length) {
+    box.classList.remove("hidden");
+    box.innerHTML = `<div class="fx-empty"><span class="muted">ยังไม่พบคู่หมุนเวียนสำหรับตำแหน่ง ${esc(pos)} ช่วง ${esc(String(hz))} GW</span></div>`;
+    return;
+  }
+  const rows = pairList.map((p) => {
+    const picks = Array.isArray(p.picks) ? p.picks : [];
+    const cells = picks.map((pk) => {
+      if (pk.blank) return `<td class="fx-pick-cell is-blank"><span class="muted">ว่าง</span></td>`;
+      const sideCls = pk.pick === "team_a" ? "pick-a" : "pick-b";
+      return `<td class="fx-pick-cell ${sideCls}">
+        <strong>${esc(pk.short_name || "-")}</strong> <span class="muted">${pk.home ? "H" : "A"} ${esc(pk.opponent || "-")}</span>
+        <span class="fx-pick-fdr ${fdrPickCls(pk.fdr)}">${Number(pk.fdr).toFixed(1)}</span>
+      </td>`;
+    }).join("");
+    return `<tr>
+      <td><strong>${esc(p.team_a.short_name)}</strong> ⇄ <strong>${esc(p.team_b.short_name)}</strong> <span class="muted ui-fs-11">(${esc(p.pos)})</span></td>
+      ${cells}
+      <td class="fx-avg"><strong class="${Number(p.avg_fdr) <= 2.85 ? "gain-pos" : "gain-neg"}">${Number(p.avg_fdr).toFixed(2)}</strong></td>
+    </tr>`;
+  }).join("");
+  const gh = gws.map((g) => `<th>GW${g}</th>`).join("");
+  box.classList.remove("hidden");
+  box.innerHTML = `
+    <div class="section-toolbar">
+      <h2 class="ui-no-margin">🔄 จัดคู่สลับลง (Rotation Pairs)</h2>
+      <span class="muted ui-fs-115">หมุนเวียนระหว่าง 2 สโมสร เลือกข้างที่โปรแกรมง่ายกว่าในแต่ละ GW (ตำแหน่ง ${esc(pos)} • มองล่วงหน้า ${esc(String(hz))} GW)</span>
+    </div>
+    <div class="table-wrap mt-8">
+      <table class="data-table compact">
+        <thead><tr><th>คู่หมุนเวียน</th>${gh}<th>FDR เฉลี่ย</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <p class="muted ui-fs-115 mt-6">คู่ที่ FDR เฉลี่ยต่ำสุด = สลับลงข้างไหนก็ได้เปรียบ • สีเขียว = โปรแกรมง่าย (FDR ≤2.9) • สีแดง = โปรแกรมยาก</p>
+    </div>`;
+}
+
+function renderCaptainMatrix(matrix) {
+  const box = $("#captainMatrixCard");
+  if (!box) return;
+  const pairs = Array.isArray(matrix?.pairs) ? matrix.pairs : [];
+  const gws = Array.isArray(matrix?.gws) ? matrix.gws : [];
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  if (!pairs.length) {
+    box.classList.remove("hidden");
+    box.innerHTML = `<div class="fx-empty"><span class="muted">ยังไม่พบคู่กัปตันแนะนำสำหรับ 6 GW ข้างหน้า</span></div>`;
+    return;
+  }
+  const cards = pairs.map((pair) => {
+    const picksHtml = Array.isArray(pair.gw_picks) ? pair.gw_picks.map((x) => {
+      const cls = fdrPickCls(x.fdr);
+      return `<span class="fx-cap-gw ${cls}">${esc(x.web_name)} <span class="muted">GW${x.gw} ${Number(x.xpts).toFixed(1)} (FDR ${Number(x.fdr).toFixed(1)})</span></span>`;
+    }).join("") : `<span class="muted">—</span>`;
+    const pl = pair.players || [];
+    return `<div class="fx-cap-card">
+      <div class="fx-cap-head">
+        <div>
+          <div style="display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;">
+            <strong>${esc(pl[0]?.web_name || "-")}</strong> <span class="pos-pill pos-${pl[0]?.pos || 3}">${esc(pl[0]?.pos_name || "")}</span>
+            <span class="muted ui-fs-11">⇄</span>
+            <strong>${esc(pl[1]?.web_name || "-")}</strong> <span class="pos-pill pos-${pl[1]?.pos || 3}">${esc(pl[1]?.pos_name || "")}</span>
+          </div>
+          <div class="muted ui-fs-11">${esc(pl[0]?.team_short || "")} £${(Number(pl[0]?.now_cost || 0) / 10).toFixed(1)} · ${esc(pl[1]?.team_short || "")} £${(Number(pl[1]?.now_cost || 0) / 10).toFixed(1)}</div>
+        </div>
+        <div class="fx-cap-total">${Number(pair.total_xpts || 0).toFixed(1)} xPts / ${pair.horizon || 6} GW</div>
+      </div>
+      <div class="fx-cap-gws">${picksHtml}</div>
+      ${pair.combo_note ? `<p class="fx-cap-note">💡 ${esc(pair.combo_note)}</p>` : ""}
+    </div>`;
+  }).join("");
+  box.classList.remove("hidden");
+  box.innerHTML = `
+    <div class="section-toolbar">
+      <h2 class="ui-no-margin">🧢 กัปตัน 6 GW (Captain Matrix)</h2>
+      <span class="muted ui-fs-115">คู่กัปตันหมุนเวียนที่ทำแต้มคาดหวังรวมสูงสุด • กัปตันรายวันเลือกคนที่ xPts สูงกว่าในแต่ละ GW</span>
+    </div>
+    <div class="fx-cap-grid mt-8">${cards}</div>`;
+}
+
+function wireFxControls() {
+  $$("#fxRotationControls .pill-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      const group = b.dataset.pos ? "#fxRotationControls [data-pos]" : "#fxRotationControls [data-hz]";
+      $$(group).forEach((x) => x.classList.toggle("active", x === b));
+      fxPos = b.dataset.pos || fxPos;
+      fxHz = b.dataset.hz ? Number(b.dataset.hz) : fxHz;
+      if (fxSub === "rotation") {
+        fxRotationCache = null;
+        loadRotationData(fxPos, fxHz).then((d) => d && renderRotationPairs(d.rotation_pairs, d.pos, d.horizon));
+      } else if (fxSub !== "fdr") {
+        fxRotationCache = null;
+        loadRotationData(fxPos, fxHz).then((d) => d && renderActiveSub(fxSub, d));
+      }
+    });
+  });
+  $$("#tab-fixtures .sub-tab-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      window.switchToTab("fixtures", true, b.dataset.fxSub);
+      activateFxSub(b.dataset.fxSub);
+    });
+  });
+}
+
+// Keep FDR-table render scoped to the active sub-tab when entering the fixtures tab.
+const _origEnsureFixturesLoaded = window.ensureFixturesLoaded;
+window.ensureFixturesLoaded = async function (sub) {
+  if (fixturesLoadedOnce && state.fixturesData) {
+    if (sub === "fdr" || !sub) renderFdrTable();
+    renderTeamStrength();
+    return;
+  }
+  fixturesLoadedOnce = true;
+  try {
+    const horizon = Math.max(24, Number(state.fdrHorizon || 6));
+    state.fixturesData = await apiGet(`/api/fixtures?horizon=${horizon}`);
+    if (sub === "fdr" || !sub) {
+      populateFdrGwSelects(state.fixturesData);
+      renderFdrTable();
+    }
+    renderBdgwSeasonStrip(state.fixturesData);
+    renderTeamStrength();
+    if ($("#tab-scout.active #sc-sub-form.active")) renderFormFixtureMatrix();
+    renderBiasGrid();
+  } catch (err) {
+    fixturesLoadedOnce = false;
+    showError(err.message);
+  }
+};
+
 // Team strength scatter: x = goals conceded per game (reversed: right = better defence), y = goals scored per game
 let tsSelected = null;
 function renderTeamStrength() {
@@ -692,6 +963,15 @@ function renderTeamStrength() {
   );
 }
 
+  wireFxControls();
+
   window.FPLTabs = window.FPLTabs || {};
-  window.FPLTabs.fixtures = { populateFdrGwSelects: populateFdrGwSelects, renderFdrTable: renderFdrTable, runCompare: runCompare, renderTeamStrength: renderTeamStrength };
+  window.FPLTabs.fixtures = {
+    populateFdrGwSelects: populateFdrGwSelects,
+    renderFdrTable: renderFdrTable,
+    runCompare: runCompare,
+    renderTeamStrength: renderTeamStrength,
+    activateFxSub: activateFxSub,
+    loadPlayerCompare: loadPlayerCompare,
+  };
 })();

@@ -51,8 +51,8 @@
     })();
   </script>
   <link rel="stylesheet" href="/styles.css?v=3ffb04dc" />
-  <link rel="stylesheet" href="/styles-extra.css?v=5470e23d" media="print" onload="this.media='all'" />
-  <noscript><link rel="stylesheet" href="/styles-extra.css?v=5470e23d" /></noscript>
+  <link rel="stylesheet" href="/styles-extra.css?v=44b97073" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="/styles-extra.css?v=44b97073" /></noscript>
   <link rel="stylesheet" href="/compact-ui.css?v=d9c4e1f0" />
   <script>
     (function () {
@@ -1012,10 +1012,30 @@
 
     <!-- ==================== TAB 4: FIXTURES & STATS ==================== -->
     <main id="tab-fixtures" class="tab-panel">
-      <!-- Sub 1: FDR Matrix -->
-      <div id="fx-sub-fdr" class="card">
+      <!-- Sub-tabs within the fixtures tab -->
+      <div class="section-toolbar fplr-header-card page-tools fx-sub-toolbar">
+        <h2 id="fdrHeading" class="dup-page-title">ตารางแข่ง</h2>
+        <div class="fx-sub-tabs" role="group" aria-label="มุมมองในแท็บตารางแข่ง">
+          <button class="sub-tab-btn active" data-fx-sub="fdr" type="button">📊 ตาราง FDR</button>
+          <button class="sub-tab-btn" data-fx-sub="swing" type="button">📡 เรดาร์ตารางพลิก (Swing)</button>
+          <button class="sub-tab-btn" data-fx-sub="rotation" type="button">🔄 จัดคู่สลับลง (Rotation Pairs)</button>
+          <button class="sub-tab-btn" data-fx-sub="captain" type="button">🧢 กัปตัน 6 GW (Captain Matrix)</button>
+        </div>
+        <div id="fxRotationControls" class="fx-ctrl-row hidden">
+          <span class="ui-small-text muted">ตำแหน่ง:</span>
+          <button class="pill-btn" data-pos="GK" type="button">GK</button>
+          <button class="pill-btn active" data-pos="DEF" type="button">DEF</button>
+          <button class="pill-btn" data-pos="MID" type="button">MID</button>
+          <span class="ui-small-text muted">มองล่วงหน้า:</span>
+          <button class="pill-btn" data-hz="4" type="button">4 GW</button>
+          <button class="pill-btn active" data-hz="6" type="button">6 GW</button>
+          <button class="pill-btn" data-hz="8" type="button">8 GW</button>
+        </div>
+      </div>
+
+      <div id="fx-sub-fdr" class="fx-sub-panel active card">
+        <!-- Sub 1: FDR Matrix -->
         <div class="section-toolbar fplr-header-card page-tools">
-          <h2 id="fdrHeading" class="dup-page-title">ตารางแข่ง</h2>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <div class="fx-ctrl">
               <div class="gw-range" id="fdrRange">
@@ -1050,11 +1070,20 @@
             <tbody></tbody>
           </table>
         </div>
-      </div>
-
         <div id="fixtureSwingBox" class="fx-swing mt-8"></div>
         <div id="fixturePivotRadar" class="fx-pivot-radar mt-8 hidden"></div>
         <div id="bdgwSeasonStrip" class="bdgw-strip mt-8 hidden"></div>
+      </div>
+
+      <div id="fx-sub-swing" class="fx-sub-panel hidden">
+        <div id="swingRadarCard" class="card mt-8"></div>
+      </div>
+      <div id="fx-sub-rotation" class="fx-sub-panel hidden">
+        <div id="rotationPairsCard" class="card mt-8"></div>
+      </div>
+      <div id="fx-sub-captain" class="fx-sub-panel hidden">
+        <div id="captainMatrixCard" class="card mt-8"></div>
+      </div>
       <!-- Feature #4: Solio-style Market Odds & CS% Board -->
       <div id="marketOddsBoardCard" class="card mt-12 hidden"></div>
       <div id="dgwBgwRadarCard" class="card mt-12 hidden"></div>
@@ -1688,11 +1717,11 @@
   </div>
 
   <script src="/core/ui-helpers.js?v=607b8d5d" defer></script>
-  <script src="/core/api-swr.js?v=2908010f" defer></script>
+  <script src="/core/api-swr.js?v=d76d141d" defer></script>
   <script src="/core/auth-sync.js?v=49a36468" defer></script>
   <script src="/core/modals.js?v=97d16ba5" defer></script>
   <script src="/core/team-loader.js?v=cc45e553" defer></script>
-  <script src="/core/router.js?v=19b71740" defer></script>
+  <script src="/core/router.js?v=9d887fe1" defer></script>
   <script src="/tabs/pitch.js?v=9e5bf047" defer></script>
   <script src="/core/compact-ui.js?v=b27ff624" defer></script>
   <script src="/app.js?v=5dee03cf" defer></script>

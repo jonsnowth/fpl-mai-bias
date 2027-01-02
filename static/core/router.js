@@ -20,6 +20,7 @@ const SUB_PAGES = {
   transfers: { attr: "data-tr-sub", prefix: "tr-sub-", values: ["rec", "chips", "plan", "mgw", "sandbox"] },
   scout: { attr: "data-sc-sub", prefix: "sc-sub-", values: ["scout", "xi", "price", "form"] },
   injuries: { attr: "data-inj-sub", prefix: "inj-sub-", values: ["injuries", "setpieces"] },
+  fixtures: { attr: "data-fx-sub", prefix: "fx-sub-", values: ["fdr", "swing", "rotation", "captain"] },
 };
 
 function resolvePage(tab, sub = "") {
@@ -259,8 +260,9 @@ function switchToTab(tabName, updateUrl = true, requestedSub = "") {
   const group = SUB_PAGES[target];
   if (group) activateSubTab(group.attr, activeSub, group.prefix, false);
   if (target === "fixtures") {
-    ensureFixturesLoaded();
+    ensureFixturesLoaded(activeSub);
     renderClubXgCard();
+    window.FPLTabs?.fixtures?.activateFxSub?.(activeSub);
   }
   if (target === "compare" && !window.FPLTabs?.fixtures) {
     loadTabModule("fixtures").catch(() => {});

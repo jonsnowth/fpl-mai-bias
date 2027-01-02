@@ -9,7 +9,11 @@ import random
 from typing import Any
 
 from fpl_engine.client import FPLAPIError, get_gw_context
-from fpl_engine.fixture_swing import compute_fixture_swing_radar
+from fpl_engine.fixture_swing import (
+    compute_captain_matrix,
+    compute_fixture_swing_radar,
+    compute_rotation_pairs,
+)
 from fpl_engine.model import build_dgw_bgw_radar, get_fixture_matrix
 from fpl_engine.rivals import analyze_rivals
 from fpl_engine.valuation import get_available_chips
@@ -803,6 +807,39 @@ class LeagueMixin:
         radar = compute_fixture_swing_radar(matrix, players_map=elements_map, window=window)
         radar["gw_ctx"] = gw_ctx
         return radar
+
+    def get_rotation_pairs(self, horizon: int = 6, pos: str = "DEF") -> dict[str, Any]:
+        """Swing radar + rotation pairs + 6-GW captain matrix for /api/rotation-pairs.
+
+        Single response so the frontend fetches once for all three sub-views.
+        Caching (single layer) is owned by the HTTP handler; this method is pure compute.
+        """
+        pos = pos if pos in ("GK", "DEF", "MID") else "DEF"
+        hz = max(4, min(8, int(horizon)))
+        bootstrap = self.client.get_bootstrap()
+        fixtures = self.client.get_fixtures()
+        gw_ctx = get_gw_context(bootstrap)
+        market_odds = self.client.get_market_odds_epl()
+        matrix = get_fixture_matrix(bootstrap, fixtures, gw_ctx["next_gw"], horizon=hz, market_odds=market_odds)
+        elements_map = {int(e["id"]): e for e in bootstrap.get("elements", [])}
+        radar = compute_fixture_swing_radar(matrix, players_map=elements_map, window=4)
+        pairs = compute_rotation_pairs(matrix, players_map=elements_map, horizon=hz, pos=pos)
+        captains = compute_captain_matrix(matrix, players_map=elements_map, horizon=6)
+        return {
+            "gws": matrix.get("gws", []),
+            "horizon": hz,
+            "pos": pos,
+            "next_gw": gw_ctx["next_gw"],
+            "swing_radar": {
+                "gws": radar.get("gws", []),
+                "window": radar.get("window", 4),
+                "buy_windows": radar.get("buy_windows", []),
+                "sell_windows": radar.get("sell_windows", []),
+                "pivot_pairs": radar.get("pivot_pairs", []),
+            },
+            "rotation_pairs": pairs,
+            "captain_matrix": captains,
+        }
 
     def get_standings_data(
         self,

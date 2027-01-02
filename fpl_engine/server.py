@@ -430,6 +430,19 @@ def _fixture_swing(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     )
 
 
+def _rotation_pairs(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
+    horizon = max(4, min(8, q.get_int("horizon", 6) or 6))  # clamped 4..8
+    pos = (q.get_str("pos", "DEF") or "DEF").upper()
+    if pos not in ("GK", "DEF", "MID"):
+        raise HTTPError("pos ต้องเป็น GK / DEF / MID", 400)
+    # Single-layer cache: only wrapped here, not again inside the service method.
+    return SERVICE._cached(
+        f"rotation_pairs:{horizon}:{pos}",
+        300,
+        lambda: SERVICE.get_rotation_pairs(horizon=horizon, pos=pos),
+    )
+
+
 def _player_history(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     eid = int(m.group(1))
     mw = q.mw()
@@ -634,6 +647,7 @@ GET_ROUTES: list[tuple[re.Pattern[str], Any]] = [
         (r"/api/creators/ranks", _creators_ranks),
         (r"/api/fixtures", _fixtures),
         (r"/api/fixture-swing", _fixture_swing),
+        (r"/api/rotation-pairs", _rotation_pairs),
         (
             r"/api/standings",
             lambda h, m, q: SERVICE._cached(
