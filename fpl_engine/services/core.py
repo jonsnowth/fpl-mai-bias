@@ -44,6 +44,10 @@ class ServiceCore:
         self._refreshing_keys: set[str] = set()
         self._cache_meta_lock = threading.Lock()
         self._key_locks: dict[str, threading.Lock] = {}
+        # Thread-local set of cache keys currently being computed on THIS thread.
+        # Detects re-entrant _cached() calls with the same key so they bypass the
+        # single-flight lock instead of self-deadlocking.
+        self._reentrant_guard: threading.local = threading.local()
 
     def _get_key_lock(self, key: str) -> threading.Lock:
         with self._cache_meta_lock:
@@ -82,16 +86,35 @@ class ServiceCore:
 
                 threading.Thread(target=_bg_refresh, daemon=True).start()
             return hit[1]
-        # Single-flight lock on cold miss prevents thundering herd after spin-down
+        # Single-flight lock on cold miss prevents thundering herd after spin-down.
         lock = self._get_key_lock(key)
-        with lock:
-            now = time.time()
-            hit = self._resp_cache.get(key)
-            if hit and now - hit[0] < stale_window:
-                return hit[1]
-            val = fn()
-            self._resp_cache[key] = (time.time(), val)
-            return val
+        active = self._active_keys()
+        if key in active:
+            # Re-entrant call on the same thread: this thread already holds the
+            # single-flight lock for `key`. Acquiring it again would self-deadlock,
+            # so bypass the lock and compute directly instead.
+            print(f"[cache re-entrant bypass] {key}", flush=True)
+            return fn()
+        active.add(key)
+        try:
+            with lock:
+                now = time.time()
+                hit = self._resp_cache.get(key)
+                if hit and now - hit[0] < stale_window:
+                    return hit[1]
+                val = fn()
+                self._resp_cache[key] = (time.time(), val)
+                return val
+        finally:
+            active.discard(key)
+
+    def _active_keys(self) -> set[str]:
+        """Thread-local set of cache keys being computed on the current thread."""
+        active = getattr(self._reentrant_guard, "active", None)
+        if active is None:
+            active = set()
+            self._reentrant_guard.active = active
+        return active
 
     def _invalidate_prefix(self, prefix: str) -> None:
         """Drop all cached entries whose key starts with ``prefix``."""
