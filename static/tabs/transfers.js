@@ -763,6 +763,7 @@ function renderTransfersTab(tr = state.transferData) {
   if (typeof window.FPLTabs?.pitch?.refreshSmartManager === "function") {
     try { window.FPLTabs.pitch.refreshSmartManager(); } catch {}
   }
+  if ($("#tr-sub-mgw")?.classList.contains("active")) renderMgwEvalPanel();
 }
 
 function captureSandbox() {
@@ -2281,6 +2282,497 @@ function setWcMode(mode) {
 }
 
 
+/* ==================== MULTI-GW TRANSFER & CHIP PLANNER (วางแผนล่วงหน้า 4–6 GW) ====================
+ * Interactive planner that POSTs user-defined steps to /api/multi-gw-plan and renders per-GW results:
+ * FT accrual (max 5), -4 per extra transfer, WC/FH free with FT preserved, BB bench points,
+ * TC captain x3, FH squad revert, budget / 3-per-club / 15-man warnings, Roll-FT baseline comparison.
+ * Persists steps to localStorage keyed fpl_mgw_plan_<teamId>.
+ */
+
+const MGW_EVAL_CHIP_LABEL = { "": "ไม่มีชิป", wildcard: "🃏 WC", freehit: "🎯 FH", bboost: "🪑 BB", "3xc": "👑 TC" };
+
+const mgwEval = {
+  teamId: null,
+  startGw: null,
+  horizon: 4,
+  steps: {}, // gw -> {transfers:[{outId,inId}], chip:"", captain_id:null|null}
+  loading: false,
+  data: null,
+  activeGw: null,
+  sellMark: null, // out id marked for sale in the active GW (UI draft, not yet a confirmed transfer)
+  search: "", // replacement search text for the active GW
+  timer: null,
+  seq: 0,
+  lastPayload: "",
+};
+
+function mgwEvalLocalKey() { return `fpl_mgw_plan_${mgwEval.teamId || state.teamId}`; }
+function mgwNextGw() { return Number(state.overview?.gw_ctx?.next_gw || state.transferData?.gws?.[0] || 1); }
+function mgwEvalStep(gw) {
+  const s = mgwEval.steps[gw];
+  return s && s.transfers ? s : { transfers: [], chip: "", captain_id: null };
+}
+function mgwEvalPayload() {
+  const gws = (mgwEval.data && mgwEval.data.gws) || [];
+  return {
+    team_id: state.teamId,
+    start_gw: mgwEval.startGw || mgwNextGw(),
+    horizon: mgwEval.horizon,
+    steps: gws.map((gw) => {
+      const s = mgwEvalStep(gw);
+      return {
+        gw: Number(gw),
+        transfers_out: (s.transfers || []).map((t) => Number(t.outId)),
+        transfers_in: (s.transfers || []).map((t) => Number(t.inId)),
+        chip: s.chip || null,
+        captain_id: s.captain_id ? Number(s.captain_id) : null,
+      };
+    }),
+  };
+}
+
+function mgwEvalLoadLocal() {
+  try {
+    const raw = localStorage.getItem(mgwEvalLocalKey());
+    if (!raw) return false;
+    const v = JSON.parse(raw);
+    if (!v || v.v !== 1) return false;
+    mgwEval.horizon = [4, 5, 6].includes(Number(v.horizon)) ? Number(v.horizon) : 4;
+    mgwEval.startGw = Number(v.startGw) || null;
+    mgwEval.steps = v.steps && typeof v.steps === "object" && !Array.isArray(v.steps) ? v.steps : {};
+    return true;
+  } catch { return false; }
+}
+function mgwEvalSaveLocal() {
+  try {
+    localStorage.setItem(mgwEvalLocalKey(), JSON.stringify({
+      v: 1, horizon: mgwEval.horizon, startGw: mgwEval.startGw, steps: mgwEval.steps, savedAt: Date.now(),
+    }));
+  } catch {}
+}
+function mgwEvalReset() {
+  mgwEval.steps = {};
+  mgwEval.sellMark = null;
+  mgwEval.data = null;
+  mgwEval.lastPayload = "";
+  mgwEval.startGw = null;
+  mgwEval.horizon = 4;
+  try { localStorage.removeItem(mgwEvalLocalKey()); } catch {}
+  showQuickToast("รีเซ็ตแผนวางแผนล่วงหน้าแล้ว");
+  mgwEvalDebounce();
+}
+
+function mgwEvalFetch() {
+  if (!state.teamId) return;
+  const epoch = teamEpoch;
+  const seq = ++mgwEval.seq;
+  const payload = mgwEvalPayload();
+  const key = JSON.stringify(payload);
+  if (key === mgwEval.lastPayload && mgwEval.data) return;
+  mgwEval.loading = true;
+  mgwEval.lastPayload = key;
+  renderMgwEvalPanel();
+  apiPost("/api/multi-gw-plan", payload)
+    .then((res) => {
+      if (!isTeamContext(state.teamId, epoch) || seq !== mgwEval.seq) return;
+      mgwEval.data = res;
+      if (!mgwEval.activeGw || !Array.isArray(res.gws) || !res.gws.includes(mgwEval.activeGw)) {
+        mgwEval.activeGw = res.gws?.[0] || null;
+      }
+      mgwEvalSaveLocal();
+    })
+    .catch((err) => {
+      if (isTeamContext(state.teamId, epoch)) {
+        showError("คำนวณแผนวางแผนล่วงหน้าไม่สำเร็จ: " + (err.message || ""));
+      }
+    })
+    .finally(() => {
+      if (isTeamContext(state.teamId, epoch)) {
+        mgwEval.loading = false;
+        renderMgwEvalPanel();
+      }
+    });
+}
+function mgwEvalDebounce() {
+  if (mgwEval.timer) clearTimeout(mgwEval.timer);
+  mgwEval.timer = setTimeout(mgwEvalFetch, 400);
+}
+
+function mgwEvalSetChip(gw, chip) {
+  const usedElsewhere = Object.entries(mgwEval.steps).some(([g2, s]) => String(g2) !== String(gw) && s.chip === chip);
+  if (chip && usedElsewhere) {
+    showError(`ใช้ชิป ${MGW_EVAL_CHIP_LABEL[chip]} ไปแล้วในอีกสัปดาห์หนึ่ง`);
+    renderMgwEvalPanel();
+    return;
+  }
+  const s = mgwEvalStep(gw);
+  s.chip = chip || "";
+  mgwEval.steps[gw] = s;
+  mgwEval.lastPayload = "";
+  mgwEvalSaveLocal();
+  mgwEvalDebounce();
+}
+function mgwEvalSetCaptain(gw, captainId) {
+  const s = mgwEvalStep(gw);
+  s.captain_id = captainId ? Number(captainId) : null;
+  mgwEval.steps[gw] = s;
+  mgwEval.lastPayload = "";
+  mgwEvalSaveLocal();
+  mgwEvalDebounce();
+}
+function mgwEvalAddTransfer(gw, outId, inId) {
+  const s = mgwEvalStep(gw);
+  if (s.transfers.some((t) => t.outId === outId || t.inId === inId)) return;
+  s.transfers.push({ outId: Number(outId), inId: Number(inId) });
+  mgwEval.steps[gw] = s;
+  mgwEval.sellMark = null;
+  mgwEval.lastPayload = "";
+  mgwEvalSaveLocal();
+  mgwEvalDebounce();
+}
+function mgwEvalRemoveTransfer(gw, index) {
+  const s = mgwEvalStep(gw);
+  s.transfers.splice(index, 1);
+  mgwEval.steps[gw] = s;
+  mgwEval.lastPayload = "";
+  mgwEvalSaveLocal();
+  mgwEvalDebounce();
+}
+
+function mgwEvalFdrClass(fdr) {
+  const f = Math.round(Number(fdr || 3));
+  return `pdt-fdr f${Math.max(1, Math.min(5, f))}`;
+}
+
+function renderMgwEvalPanel() {
+  const box = $("#tr-sub-mgw");
+  if (!box) return;
+  if (!state.teamId) {
+    box.innerHTML = `<p class="mgw-empty">โหลดทีมก่อนถึงจะวางแผนย้ายตัวล่วงหน้าได้</p>`;
+    return;
+  }
+  if (!state.transferData) {
+    box.innerHTML = `<p class="mgw-empty">กำลังโหลดข้อมูลทีม …</p>`;
+    return;
+  }
+  if (mgwEval.teamId !== state.teamId) {
+    mgwEval.teamId = state.teamId;
+    mgwEval.startGw = null;
+    mgwEval.horizon = 4;
+    mgwEval.steps = {};
+    mgwEval.activeGw = null;
+    mgwEval.sellMark = null;
+    mgwEval.data = null;
+    mgwEval.lastPayload = "";
+    if (!mgwEvalLoadLocal()) mgwEval.startGw = mgwNextGw();
+  }
+  if (!mgwEval.startGw) mgwEval.startGw = mgwNextGw();
+  if (!mgwEval.data) mgwEvalDebounce();
+
+  const data = mgwEval.data;
+  const gws = Array.isArray(data?.gws) ? data.gws : [];
+  const stepsByGw = new Map(Array.isArray(data?.steps) ? data.steps.map((s) => [s.gw, s]) : []);
+  const activeGw = mgwEval.activeGw || (gws[0] || null);
+  mgwEval.activeGw = activeGw;
+  const step = activeGw ? stepsByGw.get(activeGw) : null;
+  const netGain = data ? Number(data.net_gain || 0) : 0;
+
+  const hzPills = [4, 5, 6].map(
+    (h) => `<button type="button" class="mgw-pill${mgwEval.horizon === h ? " is-active" : ""}" data-mgw-eval-hz="${h}">${h} GW</button>`
+  ).join("");
+
+  const warnHtml = data && data.warnings && data.warnings.length
+    ? `<div class="mgw-warn"><span class="mgw-warn-mark">⚠️</span><div>${data.warnings.map((w) => escHtml(w)).join(" • ")}</div></div>`
+    : "";
+
+  const kpis = `
+    <div class="mgw-kpis">
+      <div class="mgw-kpi"><span>แต้มสุทธิรวม (แผนที่วาง)</span><strong>${data ? data.plan_total_net_xpts.toFixed(1) : "–"}</strong></div>
+      <div class="mgw-kpi"><span>แต้มรวมไม่ย้ายตัว (Roll FT)</span><strong>${data ? data.baseline_total_xpts.toFixed(1) : "–"}</strong></div>
+      <div class="mgw-kpi"><span class="muted">ได้เปรียบสุทธิ</span><strong class="${netGain >= 0 ? "gain-pos" : "gain-neg"}">${netGain >= 0 ? "+" : ""}${netGain.toFixed(1)} xPts</strong></div>
+      <div class="mgw-kpi"><span>Hit ทั้งหมด</span><strong class="gain-neg">${data ? -Number(data.total_hits || 0) : 0}</strong></div>
+    </div>`;
+
+  const timeline = gws.map((gw) => {
+    const s = stepsByGw.get(gw) || {};
+    const active = gw === activeGw;
+    const tags = [];
+    if (s.chip) tags.push(`<span class="mgw-chip-badge is-chip">${MGW_EVAL_CHIP_LABEL[s.chip] || s.chip}</span>`);
+    if (s.hit_cost > 0) tags.push(`<span class="mgw-hit">-${s.hit_cost}</span>`);
+    else tags.push(`<span class="mgw-free">ฟรี</span>`);
+    return `
+      <div class="mgw-gw-card${active ? " is-active" : ""}" data-mgw-eval-gw="${gw}" role="button" tabindex="0">
+        <div class="mgw-gw-name">GW${gw}</div>
+        <div class="mgw-gw-meta">${tags.join(" ")}<span class="mgw-gw-meta-r">FT <strong>${s.ft_after ?? "–"}</strong> • ITB ${fmtCost(s.bank_after ?? 0)}</span></div>
+        <div class="mgw-gw-val">${Number(s.gw_net_xpts ?? 0).toFixed(1)}</div>
+        <div class="muted ui-fs-11">${Number(s.gw_net_xpts ?? 0).toFixed(1)} สุทธิ ${s.hit_cost ? `(หัก ${s.hit_cost})` : "ฟรี"} • ไม่ย้ายตัว ${Number(s.baseline_xpts ?? 0).toFixed(1)}</div>
+      </div>`;
+  }).join("");
+
+  const chartHtml = data
+    ? `<div class="mgw-chart-box">
+      <div class="mgw-chart-head"><strong>📊 แต้มต่อสัปดาห์: แผนที่วาง (สุทธิ) vs ไม่ย้ายตัว (Roll FT)</strong><span class="muted ui-fs-11">หักค่า Hit แล้ว</span></div>
+      <svg viewBox="0 0 700 250" class="mgw-bar-chart" role="img" aria-label="เปรียบเทียบแต้มสุทธิของแผนกับการไม่ย้ายตัวแยกตาม GW">
+        ${mgwEvalChartBars(data)}
+      </svg>
+      <div class="mgw-legend">
+        <span class="mgw-legend-item"><i class="mgw-legend-swatch" style="background:var(--brand)"></i>แผนที่วาง (สุทธิ)</span>
+        <span class="mgw-legend-item"><i class="mgw-legend-swatch" style="background:var(--muted);opacity:0.55;border-style:dashed"></i>ไม่ย้ายตัว (Roll FT)</span>
+      </div>
+    </div>`
+    : `<div class="mgw-empty">กำลังคำนวณแผนจากเซิร์ฟเวอร์ …</div>`;
+
+  const activeHtml = step ? renderMgwEvalActiveGw(step, data) : `<div class="mgw-empty">เลือกสัปดาห์จากแถบด้านบนเพื่อเริ่มวางแผน</div>`;
+
+  box.innerHTML = `
+    <div class="mgw-root">
+      <div class="mgw-toolbar">
+        <div>
+          <h3 class="ui-m0">🗓️ วางแผนย้ายตัวล่วงหน้า (Multi-GW)</h3>
+          <p class="muted ui-fs-11" style="margin:2px 0 0;">เริ่ม GW${mgwEval.startGw} • มองล่วงหน้า <span id="mgwEvalHzLabel">${mgwEval.horizon}</span> GW • บันทึกอัตโนมัติในเครื่อง</p>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+          <span class="muted">ระยะ:</span>${hzPills}
+          <span class="muted">เริ่ม:</span><input type="number" id="mgwEvalStartGw" min="1" max="38" value="${mgwEval.startGw}" />
+          <button type="button" class="btn btn-secondary btn-sm" data-mgw-eval="save">💾 บันทึกแผน</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-mgw-eval="reset"${!stepHasDeals(data) ? " disabled" : ""}>ล้างแผน</button>
+        </div>
+      </div>
+      ${warnHtml}
+      ${kpis}
+      <div class="mgw-timeline">${timeline}</div>
+      ${chartHtml}
+      <div class="mgw-builder">${activeHtml}</div>
+    </div>`;
+
+  // ---- wiring (delegated-safe: re-bound on every render) ----
+  $$("[data-mgw-eval-hz]").forEach((b) => {
+    b.addEventListener("click", () => {
+      mgwEval.horizon = Number(b.dataset.mgwEvalHz);
+      mgwEval.data = null;
+      mgwEvalDebounce();
+    });
+  });
+  const startInp = $("#mgwEvalStartGw");
+  if (startInp) {
+    startInp.addEventListener("change", (e) => {
+      const v = Math.max(1, Math.min(38, Number(e.target.value) || 1));
+      if (v !== mgwEval.startGw) {
+        mgwEval.startGw = v;
+        mgwEval.data = null;
+        mgwEvalDebounce();
+      }
+    });
+  }
+  const searchInp = box.querySelector("#mgwEvalSearch");
+  if (searchInp) {
+    searchInp.value = mgwEval.search || "";
+    searchInp.addEventListener("input", (e) => {
+      mgwEval.search = e.target.value || "";
+      renderMgwEvalPanel();
+    });
+  }
+  $$("[data-mgw-eval]").forEach((b) => {
+    b.addEventListener("click", () => {
+      if (b.dataset.mgwEval === "save") { mgwEvalSaveLocal(); showQuickToast("บันทึกแผนวางแผนล่วงหน้าแล้ว (ในเครื่อง)"); }
+      else if (b.dataset.mgwEval === "reset") { mgwEvalReset(); }
+    });
+  });
+  $$("[data-mgw-eval-gw]").forEach((b) => {
+    b.addEventListener("click", () => { mgwEval.activeGw = Number(b.dataset.mgwEvalGw); renderMgwEvalPanel(); });
+  });
+  box.querySelectorAll("[data-mgw-eval-sell]").forEach((b) => {
+    b.addEventListener("click", () => {
+      const id = Number(b.dataset.mgwEvalSell);
+      mgwEval.sellMark = mgwEval.sellMark === id ? null : id;
+      renderMgwEvalPanel();
+    });
+  });
+  box.querySelectorAll("[data-mgw-eval-add]").forEach((b) => {
+    b.addEventListener("click", () => {
+      mgwEvalAddTransfer(activeGw, mgwEval.sellMark, Number(b.dataset.mgwEvalAdd));
+    });
+  });
+  box.querySelectorAll("[data-mgw-eval-rm]").forEach((b) => {
+    b.addEventListener("click", () => {
+      mgwEvalRemoveTransfer(activeGw, Number(b.dataset.mgwEvalRm));
+    });
+  });
+  box.querySelectorAll("[data-mgw-eval-chip]").forEach((sel) => {
+    sel.addEventListener("change", (e) => mgwEvalSetChip(sel.dataset.g, sel.value));
+  });
+  box.querySelectorAll("[data-mgw-eval-captain]").forEach((sel) => {
+    sel.addEventListener("change", (e) => mgwEvalSetCaptain(sel.dataset.g, sel.value));
+  });
+}
+
+function stepHasDeals(data) {
+  return Array.isArray(data?.steps) && data.steps.some((s) => (s.transfers || []).length > 0 || s.chip);
+}
+
+function renderMgwEvalActiveGw(step, data) {
+  const g = step.gw;
+  const s = mgwEvalStep(g);
+  const chipUsedElsewhere = Object.entries(mgwEval.steps).some(([g2, s2]) => String(g2) !== String(g) && s2.chip === s.chip);
+  const marked = mgwEval.sellMark ? step.squad.find((p) => p.id === mgwEval.sellMark) : null;
+  const squadIds = new Set(step.squad.map((p) => p.id));
+  const inIds = new Set((s.transfers || []).map((t) => t.inId));
+  const sellPrice = marked ? marked.sell_price : 0;
+  const budgetCap = (step.bank_before ?? 0) + sellPrice;
+  const outPos = marked ? marked.pos : null;
+
+  const chipOpts = ["", "wildcard", "freehit", "bboost", "3xc"].map((k) => {
+    const used = chipUsedElsewhere && k !== s.chip;
+    return `<option value="${k}"${s.chip === k ? " selected" : ""}${used ? " disabled" : ""}>${MGW_EVAL_CHIP_LABEL[k]}${used ? " (ใช้แล้วในอีก GW)" : ""}</option>`;
+  }).join("");
+
+  const capOpts = [`<option value="">อัตโนมัติ (แนะนำ)</option>`]
+    .concat(step.squad.map((p) => `<option value="${p.id}"${step.captain_id === p.id ? " selected" : ""}>${escHtml(p.web_name)} (${p.pos_name})${step.captain_id === p.id ? " • กัปตัน" : ""}</option>`))
+    .join("");
+
+  const dealRows = (s.transfers || []).map((t, i) => {
+    const out = step.squad.find((p) => p.id === t.outId);
+    const inP = (state.playersIndex || []).find((p) => Number(p.id) === Number(t.inId));
+    const delta = Number(inP?.now_cost ?? 0) - Number(out?.sell_price ?? 0);
+    return `
+      <div class="mgw-deal">
+        <span class="mgw-deal-out">${escHtml(out?.web_name || "?")}</span>
+        <span class="mgw-deal-arrow">➔</span>
+        <span class="mgw-deal-in">${escHtml(inP?.web_name || "?")}</span>
+        <span class="mgw-deal-cost">${delta >= 0 ? "+" : ""}${fmtCost(delta)}</span>
+        <button type="button" class="mgw-deal-rm" data-mgw-eval-rm="${i}" title="ลบดีลนี้">×</button>
+      </div>`;
+  }).join("") || `<div class="muted ui-fs-11">ยังไม่มีดีลสำหรับ GW${g}</div>`;
+
+  // replacement candidates for the marked-out player
+  let replaceHtml = "";
+  if (marked && outPos) {
+    const q = (mgwEval.search || "").toLowerCase();
+    const cands = (state.playersIndex || [])
+      .filter((p) => Number(p.pos) === outPos)
+      .filter((p) => !squadIds.has(Number(p.id)))
+      .filter((p) => !inIds.has(Number(p.id)))
+      .filter((p) => p.status !== "u")
+      .filter((p) => Number(p.now_cost || 0) <= budgetCap)
+      .filter(
+        (p) =>
+          !q ||
+          p.web_name.toLowerCase().includes(q) ||
+          (p.full_name || "").toLowerCase().includes(q) ||
+          (p.team_short || "").toLowerCase().includes(q)
+      )
+      .sort((a, b) => Number(b.horizon_xpts || 0) - Number(a.horizon_xpts || 0))
+      .slice(0, 20);
+    replaceHtml = `
+      <div class="mgw-replace">
+        <div style="display:flex;gap:6px;align-items:center;margin-bottom:4px;">
+          <strong class="mgw-cap">ขายออก: ${escHtml(marked.web_name)} (${fmtCost(marked.now_cost)}) → งบซื้อสูงสุด ${fmtCost(budgetCap)}</strong>
+        </div>
+        <div class="mgw-search-row">
+          <input type="text" id="mgwEvalSearch" placeholder="ค้นหาตัวแทนตำแหน่ง ${MGW_POS_LABEL[outPos] || ""} ..." />
+        </div>
+        <div class="mgw-cand-list">
+          ${cands.map((p) => {
+            const fdr = p.next_fdr != null ? Number(p.next_fdr) : null;
+            return `
+              <div class="mgw-cand-row" data-mgw-eval-add="${p.id}">
+                <div class="mgw-cand-info">
+                  <div class="mgw-cand-name">${escHtml(p.web_name)}</div>
+                  <div class="mgw-cand-meta">
+                    <span class="mgw-pos">${p.pos_name}</span>
+                    <span>${escHtml(p.team_short || "")}</span>
+                    ${fdr ? `<span class="mgw-fdr ${mgwEvalFdrClass(fdr)}">${fdr}</span>` : ""}
+                  </div>
+                </div>
+                <div class="mgw-cand-meta">${fmtCost(p.now_cost)} • ${Number(p.horizon_xpts || 0).toFixed(1)} xPts</div>
+                <button type="button" class="mgw-cand-add">+ เพิ่ม</button>
+              </div>`;
+          }).join("") || `<div class="muted ui-fs-11">ไม่มีตัวเลือกที่พอดีงบและตำแหน่ง</div>`}
+        </div>
+      </div>`;
+  }
+
+  const squadCards = step.squad.map((p) => {
+    const isSell = mgwEval.sellMark === p.id;
+    const isCap = step.captain_id === p.id;
+    return `
+      <div class="mgw-squad-card${isSell ? " is-sell" : ""}${isCap ? " is-selected" : ""}" data-mgw-eval-sell="${p.id}" title="${isCap ? "กัปตันสัปดาห์นี้" : ""}">
+        <span class="mgw-pos">${p.pos_name}</span>
+        <div class="mgw-name">${escHtml(p.web_name)}${isCap ? " <span style='font-size:10px;'>©</span>" : ""}</div>
+        <div class="mgw-team">${escHtml(p.team)}</div>
+        <div class="mgw-line"><span class="mgw-price">${fmtCost(p.now_cost)}</span><span class="mgw-xpts">${p.xpts.toFixed(1)} xPts</span></div>
+        ${isSell ? '<span class="mgw-mark">🗑️</span>' : ""}
+      </div>`;
+  }).join("");
+
+  return `
+    <div class="mgw-control">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px;">
+        <strong>GW${g}</strong>
+        <span class="muted mgw-meta">FT ${step.ft_before} → ${step.ft_after} ${step.hit_cost ? `<span class="gain-neg">(-${step.hit_cost})</span>` : "<span class='muted'>ฟรี</span>"} • ITB ${fmtCost(step.bank_before)} → ${fmtCost(step.bank_after)}</span>
+        <span class="mgw-chip-badge${s.chip ? " is-chip" : ""}">${s.chip ? MGW_EVAL_CHIP_LABEL[s.chip] : "–"}</span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+        <label class="mgw-field"><span class="muted ui-fs-11">ชิป</span><select class="mgw-chip-select" data-g="${g}" aria-label="เลือกชิป GW${g}">${chipOpts}</select></label>
+        <label class="mgw-field"><span class="muted ui-fs-11">กัปตัน</span><select class="mgw-captain-select" data-g="${g}" aria-label="เลือกกัปตัน GW${g}">${capOpts}</select></label>
+        ${chipUsedElsewhere && s.chip ? `<span class="mgw-warn" style="padding:0;margin:0;font-size:11.5px;">⚠️ ชิปนี้ใช้ไปแล้วในอีก GW</span>` : ""}
+      </div>
+      ${step.warnings && step.warnings.length ? `<div class="mgw-warn"><span class="mgw-warn-mark">⚠️</span><div>${step.warnings.map((w) => escHtml(w)).join(" • ")}</div></div>` : ""}
+    </div>
+    <div>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;">
+        <strong style="font-size:13px;">ทีม 15 คน — แตะคนที่จะขายออก</strong>
+        <span class="muted ui-fs-11">${marked ? `งบซื้อสูงสุด ${fmtCost(budgetCap)}` : ""}</span>
+      </div>
+      <div class="mgw-card-grid">${squadCards}</div>
+      ${replaceHtml}
+      <div class="mgw-deals"><strong style="font-size:12px;">ดีลที่เพิ่มไว้ GW${g}</strong>${dealRows}</div>
+      <div class="mgw-result">
+        <div class="mgw-res-line"><span class="mgw-res-label">XI คาดหวัง</span><span class="mgw-res-val">${Number(step.gw_xpts).toFixed(1)}</span></div>
+        <div class="mgw-res-line"><span class="mgw-res-label">สุทธิหลังหัก Hit</span><span class="mgw-res-val ${step.hit_cost ? "gain-neg" : ""}">${step.gw_net_xpts.toFixed(1)}</span></div>
+        <div class="mgw-res-line"><span class="mgw-res-label">ไม่ย้ายตัว (Roll FT)</span><span class="mgw-res-val muted">${step.baseline_xpts.toFixed(1)}</span></div>
+        <div class="mgw-res-line"><span class="mgw-res-label">แผน</span><span class="mgw-res-val">${step.formation}</span></div>
+        <div class="mgw-res-line"><span class="mgw-res-label">กัปตัน</span><span class="mgw-res-val">${escHtml(step.captain_name || "-")}</span></div>
+      </div>
+    </div>`;
+}
+
+function mgwEvalChartBars(data) {
+  const gws = data.gws || [];
+  const stepsByGw = new Map(data.steps.map((s) => [s.gw, s]));
+  if (!gws.length) return "";
+  const W = 700, H = 250, padL = 60, padR = 26, padT = 34, padB = 42;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const vals = gws.flatMap((gw) => [stepsByGw.get(gw)?.gw_net_xpts ?? 0, stepsByGw.get(gw)?.baseline_xpts ?? 0]);
+  const maxV = Math.max(8, ...vals);
+  const gridY = [0, maxV / 2, maxV];
+  const xOf = (i) => padL + (i / Math.max(1, gws.length - 1)) * plotW;
+  const grid = gridY.map((v) => {
+    const y = (padT + plotH - (v / maxV) * plotH).toFixed(1);
+    return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--border-subtle)" stroke-width="1" opacity="0.6" /><text x="${padL - 6}" y="${(Number(y) + 3).toFixed(1)}" text-anchor="end" class="mgw-svg-axis">${Math.round(v)}</text>`;
+  }).join("");
+  const labels = gws.map((gw, i) => `<text x="${xOf(i).toFixed(1)}" y="${H - 7}" text-anchor="middle" class="mgw-svg-axis">GW${gw}</text>`).join("");
+  const bars = gws.map((gw, i) => {
+    const s = stepsByGw.get(gw) || {};
+    const net = Number(s.gw_net_xpts || 0);
+    const base = Number(s.baseline_xpts || 0);
+    const bw = (plotW / gws.length) * 0.34;
+    const cx = xOf(i);
+    const x1 = (cx - bw - 5).toFixed(1);
+    const x2 = (cx + 5).toFixed(1);
+    const yNet = (padT + plotH - (net / maxV) * plotH).toFixed(1);
+    const yBase = (padT + plotH - (base / maxV) * plotH).toFixed(1);
+    const hNet = (plotH - (net / maxV) * plotH).toFixed(1);
+    const hBase = (plotH - (base / maxV) * plotH).toFixed(1);
+    return `
+      <rect x="${x1}" y="${yNet}" width="${bw.toFixed(1)}" height="${hNet}" fill="var(--brand)" /><title>GW${gw} แผน: ${net.toFixed(1)}</title>
+      <rect x="${x2}" y="${yBase}" width="${bw.toFixed(1)}" height="${hBase}" fill="var(--muted)" opacity="0.55" /><title>GW${gw} Roll FT: ${base.toFixed(1)}</title>
+      <text x="${(cx - bw / 2).toFixed(1)}" y="${(Number(yNet) - 5).toFixed(1)}" text-anchor="middle" class="mgw-svg-val">${net.toFixed(1)}</text>
+      <text x="${(cx + bw / 2).toFixed(1)}" y="${(Number(yBase) - 5).toFixed(1)}" text-anchor="middle" class="mgw-svg-val muted">${base.toFixed(1)}</text>`;
+  }).join("");
+  return `<line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="var(--border-subtle)" stroke-width="1" />${grid}${labels}${bars}`;
+}
+
 /* ==================== EVENTS (bound once, when this module loads) ==================== */
 
 function bindTransfersEvents() {
@@ -2291,6 +2783,12 @@ function bindTransfersEvents() {
 
   // Phase 2 (item 8/9): delegated handlers for lock/ban toggles, replacement picker, and sim buttons
   $("#tab-transfers")?.addEventListener("click", (e) => {
+    const mgwSubBtn = e.target.closest('[data-tr-sub="mgw"]');
+    if (mgwSubBtn) {
+      if (state.teamId) renderMgwEvalPanel();
+      else showError("โหลดทีมก่อนถึงจะวางแผนล่วงหน้าได้");
+      return;
+    }
     const mgwHz = e.target.closest("[data-mgw-hz]");
     if (mgwHz) {
       mgwJoint.horizon = Number(mgwHz.dataset.mgwHz);
@@ -2481,6 +2979,7 @@ function bindTransfersEvents() {
 bindTransfersEvents();
 renderWcTags();
 try { renderSandbox(); } catch {}
+if ($("#tr-sub-mgw")?.classList.contains("active")) renderMgwEvalPanel();
 
 window.FPLTabs = window.FPLTabs || {};
 function resetTeam() {

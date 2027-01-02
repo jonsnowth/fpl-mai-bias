@@ -689,6 +689,7 @@ GET_ROUTES: list[tuple[re.Pattern[str], Any]] = [
 POST_ROUTES: dict[str, Any] = {
     "/api/simulate-transfers": lambda payload: SERVICE.simulate_transfers(payload, model_weights=parse_mw(payload.get("mw"))),
     "/api/optimize-squad": lambda payload: SERVICE.optimize_squad(payload),
+    "/api/multi-gw-plan": lambda payload: SERVICE.evaluate_multi_gw_plan(payload),
 }
 
 

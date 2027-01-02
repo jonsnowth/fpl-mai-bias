@@ -225,6 +225,92 @@ td.chip-pick { font-weight: 700; background: var(--emerald-dim); }
 #chipAdvisorCard,
 #chipStrategyBox { display: none !important; }
 
+/* ==================== Multi-GW Transfer & Chip Planner (วางแผนล่วงหน้า 4–6 GW) ==================== */
+.mgw-root { display: flex; flex-direction: column; gap: 8px; }
+.mgw-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mgw-empty { padding: 16px; color: var(--text-muted); text-align: center; }
+.mgw-warn { display: flex; align-items: flex-start; gap: 10px; margin: 6px 0 8px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border-subtle); background: color-mix(in srgb, var(--negative) 12%, var(--bg-card)); color: var(--negative-ink, var(--text-primary)); font-size: 12.5px; line-height: 1.5; }
+.mgw-warn .mgw-warn-mark { flex: 0 0 auto; font-size: 16px; line-height: 1; margin-top: 2px; }
+
+.mgw-kpis { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 2px; }
+.mgw-kpi { flex: 1 1 150px; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border-subtle); background: var(--surface-card); }
+.mgw-kpi span { font-size: 11px; color: var(--text-muted); font-weight: 700; }
+.mgw-kpi strong { font-size: 21px; font-weight: 900; color: var(--text-primary); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.mgw-kpi strong.gain-pos { color: var(--positive); }
+.mgw-kpi strong.gain-neg { color: var(--negative); }
+
+.mgw-timeline { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 2px; border-bottom: 1px solid var(--border-subtle); scrollbar-width: none; }
+.mgw-timeline::-webkit-scrollbar { display: none; }
+.mgw-gw-card { flex: 0 0 auto; width: 156px; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border-subtle); background: var(--surface-card); color: var(--text-primary); cursor: pointer; text-decoration: none; }
+.mgw-gw-card:hover { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 8%, var(--surface-subtle)); }
+.mgw-gw-card.is-active { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 14%, var(--surface-card)); box-shadow: inset 3px 0 0 var(--brand); }
+.mgw-gw-card .mgw-gw-name { font-weight: 800; font-size: 15px; }
+.mgw-gw-card .mgw-gw-meta { display: flex; align-items: baseline; gap: 6px; font-size: 11.5px; color: var(--text-muted); flex-wrap: wrap; }
+.mgw-gw-card .mgw-gw-meta-r { margin-left: auto; }
+.mgw-gw-card .mgw-gw-val { font-size: 15px; font-weight: 800; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+
+.mgw-chip-badge { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 10px; font-size: 10.5px; font-weight: 800; border: 1px solid var(--border-subtle); background: var(--surface-subtle); color: var(--text-muted); white-space: nowrap; }
+.mgw-chip-badge.is-chip { background: color-mix(in srgb, var(--brand) 18%, var(--surface-card)); color: var(--text-primary); border-color: color-mix(in srgb, var(--brand) 45%, var(--border-subtle)); }
+.mgw-hit { color: var(--negative); font-weight: 800; font-size: 11.5px; }
+.mgw-free { color: var(--positive); font-weight: 800; font-size: 11.5px; }
+
+.mgw-builder { display: grid; grid-template-columns: 1fr; gap: 10px; }
+@media (min-width: 760px) { .mgw-builder { grid-template-columns: 1fr 340px; } }
+
+.mgw-control { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border-subtle); background: var(--surface-card); }
+.mgw-field { display: flex; flex-direction: column; gap: 4px; }
+.mgw-field select { width: 100%; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border-subtle); background: var(--surface-card); color: var(--text-primary); font-size: 13px; }
+
+.mgw-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; }
+.mgw-squad-card { display: flex; flex-direction: column; gap: 5px; padding: 8px; border-radius: 10px; border: 1px solid var(--border-subtle); background: var(--surface-card); cursor: pointer; position: relative; overflow: hidden; }
+.mgw-squad-card:hover { border-color: var(--brand); }
+.mgw-squad-card.is-sell { border-color: var(--negative); background: color-mix(in srgb, var(--negative) 10%, var(--surface-card)); }
+.mgw-squad-card.is-selected { border-color: var(--positive); background: color-mix(in srgb, var(--positive) 10%, var(--surface-card)); }
+.mgw-squad-card .mgw-pos { font-size: 9.5px; font-weight: 800; color: var(--text-muted); text-transform: uppercase; }
+.mgw-squad-card .mgw-name { font-weight: 700; font-size: 12.5px; line-height: 1.25; color: var(--text-primary); }
+.mgw-squad-card .mgw-team { font-size: 10.5px; color: var(--text-muted); }
+.mgw-squad-card .mgw-line { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; margin-top: auto; }
+.mgw-squad-card .mgw-price { font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.mgw-squad-card .mgw-xpts { font-size: 11px; color: var(--text-muted); }
+.mgw-squad-card .mgw-mark { position: absolute; top: 6px; right: 6px; font-size: 15px; line-height: 1; }
+
+.mgw-replace { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border-subtle); background: var(--surface-card); }
+.mgw-search-row { display: flex; gap: 6px; }
+.mgw-search-row input { flex: 1; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border-subtle); background: var(--surface-card); color: var(--text-primary); font-size: 13px; }
+.mgw-cap { font-size: 12px; font-weight: 700; color: var(--text-muted); }
+.mgw-cand-list { display: flex; flex-direction: column; gap: 5px; max-height: 250px; overflow-y: auto; }
+.mgw-cand-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border-subtle); background: var(--surface-card); cursor: pointer; }
+.mgw-cand-row:hover { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 8%, var(--surface-subtle)); }
+.mgw-cand-row .mgw-cand-info { flex: 1; min-width: 0; }
+.mgw-cand-row .mgw-cand-name { font-weight: 700; font-size: 12.5px; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mgw-cand-row .mgw-cand-meta { font-size: 11px; color: var(--text-muted); display: flex; gap: 6px; flex-wrap: wrap; }
+.mgw-cand-row .mgw-cand-add { flex: 0 0 auto; }
+.mgw-fdr { font-size: 9.5px; font-weight: 800; border-radius: 4px; padding: 0 4px; }
+
+.mgw-deals { display: flex; flex-direction: column; gap: 5px; }
+.mgw-deal { display: flex; align-items: center; gap: 7px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border-subtle); background: var(--surface-card); font-size: 12.5px; }
+.mgw-deal .mgw-deal-out { text-decoration: line-through; color: var(--text-muted); min-width: 90px; }
+.mgw-deal .mgw-deal-arrow { color: var(--text-muted); font-size: 10px; }
+.mgw-deal .mgw-deal-in { font-weight: 700; color: var(--text-primary); }
+.mgw-deal .mgw-deal-cost { margin-left: auto; font-size: 11.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mgw-deal .mgw-deal-rm { flex: 0 0 auto; color: var(--text-muted); font-weight: 800; font-size: 16px; line-height: 1; cursor: pointer; }
+.mgw-deal .mgw-deal-rm:hover { color: var(--negative); }
+
+.mgw-result { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border-subtle); background: var(--surface-card); }
+.mgw-result .mgw-res-line { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 12.5px; }
+.mgw-result .mgw-res-label { color: var(--text-muted); font-weight: 600; }
+.mgw-result .mgw-res-val { font-weight: 800; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+
+.mgw-chart-box { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border-subtle); background: var(--surface-card); }
+.mgw-chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.mgw-chart-head strong { font-size: 13.5px; }
+.mgw-svg-axis { font: 600 11px var(--font-family, inherit); fill: var(--text-muted); }
+.mgw-svg-val { font: 700 11px var(--font-family, inherit); fill: var(--text-primary); }
+.mgw-svg-val.muted { fill: var(--text-muted); }
+.mgw-legend { display: flex; gap: 14px; font-size: 12px; margin-top: 6px; flex-wrap: wrap; }
+.mgw-legend-item { display: flex; align-items: center; gap: 5px; }
+.mgw-legend-swatch { width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--border-subtle); }
+
 
 
 /* === extracted from styles.css L4239-L4308 === */

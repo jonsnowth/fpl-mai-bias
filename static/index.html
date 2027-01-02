@@ -51,8 +51,8 @@
     })();
   </script>
   <link rel="stylesheet" href="/styles.css?v=3ffb04dc" />
-  <link rel="stylesheet" href="/styles-extra.css?v=fd0bf05c" media="print" onload="this.media='all'" />
-  <noscript><link rel="stylesheet" href="/styles-extra.css?v=fd0bf05c" /></noscript>
+  <link rel="stylesheet" href="/styles-extra.css?v=5470e23d" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="/styles-extra.css?v=5470e23d" /></noscript>
   <link rel="stylesheet" href="/compact-ui.css?v=d9c4e1f0" />
   <script>
     (function () {
@@ -515,6 +515,7 @@
         <button class="sub-tab-btn active" data-tr-sub="rec" type="button">แนะนำรอบนี้</button>
         <button class="sub-tab-btn" data-tr-sub="chips" type="button">แผนใช้ชิป</button>
         <button class="sub-tab-btn" data-tr-sub="plan" type="button">แผนหลาย GW</button>
+        <button class="sub-tab-btn" data-tr-sub="mgw" type="button">🗓️ วางแผนล่วงหน้า (Multi-GW)</button>
         <button class="sub-tab-btn" data-tr-sub="sandbox" type="button">จำลองเอง</button>
       </div>
       <div class="card fplr-header-card tr-statusbar">
@@ -611,6 +612,7 @@
         <div id="mgwPlanner" class="card mt-12 hidden"></div>
         <div id="trHistory" class="card mt-12"><span class="muted">โหลดทีมเพื่อวางแผนหลาย GW</span></div>
       </div>
+      <div id="tr-sub-mgw" class="mt-12 hidden"></div>
 
       <div id="tr-sub-sandbox" class="card mt-12 hidden">
           <div class="sandbox-header">
@@ -1686,11 +1688,11 @@
   </div>
 
   <script src="/core/ui-helpers.js?v=607b8d5d" defer></script>
-  <script src="/core/api-swr.js?v=915e25b5" defer></script>
+  <script src="/core/api-swr.js?v=2908010f" defer></script>
   <script src="/core/auth-sync.js?v=49a36468" defer></script>
   <script src="/core/modals.js?v=97d16ba5" defer></script>
   <script src="/core/team-loader.js?v=cc45e553" defer></script>
-  <script src="/core/router.js?v=0f9af414" defer></script>
+  <script src="/core/router.js?v=19b71740" defer></script>
   <script src="/tabs/pitch.js?v=9e5bf047" defer></script>
   <script src="/core/compact-ui.js?v=b27ff624" defer></script>
   <script src="/app.js?v=5dee03cf" defer></script>

@@ -17,7 +17,7 @@ function savedSubTab(tab) {
 }
 // Keep deep links, buttons, keyboard shortcuts and the visible panel in sync.
 const SUB_PAGES = {
-  transfers: { attr: "data-tr-sub", prefix: "tr-sub-", values: ["rec", "chips", "plan", "sandbox"] },
+  transfers: { attr: "data-tr-sub", prefix: "tr-sub-", values: ["rec", "chips", "plan", "mgw", "sandbox"] },
   scout: { attr: "data-sc-sub", prefix: "sc-sub-", values: ["scout", "xi", "price", "form"] },
   injuries: { attr: "data-inj-sub", prefix: "inj-sub-", values: ["injuries", "setpieces"] },
 };

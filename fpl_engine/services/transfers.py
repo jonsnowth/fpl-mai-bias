@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import time
+from collections import Counter
 from typing import Any
 
 from fpl_engine.chips import (
@@ -20,6 +21,7 @@ from fpl_engine.client import get_gw_context
 from fpl_engine.model import build_player_projections
 from fpl_engine.multi_gw_optimizer import optimize_multi_gw_joint
 from fpl_engine.optimizer import (
+    optimize_lineup,
     optimize_squad_from_scratch,
     recommend_transfers,
     simulate_custom_transfers,
@@ -298,6 +300,342 @@ class TransfersMixin:
         res["team_id"] = int(team_id)
         res["available_chips_info"] = chips_info
         return res
+
+    def evaluate_multi_gw_plan(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Evaluate a user-defined Multi-GW transfer & chip plan step by step under real FPL rules.
+
+        Payload:
+            team_id: int
+            start_gw: optional int (defaults to next GW)
+            horizon: int (default 4, clamped 3..6)
+            steps: list of { gw, transfers_out: [pid], transfers_in: [pid],
+                             chip: none|wildcard|freehit|bboost|3xc, captain_id: optional int }
+
+        Returns per-GW results (FT accrual capped at 5, -4 hit per extra transfer,
+        WC/FH free with FT preserved, BB bench points, TC captain x3, FH squad revert),
+        budget / max-3-per-club / 15-man validation warnings per GW, a Roll-FT baseline
+        for comparison, the initial squad, and a lightweight replacement pool.
+        """
+        team_id = int(payload.get("team_id") or 0)
+        if team_id <= 0:
+            return {"valid": False, "errors": ["ระบุ team_id ที่ถูกต้อง"]}
+
+        horizon = max(3, min(6, int(payload.get("horizon") or 4)))
+        start_gw = int(payload.get("start_gw") or 0)
+        steps_raw = payload.get("steps")
+        steps_by_gw: dict[int, dict[str, Any]] = {}
+        if isinstance(steps_raw, list):
+            for s in steps_raw:
+                try:
+                    steps_by_gw[int(s.get("gw"))] = s
+                except (TypeError, ValueError):
+                    continue
+
+        ctx = self._load_team_context(team_id, horizon=horizon, include_candidates=True)
+        players_map = ctx["players_map"]
+        valuations_by_id = ctx["valuations_by_id"]
+        gw_ctx = ctx["gw_ctx"]
+        proj_gws = [int(g) for g in ctx["proj"]["gws"]]
+        next_gw = int(gw_ctx["next_gw"])
+        max_ft = int(gw_ctx.get("max_ft", 5))
+
+        if start_gw < next_gw:
+            start_gw = next_gw
+        gws = [g for g in proj_gws if g >= start_gw][:horizon]
+        horizon = len(gws)
+        if not gws:
+            return {"valid": False, "errors": ["ไม่มีข้อมูลโปรเจกชันสำหรับช่วง GW ที่เลือก"]}
+
+        squad = [int(e) for e in ctx["squad_ids"] if e in players_map]
+        sell_price: dict[int, int] = {
+            eid: int((valuations_by_id.get(eid) or {}).get("selling_cost", players_map[eid]["now_cost"]))
+            for eid in squad
+        }
+        bank = int(ctx["bank"])
+        ft = max(0, min(max_ft, int(ctx["available_ft"])))
+
+        def _next_ft_after(ft_before: int, num_transfers: int, chip: str | None) -> tuple[int, int]:
+            """FPL FT rules: roll +1 capped at 5; hit k > ft costs -4 each and resets to 1;
+            WC/FH cost nothing and preserve the accumulated FT."""
+            if chip in ("wildcard", "freehit"):
+                return 0, max(1, min(max_ft, ft_before))
+            if num_transfers <= 0:
+                return 0, min(max_ft, ft_before + 1)
+            if num_transfers <= ft_before:
+                return 0, min(max_ft, (ft_before - num_transfers) + 1)
+            return (num_transfers - ft_before) * 4, 1
+
+        def _card(eid: int, gw: int) -> dict[str, Any]:
+            p = players_map[eid]
+            return {
+                "id": int(p["id"]),
+                "web_name": p["web_name"],
+                "pos": int(p["pos"]),
+                "pos_name": p["pos_name"],
+                "team_id": int(p["team_id"]),
+                "team": p["team_short"],
+                "now_cost": int(p["now_cost"]),
+                "sell_price": int(sell_price.get(eid, int(p["now_cost"]))),
+                "status": p.get("status", "a"),
+                "xpts": round(float((p.get("gw_xpts") or {}).get(gw, 0.0)), 2),
+                "xpts_by_gw": {
+                    int(g): round(float((p.get("gw_xpts") or {}).get(g, 0.0)), 2) for g in gws
+                },
+            }
+
+        # ---- Roll-FT baseline: same squad every GW, no chips, no hits ----
+        baseline_per_gw: list[dict[str, Any]] = []
+        baseline_total = 0.0
+        base_squad = squad[:]
+        for gw in gws:
+            lu = optimize_lineup(base_squad, players_map, gw)
+            bx = round(float(lu["starting_xpts_with_captain"]), 2)
+            baseline_total = round(baseline_total + bx, 2)
+            baseline_per_gw.append(
+                {
+                    "gw": gw,
+                    "baseline_xpts": bx,
+                    "formation": lu["formation"],
+                    "captain_name": (players_map.get(lu.get("captain_id")) or {}).get("web_name"),
+                }
+            )
+
+        # ---- Plan ----
+        results: list[dict[str, Any]] = []
+        errors: list[str] = []
+        warnings_all: list[str] = []
+        used_chips: set[str] = set()
+
+        cur_squad = list(squad)
+        cur_sell = dict(sell_price)
+        cur_bank = bank
+        cur_ft = ft
+        total_hits = 0
+        plan_net_total = 0.0
+
+        for gw in gws:
+            step = steps_by_gw.get(gw) or {}
+            chip = step.get("chip")
+            if chip not in (None, "wildcard", "freehit", "bboost", "3xc"):
+                chip = None
+            captain_id = step.get("captain_id")
+            try:
+                captain_id = int(captain_id) if captain_id not in (None, "") else None
+            except (TypeError, ValueError):
+                captain_id = None
+
+            out_ids = [int(x) for x in (step.get("transfers_out") or []) if str(x).strip() != ""]
+            in_ids = [int(x) for x in (step.get("transfers_in") or []) if str(x).strip() != ""]
+
+            gw_warnings: list[str] = []
+            if chip:
+                chip_key = str(chip).upper()
+                if chip_key in used_chips:
+                    gw_warnings.append(f"ใช้ชิป {chip_key} ซ้ำเกินหนึ่งครั้งในแผนนี้")
+                used_chips.add(chip_key)
+
+            swaps: list[dict[str, Any]] = []
+            sq_set = set(cur_squad)
+            sells = 0
+            buys = 0
+            next_squad = list(cur_squad)
+            next_sell = dict(cur_sell)
+
+            paired = min(len(out_ids), len(in_ids))
+            if len(out_ids) != len(in_ids):
+                gw_warnings.append(
+                    f"ขายออก {len(out_ids)} คนกับซื้อเข้า {len(in_ids)} คนไม่เท่ากัน — "
+                    f"ประมวลผลดีลที่จับคู่ได้ {paired} ดีล"
+                )
+            transfer_errors: list[str] = []
+            for i in range(paired):
+                oid, iid = out_ids[i], in_ids[i]
+                if oid not in sq_set:
+                    transfer_errors.append(f"GW{gw}: นักเตะขายออก #{oid} ไม่อยู่ในทีม")
+                    continue
+                if iid in sq_set:
+                    transfer_errors.append(f"GW{gw}: นักเตะ #{iid} อยู่ในทีมอยู่แล้ว")
+                    continue
+                op = players_map.get(oid)
+                ip = players_map.get(iid)
+                if not op or not ip:
+                    transfer_errors.append(f"GW{gw}: ไม่พบข้อมูลนักเตะที่เลือก")
+                    continue
+                if int(op["pos"]) != int(ip["pos"]):
+                    transfer_errors.append(
+                        f"GW{gw}: ตำแหน่งไม่ตรงกัน ({op['web_name']} ➔ {ip['web_name']})"
+                    )
+                    continue
+                sells += int(next_sell.get(oid, int(op["now_cost"])))
+                buys += int(ip["now_cost"])
+                swaps.append(
+                    {
+                        "out_id": oid,
+                        "out_name": op["web_name"],
+                        "out_pos": int(op["pos"]),
+                        "selling_cost": int(next_sell.get(oid, int(op["now_cost"]))),
+                        "in_id": iid,
+                        "in_name": ip["web_name"],
+                        "in_pos": int(ip["pos"]),
+                        "now_cost": int(ip["now_cost"]),
+                    }
+                )
+                sq_set.discard(oid)
+                sq_set.add(iid)
+                next_squad = [iid if x == oid else x for x in next_squad]
+                next_sell.pop(oid, None)
+                next_sell[iid] = int(ip["now_cost"])
+
+            bank_after = cur_bank + sells - buys
+            if bank_after < 0:
+                gw_warnings.append(f"งบไม่พอ (ขาด {-bank_after / 10:.1f}m)")
+
+            eval_squad = [e for e in next_squad if e in players_map]
+            pos_counts: Counter[int] = Counter(int(players_map[e]["pos"]) for e in eval_squad)
+            club_counts: Counter[int] = Counter(int(players_map[e]["team_id"]) for e in eval_squad)
+            if len(eval_squad) != 15:
+                gw_warnings.append(f"ทีมไม่ครบ 15 คน (มี {len(eval_squad)} คน)")
+            for pos, req in ((1, 2), (2, 5), (3, 5), (4, 3)):
+                have = pos_counts.get(pos, 0)
+                if have != req:
+                    label = {1: "GK", 2: "DEF", 3: "MID", 4: "FWD"}[pos]
+                    gw_warnings.append(f"{label} ต้องมี {req} คน (มี {have} คน)")
+            over_clubs = [tid for tid, cnt in sorted(club_counts.items()) if cnt > 3]
+            if over_clubs:
+                gw_warnings.append(
+                    "มีนักเตะจากสโมสรเดียวเกิน 3 คน (ทีม " + ", ".join(map(str, over_clubs)) + ")"
+                )
+
+            hit_cost, ft_after = _next_ft_after(cur_ft, len(swaps), chip)
+
+            lu = optimize_lineup(eval_squad, players_map, gw) if eval_squad else None
+            if lu:
+                formation = lu["formation"]
+                base_xpts = round(float(lu["starting_xpts_with_captain"]), 2)
+                bench_xpts = round(float(lu["bench_xpts"]), 2)
+                starter_ids = {int(p["id"]) for p in lu["starters"]}
+                auto_cap = lu.get("captain_id")
+                cap_id = captain_id if (captain_id and captain_id in starter_ids) else auto_cap
+                if (
+                    captain_id
+                    and captain_id not in starter_ids
+                    and captain_id in {int(e) for e in eval_squad}
+                ):
+                    gw_warnings.append("กัปตันที่เลือกไม่ได้ลงตัวจริง — ใช้กัปตันแนะนำแทน")
+                cap_name = None
+                cap_xpts = 0.0
+                if cap_id:
+                    cap = players_map.get(int(cap_id))
+                    if cap:
+                        cap_name = cap["web_name"]
+                        cap_xpts = float(cap.get("gw_xpts", {}).get(gw, 0.0))
+                gw_xpts = base_xpts
+                if chip == "3xc" and cap_id:
+                    gw_xpts = round(base_xpts + cap_xpts, 2)  # กัปตันนับรวม x3
+                elif chip == "bboost":
+                    gw_xpts = round(base_xpts + bench_xpts, 2)
+            else:
+                formation = "-"
+                base_xpts = bench_xpts = 0.0
+                gw_xpts = 0.0
+                cap_id = None
+                cap_name = None
+                starter_ids = set()
+                gw_warnings.append("จัดตัวจริงที่ถูกต้องไม่ได้สำหรับ GW นี้")
+
+            gw_xpts = round(float(gw_xpts), 2)
+            gw_net = round(gw_xpts - hit_cost, 2)
+            baseline_xpts = next(
+                (b["baseline_xpts"] for b in baseline_per_gw if b["gw"] == gw), 0.0
+            )
+
+            results.append(
+                {
+                    "gw": gw,
+                    "chip": chip,
+                    "captain_id": cap_id,
+                    "captain_name": cap_name,
+                    "ft_before": cur_ft,
+                    "ft_after": ft_after,
+                    "num_transfers": len(swaps),
+                    "hit_cost": hit_cost,
+                    "bank_before": cur_bank,
+                    "bank_after": max(0, bank_after),
+                    "formation": formation,
+                    "gw_xpts": gw_xpts,
+                    "gw_net_xpts": gw_net,
+                    "baseline_xpts": round(float(baseline_xpts), 2),
+                    "transfers": swaps,
+                    "squad": [_card(e, gw) for e in next_squad],
+                    "warnings": gw_warnings,
+                }
+            )
+            warnings_all.extend([f"GW{gw}: {w}" for w in gw_warnings])
+            errors.extend(transfer_errors)
+            total_hits += hit_cost
+            plan_net_total = round(plan_net_total + gw_net, 2)
+
+            # Carry squad / bank / FT into the next GW
+            if chip == "freehit":
+                # Free Hit: ทีมและเงินคืนกลับสภาพเดิมก่อนกดชิป (FT คงที่)
+                pass
+            else:
+                cur_squad = next_squad
+                cur_sell = next_sell
+                cur_bank = max(0, bank_after)
+            cur_ft = ft_after
+
+        # ---- Replacement pool: players outside the initial squad ----
+        squad_set = set(squad)
+        pool: list[dict[str, Any]] = []
+        first_gw = gws[0]
+        for p in players_map.values():
+            if int(p["id"]) in squad_set:
+                continue
+            if p.get("status") == "u":
+                continue
+            fdr = None
+            for fx in (p.get("upcoming_fixtures") or []):
+                if int(fx.get("gw", 0)) == first_gw:
+                    fdr = fx.get("fdr")
+                    break
+            pool.append(
+                {
+                    "id": int(p["id"]),
+                    "web_name": p["web_name"],
+                    "pos": int(p["pos"]),
+                    "pos_name": p["pos_name"],
+                    "team_id": int(p["team_id"]),
+                    "team": p["team_short"],
+                    "now_cost": int(p["now_cost"]),
+                    "horizon_xpts": round(float(p.get("horizon_xpts", 0.0) or 0.0), 2),
+                    "next_gw_xpts": round(float(p.get("next_gw_xpts", 0.0) or 0.0), 2),
+                    "fdr": fdr,
+                    "status": p.get("status", "a"),
+                }
+            )
+        pool.sort(key=lambda x: (-x["horizon_xpts"], x["now_cost"]))
+        pool = pool[:400]
+
+        initial_squad = [_card(e, gws[0]) for e in squad]
+
+        return {
+            "team_id": team_id,
+            "start_gw": start_gw,
+            "horizon": horizon,
+            "gws": gws,
+            "valid": not errors,
+            "errors": errors,
+            "warnings": warnings_all,
+            "steps": results,
+            "baseline": {"total_xpts": round(baseline_total, 2), "per_gw": baseline_per_gw},
+            "baseline_total_xpts": round(baseline_total, 2),
+            "plan_total_net_xpts": plan_net_total,
+            "net_gain": round(plan_net_total - baseline_total, 2),
+            "total_hits": total_hits,
+            "initial_squad": initial_squad,
+            "pool": pool,
+        }
 
     def _second_half_preview(
         self,
