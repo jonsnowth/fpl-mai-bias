@@ -32,6 +32,8 @@
   let whatIfUid = 1;
   let includeProvisionalBonus = true;
   let intelReqSeq = 0;
+  const gwDetailsCache = new Map(); // key: "${leagueId}:${gw}" -> { gw, rows: [{entry, captain, starters, played}] }
+  let gwDetailsSeq = 0;
 
   const esc = (s) =>
     String(s ?? "")
@@ -643,7 +645,7 @@
     drawLiveRows();
   }
 
-  function renderGwScoreCard(data) {
+  async function renderGwScoreCard(data) {
     const card = $("#nbccGwScoreCard");
     if (!card) return;
     const finished = [...(data?.gw_history || [])].sort((a, b) => Number(b.gw) - Number(a.gw));
@@ -659,10 +661,35 @@
     }
     const sel = allGws.find((g) => Number(g.gw) === Number(selectedScoreGw)) || allGws[0];
     const scores = Array.isArray(sel.all_scores) ? sel.all_scores : [];
+    const isLiveGw = Number(sel.gw) === Number(data?.live_gw?.gw);
     const liveByEntry = new Map();
-    if (Number(sel.gw) === Number(data?.live_gw?.gw) && Array.isArray(data?.live_gw?.rows)) {
+    if (isLiveGw && Array.isArray(data?.live_gw?.rows)) {
       for (const r of data.live_gw.rows) liveByEntry.set(Number(r.entry), r);
     }
+
+    // For past (finished) GWs, fetch captain/starters/played details from API cache
+    let detailsByEntry = new Map();
+    if (!isLiveGw) {
+      const cacheKey = `${NBCC_LEAGUE_ID}:${Number(sel.gw)}`;
+      const cached = gwDetailsCache.get(cacheKey);
+      if (cached) {
+        for (const r of cached.rows) detailsByEntry.set(Number(r.entry), r);
+      } else {
+        const seq = ++gwDetailsSeq;
+        try {
+          const fetched = await apiGet(`/api/nbcc-gw-details?league_id=${NBCC_LEAGUE_ID}&gw=${Number(sel.gw)}`);
+          if (seq !== gwDetailsSeq) return; // stale response: user switched GW while loading
+          gwDetailsCache.set(cacheKey, fetched);
+          for (const r of fetched.rows) detailsByEntry.set(Number(r.entry), r);
+        } catch {
+          // Silent fail: row will just show – for captain/played
+        }
+        // Re-render now that details are available
+        renderGwScoreCard(data);
+        return;
+      }
+    }
+
     const opts = allGws
       .map(
         (g) =>
@@ -674,9 +701,10 @@
         const isMine = Number(s.entry) === Number(state.teamId);
         const medal = s.place === 1 ? "🥇" : s.place === 2 ? "🥈" : s.place === 3 ? "🥉" : `#${s.place}`;
         const liveRow = liveByEntry.get(Number(s.entry));
-        const capName = s.captain || liveRow?.captain || "";
-        const starters = s.starters ?? liveRow?.starters;
-        const played = s.played ?? liveRow?.played;
+        const detailRow = detailsByEntry.get(Number(s.entry));
+        const capName = s.captain || detailRow?.captain || liveRow?.captain || "";
+        const starters = s.starters ?? detailRow?.starters ?? liveRow?.starters;
+        const played = s.played ?? detailRow?.played ?? liveRow?.played;
         const playedTxt = starters ? `${Number(played || 0)}/${Number(starters)}` : "–";
         const chipPill = s.chip ? `<span class="cp-pill">${esc(CHIP_LABEL[s.chip] || s.chip)}</span>` : "";
         const hitPill = s.hit > 0 ? `<span class="nbcc-hit-tag">-${Number(s.hit)}</span>` : "";
@@ -757,7 +785,7 @@
       renderGwScoreCard(data);
     });
     $("#nbccShareGwBtn")?.addEventListener("click", () => {
-      shareGwPrizeCardPng(data, sel, liveByEntry);
+      shareGwPrizeCardPng(data, sel, liveByEntry, detailsByEntry);
     });
     bindTeamLinks($("#nbccGwScoreTable"));
   }
@@ -1351,7 +1379,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 3000);
   }
 
-  async function shareGwPrizeCardPng(data, sel, liveByEntry, initialThemeArg) {
+  async function shareGwPrizeCardPng(data, sel, liveByEntry, gwDetailsByEntry, initialThemeArg) {
     if (!data || !sel) return;
     try {
       await document.fonts?.ready;
@@ -1485,10 +1513,11 @@
         } else if (idx % 2 === 0) {
           roundRectFill(ctx, P + 16, ry - 4, W - P * 2 - 32, 46, 10, pal.rowAlt);
         }
+        const gwRow = gwDetailsByEntry?.get(Number(s.entry));
         const liveRow = liveByEntry?.get(Number(s.entry));
-        const capName = s.captain || liveRow?.captain || "–";
-        const starters = s.starters ?? liveRow?.starters;
-        const played = s.played ?? liveRow?.played;
+        const capName = s.captain || gwRow?.captain || liveRow?.captain || "–";
+        const starters = s.starters ?? gwRow?.starters ?? liveRow?.starters;
+        const played = s.played ?? gwRow?.played ?? liveRow?.played;
         const playedTxt = starters ? `${Number(played || 0)}/${Number(starters)}` : "–";
         const chipTag = s.chip ? ` [${CHIP_LABEL[s.chip] || s.chip}]` : "";
         const hitTag = s.hit > 0 ? ` (-${Number(s.hit)})` : "";

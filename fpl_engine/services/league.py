@@ -1726,6 +1726,71 @@ class LeagueMixin:
             "hall_of_fame": hall_of_fame,
         }
 
+    def get_nbcc_gw_details(self, league_id: int, gw: int) -> dict[str, Any]:
+        """Fetch captain, starters, and played counts for a finished GW's league members.
+
+        Results are cached long-term via ``self._cached`` since finished GWs never change.
+        Mirrors the live_gw captain/starters/played build from get_league_prize_history.
+        """
+        key = f"nbcc_gw_details:{league_id}:{gw}"
+        return self._cached(key, 86400, lambda: self._get_nbcc_gw_details_uncached(league_id, gw))
+
+    def _get_nbcc_gw_details_uncached(self, league_id: int, gw: int) -> dict[str, Any]:
+        league, results = self._fetch_league_page(league_id)
+        entry_ids = [int(r.get("entry", 0) or 0) for r in results if int(r.get("entry", 0) or 0)]
+        if not entry_ids:
+            return {"gw": gw, "rows": []}
+
+        # Bootstrap for element names
+        bootstrap = self.client.get_bootstrap()
+        elements_by_id = {int(el["id"]): el for el in (bootstrap.get("elements") or []) if el.get("id")}
+        el_name = {eid: str(el.get("web_name") or "") for eid, el in elements_by_id.items()}
+
+        # Live data for finished GW (minutes played), cached 24h by client
+        live_mins: dict[int, int] = {}
+        try:
+            ev_live = self.client.get_event_live(gw, finished=True) or {}
+            for el in ev_live.get("elements", []) or []:
+                eid_el = int(el.get("id", 0) or 0)
+                st = el.get("stats") or {}
+                live_mins[eid_el] = int(st.get("minutes", 0) or 0)
+        except Exception:
+            pass
+
+        def fetch_picks(entry_id: int) -> dict[str, Any]:
+            try:
+                return self.client.get_entry_picks(entry_id, gw) or {}
+            except Exception:
+                return {}
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            picks_by_entry = dict(zip(entry_ids, pool.map(fetch_picks, entry_ids)))
+
+        rows: list[dict[str, Any]] = []
+        for eid in entry_ids:
+            pdata = picks_by_entry.get(eid) or {}
+            picks = sorted(pdata.get("picks") or [], key=lambda x: int(x.get("position", 0) or 0))
+            cap_name = ""
+            starters = 0
+            played = 0
+            for p in picks:
+                pid = int(p.get("element", 0) or 0)
+                mult = int(p.get("multiplier", 0) or 0)
+                if mult > 0:
+                    starters += 1
+                    if live_mins.get(pid, 0) > 0:
+                        played += 1
+                if p.get("is_captain"):
+                    cap_name = el_name.get(pid, "")
+            rows.append({
+                "entry": eid,
+                "captain": cap_name,
+                "starters": starters,
+                "played": played,
+            })
+
+        return {"gw": gw, "rows": rows}
+
     def get_league_deep_scan(self, league_id: int, max_gws: int = 12) -> dict[str, Any]:
         """Exact historical picks scan (last max_gws finished GWs) for true captaincy & lineup efficiency."""
         league, results = self._fetch_league_page(league_id)

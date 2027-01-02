@@ -36,6 +36,9 @@ class _DummyLeagueService(LeagueMixin):
         data = self.client.get_league_standings(league_id, page=page)
         return data.get("league", {}), data.get("standings", {}).get("results", [])
 
+    def _cached(self, key: str, ttl: int, fn: Any, max_stale: int | None = None) -> Any:
+        return fn()
+
 
 class TestLeaguePrizeHistory(unittest.TestCase):
     def _make_service(self, gw_rows_by_gw, unfinished_gw=None):
@@ -679,6 +682,68 @@ class TestLeaguePrizeHistory(unittest.TestCase):
         self.assertIsNone(hof["longest_podium_streak"])
         self.assertIsNone(hof["longest_drought"])
         self.assertEqual(hof["form_table_5gw"], [])
+
+
+class TestNbccGwDetails(unittest.TestCase):
+    def _make_service(self):
+        entries = [
+            {"entry": 1, "entry_name": "Alpha", "player_name": "A", "rank": 1, "last_rank": 1, "event_total": 60, "total": 200},
+            {"entry": 2, "entry_name": "Beta", "player_name": "B", "rank": 2, "last_rank": 2, "event_total": 55, "total": 190},
+            {"entry": 3, "entry_name": "Gamma", "player_name": "C", "rank": 3, "last_rank": 3, "event_total": 50, "total": 180},
+        ]
+        bootstrap = {
+            "events": [{"id": 18, "finished": True, "data_checked": True, "is_current": False}],
+            "elements": [
+                {"id": 101, "web_name": "Haaland", "element_type": 4, "team": 1},
+                {"id": 102, "web_name": "Salah", "element_type": 3, "team": 2},
+                {"id": 103, "web_name": "DNPPlayer", "element_type": 2, "team": 3},
+            ],
+        }
+        client = _FakeClient(
+            {"league": {"name": "NBCC Test"}, "standings": {"results": entries}},
+            bootstrap,
+            {},
+        )
+        # Event live for finished GW18: Haaland 90 mins, Salah 90 mins, DNPPlayer 0 mins
+        client.get_event_live = lambda gw, finished=True: {
+            "elements": [
+                {"id": 101, "stats": {"total_points": 8, "minutes": 90}},
+                {"id": 102, "stats": {"total_points": 6, "minutes": 90}},
+                {"id": 103, "stats": {"total_points": 0, "minutes": 0}},
+            ]
+        }
+        # Picks: Entry1 captains Haaland (11 starters, 11 played), Entry2 captains Salah (10 starters, 10 played, 1 DNP), Entry3 captains DNPPlayer
+        picks_map = {
+            1: {"active_chip": None, "picks": [{"element": 101, "position": i, "multiplier": 2 if i == 1 else 1, "is_captain": i == 1} for i in range(1, 12)] + [{"element": 103, "position": 12, "multiplier": 0, "is_captain": False}]},
+            2: {"active_chip": None, "picks": [{"element": 102, "position": i, "multiplier": 2 if i == 1 else 1, "is_captain": i == 1} for i in range(1, 11)] + [{"element": 103, "position": 11, "multiplier": 1, "is_captain": False}, {"element": 101, "position": 12, "multiplier": 0, "is_captain": False}]},
+            3: {"active_chip": None, "picks": [{"element": 103, "position": i, "multiplier": 2 if i == 1 else 1, "is_captain": i == 1} for i in range(1, 12)] + [{"element": 101, "position": 12, "multiplier": 0, "is_captain": False}]},
+        }
+        client.get_entry_picks = lambda eid, gw: picks_map.get(eid, {})
+        return _DummyLeagueService(client)
+
+    def test_get_nbcc_gw_details_returns_captain_starters_played(self):
+        svc = self._make_service()
+        res = svc.get_nbcc_gw_details(165167, 18)
+        self.assertEqual(res["gw"], 18)
+        by_e = {r["entry"]: r for r in res["rows"]}
+        # Entry 1: captain Haaland, 11 starters, 11 played (all 90 mins)
+        self.assertEqual(by_e[1]["captain"], "Haaland")
+        self.assertEqual(by_e[1]["starters"], 11)
+        self.assertEqual(by_e[1]["played"], 11)
+        # Entry 2: captain Salah, 11 starters, 10 played (DNPPlayer at position 11 has 0 mins)
+        self.assertEqual(by_e[2]["captain"], "Salah")
+        self.assertEqual(by_e[2]["starters"], 11)
+        self.assertEqual(by_e[2]["played"], 10)
+        # Entry 3: captain DNPPlayer, 11 starters all DNPPlayer (0 mins) -> played=0
+        self.assertEqual(by_e[3]["captain"], "DNPPlayer")
+        self.assertEqual(by_e[3]["starters"], 11)
+        self.assertEqual(by_e[3]["played"], 0)
+
+    def test_get_nbcc_gw_details_cached(self):
+        svc = self._make_service()
+        res1 = svc.get_nbcc_gw_details(165167, 18)
+        res2 = svc.get_nbcc_gw_details(165167, 18)
+        self.assertEqual(res1, res2)
 
 
 if __name__ == "__main__":
