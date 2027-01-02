@@ -5464,3 +5464,77 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
 :is(.pitch-fplr, #creatorResultArea, #wcResultArea) :is(.pitch-row, .bench-row) { align-items: stretch; }
 :is(#creatorResultArea, #wcResultArea) .player-node { display: flex; flex-direction: column; }
 :is(.pitch-fplr, #creatorResultArea, #wcResultArea) .player-node > .fplr-plate { flex: 1 0 auto; }
+
+/* ==================== Season Wrapped (สรุปฤดูกาล) ==================== */
+.sw-root { display: flex; flex-direction: column; gap: 12px; }
+.sw-section { display: flex; flex-direction: column; gap: 10px; }
+
+.sw-hero {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 16px 14px; border-radius: 16px; border: 1px solid var(--border-subtle); background: var(--surface-card);
+}
+.sw-hero-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.sw-hero-mgr { font-size: 12px; font-weight: 700; color: var(--text-muted); letter-spacing: 0.4px; text-transform: uppercase; }
+.sw-hero-title { margin: 0; font-size: 20px; font-weight: 800; color: var(--text-primary); }
+.sw-arch-badge {
+  display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 800;
+  padding: 8px 12px; border-radius: 999px; color: var(--text-primary); border: 1px solid var(--border-subtle); background: var(--surface-subtle);
+}
+.sw-hero-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 4px; }
+.sw-stat { display: flex; flex-direction: column; gap: 2px; }
+.sw-stat-lbl { font-size: 11px; font-weight: 700; color: var(--text-muted); }
+.sw-stat-val { font-size: 21px; font-weight: 900; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.sw-arch-desc { margin: 4px 0 0; font-size: 13px; color: var(--text-muted); }
+
+.sw-kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 2px; }
+@media (max-width: 900px) { .sw-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .sw-kpis { grid-template-columns: 1fr; } }
+.sw-kpi {
+  display: flex; flex-direction: column; gap: 3px;
+  padding: 10px 10px; border-radius: 12px; border: 1px solid var(--border-subtle); background: var(--surface-subtle);
+}
+.sw-kpi-lbl { font-size: 11px; font-weight: 700; color: var(--text-muted); }
+.sw-kpi-val { font-size: 20px; font-weight: 900; color: var(--text-primary); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.sw-kpi-sub { font-size: 11px; font-weight: 700; color: var(--text-muted); }
+.sw-kpi--positive { color: var(--positive); }
+.sw-kpi--negative { color: var(--negative); }
+
+.sw-chart-wrap {
+  padding: 12px 14px 14px; border-radius: 14px; border: 1px solid var(--border-subtle); background: var(--surface-card);
+}
+.sw-chart-title { margin: 0 0 10px; font-size: 15px; font-weight: 800; color: var(--text-primary); }
+.sw-chart-host { min-height: 220px; }
+
+.sw-or, .sw-pts { width: 100%; height: 100%; display: block; overflow: visible; }
+.sw-or { --or-line: var(--brand); }
+.sw-axis { font: 600 11px var(--font-family, system-ui, -apple-system, sans-serif); }
+.sw-grid { stroke: var(--border-subtle); stroke-width: 1; stroke-dasharray: 4,4; }
+.sw-axis-label { fill: var(--text-muted); }
+.sw-or-path { fill: none; stroke: var(--brand); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.sw-or-dot { fill: var(--brand); stroke: var(--surface-card); stroke-width: 2; }
+.sw-or-chip { fill: var(--action); stroke: #ffffff; stroke-width: 2; cursor: help; }
+
+.sw-pts { --pts-ours: var(--brand); --pts-avg: var(--text-muted); }
+.sw-bar-ours { fill: var(--brand); }
+.sw-bar-avg { fill: var(--text-muted); opacity: 0.55; }
+.sw-legend-label { font: 600 12px var(--font-family, system-ui, -apple-system, sans-serif); fill: var(--text-muted); }
+
+.sw-chips { display: flex; flex-direction: column; gap: 8px; }
+.sw-chip-card {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 14px; border-radius: 12px; border: 1px solid var(--border-subtle); background: var(--surface-card);
+}
+.sw-chip-name { font-size: 15px; font-weight: 800; color: var(--text-primary); }
+.sw-chip-meta { font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.sw-chip-pos { color: var(--positive); font-weight: 800; }
+.sw-chip-neg { color: var(--negative); font-weight: 800; }
+
+.sw-actions { display: flex; justify-content: flex-end; margin-top: 4px; }
+#swShareBtn { display: inline-flex; align-items: center; gap: 8px; }
+.sw-share-msg { font-size: 12.5px; font-weight: 700; color: var(--text-muted); margin-left: 10px; white-space: nowrap; }
+
+@media (max-width: 640px) {
+  .sw-hero-stats { grid-template-columns: 1fr; }
+  .sw-hero-head { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .sw-arch-badge { align-self: flex-start; }
+}

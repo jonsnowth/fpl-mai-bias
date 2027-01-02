@@ -212,6 +212,226 @@ def compute_season_wrapped(
     }
 
 
+# Manager archetypes for Season Wrapped (classified from real season stats)
+SEASON_WRAPPED_ARCHETYPES: dict[str, dict[str, str]] = {
+    "roll_ft": {
+        "code": "roll_ft",
+        "title": "สายอดทน Roll FT",
+        "emoji": "🛡️",
+        "description": "ย้ายตัวน้อย เก็บฟรีทราน्सเฟอร์ไว้ใช้ยามคับขัน แรงค์นิ่ง ๆ ค่อย ๆ ไต่ไปเรื่อย ๆ ไม่มีแรงค์ตกฮวบ",
+    },
+    "hit_heavy": {
+        "code": "hit_heavy",
+        "title": "สาย Hit ใจถึง",
+        "emoji": "🔥",
+        "description": "กล้าแลก กล้าจ่าย Hit (−4) บ่อยเพื่อแลกแต้มรายสัปดาห์ที่สูงขึ้น รับความผันผวนได้ดี",
+    },
+    "bench_heavy": {
+        "code": "bench_heavy",
+        "title": "เจ้าพ่อม้านั่งสำรอง",
+        "emoji": "🪑",
+        "description": "ตัวสำรองทำแต้มได้มากผิดปกติ — ลองสลับหมุนเวียนกับตัวจริงให้คุ้มค่าขึ้นทุกสัปดาห์",
+    },
+    "climber": {
+        "code": "climber",
+        "title": "เครื่องจักรไต่แรงค์",
+        "emoji": "🚀",
+        "description": "อันดับโลกดีขึ้นแทบทุกสัปดาห์ บริหารทีมสม่ำเสมอจนไต่แรงค์ต่อเนื่องตลอดฤดูกาล",
+    },
+    "balanced": {
+        "code": "balanced",
+        "title": "กุนซือสมดุล",
+        "emoji": "⚖️",
+        "description": "บริหารทีมสมดุลทั้งการย้ายตัว ชิป และแรงค์ ไม่มีจุดอ่อนชัดเจนตลอดทั้งฤดูกาล",
+    },
+}
+
+_CHIP_LABEL = {
+    "wildcard": "Wildcard",
+    "freehit": "Free Hit",
+    "bboost": "Bench Boost",
+    "3xc": "Triple Captain",
+}
+
+
+def compute_season_wrapped_detail(
+    team_id: int,
+    entry: dict[str, Any],
+    history: dict[str, Any],
+    transfers: list[dict[str, Any]],
+    bootstrap: dict[str, Any],
+) -> dict[str, Any]:
+    """Personal Season Wrapped: team profile, KPIs, OR trajectory, chips, and manager archetype.
+
+    Built only from entry / entry-history / transfers / bootstrap. Ranks that are missing (e.g. GW1
+    or mid-season starters) are treated as "no rank" rather than 0.
+    """
+    events = {int(e["id"]): e for e in (bootstrap.get("events") or []) if e.get("id")}
+    total_players = int(bootstrap.get("total_players") or 0)
+    chips_used = {int(c["event"]): str(c.get("name") or "") for c in (history.get("chips") or []) if c.get("event")}
+    transfers_by_gw: dict[int, int] = {}
+    for tr in (transfers or []):
+        gw = int(tr.get("event", 0) or 0)
+        if gw:
+            transfers_by_gw[gw] = transfers_by_gw.get(gw, 0) + 1
+
+    current_rows = sorted((history.get("current") or []), key=lambda x: int(x.get("event", 0) or 0))
+    traj: list[dict[str, Any]] = []
+    beat_avg_flags: list[bool] = []
+    for ev in current_rows:
+        gw = int(ev.get("event", 0) or 0)
+        if not gw:
+            continue
+        pts = int(ev.get("points", 0) or 0)
+        hit = int(ev.get("event_transfers_cost", 0) or 0)
+        tot = int(ev.get("total_points", 0) or 0)
+        rk_raw = ev.get("overall_rank")
+        rk = int(rk_raw) if rk_raw not in (None, "") else None
+        bench = int(ev.get("points_on_bench", 0) or 0)
+        event = events.get(gw) or {}
+        avg_entry = event.get("average_entry_score")
+        has_avg = avg_entry not in (None, "")
+        traj.append({
+            "gw": gw,
+            "points": pts,
+            "hit": hit,
+            "net_points": pts - hit,
+            "total_points": tot,
+            "overall_rank": rk,
+            "transfers": transfers_by_gw.get(gw, 0),
+            "bench_points": bench,
+            "chip": chips_used.get(gw) or None,
+        })
+        beat_avg_flags.append(has_avg and pts > float(avg_entry))
+
+    running = 0
+    prev_rank: int | None = None
+    for i, t in enumerate(traj):
+        running += int(t["points"])
+        t["avg_points"] = round(running / (i + 1), 1)
+        if prev_rank is not None and t["overall_rank"] is not None:
+            # Positive delta = rank improved (lower number is better)
+            t["rank_delta"] = int(prev_rank) - int(t["overall_rank"])
+        else:
+            t["rank_delta"] = None
+        if t["overall_rank"] is not None:
+            prev_rank = int(t["overall_rank"])
+
+    gws_played = len(traj)
+    points_sum = sum(int(t["points"]) for t in traj)
+    avg_points = round(points_sum / gws_played, 1) if gws_played else 0.0
+    ranks = [int(t["overall_rank"]) for t in traj if t["overall_rank"] is not None]
+    best_rank = min(ranks) if ranks else None
+    worst_rank = max(ranks) if ranks else None
+    ranked = [t for t in traj if t["overall_rank"] is not None]
+    if best_rank is not None:
+        best_rank_gw = next((t["gw"] for t in ranked if int(t["overall_rank"]) == best_rank), None)
+        worst_rank_gw = next((t["gw"] for t in ranked if int(t["overall_rank"]) == worst_rank), None)
+    else:
+        best_rank_gw = worst_rank_gw = None
+
+    green_arrows = red_arrows = 0
+    for t in traj:
+        delta = t["rank_delta"]
+        if delta is None:
+            continue
+        if delta > 0:
+            green_arrows += 1
+        elif delta < 0:
+            red_arrows += 1
+    arrow_total = green_arrows + red_arrows
+    green_arrow_pct = round(green_arrows / arrow_total * 100) if arrow_total else 0
+
+    beat_avg_count = sum(1 for f in beat_avg_flags if f)
+    beat_avg_pct = round(beat_avg_count / gws_played * 100) if gws_played else 0
+
+    total_transfers = sum(int(t["transfers"]) for t in traj)
+    total_hits = sum(int(t["hit"]) for t in traj)
+    hit_gws = [t["gw"] for t in traj if t["hit"] > 0]
+    total_bench_points = sum(int(t["bench_points"]) for t in traj)
+
+    best_gw_row = max(traj, key=lambda t: (int(t["net_points"]), int(t["points"]))) if traj else None
+    worst_gw_row = min(traj, key=lambda t: (int(t["net_points"]), -int(t["points"]))) if traj else None
+    max_bench_row = max(traj, key=lambda t: (int(t["bench_points"]), -int(t["gw"]))) if traj else None
+
+    gws = max(1, gws_played)
+    hit_gw_count = len(hit_gws)
+    hits_per_gw = hit_gw_count / gws
+    avg_bench = total_bench_points / gws
+    if avg_bench >= 4.0:
+        archetype = SEASON_WRAPPED_ARCHETYPES["bench_heavy"]
+    elif hits_per_gw >= 0.5 or total_hits >= 12:
+        archetype = SEASON_WRAPPED_ARCHETYPES["hit_heavy"]
+    elif gws_played >= 3 and green_arrow_pct >= 60:
+        archetype = SEASON_WRAPPED_ARCHETYPES["climber"]
+    elif gws_played >= 1 and total_hits <= 4 and red_arrows <= max(1, round(gws_played * 0.3)):
+        archetype = SEASON_WRAPPED_ARCHETYPES["roll_ft"]
+    else:
+        archetype = SEASON_WRAPPED_ARCHETYPES["balanced"]
+
+    chip_rows: list[dict[str, Any]] = []
+    for c in (history.get("chips") or []):
+        gw = int(c.get("event", 0) or 0)
+        if not gw:
+            continue
+        name = str(c.get("name") or "")
+        row = next((t for t in traj if t["gw"] == gw), None)
+        chip_rows.append({
+            "name": name,
+            "label": _CHIP_LABEL.get(name, name),
+            "gw": gw,
+            "points": int(row["points"]) if row else 0,
+            "net_points": int(row["net_points"]) if row else 0,
+        })
+
+    return {
+        "team": {
+            "id": int(team_id),
+            "name": str(entry.get("name") or f"Team #{team_id}"),
+            "player_name": f"{entry.get('player_first_name', '')} {entry.get('player_last_name', '')}".strip(),
+            "overall_points": int(entry.get("summary_overall_points") or 0),
+            "overall_rank": int(entry.get("summary_overall_rank") or 0) or None,
+            "total_players": total_players,
+        },
+        "overview": {
+            "gws_played": gws_played,
+            "avg_points": avg_points,
+            "best_rank": best_rank,
+            "best_rank_gw": best_rank_gw,
+            "worst_rank": worst_rank,
+            "worst_rank_gw": worst_rank_gw,
+            "green_arrows": green_arrows,
+            "red_arrows": red_arrows,
+            "green_arrow_pct": green_arrow_pct,
+            "beat_avg_count": beat_avg_count,
+            "beat_avg_pct": beat_avg_pct,
+        },
+        "trajectory": traj,
+        "audit": {
+            "total_transfers": total_transfers,
+            "total_hits": total_hits,
+            "hit_gws": hit_gws,
+            "best_gw": {
+                "gw": best_gw_row["gw"] if best_gw_row else None,
+                "points": int(best_gw_row["points"]) if best_gw_row else None,
+                "net_points": int(best_gw_row["net_points"]) if best_gw_row else None,
+            },
+            "worst_gw": {
+                "gw": worst_gw_row["gw"] if worst_gw_row else None,
+                "points": int(worst_gw_row["points"]) if worst_gw_row else None,
+                "net_points": int(worst_gw_row["net_points"]) if worst_gw_row else None,
+            },
+            "total_bench_points": total_bench_points,
+            "max_bench_gw": {
+                "gw": max_bench_row["gw"] if max_bench_row else None,
+                "bench_points": int(max_bench_row["bench_points"]) if max_bench_row else None,
+            },
+        },
+        "chips": chip_rows,
+        "archetype": archetype,
+    }
+
+
 class TeamMixin:
     def get_team_analysis(
         self,
@@ -452,40 +672,23 @@ class TeamMixin:
         }
 
     def get_season_wrapped(self, team_id: int) -> dict[str, Any]:
-        """Personal Season Wrapped & 3-GW Transfer Regret Tracker."""
+        """Personal Season Wrapped & Manager Analytics.
+
+        Response is cached in the service layer only (single-flight, 600 TTL). server.py must NOT
+        wrap this endpoint again with the same key — that causes a single-flight deadlock.
+        """
+        return self._cached(
+            f"season_wrapped:{team_id}",
+            600,
+            lambda: self._get_season_wrapped_uncached(team_id),
+        )
+
+    def _get_season_wrapped_uncached(self, team_id: int) -> dict[str, Any]:
         bootstrap = self.client.get_bootstrap()
         entry = self.client.get_entry(team_id) or {}
         history = self.client.get_entry_history(team_id) or {}
         transfers = self.client.get_entry_transfers(team_id) or []
-        finished = {
-            int(e["id"]) for e in (bootstrap.get("events") or [])
-            if e.get("id") and (e.get("finished") or e.get("data_checked"))
-        }
-        needed_gws: set[int] = set()
-        for tr in transfers:
-            gw = int(tr.get("event", 0) or 0)
-            for g in (gw, gw + 1, gw + 2):
-                if g in finished:
-                    needed_gws.add(g)
-        target_gws = sorted(needed_gws)[-15:]
-
-        def fetch_live(gw: int) -> dict[int, int]:
-            try:
-                raw = self.client.get_event_live(gw, finished=True) or {}
-                return {
-                    int(el["id"]): int((el.get("stats") or {}).get("total_points", 0) or 0)
-                    for el in (raw.get("elements") or [])
-                    if el.get("id")
-                }
-            except Exception:
-                return {}
-
-        live_by_gw: dict[int, dict[int, int]] = {}
-        if target_gws:
-            with ThreadPoolExecutor(max_workers=8) as pool:
-                live_by_gw = dict(zip(target_gws, pool.map(fetch_live, target_gws)))
-
-        return compute_season_wrapped(entry, history, transfers, bootstrap, live_by_gw)
+        return compute_season_wrapped_detail(team_id, entry, history, transfers, bootstrap)
 
     @staticmethod
     def _captain_outsiders(players_map: dict, squad_ids: list, next_gw: int, n_gws: int = 5, top: int = 3) -> dict:

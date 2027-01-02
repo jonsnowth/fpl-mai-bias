@@ -278,6 +278,8 @@ function switchToTab(tabName, updateUrl = true, requestedSub = "") {
   if (target === "postreview") {
     const tid = state.teamId || parseTeamIdInput($("#teamIdInput")?.value);
     loadPostGwReview(tid);
+    // Season Wrapped sub-tab module (lazy; data is fetched when the user opens the sub-tab)
+    loadTabModule("seasonwrapped").catch(() => {});
   }
   if (target === "scout") ensureAvailabilityIndex();
   if (target === "standings" && !standingsLoadedOnce) {

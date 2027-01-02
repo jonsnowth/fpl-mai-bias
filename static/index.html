@@ -51,8 +51,8 @@
     })();
   </script>
   <link rel="stylesheet" href="/styles.css?v=3ffb04dc" />
-  <link rel="stylesheet" href="/styles-extra.css?v=a8f108b6" media="print" onload="this.media='all'" />
-  <noscript><link rel="stylesheet" href="/styles-extra.css?v=a8f108b6" /></noscript>
+  <link rel="stylesheet" href="/styles-extra.css?v=fd0bf05c" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="/styles-extra.css?v=fd0bf05c" /></noscript>
   <link rel="stylesheet" href="/compact-ui.css?v=d9c4e1f0" />
   <script>
     (function () {
@@ -493,10 +493,19 @@
 
     <!-- ==================== POST-GW REVIEW (LUCK VS SKILL SCORECARD) ==================== -->
     <main id="tab-postreview" class="tab-panel">
-      <div id="postGwReviewRoot" class="pgr-root">
-        <div class="card">
-          <div class="muted">🎯 Post-GW Review (Luck vs Skill Scorecard) — โหลดทีมก่อนเพื่อดูการประเมิน</div>
+      <div class="sub-tabs-bar pr-subtabs" role="group" aria-label="สรุปหลังจบ GW และสรุปฤดูกาล">
+        <button class="sub-tab-btn active" data-pr-sub="gw" type="button">สรุปหลังจบ GW</button>
+        <button class="sub-tab-btn" data-pr-sub="wrapped" type="button">สรุปฤดูกาล (Season Wrapped)</button>
+      </div>
+      <div id="pr-sub-gw" class="sub-panel active">
+        <div id="postGwReviewRoot" class="pgr-root">
+          <div class="card">
+            <div class="muted">🎯 Post-GW Review (Luck vs Skill Scorecard) — โหลดทีมก่อนเพื่อดูการประเมิน</div>
+          </div>
         </div>
+      </div>
+      <div id="pr-sub-wrapped" class="sub-panel hidden">
+        <div id="seasonWrappedRoot" class="sw-root"></div>
       </div>
     </main>
 
@@ -1677,11 +1686,11 @@
   </div>
 
   <script src="/core/ui-helpers.js?v=607b8d5d" defer></script>
-  <script src="/core/api-swr.js?v=0d019308" defer></script>
+  <script src="/core/api-swr.js?v=915e25b5" defer></script>
   <script src="/core/auth-sync.js?v=49a36468" defer></script>
   <script src="/core/modals.js?v=97d16ba5" defer></script>
   <script src="/core/team-loader.js?v=cc45e553" defer></script>
-  <script src="/core/router.js?v=e5771521" defer></script>
+  <script src="/core/router.js?v=0f9af414" defer></script>
   <script src="/tabs/pitch.js?v=9e5bf047" defer></script>
   <script src="/core/compact-ui.js?v=b27ff624" defer></script>
   <script src="/app.js?v=5dee03cf" defer></script>

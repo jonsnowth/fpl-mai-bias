@@ -456,6 +456,14 @@ def _post_gw_trend(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     return SERVICE._cached(f"post_gw_trend:{team_id}", 600, lambda: SERVICE.get_post_gw_trend(team_id))
 
 
+def _season_wrapped(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
+    team_id = q.get_int("team_id")
+    if not team_id or team_id <= 0:
+        raise HTTPError("กรุณาระบุ team_id ที่ถูกต้อง", 400)
+    # Cache lives in the service layer only (FPLService.get_season_wrapped): no _cached() here.
+    return SERVICE.get_season_wrapped(team_id)
+
+
 def _model_eval(h: "FPLRequestHandler", m: re.Match, q: Query) -> Any:
     gw = _validate_gw(q.get_int("gw"))
     return SERVICE._cached(f"model_eval:{gw}", 1800, lambda: SERVICE.get_model_gw_eval(gw))
@@ -617,14 +625,7 @@ GET_ROUTES: list[tuple[re.Pattern[str], Any]] = [
         (r"/api/cache-stats", _cache_stats),
         (r"/api/live-injury-news", _live_injury_news),
         (r"/api/overview", lambda h, m, q: SERVICE._cached(f"overview:{_mw_key(q.mw())}", 300, lambda: SERVICE.get_overview(model_weights=q.mw()))),
-        (
-            r"/api/team/(\d+)/wrapped",
-            lambda h, m, q: SERVICE._cached(
-                f"team_wrapped:{int(m.group(1))}",
-                600,
-                lambda: SERVICE.get_season_wrapped(int(m.group(1))),
-            ),
-        ),
+        (r"/api/season-wrapped", _season_wrapped),
         (r"/api/team/(\d+)", _team),
         (r"/api/transfers/(\d+)", _transfers),
         (r"/api/chip-plan/(\d+)", _chip_plan),
