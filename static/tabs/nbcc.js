@@ -34,6 +34,7 @@
   let intelReqSeq = 0;
   const gwDetailsCache = new Map(); // key: "${leagueId}:${gw}" -> { gw, rows: [{entry, captain, starters, played}] }
   let gwDetailsSeq = 0;
+  const gwDetailsInflight = new Set(); // cache keys currently being fetched (avoid duplicate requests)
 
   const esc = (s) =>
     String(s ?? "")
@@ -645,7 +646,7 @@
     drawLiveRows();
   }
 
-  async function renderGwScoreCard(data) {
+  function renderGwScoreCard(data) {
     const card = $("#nbccGwScoreCard");
     if (!card) return;
     const finished = [...(data?.gw_history || [])].sort((a, b) => Number(b.gw) - Number(a.gw));
@@ -670,23 +671,30 @@
     // For past (finished) GWs, fetch captain/starters/played details from API cache
     let detailsByEntry = new Map();
     if (!isLiveGw) {
-      const cacheKey = `${NBCC_LEAGUE_ID}:${Number(sel.gw)}`;
+      const gwNum = Number(sel.gw);
+      const cacheKey = `${NBCC_LEAGUE_ID}:${gwNum}`;
       const cached = gwDetailsCache.get(cacheKey);
       if (cached) {
+        // Already cached: render instantly with captain/played details
         for (const r of cached.rows) detailsByEntry.set(Number(r.entry), r);
-      } else {
-        const seq = ++gwDetailsSeq;
-        try {
-          const fetched = await apiGet(`/api/nbcc-gw-details?league_id=${NBCC_LEAGUE_ID}&gw=${Number(sel.gw)}`);
-          if (seq !== gwDetailsSeq) return; // stale response: user switched GW while loading
-          gwDetailsCache.set(cacheKey, fetched);
-          for (const r of fetched.rows) detailsByEntry.set(Number(r.entry), r);
-        } catch {
-          // Silent fail: row will just show – for captain/played
-        }
-        // Re-render now that details are available
-        renderGwScoreCard(data);
-        return;
+      } else if (!gwDetailsInflight.has(cacheKey)) {
+        // Not cached and not already fetching: fire in the background,
+        // table renders now with – for captain/played, updates later when data arrives
+        gwDetailsInflight.add(cacheKey);
+        apiGet(`/api/nbcc-gw-details?league_id=${NBCC_LEAGUE_ID}&gw=${gwNum}`)
+          .then((fetched) => {
+            if (Array.isArray(fetched?.rows)) {
+              gwDetailsCache.set(cacheKey, fetched);
+              // Only re-render if the user is still on this GW
+              if (Number(selectedScoreGw) === gwNum) renderGwScoreCard(data);
+            }
+          })
+          .catch(() => {
+            // Silent fail: row will just show – for captain/played (no infinite retry loop)
+          })
+          .finally(() => {
+            gwDetailsInflight.delete(cacheKey);
+          });
       }
     }
 
