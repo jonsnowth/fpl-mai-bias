@@ -536,6 +536,7 @@ class PlayersMixin:
                     "goals_minus_xg": round(float(p.get("goals_scored", 0)) - float(p.get("expected_goals", 0)), 2),
                     "xg90": round(float(p["rolling"].get("eff_xg90", 0) or 0), 2),
                     "xpts_3gw": round(sum(v for _gw, v in sorted((p.get("gw_xpts") or {}).items())[:3]), 2),
+                    "xpts_4gw": round(sum(v for _gw, v in sorted((p.get("gw_xpts") or {}).items())[:4]), 2),
                     "xg90_home": round(float(p["rolling"]["home_rates"][0]), 2) if p["rolling"].get("has_home_rates") else None,
                     "xg90_away": round(float(p["rolling"]["away_rates"][0]), 2) if p["rolling"].get("has_away_rates") else None,
                     "xa90": round(float(p["rolling"].get("eff_xa90", 0) or 0), 2),

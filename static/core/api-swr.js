@@ -318,6 +318,58 @@ function setRefreshing(key, on, at) {
   }
 }
 
+// ———————————————————————————————————————————————————————
+// Lightweight stale-cache fallback / freshness helper
+// Shows the last-updated age in Thai and a friendly retry banner
+// when a fetch fails but cached data is already on screen.
+// Usage: showStaleCacheInfo({url, ageMs, onRetry})
+// ———————————————————————————————————————————————————————
+function formatThaiAgeMs(ms) {
+  const min = Math.round(ms / 60000);
+  if (min < 1) return "เมื่อสักครู่";
+  if (min < 60) return `${min} นาทีที่แล้ว`;
+  return `${Math.round(min / 60)} ชม.ที่แล้ว`;
+}
+
+function showStaleCacheInfo({ url, ageMs, onRetry, fallbackData }) {
+  const ageText = formatThaiAgeMs(ageMs);
+  // Create or update a small inline banner below the netLoad pill
+  let banner = document.getElementById("_staleCacheBanner");
+  if (!banner) {
+    banner = document.createElement("div");
+    banner.id = "_staleCacheBanner";
+    banner.className = "stale-cache-banner";
+    banner.setAttribute("role", "status");
+    banner.setAttribute("aria-live", "polite");
+    const pill = document.getElementById("netLoad");
+    if (pill) pill.parentNode.insertBefore(banner, pill.nextSibling);
+    else document.body.appendChild(banner);
+  }
+  banner.innerHTML = `
+    <div class="stale-cache-content">
+      <span title="อัปเดตเมื่อ ${ageText}">💾 ข้อมูลเก่า ${ageText}</span>
+      ${onRetry ? `<button class="btn btn-link btn-xs stale-retry-btn" title="ลองโหลดใหม่">↻</button>` : ""}
+    </div>`;
+  // Attach retry if requested
+  if (onRetry) {
+    banner.querySelector(".stale-retry-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      onRetry();
+    });
+  }
+  // Click outside the banner fades it
+  banner.addEventListener("click", (e) => {
+    if (e.target === banner) banner.classList.add("hidden");
+  });
+  return banner;
+}
+
+// Helper: hide the stale-cache banner
+function hideStaleCacheInfo() {
+  const banner = document.getElementById("_staleCacheBanner");
+  if (banner) banner.classList.add("hidden");
+}
+
 // ?team=<id> in the address (shared links) — it wins over the team saved in the cloud profile
 function urlTeamId() {
   const v = new URLSearchParams(window.location.search).get("team");
@@ -424,7 +476,7 @@ function qrDataUrl(text, cellSize = 6) {
 
 // Per-tab modules in static/tabs/<name>.js, fetched once on first use. Bump TAB_MODULE_V when a module changes.
 function loadTabModule(name) {
-  const TAB_MODULE_V = "f087fd0f";
+  const TAB_MODULE_V = "f9c2aaf2";
   const tabModulePromises = (loadTabModule.promises ||= {}); // works even if called during early init
   const ready = window.FPLTabs?.[name];
   if (ready) return Promise.resolve(ready);

@@ -1941,6 +1941,9 @@ function renderPitchTab(data) {
 
   // P0.1 Smart Manager summary card (compact, never blocks the pitch render).
   renderSmartManagerCard();
+
+  // P1. Weekly Decision Card — top of My Team tab
+  renderWeeklyDecisionCard(data);
 }
 
 function renderPitchNodes(lu, prefix) {
@@ -2928,3 +2931,132 @@ window.FPLTabs.pitch = {
   renameTeamPlan,
   restorePlanHistory,
 };
+
+// P1. Weekly Decision Card — top of My Team tab
+function renderWeeklyDecisionCard(data) {
+  const lu = data?.lineup || {};
+  const mgr = data?.manager || {};
+  const gwCtx = data?.gw_ctx || {};
+  const alerts = Array.isArray(data?.alerts) ? data.alerts : [];
+  const nextGw = Number(gwCtx?.next_gw || lu.gw || 1);
+  const freeTransfers = Number(mgr?.free_transfers ?? 0);
+  const captain = startersFindCap(lu);
+  const capXp = captain ? Number(captain.xpts || 0) : 0;
+
+  // (a) Best transfer / action CTA
+  let transferCTA = "";
+  if (freeTransfers > 0 && state.transferData?.squad_table?.length) {
+    const squad = state.transferData.squad_table;
+    const xiIds = new Set([...(lu.starters || []), ...(lu.bench || [])].map((p) => Number(p.id)));
+    const available = squad.filter((p) => !xiIds.has(Number(p.id)));
+    const bestAvailable = available.sort((a, b) => Number(b.next_gw_xpts || b.xpts || 0) - Number(a.next_gw_xpts || a.xpts || 0)).reverse()[0];
+    if (bestAvailable) {
+      const posName = POS_NAMES[Number(bestAvailable.pos)] || "";
+      transferCTA = `<div class="decision-transfer">
+        <strong>🔄 ย้ายตัวแนะนำ</strong> <span title="${bestAvailable.web_name} ${posName} xPts ${Number(bestAvailable.next_gw_xpts || bestAvailable.xpts || 0).toFixed(1)}">เปลี่ยน ${bestAvailable.web_name}</span>
+        <button class="btn btn-secondary btn-xs dec-cta-btn" title="ไปที่หน้าย้ายตัว">ดีล</button>
+      </div>`;
+    }
+  }
+  if (!transferCTA) transferCTA = `<div class="decision-transfer" title="ไม่มีดีลขั้นต่ำ">ไม่มีดีลขั้นต่ำ</div>`;
+
+  // (b) Recommended captain with plain-language reason
+  let capReason = "";
+  if (captain) {
+    const eo = Number(captain.selected_by_percent || 0);
+    const reasonSuffix = (() => {
+      if (eo >= 30) return " • เป็นที่เลือกของผู้เล่นส่วนใหญ่ (EO สูง)";
+      if (eo >= 12) return " • ฟอร์มดี มีโอกาสทำแต้ม";
+      if (captain.range?.p_ge10 != null && Number(captain.range.p_ge10) >= 15) return " • โอกาส 10+ แต้ม ≥ 15%";
+      return " • คเลือกตาม xPts";
+    })();
+    capReason = `<div class="decision-captain">
+      <strong>⚽ กัปตันแนะนำ</strong> <span title="${captain.web_name}">${captain.web_name}</span>
+      <span class="muted" title="EO ${eo}%">${eo >= 30 ? "เมนเทร" : eo >= 12 ? "รองรับได้" : "เสี่ยง"} ${reasonSuffix}</span>
+    </div>`;
+  } else {
+    capReason = `<div class="decision-captain" title="ยังไม่มีกัปตัน">ยังไม่มีกัปตัน</div>`;
+  }
+
+  // (c) Urgent alerts (injury/ban/price risk/deadline)
+  const urgentAlerts = alerts.filter(
+    (a) => a.type && /(บาดเจ็บ|แบน|ราคา|deadline|โดนแบน)/i.test(a.title || a.type)
+  );
+  let alertHTML = "";
+  if (urgentAlerts.length > 0) {
+    const alertLines = urgentAlerts
+      .slice(0, 2)
+      .map((a) => `<div class="decision-alert" title="${a.title || ""}">${a.title || "แจ้งเตือน"} • ${a.detail || ""}</div>`)
+      .join("");
+    alertHTML = `<div class="decision-alerts">
+      <strong>⚠️ เตือนด่วน</strong>${alertLines}
+    </div>`;
+  }
+
+  const card = `
+    <div id="decisionCard" class="decision-card" role="region" aria-label="ข่าวตัดสินใจสัปดาห์นี้">
+      <div class="decision-header">
+        <strong>📋 สรุปสัปดาห์ GW${nextGw}</strong>
+        <span class="decision-gw muted">เกมถัดไป</span>
+      </div>
+      <div class="decision-body">
+        ${transferCTA}
+        ${capReason}
+        ${alertHTML}
+      </div>
+      <div class="decision-footer">
+        <button class="btn btn-link btn-xs dec-more-btn" title="ดูเพิ่มเติม">ดูเพิ่ม ›</button>
+      </div>
+    </div>`;
+  // Insert at the top of pitchContent, before formation switcher
+  const cardEl = document.createElement("div");
+  cardEl.innerHTML = card;
+  const pitchContent = $("#pitchContent");
+  if (pitchContent.firstChild) {
+    pitchContent.insertBefore(cardEl.firstChild, pitchContent.firstChild.nextSibling);
+  } else {
+    pitchContent.appendChild(cardEl);
+  }
+
+  // Attach CTA button listeners
+  cardEl.querySelectorAll(".dec-cta-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activateSubTab("data-tr-sub", "transfers", "tr-sub-");
+      switchToTab("transfers");
+    });
+  });
+  cardEl.querySelectorAll(".dec-more-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const detailCard = document.createElement("div");
+      detailCard.className = "decision-detail-card hidden";
+      detailCard.innerHTML = `
+        <div class="decision-detail-header">
+          <strong>รายละเอียด GW${nextGw}</strong>
+          <button class="btn btn-link btn-xs dec-close-btn" title="ปิด">✕</button>
+        </div>
+        <p>แสดงรายละเอียดเพิ่มเติมสำหรับเกมนี้...</p>
+        <button class="btn btn-primary btn-sm" title="ไปที่ Sandbox">เปิด Sandbox</button>
+      `;
+      detailCard.querySelector(".dec-close-btn").addEventListener("click", () => detailCard.remove());
+      detailCard.querySelector(".btn-primary").addEventListener("click", () => {
+        activateSubTab("data-tr-sub", "sandbox", "tr-sub-");
+        switchToTab("transfers");
+      });
+      pitchContent.appendChild(detailCard);
+      detailCard.classList.remove("hidden");
+    });
+  });
+  // Close on outside click
+  cardEl.addEventListener("click", (e) => {
+    if (e.target === cardEl) cardEl.querySelector(".decision-detail-card")?.remove();
+  });
+}
+
+function startersFindCap(lu) {
+  const starters = Array.isArray(lu?.starters) ? lu.starters : [];
+  return starters.find((p) => p.is_captain);
+}
+
+function POS_NAMES() {
+  return { 1: "GK", 2: "DEF", 3: "MID", 4: "FWD" };
+}

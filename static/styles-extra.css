@@ -5687,3 +5687,61 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
   .fx-radar-cols { flex-direction: column; }
   .fx-key-group { flex: 1 1 100%; }
 }
+
+/* ==================== Watchlist Hub (Phase 3: ศูนย์รวมนักเตะที่เล็งไว้) ==================== */
+.wl-hub { display: flex; flex-direction: column; gap: 10px; }
+.wl-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 2px 0 4px; }
+.wl-hub-title { margin: 0; font-size: 17px; font-weight: 800; }
+.wl-count { font-size: 13px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--bg-soft); border: 1px solid var(--border); color: var(--text); margin-left: 6px; white-space: nowrap; }
+.wl-toolbar-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+.wl-compare-strip { border: 1px solid var(--border); border-radius: 10px; background: var(--bg-card); overflow: auto; }
+.wl-compare-head { padding: 8px 10px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; }
+.wl-compare-cards { display: flex; gap: 8px; padding: 8px; }
+.wl-cmp-card { flex: 0 0 auto; width: min(170px, 92vw); display: flex; flex-direction: column; gap: 5px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-soft); }
+.wl-cmp-name { font-weight: 800; font-size: 13.5px; line-height: 1.25; min-width: 0; }
+.wl-cmp-meta { font-size: 11.5px; color: var(--muted); line-height: 1.35; min-width: 0; }
+.wl-cmp-meta.wl-cmp-avail { color: var(--text); font-size: 11px; }
+.wl-cmp-card .wl-btn { font-size: 11px; padding: 4px 8px; margin-top: 6px; }
+
+.wl-empty { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 26px 12px; border-radius: 12px; border: 1px dashed var(--border); background: var(--bg-soft); }
+.wl-empty-icon { font-size: 34px; margin-bottom: 8px; }
+.wl-empty-title { margin: 0 0 6px; font-size: 17px; font-weight: 800; }
+.wl-empty-desc { margin: 0 0 14px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+.wl-table { width: 100%; }
+.wl-table th, .wl-table td { padding: 7px 8px; font-size: 13px; vertical-align: middle; }
+.wl-table tbody tr { border-bottom: 1px solid rgba(0, 0, 0, 0.05); }
+.wl-name-cell { min-width: 0; }
+.wl-avatar { flex: none; width: 34px; height: 34px; }
+.wl-name-wrap { min-width: 0; }
+.wl-name { font-weight: 800; font-size: 13.5px; line-height: 1.25; display: block; min-width: 0; }
+.wl-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.wl-cost { font-weight: 800; font-variant-numeric: tabular-nums; }
+.wl-price-trend { font-size: 11px; margin-top: 2px; }
+.wl-num { text-align: right; font-variant-numeric: tabular-nums; }
+.wl-fdr-cell { font-size: 11px; line-height: 1.5; }
+.wl-fdr { display: inline-block; padding: 1px 6px; border-radius: 6px; font-weight: 800; font-size: 10.5px; margin: 1px 2px 1px 0; white-space: nowrap; }
+.wl-fdr.fdr-1 { background: rgba(16, 185, 129, 0.16); color: #065f46; }
+.wl-fdr.fdr-2 { background: rgba(56, 189, 248, 0.16); color: #0369a1; }
+.wl-fdr.fdr-3 { background: rgba(148, 163, 184, 0.16); color: var(--text); }
+.wl-fdr.fdr-4 { background: rgba(244, 63, 94, 0.14); color: #b91c1c; }
+.wl-fdr.fdr-5 { background: rgba(190, 18, 60, 0.18); color: #881337; }
+.wl-fdr.fdr-blank { background: var(--bg-soft); color: var(--muted); border: 1px dashed var(--border); }
+.wl-act-cell { white-space: nowrap; }
+.wl-btn { display: block; width: 100%; padding: 5px 8px; margin: 3px 0; font-size: 11.5px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-card); color: var(--text); cursor: pointer; text-align: left; }
+.wl-btn:hover { border-color: var(--brand); background: var(--bg-soft); }
+.wl-note { margin-top: 4px; }
+.price-badge.wl-steady { background: var(--bg-soft); color: var(--muted); border: 1px solid var(--border); }
+.wl-badge { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; border-radius: 50%; background: var(--red); color: #fff; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; padding: 0 4px; line-height: 1; border: 1px solid var(--bg-card); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15); }
+#watchlistTopbarBtn { position: relative; }
+
+[data-theme="dark"] .wl-table tbody tr { border-bottom-color: rgba(255, 255, 255, 0.06); }
+[data-theme="dark"] .wl-fdr.fdr-3 { color: #cbd5e1; }
+
+@media (max-width: 640px) {
+  .wl-cmp-card { width: min(150px, 94vw); }
+  .wl-btn { font-size: 10.5px; padding: 4px 6px; margin: 2px 0; }
+  .wl-toolbar-actions { flex-direction: column; align-items: stretch; }
+  .wl-toolbar-actions .btn { width: 100%; }
+}

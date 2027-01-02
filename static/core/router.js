@@ -18,7 +18,7 @@ function savedSubTab(tab) {
 // Keep deep links, buttons, keyboard shortcuts and the visible panel in sync.
 const SUB_PAGES = {
   transfers: { attr: "data-tr-sub", prefix: "tr-sub-", values: ["rec", "chips", "plan", "mgw", "sandbox"] },
-  scout: { attr: "data-sc-sub", prefix: "sc-sub-", values: ["scout", "xi", "price", "form"] },
+  scout: { attr: "data-sc-sub", prefix: "sc-sub-", values: ["scout", "xi", "price", "form", "watchlist"] },
   injuries: { attr: "data-inj-sub", prefix: "inj-sub-", values: ["injuries", "setpieces"] },
   fixtures: { attr: "data-fx-sub", prefix: "fx-sub-", values: ["fdr", "swing", "rotation", "captain"] },
 };
@@ -69,6 +69,7 @@ function activateSubTab(attrName, targetVal, panelPrefix, updateUrl = true) {
   if (targetVal === "form") { syncOverviewWeights(); renderFormFixtureMatrix(); ensureFixturesLoaded(); }
   if (targetVal === "setpieces") loadSetPieceMatrix();
   if (targetVal === "xi") renderBest11FormCard();
+  if (targetVal === "watchlist") window.FPLTabs?.scout?.renderWatchlistHub?.().catch(() => {});
 }
 
 const NAV_GROUPS = [

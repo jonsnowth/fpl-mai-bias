@@ -497,11 +497,189 @@ function bindScoutControls() {
 }
 bindScoutControls();
 
+/* ==================== WATCHLIST HUB (Phase 3: ศูนย์รวมนักเตะที่เล็งไว้) ==================== */
+let watchlistHubStarred = [];
+let watchlistHubWired = false;
+
+function wlPriceTrendHtml(p) {
+  const net = Number(p.net_transfers ?? 0);
+  if (net >= 20000) return '<span class="price-badge rise" title="ย้ายเข้าเยอะ — โอกาสราคาขึ้นสูง">📈 เสี่ยงขึ้น</span>';
+  if (net <= -20000) return '<span class="price-badge fall" title="ย้ายออกเยอะ — โอกาสราคาลงสูง">📉 เสี่ยงลง</span>';
+  return '<span class="price-badge wl-steady" title="ราคาทรงตัว">– ทรงตัว</span>';
+}
+
+function wlFdrPillsHtml(fixtures) {
+  const list = Array.isArray(fixtures) ? fixtures.slice(0, 4) : [];
+  if (!list.length) return '<span class="muted">–</span>';
+  return list.map((f) => {
+    const cls = fdrClass(Number(f.fdr ?? 3), Boolean(f.is_blank));
+    const label = f.is_blank ? "ว่าง" : escHtml(f.label || "-");
+    return `<span class="wl-fdr ${cls}" title="${label} • FDR ${Number(f.fdr || 3).toFixed(1)}">${label} <strong>${Number(f.fdr || 3).toFixed(1)}</strong></span>`;
+  }).join(" ");
+}
+
+function wlAvailHtml(p) {
+  return availabilityBadgeHtml(availabilityIndex?.get(Number(p.id))) || '<span class="muted" style="font-size:10.5px;opacity:.75;">ฟิต</span>';
+}
+
+function wlCompareCard(p) {
+  const x4 = Number(p.xpts_4gw ?? p.xpts_3gw ?? 0);
+  return `
+  <div class="wl-cmp-card">
+    <div class="wl-cmp-name">${escHtml(p.web_name)}</div>
+    <div class="wl-cmp-meta">${escHtml(p.team_short)} <span class="pos-pill pos-${p.pos}">${escHtml(p.pos_name || "")}</span></div>
+    <div class="wl-cmp-meta">${fmtCost(p.now_cost)} • GWถัดไป ${Number(p.next_gw_xpts ?? 0).toFixed(1)} • 4GW ${x4.toFixed(1)}</div>
+    <div class="wl-cmp-meta wl-cmp-avail">${wlAvailHtml(p)}</div>
+    <button class="wl-btn wl-act-compare" data-id="${Number(p.id)}" type="button">⚔️ เทียบ 1v1 กับคนนี้</button>
+  </div>`;
+}
+
+function wlHubHtml(starred) {
+  const size = starred.length;
+  const rows = starred.map((p) => {
+    const id = Number(p.id);
+    const x4 = Number(p.xpts_4gw ?? p.xpts_3gw ?? 0);
+    const fixtures = Array.isArray(p.upcoming_fixtures) ? p.upcoming_fixtures : [];
+    return `
+    <tr class="wl-row">
+      <td class="wl-cell wl-name-cell">
+        <div class="wl-avatar">${renderKitSvg(p.team_short, p.pos)}</div>
+        <div class="wl-name-wrap">
+          <div class="wl-name">${escHtml(p.web_name)}</div>
+          <div class="wl-meta">${escHtml(p.team_short)} <span class="pos-pill pos-${p.pos}">${escHtml(p.pos_name || "")}</span> ${wlAvailHtml(p)}</div>
+        </div>
+      </td>
+      <td class="wl-cell wl-cost-cell">
+        <div class="wl-cost">${fmtCost(p.now_cost)}</div>
+        <div class="wl-price-trend">${wlPriceTrendHtml(p)}</div>
+      </td>
+      <td class="wl-cell wl-num"><strong>${Number(p.next_gw_xpts ?? 0).toFixed(1)}</strong></td>
+      <td class="wl-cell wl-num"><strong>${x4.toFixed(1)}</strong></td>
+      <td class="wl-cell wl-fdr-cell">${wlFdrPillsHtml(fixtures)}</td>
+      <td class="wl-cell wl-act-cell">
+        <button class="wl-btn wl-act-compare" data-id="${id}" type="button">⚔️ เทียบ 1v1</button>
+        <button class="wl-btn wl-act-mgw" data-id="${id}" type="button">🗓️ เอาเข้า Multi-GW Planner</button>
+        <button class="wl-btn wl-act-remove" data-id="${id}" type="button">🗑️ ลบออกจากลิสต์</button>
+      </td>
+    </tr>`;
+  }).join("");
+  return `
+  <div class="wl-toolbar">
+    <h2 class="wl-hub-title">⭐ ลิสต์ที่เล็งไว้ <span id="watchlistHubCount" class="wl-count">(${size})</span></h2>
+    <div class="wl-toolbar-actions">
+      <button id="watchlistCompareAll" class="btn btn-primary" type="button">🆚 เปรียบเทียบพร้อมกัน (สูงสุด 4 คน)</button>
+    </div>
+  </div>
+  ${size ? `
+  <div class="wl-compare-strip" id="wlCompareStrip">
+    <div class="wl-compare-head"><strong>🆚 เปรียบเทียบพร้อมกันสูงสุด 4 คน</strong> <span class="muted ui-fs-11">แตะการ์ดเพื่อเทียบ 1v1</span></div>
+    <div class="wl-compare-cards">${starred.slice(0, 4).map(wlCompareCard).join("")}</div>
+  </div>
+  ` : ""}
+  <div class="table-wrap mt-8">
+    <table class="data-table compact wl-table">
+      <thead>
+        <tr>
+          <th>นักเตะ</th>
+          <th>ราคา</th>
+          <th class="wl-num">GW ถัดไป xPts</th>
+          <th class="wl-num">4 GW xPts</th>
+          <th>โปรแกรม 4 นัดหน้า (FDR)</th>
+          <th class="wl-act-th">ทำรายการ</th>
+        </tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>
+  </div>
+  <p class="muted ui-fs-11 wl-note">ดาว ⭐ / ☆ ลบได้จากตารางค้นหา แผงราคา และหน้ารายละเอียดนักเตะ • ลิสต์ซิงก์กันทั้งเว็บและเก็บไว้ในเครื่องของคุณ</p>`;
+}
+
+function wlEmptyHtml() {
+  return `
+  <div class="wl-empty">
+    <span class="wl-empty-icon">📭</span>
+    <h2 class="wl-empty-title">ยังไม่มีนักเตะใน Watchlist</h2>
+    <p class="wl-empty-desc">กดดาว ⭕ ข้างชื่อนักเตะในตารางค้นหา (หรือในแผงราคา / หน้ารายละเอียดนักเตะ) เพื่อเก็บนักเตะที่สนใจไว้เปรียบเทียบและวางแผนย้ายตัวที่นี่</p>
+    <button id="watchlistGoScout" class="btn btn-primary" type="button" data-go-scout-search>🔍 กลับไปค้นหานักเตะ</button>
+  </div>`;
+}
+
+async function renderWatchlistHub() {
+  const host = $("#watchlistHub");
+  if (!host) return;
+  try {
+    const watchSet = getWatchlistSet();
+    updateWatchlistBadge();
+    if (!watchSet.size) {
+      host.innerHTML = wlEmptyHtml();
+      return;
+    }
+    await ensureAvailabilityIndex();
+    const playersMap = await ensurePlayerListCache();
+    const starred = [...watchSet]
+      .map((id) => playersMap.get(Number(id))
+        || scoutPlayersCache.find((p) => Number(p.id) === id)
+        || (state.playersIndex || []).find((p) => Number(p.id) === id))
+      .filter(Boolean)
+      .sort((a, b) => Number(b.next_gw_xpts ?? 0) - Number(a.next_gw_xpts ?? 0));
+    watchlistHubStarred = starred;
+    host.innerHTML = wlHubHtml(starred);
+    wireWatchlistHub();
+  } catch (err) {
+    host.innerHTML = `<div class="wl-empty"><span class="wl-empty-icon">⚠️</span><h2 class="wl-empty-title">โหลด Watchlist ไม่สำเร็จ</h2><p class="wl-empty-desc">${escHtml(String(err.message || err))}</p><button id="watchlistGoScout" class="btn btn-secondary" type="button" data-go-scout-search>🔍 กลับไปค้นหานักเตะ</button></div>`;
+  }
+}
+
+function wireWatchlistHub() {
+  if (watchlistHubWired) return;
+  watchlistHubWired = true;
+  const host = $("#watchlistHub");
+  if (!host) return;
+  host.addEventListener("click", (e) => {
+    const btn = e.target.closest(".wl-act-compare, .wl-act-mgw, .wl-act-remove, [data-go-scout-search]");
+    if (!btn) return;
+    const id = Number(btn.dataset.id);
+    if (btn.classList.contains("wl-act-compare")) {
+      const p = watchlistHubStarred.find((x) => Number(x.id) === id);
+      if (!p) return;
+      const inp = $("#cmpSearch1");
+      if (inp) {
+        inp.value = `${escHtml(p.web_name)} (${escHtml(p.team_short)}) - ${fmtCost(p.now_cost)} [#${p.id}]`;
+        inp.dataset.playerId = String(p.id);
+      }
+      switchToTab("compare", true, "");
+      return;
+    }
+    if (btn.classList.contains("wl-act-mgw")) {
+      const p = watchlistHubStarred.find((x) => Number(x.id) === id);
+      if (p) sessionStorage.setItem("fpl_wl_mgw_pick", String(p.id));
+      switchToTab("transfers", true, "mgw");
+      showQuickToast(`${p?.web_name ?? ""} ถูกเตรียมไว้สำหรับแผนย้ายตัวหลาย GW — เปิดแท็บย้ายตัวแล้วเลือก “วางแผนล่วงหน้า (Multi-GW)”`);
+      return;
+    }
+    if (btn.classList.contains("wl-act-remove")) {
+      toggleWatchlist(id); // ui-helpers รีเซตอัปเดต-badge และวาด Hub ใหม่ทันที
+      return;
+    }
+    if (btn.dataset.goScoutSearch) {
+      switchToTab("scout", true, "scout");
+    }
+  });
+  $("#watchlistCompareAll")?.addEventListener("click", () => {
+    const strip = $("#wlCompareStrip");
+    if (strip) strip.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  $("#watchlistTopbarBtn")?.addEventListener("click", () => {
+    switchToTab("scout", true, "watchlist");
+  });
+}
+
 window.FPLTabs = window.FPLTabs || {};
 window.FPLTabs.scout = {
   load: loadScoutTable,
   renderRows: renderScoutRows,
   renderWatchlistAlerts: renderWatchlistAlerts,
+  renderWatchlistHub: renderWatchlistHub,
   hasCache: () => scoutPlayersCache.length > 0,
   cachedPlayers: () => scoutPlayersCache,
   resetFilters: resetScoutFilters,

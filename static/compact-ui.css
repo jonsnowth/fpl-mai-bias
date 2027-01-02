@@ -73,6 +73,83 @@
 .compact-ui .compact-deadline{font-size:11px}
 }
 
+/* ==================== PHASE 2: MOBILE CARD LAYOUT ==================== */
+@media (max-width: 768px) {
+  /* Weekly Decision Card */
+  .decision-card,
+  .decision-grid,
+  .decision-item,
+  .stale-cache-banner {
+    padding: var(--ui-card-padding);
+    margin: var(--ui-section-gap) 0;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--ui-radius);
+    box-shadow: none;
+    min-width: 0;
+    flex: 1 1 100%;
+    box-sizing: border-box;
+  }
+  .decision-card .decision-header,
+  .decision-card .decision-body,
+  .decision-card .decision-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .decision-item {
+    padding: var(--ui-card-padding);
+    border-bottom: 1px solid var(--border);
+  }
+  .decision-item:last-child {
+    border-bottom: none;
+  }
+  .stale-cache-banner {
+    font-size: 12px;
+    color: var(--muted);
+    background: var(--bg-soft);
+    border-color: var(--border-subtle);
+  }
+
+  /* Comparison tables: Transfers / Multi-GW Optimizer / Captaincy H2H */
+  .table-wrap,
+  .h2h,
+  .cap-h2h-box,
+  #fx-sub-compare,
+  .mgw-result {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    -ms-overflow-style: -ms-autohiding-scrollbar;
+    width: 100%;
+    margin: 0 -1px;
+  }
+  .h2h table,
+  .cap-h2h-box table,
+  #fx-sub-compare table,
+  .mgw-result table {
+    min-width: min(100%, 800px);
+    table-layout: auto;
+  }
+  .h2h thead th,
+  .cap-h2h-box thead th,
+  #fx-sub-compare thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--bg-card);
+    border-bottom: 1px solid var(--border);
+  }
+  .h2h tbody td,
+  .cap-h2h-box tbody td,
+  #fx-sub-compare tbody td,
+  .mgw-result tbody td {
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+  .mgw-builder {
+    grid-template-columns: 1fr;
+  }
+}
+
 .compact-ui .pitch-toolbar>select,.compact-ui .pitch-toolbar>button,.compact-ui .pitch-toolbar>details{margin:0;align-self:center}
 .compact-ui .pitch-toolbar>button{width:44px;flex:none}
 /* Shared page patterns for compact touch layouts. */

@@ -415,6 +415,25 @@ function toggleWatchlist(id) {
   window.FPLTabs?.scout?.renderRows?.();
   window.FPLTabs?.scout?.renderWatchlistAlerts?.();
   window.FPLTabs?.price?.render?.();
+  // Live badge sync: the topbar Watchlist shortcut and the Watchlist Hub panel reflect
+  // the new count immediately, wherever toggleWatchlist was triggered from.
+  updateWatchlistBadge();
+  const hub = $("#sc-sub-watchlist");
+  if (hub && !hub.classList.contains("hidden")) {
+    window.FPLTabs?.scout?.renderWatchlistHub?.().catch(() => {});
+  }
+}
+
+function updateWatchlistBadge() {
+  const size = state.watchlist ? state.watchlist.size : 0;
+  const badge = $("#watchlistBadgeCount");
+  if (badge) {
+    badge.textContent = String(size);
+    badge.hidden = size <= 0;
+    badge.setAttribute("aria-label", `นักเตะที่เล็งไว้ ${size} คน`);
+  }
+  const hubCount = $("#watchlistHubCount");
+  if (hubCount) hubCount.textContent = String(size);
 }
 
 function priceRiskLevel(net, eoPct) {

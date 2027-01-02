@@ -51,9 +51,9 @@
     })();
   </script>
   <link rel="stylesheet" href="/styles.css?v=3ffb04dc" />
-  <link rel="stylesheet" href="/styles-extra.css?v=44b97073" media="print" onload="this.media='all'" />
-  <noscript><link rel="stylesheet" href="/styles-extra.css?v=44b97073" /></noscript>
-  <link rel="stylesheet" href="/compact-ui.css?v=d9c4e1f0" />
+  <link rel="stylesheet" href="/styles-extra.css?v=f786b38c" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="/styles-extra.css?v=f786b38c" /></noscript>
+  <link rel="stylesheet" href="/compact-ui.css?v=46105bb2" />
   <script>
     (function () {
       if (localStorage.getItem("fpl_theme_revision") !== "logo-light-1") {
@@ -146,6 +146,7 @@
 
         <button id="cmdPaletteBtn" class="hdr-icon-btn" type="button" title="ค้นหาด่วน (Ctrl+K)" aria-label="ค้นหาด่วน">🔍</button>
         <button id="guideBtn" class="hdr-icon-btn" type="button" title="วิธีใช้" aria-label="วิธีใช้">?</button>
+        <button id="watchlistTopbarBtn" class="hdr-icon-btn" type="button" title="ดู Watchlist (นักเตะที่เล็งไว้)" aria-label="Watchlist นักเตะที่เล็งไว้">⭐<span id="watchlistBadgeCount" class="wl-badge" hidden>0</span></button>
 
         <!-- Display Settings Popover Trigger -->
         <div class="settings-wrap">
@@ -806,6 +807,7 @@
         <button class="sub-tab-btn" data-sc-sub="xi" type="button">11 แนะนำ</button>
         <button class="sub-tab-btn" data-sc-sub="price" type="button">ราคา</button>
         <button class="sub-tab-btn" data-sc-sub="form" type="button">ฟอร์ม vs โปรแกรม</button>
+        <button class="sub-tab-btn" data-sc-sub="watchlist" type="button">⭐ ลิสต์ที่เล็งไว้</button>
       </div>
       <div id="sc-sub-xi" class="sub-panel hidden">
         <div id="best11FormCard" class="card"></div>
@@ -975,6 +977,10 @@
       <div id="sc-sub-form" class="sub-panel hidden">
       <!-- Form vs Fixture 4-quadrant matrix -->
       <div id="formFixtureCard" class="card" style="margin-bottom:14px;"></div>
+      </div>
+      <div id="sc-sub-watchlist" class="sub-panel hidden">
+        <div id="watchlistHub" class="wl-hub"></div>
+        <span id="watchlistHubCount" class="wl-count"></span>
       </div>
     </main>
     <main id="tab-compare" class="tab-panel">
@@ -1716,13 +1722,13 @@
     </div>
   </div>
 
-  <script src="/core/ui-helpers.js?v=607b8d5d" defer></script>
-  <script src="/core/api-swr.js?v=d76d141d" defer></script>
+  <script src="/core/ui-helpers.js?v=539319c7" defer></script>
+  <script src="/core/api-swr.js?v=5f9d2797" defer></script>
   <script src="/core/auth-sync.js?v=49a36468" defer></script>
   <script src="/core/modals.js?v=97d16ba5" defer></script>
   <script src="/core/team-loader.js?v=cc45e553" defer></script>
-  <script src="/core/router.js?v=9d887fe1" defer></script>
-  <script src="/tabs/pitch.js?v=9e5bf047" defer></script>
+  <script src="/core/router.js?v=8fb2562c" defer></script>
+  <script src="/tabs/pitch.js?v=10893e7f" defer></script>
   <script src="/core/compact-ui.js?v=b27ff624" defer></script>
   <script src="/app.js?v=5dee03cf" defer></script>
   <script>
